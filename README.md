@@ -2,6 +2,8 @@
 
 Static HTML mockups for a remake of ClanBase, the European online league, built on its 2011 layout and polished. This version covers the Medal of Honor games only: *Allied Assault*, *Spearhead* and *Breakthrough*.
 
+**Live preview:** https://fortemoh.github.io/clanbase-remake/
+
 | Page | File | What it shows |
 | --- | --- | --- |
 | Home | [`mockups/index.html`](mockups/index.html) | Featured-news slider, news grouped by day, cup news, CB Radio, VIP, today's matches, hot blogs |
