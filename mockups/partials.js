@@ -72,12 +72,7 @@
         <input type="search" placeholder="Search clans, players, ladders, cups…" aria-label="Search">
         <button class="btn" type="submit" style="border-radius:999px">Search</button>
       </form>
-      <a class="promo" href="#">
-        ${emblem()}
-        <span class="promo-k">EuroCup XXV</span>
-        <strong>Signups are open</strong>
-        <span class="promo-games"><img src="img/mohaa.svg" alt="">AA <img src="img/mohaa-spearhead.svg" alt="">SH <img src="img/mohaa-breakthrough.svg" alt="">BT · closes 9 Jan</span>
-      </a>
+      <div class="mast-actions"><a class="btn-ghost" href="#">Log in</a><a class="btn" href="#">Join ClanBase</a></div>
     </header>
     <div class="wrap"><div class="mast-line"></div></div>`;
 
@@ -87,40 +82,18 @@
         <h3 class="panel-h">Menu</h3>
         <nav class="panel-b menu">
           <h4>Info</h4>
-          <a href="index.html"${act('home')}>News</a><a href="#">Blogs</a><a href="#">Forums</a>
-          <a href="#">Downloads</a><a href="#">LAN Events</a><a href="#">CB Market</a>
+          <a href="index.html"${act('home')}>News</a><a href="#">Forums</a><a href="#">Downloads</a>
           <h4>Find</h4>
-          <a href="clan.html"${act('clan')}>Clans</a><a href="player.html"${act('player')}>Players</a><a href="#">Quick Cups</a>
-          <a href="#">Demos</a><a href="#">Clan members</a><a href="#">Crew openings</a><a href="#">Bans</a>
+          <a href="clan.html"${act('clan')}>Clans</a><a href="player.html"${act('player')}>Players</a>
+          <a href="#">Demos</a><a href="#">Bans</a>
           <h4>Support</h4>
           <a href="#">FAQ</a><a href="#">Help Desk</a><a href="#">Cheat &amp; Abuse</a>
-          <h4>Media</h4>
-          <a href="#">Game trailers</a><a href="#">ClanBase Radio</a><a href="#">ClanBase TV</a>
         </nav>
-      </section>
-
-      <section class="panel">
-        <h3 class="panel-h">Login</h3>
-        <form class="panel-b" onsubmit="return false">
-          <label class="field">Email <input class="input" type="email"></label>
-          <label class="field">Password <input class="input" type="password"></label>
-          <label class="field"><span>Persistent</span><input type="checkbox"></label>
-          <div class="login-foot">
-            <span class="links"><a href="#">• Register</a><a href="#">• Lost password</a></span>
-            <button class="btn btn-xs" type="submit">Submit</button>
-          </div>
-        </form>
       </section>
 
       <section class="panel">
         <h3 class="panel-h">Competitions</h3>
         <div class="panel-b comp">
-          <h4>Cups</h4>
-          <a class="lnk cup" href="#">EuroCup XXV <span class="tri">▶</span></a>
-          <a class="lnk cup" href="#">OpenCup Winter <span class="tri">▶</span></a>
-          <a class="lnk cup" href="#">Hosted cups <span class="tri">▶</span></a>
-          <a class="lnk" href="#">Hall of Fame</a>
-          <a class="lnk" href="#">Create Quick Cup</a>
           <h4>Ladders <small>Medal of Honor</small></h4>
           <div class="games">
             ${games.map((g) => `
@@ -130,7 +103,10 @@
               ${g.page === gamePage && g.ladders ? `<div class="sub">${g.ladders.map((l, i) =>
                 `<a href="ladder.html"${i === 0 ? ' class="on"' : ''}>${l}</a>`).join('')}</div>` : ''}`).join('')}
           </div>
-          <div class="comp-foot"><a href="#">Join ladders</a> · <a href="#">Request ladders</a></div>
+<h4 style="margin-top:12px">Cups</h4>
+          <a class="lnk cup" href="#">EuroCup XXV <span class="tri">▶</span></a>
+          <a class="lnk cup" href="#">OpenCup Winter <span class="tri">▶</span></a>
+          <a class="lnk" href="#">Hall of Fame</a>
         </div>
       </section>
     </aside>`;
@@ -140,7 +116,7 @@
       <div class="wrap foot-in">
         <div class="foot-brand">${emblem()}<p>ClanBase — the European online league.<br>Medal of Honor ladders, cups and EuroCup, back online.<br><span class="dim">Fan-made remake mockup.</span></p></div>
         <div><h5>Compete</h5><a href="ladder.html">Ladders</a><a href="#">Cups</a><a href="#">EuroCup</a><a href="#">Hall of Fame</a></div>
-        <div><h5>Community</h5><a href="#">Forums</a><a href="#">Blogs</a><a href="#">CB Radio</a><a href="#">CB TV</a></div>
+        <div><h5>Community</h5><a href="#">Forums</a><a href="#">Downloads</a><a href="#">Demos</a></div>
         <div><h5>Support</h5><a href="#">FAQ</a><a href="#">Help Desk</a><a href="#">Cheat &amp; Abuse</a><a href="#">Rules</a></div>
       </div>
       <div class="wrap foot-legal"><span>All times CET · 1,284 clans online</span><span><a href="#" style="display:inline">Privacy</a> · <a href="#" style="display:inline">Terms</a></span></div>
@@ -162,5 +138,6 @@
   swap('#cb-left', left);
   swap('#cb-footer', footer);
   document.querySelectorAll('[data-emblem]').forEach((el) => el.insertAdjacentHTML('beforeend', emblem()));
+
   document.body.insertAdjacentHTML('beforeend', switcher);
 })();
