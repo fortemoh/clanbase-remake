@@ -66,16 +66,6 @@
   ];
 
   const top = `
-    <div class="radio-bar"><div class="wrap radio-in">
-      <span class="onair"><i class="live"></i>CB Radio</span>
-      <span class="ra-now">On air: <b>DJ Kestrel</b> · Frag Night Classics</span>
-      <span class="ra-song">♪ Neon Harbor – Midnight Relay</span>
-      <span class="ra-links"><a href="#">Request a song</a> | <a href="#">Join the chat</a> | <a href="#">Pick a player</a></span>
-      <span class="ra-right">
-        <a href="#">Join ClanBase</a>
-        <button class="lang" type="button"><i class="f uk"></i>English ▾</button>
-      </span>
-    </div></div>
     <header class="wrap masthead">
       <a class="logo" href="index.html" aria-label="ClanBase home">${emblem()}${wordmark()}</a>
       <form class="search" onsubmit="return false">

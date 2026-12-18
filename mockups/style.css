@@ -48,36 +48,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .c { text-align: center; }
 
-/* ---------- CB Radio strip ---------- */
-.radio-bar {
-  background: linear-gradient(90deg, #0a222d, #123a4c 50%, #0a222d);
-  border-bottom: 1px solid #04121a;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .04);
-  font-size: 11px;
-  color: #b4cfda;
-}
-.radio-in { display: flex; align-items: center; gap: 18px; height: 34px; white-space: nowrap; overflow: hidden; }
-.onair {
-  display: flex; align-items: center; gap: 8px;
-  font: 700 11.5px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--gold);
-}
-.live { width: 7px; height: 7px; border-radius: 50%; background: #ff4d4d; animation: pulse 1.8s infinite; }
-@keyframes pulse {
-  0% { box-shadow: 0 0 0 0 rgba(255, 77, 77, .6); }
-  70%, 100% { box-shadow: 0 0 0 6px rgba(255, 77, 77, 0); }
-}
-.ra-now b { color: #fff; font-weight: normal; }
-.ra-song { color: #8fb3c1; }
-.ra-links { color: #3f6676; }
-.ra-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
-.lang {
-  display: flex; align-items: center; gap: 0;
-  background: rgba(0, 0, 0, .25); border: 1px solid rgba(255, 255, 255, .12); color: #d7e6ec;
-  border-radius: 999px; padding: 3px 10px; font: inherit; cursor: pointer;
-}
-
 /* ---------- Masthead ---------- */
-.masthead { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 28px; padding: 20px 18px 18px; }
+.masthead { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 28px; padding: 24px 18px 18px; }
 .logo { display: flex; flex-direction: column; align-items: center; gap: 9px; width: 180px; }
 .logo .emblem { width: 156px; filter: drop-shadow(0 6px 18px rgba(255, 190, 0, .25)); }
 .logo .wordmark { display: block; width: 134px; height: auto; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .8)); }
@@ -515,7 +487,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .col-right { grid-column: auto; order: 2; }
   .masthead { grid-template-columns: 1fr; justify-items: center; }
   .hero { grid-template-columns: 1fr; }
-  .hero-list, .ra-song, .ra-links { display: none; }
+  .hero-list { display: none; }
   .ladder-top, .two-col, .stats, .cups { grid-template-columns: 1fr 1fr; }
   .foot-in { grid-template-columns: 1fr 1fr; }
 }
