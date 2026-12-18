@@ -3,6 +3,8 @@
 (() => {
   const page = document.body.dataset.page || 'home';
   const act = (p) => (p === page ? ' class="active"' : '');
+  const gamePage = page === 'match' ? 'ladder' : page; // a match belongs to its ladder's game
+  const actGame = (p) => (p === gamePage ? ' class="active"' : '');
 
   // The CB emblem, redrawn after the original: a calligraphic gold oval split by a
   // centre stem, with a small "C" inside and a spear-tipped crossbar closing the "B".
@@ -98,7 +100,7 @@
           <a href="index.html"${act('home')}>News</a><a href="#">Blogs</a><a href="#">Forums</a>
           <a href="#">Downloads</a><a href="#">LAN Events</a><a href="#">CB Market</a>
           <h4>Find</h4>
-          <a href="clan.html"${act('clan')}>Clans</a><a href="#">Players</a><a href="#">Quick Cups</a>
+          <a href="clan.html"${act('clan')}>Clans</a><a href="player.html"${act('player')}>Players</a><a href="#">Quick Cups</a>
           <a href="#">Demos</a><a href="#">Clan members</a><a href="#">Crew openings</a><a href="#">Bans</a>
           <h4>Support</h4>
           <a href="#">FAQ</a><a href="#">Help Desk</a><a href="#">Cheat &amp; Abuse</a>
@@ -132,10 +134,10 @@
           <h4>Ladders <small>Medal of Honor</small></h4>
           <div class="games">
             ${games.map((g) => `
-              <a href="${g.page ? 'ladder.html' : '#'}"${g.page ? act(g.page) : ''}>
+              <a href="${g.page ? 'ladder.html' : '#'}"${g.page ? actGame(g.page) : ''}>
                 <img class="gicon" src="${g.icon}" alt="">${g.name}<span class="n">${g.n}</span>
               </a>
-              ${g.page === page && g.ladders ? `<div class="sub">${g.ladders.map((l, i) =>
+              ${g.page === gamePage && g.ladders ? `<div class="sub">${g.ladders.map((l, i) =>
                 `<a href="ladder.html"${i === 0 ? ' class="on"' : ''}>${l}</a>`).join('')}</div>` : ''}`).join('')}
           </div>
           <div class="comp-foot"><a href="#">Join ladders</a> · <a href="#">Request ladders</a></div>
@@ -160,6 +162,8 @@
       <a href="index.html"${page === 'home' ? ' class="on"' : ''}>Home</a>
       <a href="ladder.html"${page === 'ladder' ? ' class="on"' : ''}>Ladder</a>
       <a href="clan.html"${page === 'clan' ? ' class="on"' : ''}>Clan</a>
+      <a href="match.html"${page === 'match' ? ' class="on"' : ''}>Match</a>
+      <a href="player.html"${page === 'player' ? ' class="on"' : ''}>Player</a>
     </nav>`;
 
   const swap = (sel, html) => { const el = document.querySelector(sel); if (el) el.outerHTML = html; };

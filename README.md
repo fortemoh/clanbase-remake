@@ -9,6 +9,8 @@ Static HTML mockups for a remake of ClanBase, the European online league, built 
 | Home | [`mockups/index.html`](mockups/index.html) | Featured-news slider, news grouped by day, cup news, CB Radio, VIP, today's matches, hot blogs |
 | Ladder | [`mockups/ladder.html`](mockups/ladder.html) | Allied Assault Objective 6on6: ladder info, rank 1 record, ranking table, latest results, map picks |
 | Clan | [`mockups/clan.html`](mockups/clan.html) | Clan profile: general info, awards, ladder standings, recent matches, members, next match |
+| Match | [`mockups/match.html`](mockups/match.html) | Match report: scoreboard with rating change, maps with rounds and sides, lineups, screenshots, demos, comments, head to head |
+| Player | [`mockups/player.html`](mockups/player.html) | Player profile: general info, awards, clan history, recent matches, matches per month, friends |
 
 The pages share their header, menu and footer through [`mockups/partials.js`](mockups/partials.js), so open them through a local web server rather than straight from disk:
 
