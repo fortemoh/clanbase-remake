@@ -569,47 +569,30 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .mast-actions { display: flex; gap: 8px; justify-self: end; }
 
 /* ---------- Responsive ---------- */
-.menu-btn, .drawer-only, .nav-backdrop { display: none; }
-.menu-btn { width: 40px; height: 40px; place-items: center; border: 1px solid #3a3a40; border-radius: 10px; background: #141416; color: var(--gold); cursor: pointer; }
-.drawer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.drawer-title { font: 700 12px var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--amber); }
-.drawer-close { width: 34px; height: 34px; border: 1px solid #3a3a40; border-radius: 9px; background: #141416; color: #ddd; font-size: 14px; cursor: pointer; }
-.drawer-top .search { max-width: none; margin-bottom: 10px; }
-.drawer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
 
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 190px minmax(0, 1fr); }
 }
 
-/* Tablet and phone: sticky compact header, menu in a drawer, one column */
+/* Tablet and phone: compact header; the sidebar always stays in view (no menu button) */
 @media (max-width: 960px) {
-  .masthead {
-    position: sticky; top: 0; z-index: 40;
-    grid-template-columns: auto auto 1fr; gap: 12px; padding: 10px 16px;
-    background: rgba(0, 0, 0, .9); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    border-bottom: 1px solid #1d1d20;
-  }
-  .masthead > .search { display: none; }
-  .menu-btn { display: inline-grid; }
+  .masthead { grid-template-columns: auto 1fr auto; gap: 12px; padding: 10px 16px; }
   .logo { flex-direction: row; width: auto; gap: 10px; }
   .logo .emblem { width: 62px; }
   .logo .wordmark { width: 104px; }
   .mast-line { display: none; }
-  .layout { grid-template-columns: minmax(0, 1fr); padding-top: 16px; }
-  .col-left {
-    position: fixed; inset: 0 auto 0 0; z-index: 60;
-    width: min(310px, 86vw); padding: 14px; overflow-y: auto;
-    background: #0b0b0c; border-right: 1px solid #26262a; box-shadow: 24px 0 48px rgba(0, 0, 0, .6);
-    transform: translateX(-105%); transition: transform .22s ease; visibility: hidden;
-  }
-  body.nav-open .col-left { transform: none; visibility: visible; }
-  .drawer-only { display: block; }
-  .nav-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(0, 0, 0, .6); opacity: 0; pointer-events: none; transition: opacity .2s; }
-  body.nav-open .nav-backdrop { opacity: 1; pointer-events: auto; }
-  body.nav-open { overflow: hidden; }
+  .layout { grid-template-columns: 172px minmax(0, 1fr); gap: 14px; padding-top: 16px; }
   .hero { grid-template-columns: 1fr; height: auto; }
   .hero-main { min-height: 250px; }
   .hero-list { display: none; }
+}
+
+/* Phones: the sidebar sits above the page, the search gets its own row */
+@media (max-width: 700px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .masthead { grid-template-columns: auto 1fr; }
+  .masthead .mast-actions { justify-self: end; }
+  .masthead > .search { grid-column: 1 / -1; grid-row: 2; max-width: none; }
 }
 
 @media (max-width: 760px) {

@@ -74,7 +74,6 @@
 
   const top = `
     <header class="wrap masthead">
-      <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <a class="logo" href="index.html" aria-label="ClanBase home">${emblem()}${wordmark()}</a>
       <form class="search" ${goSearch}>
         <input type="search" name="q" placeholder="Search clans and players…" aria-label="Search">
@@ -86,11 +85,6 @@
 
   const left = `
     <aside class="col-left" id="site-menu">
-      <div class="drawer-only drawer-top">
-        <div class="drawer-head"><span class="drawer-title">ClanBase</span><button class="drawer-close" type="button" aria-label="Close menu">✕</button></div>
-        <form class="search" ${goSearch}><input type="search" name="q" placeholder="Search…" aria-label="Search"><button class="btn" type="submit" style="border-radius:999px">Go</button></form>
-        <div class="drawer-actions"><a class="btn-ghost" href="#">Log in</a><a class="btn" href="#">Join ClanBase</a></div>
-      </div>
       <section class="panel">
         <h3 class="panel-h">Menu</h3>
         <nav class="panel-b menu">
@@ -152,15 +146,6 @@
   window.cbEmblem = emblem; // archive pages draw their scoreboards after the data loads
 
   document.body.insertAdjacentHTML('beforeend', switcher);
-
-  // Small screens: the left column becomes a slide-out menu.
-  document.body.insertAdjacentHTML('beforeend', '<div class="nav-backdrop"></div>');
-  const btn = document.querySelector('.menu-btn');
-  const setNav = (open) => { document.body.classList.toggle('nav-open', open); btn.setAttribute('aria-expanded', String(open)); };
-  btn.addEventListener('click', () => setNav(!document.body.classList.contains('nav-open')));
-  document.querySelector('.nav-backdrop').addEventListener('click', () => setNav(false));
-  document.querySelector('.drawer-close').addEventListener('click', () => setNav(false));
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') setNav(false); });
 
   // Tables list their low-priority columns (1-based) in data-hide-sm / data-hide-xs.
   document.querySelectorAll('table[data-hide-sm], table[data-hide-xs]').forEach((t) => {

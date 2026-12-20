@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612200951'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612201045'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -65,7 +65,7 @@
   const ladderA = (lid, name) => `<a href="archive-ladder.html?id=${lid}">${esc(name || `Ladder #${lid}`)}</a>`;
   // The award GIF ClanBase drew next to a clan's name; hovering it lists the clan's awards.
   // ClanBase's award GIFs; the gold, silver and bronze cups are redrawn as SVG so they stay sharp
-  const cbImg = (icon) => `img/cb/${String(icon).replace(/^(smallcup(?:_silver|_bronze)?)\.gif$/, '$1.svg')}`;
+  const cbImg = (icon) => `img/cb/${String(icon).replace(/^(smallcup(?:_silver|_bronze)?)\.gif$/, `$1.svg?v=${DATA_V}`)}`;
   const cupGif = (icon, title) => (icon && /^(smallcup(_silver|_bronze)?|ladder\d|cup\d)\.gif$/.test(icon)
     ? `<img class="cb-cup" src="${cbImg(icon)}" alt="" title="${esc(title || '')}">` : '');
   const icon = '<img class="t-icon" src="img/mohaa.svg" alt="">';
