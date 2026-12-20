@@ -45,7 +45,8 @@ NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy'
 # Accounts merged into one clan by request (the same clan under several ClanBase accounts): their
 # matches, standings, awards and names show on the target's page, links go there, and the old ids
 # open it. Ratings stay as recorded per account and match; a match between merged accounts is dropped.
-MERGES = {492803: 503584, 655114: 503584}  # Sixth Sense^
+MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
+          269745: 404889}  # #|R->| Reloaded: the 2003 clan into the later one
 
 
 def canon(cid):
@@ -409,13 +410,26 @@ def main():
         accounts = [target] + [a for a, t in MERGES.items() if t == target]
         merged_elo[target], _ = replay_merged(target, accounts, by_clan, rankings, ladders)
         for lid, st in merged_elo[target].items():
-            saved = {}  # each account's last saved rating in this ladder
+            saved, record = {}, {}  # each account's last saved rating, and last saved W-L-D (with its date)
             for t, rows in sorted(rankings.get(lid, {}).items()):
                 for x in rows:
                     if x['cid'] in accounts and x['rating'] is not None:
                         saved[x['cid']] = (x['rating'], t[:10])
+                    if x['cid'] in accounts and x['wins'] is not None:
+                        record[x['cid']] = (x['wins'] or 0, x['losses'] or 0, x['draws'] or 0, t[:10])
             if saved:
                 st['rating'], st['last'] = max(saved.values())
+            # Combined record: each account's ClanBase record when last saved, plus the recovered matches it played
+            # after that (all of them for an account never saved), without matches between merged accounts
+            wld = [0, 0, 0]
+            for a in accounts:
+                w, l, d, since = record.get(a, (0, 0, 0, ''))
+                wld = [wld[0] + w, wld[1] + l, wld[2] + d]
+                for m in by_clan.get(a, []):
+                    r = result_for(m, a)
+                    if m['lid'] == lid and r and (m['date'] or '')[:10] > since and canon(m['clan1_cid']) != canon(m['clan2_cid']):
+                        wld['wld'.index(r)] += 1
+            st['w'], st['l'], st['d'] = wld
 
     def rank_row(x):
         return [x['rank'], canon(x['cid']), clan_label(x['cid'], x['clan_name']), x['tag'], x['country'],
@@ -794,10 +808,13 @@ def main():
                 pl, _ = poster(int(m.group(1)))
                 return f'<a href="archive-player.html?id={pl}">{PLAYER_NICKS.get(pl, m.group(2))}</a>' if pl else m.group(2)
             return re.sub(r'<a data-pid="(\d+)">(.*?)</a>', a, html)
+        merged_logs = defaultdict(list)  # merged accounts' logs join the clan they were merged into
         for cid, entries in json.loads(logs_file.read_text()).items():
-            cid = int(cid)
+            merged_logs[canon(int(cid))] += entries
+        for cid, entries in merged_logs.items():
             if cid not in kept_cids:
                 continue
+            entries = sorted({(e[0], e[2]): e for e in entries}.values(), key=lambda e: e[0], reverse=True)
             dump(OUT / 'log' / f'{cid}.json', [[e[0], e[1], linked(e[2])] for e in entries])
             clan = shards[cid % CLAN_SHARDS][cid]
             clan['log'] = len(entries)
