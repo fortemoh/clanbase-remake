@@ -41,7 +41,76 @@ JUNK_NAMES = {'Non-Existent Domain', 'www.clanbase.com', 'clanbase.ggl.com'}
 # Clans shown under an earlier name the team asked for, instead of the last one saved
 # Players shown under one nick everywhere, whatever nick they used in a clan
 PLAYER_NICKS = {'hid:2647486': 'pstN'}  # also PositioN, kwakboii, FlaasH
-NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy'}
+NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy', 503584: 'Sixth Sense^'}
+# Accounts merged into one clan by request (the same clan under several ClanBase accounts): their
+# matches, standings, awards and names show on the target's page, links go there, and the old ids
+# open it. Ratings stay as recorded per account and match; a match between merged accounts is dropped.
+MERGES = {492803: 503584, 655114: 503584}  # Sixth Sense^
+
+
+def canon(cid):
+    return MERGES.get(cid, cid)
+
+
+# A merged clan's rating in a ladder is the highest of its accounts' last saved ratings there, with
+# the accounts' records combined. Where none of them was ever saved with a rating, it is replayed as if
+# all its matches had been played as one clan: from ClanBase's starting rating, match by match in date
+# order, with Elo on ClanBase's scale (K=100: about +-50 between equal clans). Each opponent counts at
+# their saved rating nearest the match (within 90 days), or at the lowest rating of that ladder's nearest
+# saved ranking (clans outside the top 40 were rated at or below it).
+ELO_START, ELO_K, ELO_NEAR_DAYS = 1000, 100, 90
+
+
+def replay_merged(target, accounts, by_clan, rankings, ladders):
+    """{lid: {'rating', 'w', 'l', 'd', 'last'}} and {wid: points} for a merged clan."""
+    import bisect
+    def ts(d):
+        return datetime.fromisoformat(d[:10]).timestamp()
+    rated, floor = defaultdict(list), defaultdict(list)
+    for lid, snaps in rankings.items():
+        for t, rows in snaps.items():
+            vals = [x['rating'] for x in rows if x['rating'] is not None]
+            for x in rows:
+                if x['rating'] is not None:
+                    rated[(lid, x['cid'])].append((ts(t), x['rating']))
+            if vals:
+                floor[lid].append((ts(t), min(vals)))
+    for a in list(rated.values()) + list(floor.values()):
+        a.sort()
+
+    def nearest(a, t, days=None):
+        i = bisect.bisect_left(a, (t,))
+        best = min((a[j] for j in (i - 1, i) if 0 <= j < len(a)), key=lambda v: abs(v[0] - t), default=None)
+        return best[1] if best and (days is None or abs(best[0] - t) <= days * 86400) else None
+
+    out, pts = {}, {}
+    seen = set()
+    games = sorted((m for a in accounts for m in by_clan.get(a, [])
+                    if m['date'] and m['lid'] in ladders and ladders[m['lid']][0]['kind'] == 'ladder'),
+                   key=lambda m: (m['date'], m['wid']))
+    for m in games:
+        if m['wid'] in seen or canon(m['clan1_cid']) == canon(m['clan2_cid']):
+            continue
+        seen.add(m['wid'])
+        mine = canon(m['clan1_cid']) == target
+        side, opp = (m['clan1_cid'], m['clan2_cid']) if mine else (m['clan2_cid'], m['clan1_cid'])
+        r = result_for(m, side)
+        if not r:
+            continue
+        lid, t = m['lid'], ts(m['date'])
+        st = out.setdefault(lid, {'rating': float(ELO_START), 'w': 0, 'l': 0, 'd': 0, 'last': None})
+        opp_r = nearest(rated.get((lid, opp), []), t, ELO_NEAR_DAYS) or nearest(floor.get(lid, []), t) or ELO_START
+        expected = 1 / (1 + 10 ** ((opp_r - st['rating']) / 400))
+        change = ELO_K * ({'w': 1, 'd': 0.5, 'l': 0}[r] - expected)
+        st['rating'] += change
+        st[r] += 1
+        st['last'] = m['date'][:10]
+        pts[m['wid']] = round(change)
+    for st in out.values():
+        st['rating'] = round(st['rating'])
+    return out, pts
+
+
 # Clans put into hibernation by request: left out of the ladders' All clans rankings
 HIBERNATED = {566980}  # Belgian Skilled Veterans
 # Clans shown as they were on an earlier saved page (scraper/clan_state.py): name, details, members
@@ -264,6 +333,8 @@ def main():
             fixed[cid] = listed[cid].most_common(1)[0][0] if listed[cid] else (r['tag'] or f'Clan #{cid}')
 
     def clan_label(cid, fallback=None):
+        if cid in MERGES:  # a merged account shows as the clan it was merged into, everywhere
+            return clan_label(MERGES[cid])
         if cid in fixed:
             return fixed[cid]
         if fallback in JUNK_NAMES:
@@ -333,9 +404,21 @@ def main():
         if r['tab'] == 'hibernating':
             hibernating[r['cid']][r['lid']] = r
     snapshots = {lid: pair_snapshots(by_t) for lid, by_t in rankings.items()}
+    merged_elo = {}
+    for target in set(MERGES.values()):
+        accounts = [target] + [a for a, t in MERGES.items() if t == target]
+        merged_elo[target], _ = replay_merged(target, accounts, by_clan, rankings, ladders)
+        for lid, st in merged_elo[target].items():
+            saved = {}  # each account's last saved rating in this ladder
+            for t, rows in sorted(rankings.get(lid, {}).items()):
+                for x in rows:
+                    if x['cid'] in accounts and x['rating'] is not None:
+                        saved[x['cid']] = (x['rating'], t[:10])
+            if saved:
+                st['rating'], st['last'] = max(saved.values())
 
     def rank_row(x):
-        return [x['rank'], x['cid'], clan_label(x['cid'], x['clan_name']), x['tag'], x['country'],
+        return [x['rank'], canon(x['cid']), clan_label(x['cid'], x['clan_name']), x['tag'], x['country'],
                 x['rating'], x['wins'], x['losses'], x['draws'], x['streak'], x['activity_30d'],
                 x['nr1_since'] if x['rank'] == 1 else None,  # page-2 parses put another date here
                 x['cup_group'], x['rounds'],
@@ -353,8 +436,19 @@ def main():
                     continue
                 key = x['rating'] if x['rating'] is not None else ((second or 0) + 0.5 if x['rank'] == 1 else None)
                 if key is not None:
-                    last[x['cid']] = (key, t, x)
+                    last[canon(x['cid'])] = (key, t, x)  # merged accounts: one row, the newest
         rows = [(k, rank_row(x)[:11] + [None, None, None] + rank_row(x)[14:16] + [t[:10]]) for k, t, x in last.values()]
+        for target, per_lid in merged_elo.items():  # merged clans: their replayed rating and combined record
+            st = per_lid.get(lid)
+            if not st:
+                continue
+            row = next((r for k, r in rows if r[1] == target), None)
+            if row is None:
+                c = clan_rows.get(target)
+                row = [None, target, clan_label(target), c['tag'] if c else None, c['country'] if c else None] + [None] * 9 + [None, None, None]
+            row[5:11] = [st['rating'], st['w'], st['l'], st['d'], None, None]
+            row[16] = st['last']
+            rows = [(k, r) for k, r in rows if r[1] != target] + [(st['rating'], row)]
         st = forte_standing.get(lid)
         if st and st.get('rating'):  # forte, at its ScrimBase rating for the same kind of ladder
             rows.append((st['rating'], [None, FORTE_CID, forte['name'], None, forte['country'], st['rating'],
@@ -369,8 +463,8 @@ def main():
     def match_row(m):
         """Compact row for match lists: [wid, date, c1, n1, c2, n2, s1, s2, result, maps, detail]."""
         detail = 1 if m['extra'] and '"detail"' in m['extra'] else 0
-        return [m['wid'], m['date'], m['clan1_cid'], clan_label(m['clan1_cid'], m['clan1_name']),
-                m['clan2_cid'], clan_label(m['clan2_cid'], m['clan2_name']),
+        return [m['wid'], m['date'], canon(m['clan1_cid']), clan_label(m['clan1_cid'], m['clan1_name']),
+                canon(m['clan2_cid']), clan_label(m['clan2_cid'], m['clan2_name']),
                 m['score1_raw'] if m['score1'] is None else m['score1'],
                 m['score2_raw'] if m['score2'] is None else m['score2'],
                 (m['result'] or ''), maps_text(m['maps']), detail]
@@ -438,14 +532,22 @@ def main():
     clan_states = json.loads(CLAN_STATES.read_text()) if CLAN_STATES.exists() else {}
     player_ids = {r[0] for r in q('select player_id from players')}
     for cid, r in clan_rows.items():
+        if cid in MERGES:
+            continue  # shown on the clan it was merged into
         e = clan_extra[cid]
+        accounts = [cid] + [a for a, t in MERGES.items() if t == cid and a in clan_rows]
         standings = defaultdict(list)
-        for s in e.get('standings', []):
-            if s['lid'] in ladders:
-                standings[s['lid']].append(s)
+        for acc in accounts:
+            for s in clan_extra[acc].get('standings', []):
+                if s['lid'] in ladders:
+                    standings[s['lid']].append(s)
         ladders_out = []
-        hib = hibernating.get(cid, {})
-        for lid in set(standings) | clan_ladders[cid] | set(hib):
+        hib = {}
+        for acc in accounts:
+            for lid, h in hibernating.get(acc, {}).items():
+                if lid not in hib or h['snapshot'] > hib[lid]['snapshot']:
+                    hib[lid] = h
+        for lid in set(standings) | set().union(*(clan_ladders[a] for a in accounts)) | set(hib):
             ss = sorted(standings.get(lid, []), key=lambda s: s['snapshot'])
             last = ss[-1] if ss else {}
             best = min((s['rank'] for s in ss if s.get('rank')), default=None)
@@ -455,6 +557,9 @@ def main():
                 # last seen in the hibernation list: show that rating and record
                 last = {'rank': None, 'rating': h['rating'], 'wins': h['wins'], 'losses': h['losses'],
                         'draws': h['draws'], 'snapshot': last.get('snapshot')}
+            if lid in merged_elo.get(cid, {}):  # merged clan: replayed rating, combined record
+                st = merged_elo[cid][lid]
+                last = dict(last, rating=st['rating'], wins=st['w'], losses=st['l'], draws=st['d'])
             ladders_out.append([lid, name, best, last.get('rank'), last.get('rating'), last.get('wins'),
                                 last.get('losses'), last.get('draws'), len(ss),
                                 (ss[0]['snapshot'][:10] if ss else None), (last.get('snapshot') or '')[:10] or None,
@@ -462,14 +567,19 @@ def main():
         ladders_out.sort(key=lambda x: (x[2] is None, x[2] or 0, -(x[8])))
 
         ms = []
-        for m in sorted(by_clan.get(cid, []), key=lambda m: (m['date'] or '', m['wid']), reverse=True):
-            mine = m['clan1_cid'] == cid
+        seen_wids = set()
+        for m in sorted((m for a in accounts for m in by_clan.get(a, [])), key=lambda m: (m['date'] or '', m['wid']), reverse=True):
+            if m['wid'] in seen_wids or canon(m['clan1_cid']) == canon(m['clan2_cid']):
+                continue  # a match between merged accounts would be the clan playing itself
+            seen_wids.add(m['wid'])
+            mine = canon(m['clan1_cid']) == cid
+            side = m['clan1_cid'] if mine else m['clan2_cid']
             opp = m['clan2_cid'] if mine else m['clan1_cid']
             oname = m['clan2_name'] if mine else m['clan1_name']
             s1 = m['score1'] if m['score1'] is not None else m['score1_raw']
             s2 = m['score2'] if m['score2'] is not None else m['score2_raw']
-            ms.append([m['wid'], m['date'], m['lid'], opp, clan_label(opp, oname),
-                       s1 if mine else s2, s2 if mine else s1, result_for(m, cid), maps_text(m['maps']),
+            ms.append([m['wid'], m['date'], m['lid'], canon(opp), clan_label(opp, oname),
+                       s1 if mine else s2, s2 if mine else s1, result_for(m, side), maps_text(m['maps']),
                        m['points1'] if mine else m['points2']])  # this clan's rating points from the match
 
         if not ms and not ladders_out:
@@ -477,8 +587,8 @@ def main():
         kept_cids.add(cid)
 
         # Everyone is shown as a member: suspended players join the clan's main squad.
-        members = roster.get(cid, [])
-        latest = members[0]['last_seen'] if members else None
+        members = roster.get(cid, []) + [x for a in accounts[1:] for x in roster.get(a, [])]
+        latest = roster[cid][0]['last_seen'] if roster.get(cid) else None
         squads = Counter((x['squad_no'], x['squad']) for x in members if x['last_seen'] == latest and x['squad'])
         main = next((k for k in squads if re.search(r'member', k[1], re.I)), None) or (squads.most_common(1)[0][0] if squads else (None, 'Members'))
 
@@ -490,9 +600,13 @@ def main():
             'name': clan_label(cid), 'tag': r['tag'], 'country': r['country'], 'irc': no_ip(r['irc']),
             'home': no_ip(homepage), 'founded': r['founded'], 'modified': r['last_modified'],
             'profile': bool(r['profile_captured']),
-            'names': [n for n in e.get('names_seen', []) if n not in (clan_label(cid), r['tag']) and n not in JUNK_NAMES],
+            'names': list(dict.fromkeys(n for a in accounts for n in clan_extra[a].get('names_seen', []) + [clan_rows[a]['name'] or '']
+                                        if n not in (clan_label(cid), r['tag']) and n not in JUNK_NAMES)),
             # [icon, league, competition, lid, first seen], as on ClanBase's awards page
-            'awards': [award_row(a) for a in e.get('awards', []) if keep_award(a['title'])],
+            'awards': [award_row(a) for a in sorted({aw['title']: aw for acc in reversed(accounts)
+                                                       for aw in clan_extra[acc].get('awards', [])}.values(),
+                                                      key=lambda aw: aw.get('first_seen') or '')
+                       if keep_award(a['title'])],
             'ladders': ladders_out,
             # [player id, nick, country, squad, leader, status, first seen, last seen, squad number,
             #  member since, trustee, on the latest saved page]; the latest page's members come first, in its order
@@ -504,8 +618,8 @@ def main():
                         x['member_since'], x['trustee'], int(x['last_seen'] == latest),
                         json.loads(x['fields']) if 'fields' in x.keys() and x['fields'] else {}]
                        for x in members],
-            'cup': (lambda ic, t: {'icon': ic, 'title': t} if ic else None)(
-                *cup_of((e.get('cup') or {}).get('icon'), (e.get('cup') or {}).get('awards') or [])),
+            'cup': (lambda c: (lambda ic, t: {'icon': ic, 'title': t} if ic else None)(*cup_of(c.get('icon'), c.get('awards') or [])))(
+                max((clan_extra[a].get('cup') or {} for a in accounts), key=lambda c: c.get('seen') or '')),
             'matches': ms,
             'src': wayback(sources, r['source_id']),
             'archived': (sources.get(r['source_id']) or {}).get('t') if r['profile_captured'] else None,
@@ -528,6 +642,9 @@ def main():
             })
         aka = ' | '.join(shards[cid % CLAN_SHARDS][cid]['names'])
         search_clans.append([cid, clan_label(cid), r['tag'], r['country'], len(ms)] + ([aka] if aka else []))
+    for acc, target in MERGES.items():  # the old ids open the merged clan
+        if target in kept_cids:
+            shards[acc % CLAN_SHARDS][acc] = {'merged_into': target, 'name': clan_rows[acc]['name']}
     for n, d in shards.items():
         dump(OUT / 'c' / f'{n}.json', d)
     forte_members = {}  # player id -> membership, for the players' clan histories
@@ -595,8 +712,8 @@ def main():
         mshards[m['wid'] % MATCH_SHARDS][m['wid']] = {
             'lid': m['lid'], 'lname': ladders[m['lid']][2] if m['lid'] in ladders else None,
             'date': m['date'], 'date_raw': e.get('date_raw'),
-            'c1': m['clan1_cid'], 'n1': clan_label(m['clan1_cid'], m['clan1_name']),
-            'c2': m['clan2_cid'], 'n2': clan_label(m['clan2_cid'], m['clan2_name']),
+            'c1': canon(m['clan1_cid']), 'n1': clan_label(m['clan1_cid'], m['clan1_name']),
+            'c2': canon(m['clan2_cid']), 'n2': clan_label(m['clan2_cid'], m['clan2_name']),
             's1': m['score1'] if m['score1'] is not None else m['score1_raw'],
             's2': m['score2'] if m['score2'] is not None else m['score2_raw'],
             'result': m['result'], 'p1': m['points1'], 'p2': m['points2'], 'maps': maps_text(m['maps']),
@@ -611,11 +728,11 @@ def main():
     search_players = []
     for r in q('select * from players'):
         e = json.loads(r['extra'] or '{}')
-        mem = [{'cid': x['cid'], 'clan': clan_label(x['cid'], x.get('clan_name')),
+        mem = [{'cid': canon(x['cid']), 'clan': clan_label(x['cid'], x.get('clan_name')),
                 'nick': PLAYER_NICKS.get(r['player_id'], x.get('nick')), 'squad': x.get('squad'),
-                'cup': shards[x['cid'] % CLAN_SHARDS].get(x['cid'], {}).get('cup'),
+                'cup': shards[canon(x['cid']) % CLAN_SHARDS].get(canon(x['cid']), {}).get('cup'),
                 'first': (x.get('first_seen') or '')[:10], 'last': (x.get('last_seen') or '')[:10]}
-               for x in e.get('memberships', []) if x['cid'] in kept_cids]
+               for x in e.get('memberships', []) if canon(x['cid']) in kept_cids]
         if r['player_id'] in forte_members:
             mem.append(forte_members[r['player_id']])
         if not mem:
@@ -656,14 +773,14 @@ def main():
             def who(pid):
                 return poster(pid)
             m['cup'] = {
-                'lineups': [{'cid': side['cid'] if side['cid'] in kept_cids else None, 'clan': side['clan'],
+                'lineups': [{'cid': canon(side['cid']) if canon(side['cid']) in kept_cids else None, 'clan': side['clan'],
                              'players': [[PLAYER_NICKS.get(nick_player.get(side['cid'], {}).get(p['nick'].lower()), p['nick']),
                                           nick_player.get(side['cid'], {}).get(p['nick'].lower()), p['country'], int(p['potm'])]
                                          for p in side['players']]} for side in x['lineups']],
                 'report': ({'title': x['report']['title'], 'nick': PLAYER_NICKS.get(who(x['report']['pid'])[0], x['report']['nick']),
                             'player': who(x['report']['pid'])[0],
                             'html': x['report']['html'], 'full': bool(x['report'].get('full'))} if x['report'] else None),
-                'comments': [[PLAYER_NICKS.get(who(c['pid'])[0], c['nick']), *who(c['pid']), c['clan'], c['cid'] if c['cid'] in kept_cids else None, c['date'], c['html']]
+                'comments': [[PLAYER_NICKS.get(who(c['pid'])[0], c['nick']), *who(c['pid']), c['clan'], canon(c['cid']) if canon(c['cid']) in kept_cids else None, c['date'], c['html']]
                              for c in x['comments']],
             }
     for n, d in mshards.items():
@@ -702,7 +819,7 @@ def main():
                 text = html_lib.unescape(re.sub(r'<[^>]+>', ' ', po['html'])).strip().lower()
                 if bare == title.lower() or (bare and text.startswith(bare.rstrip('.… '))):
                     subj = ''  # "RE:<thread title>", or the message's own first words, say nothing new
-                rows.append([PLAYER_NICKS.get(pl, po['nick']), pl, country, po['clan'], po['cid'] if po['cid'] in kept_cids else None,
+                rows.append([PLAYER_NICKS.get(pl, po['nick']), pl, country, po['clan'], canon(po['cid']) if canon(po['cid']) in kept_cids else None,
                              int(po['crew']), po['date'], subj, po['html']])
             first, last = t['posts'][0], max(t['posts'], key=lambda po: po['date'] or '')
             dump(OUT / 'forum' / f"{t['id']}.json", {

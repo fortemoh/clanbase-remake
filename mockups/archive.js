@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612200721'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612200742'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -446,6 +446,10 @@
     const view = ['matches', 'awards', 'log'].includes(params.get('view')) ? params.get('view') : 'home';
     const [C, idx] = await Promise.all([clanShard(id), get('index.json')]);
     if (!C) return fail('Clan');
+    if (C.merged_into) { // an account merged into another clan: open that clan
+      location.replace(`archive-clan.html?id=${C.merged_into}${view === 'home' ? '' : `&view=${view}`}`);
+      return;
+    }
     const lname = new Map(idx.ladders.map((l) => [l.id, l.name]));
     const ms = C.matches; // [wid, date, lid, opp, oppName, myScore, oppScore, res, maps]
     const heading = view === 'home' ? C.name : `${C.name} ${view}`;

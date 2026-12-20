@@ -26,6 +26,8 @@ python3 tools/export_archive.py
 
 **forte** comes from ScrimBase (scrimbase.com), which ran MOHAA ladders after ClanBase closed: its members (linked to their ClanBase player pages by nickname), ScrimBase standings, achievements and saved matches, from the newest saved ScrimBase pages. It is ranked in the "All clans" view of MoHAA Objective and MoHAA Objective Realism at its ScrimBase ratings, and its page says where it comes from.
 
+A few clans are adjusted by request (`NAME_OVERRIDES`, `MERGES`, `HIBERNATED` and `PLAYER_NICKS` in `tools/export_archive.py`): Sixth Sense^'s three ClanBase accounts (492803, 655114, 503584) are merged into 503584. In each ladder it has the highest of the three accounts' last saved ratings and their combined record; its matches keep the points ClanBase recorded.
+
 Forum posts keep their text, with e-mail addresses, IP addresses and ICQ numbers removed; web addresses in posts are plain text.
 
 The archive has gaps: rankings show the top 40, about 10% of clans have a saved profile, about 8% of matches have their own page, and ClanBase match pages never listed who played, so players are not linked to matches. Game-server IP addresses are left out.
