@@ -53,7 +53,8 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           269745: 404889,  # #|R->| Reloaded: the 2003 clan into the later one
           # MyGspot Gaming: the clan ClanBase killed on 9 Oct 2006 (400341), and the later accounts, into the one
           # that carried on that day (inCredible Gaming, 1561766, once also MyGspot, stays apart)
-          400341: 1236971, 1706742: 1236971, 1953342: 1236971, 2167329: 1236971}
+          400341: 1236971, 1706742: 1236971, 1953342: 1236971, 2167329: 1236971,
+          873877: 428502}  # Who Dares Wins, which started the day kO hibernated (Mar 2005), into Team KnockOut | Area51
 
 
 def canon(cid):
@@ -433,7 +434,13 @@ def main():
     for target in set(MERGES.values()):
         accounts = [target] + [a for a, t in MERGES.items() if t == target]
         merged_elo[target], _ = replay_merged(target, accounts, by_clan, rankings, ladders)
-        for lid, st in merged_elo[target].items():
+        for lid, st in list(merged_elo[target].items()):
+            # a ladder only one of the accounts played in keeps that account's own saved rows
+            involved = {a for a in accounts if any(m['lid'] == lid for m in by_clan.get(a, []))
+                        or any(x['cid'] == a for rows in rankings.get(lid, {}).values() for x in rows)}
+            if len(involved) <= 1:
+                del merged_elo[target][lid]
+                continue
             saved, record = {}, {}  # each account's last saved rating, and last saved W-L-D (with its date)
             for t, rows in sorted(rankings.get(lid, {}).items()):
                 for x in rows:
