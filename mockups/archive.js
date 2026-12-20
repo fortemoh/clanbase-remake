@@ -47,6 +47,9 @@
   const flag = (c) => (c ? `<i class="f ${FLAGS[c] || 'xx'}" title="${esc(c)}"></i>` : '');
   const clanA = (cid, name, cls = '') => (cid ? `<a${cls ? ` class="${cls}"` : ''}${String(name || '').length > 28 ? ` title="${esc(name)}"` : ''} href="archive-clan.html?id=${cid}">${esc(name)}</a>` : esc(name));
   const ladderA = (lid, name) => `<a href="archive-ladder.html?id=${lid}">${esc(name || `Ladder #${lid}`)}</a>`;
+  // The award GIF ClanBase drew next to a clan's name; hovering it lists the clan's awards.
+  const cupGif = (icon, title) => (icon && /^(smallcup(_silver|_bronze)?|ladder\d|cup\d)\.gif$/.test(icon)
+    ? `<img class="cb-cup" src="img/cb/${icon}" alt="" title="${esc(title || '')}">` : '');
   const archived = (url, label = 'View on archive.org') => (url ? `<a class="btn-ghost" href="${esc(url)}" target="_blank" rel="noopener">${label} ↗</a>` : '');
   const initials = (tag, name) => esc((String(tag || name || '?').replace(/[^\p{L}\p{N}]/gu, '') || '?').slice(0, 3));
   const icon = '<img class="t-icon" src="img/mohaa.svg" alt="">';
@@ -62,7 +65,6 @@
   const resLabel = { w: '<span class="res w">W</span>', l: '<span class="res l">L</span>', d: '<span class="res d">D</span>', '': '<span class="dim">—</span>' };
   const streak = (s) => (s > 0 ? `<span class="streak w">${s}W</span>` : s < 0 ? `<span class="streak l">${-s}L</span>` : '<span class="dim">–</span>');
   const wld = (w, l, d) => (w == null ? '<span class="dim">—</span>' : `<span class="w">${w}</span>–<span class="l">${l ?? 0}</span>–${d ?? 0}`);
-  const trophySvg = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.2A5 5 0 0 1 13 14.8V18h3v3H8v-3h3v-3.2A5 5 0 0 1 8.2 12H8a4 4 0 0 1-4-4V5h3V3Zm-1 4v1a2 2 0 0 0 1 1.7V7H6Zm11 0v2.7A2 2 0 0 0 18 8V7h-1Z"/></svg>';
 
   // ---------- building blocks
   const hideCls = (c) => (c.hide ? ` hide-${c.hide}` : '');
@@ -201,10 +203,11 @@
       pane.innerHTML = `
         <div class="toolbar">
           <input class="input" type="search" placeholder="Filter ${kind}s…" aria-label="Filter ${kind}s">
-          <select class="input sel" aria-label="Region"><option value="">All regions</option>${regions.map((r) => `<option>${esc(r)}</option>`).join('')}</select>
+          ${regions.length > 1 ? `<select class="input sel" aria-label="Region"><option value="">All regions</option>${regions.map((r) => `<option>${esc(r)}</option>`).join('')}</select>` : ''}
           <span class="r dim count"></span>
         </div><div class="list"></div>`;
-      const [input, sel] = pane.querySelectorAll('.input');
+      const input = pane.querySelector('input.input');
+      const sel = pane.querySelector('select') || { value: '', addEventListener() {} };
       const cols = [{ h: kind === 'ladder' ? 'Ladder' : 'Cup' }, { h: 'Region', hide: 'xs' }, { h: 'Team size', hide: 'sm' },
         { h: 'Years', cls: 'c', hide: 'sm' }, { h: 'Matches', cls: 'num' }, { h: 'Rankings', cls: 'num', hide: 'xs' }];
       const draw = () => {
@@ -280,27 +283,24 @@
       return;
     }
     const snaps = L.snaps.slice().reverse();
-    const anyHyb = snaps.some((s) => s.hyb);
     el.innerHTML = `
       <div class="toolbar">
-        <select class="input sel" aria-label="Snapshot">${snaps.map((s, i) => `<option value="${i}">${day(s.t)}${s.hyb ? ' · + hibernating' : ''}</option>`).join('')}</select>
+        <select class="input sel" aria-label="Snapshot">${snaps.map((s, i) => `<option value="${i}">${day(s.t)}</option>`).join('')}</select>
         <input class="input" type="search" placeholder="Find a clan…" aria-label="Find a clan">
-        ${anyHyb ? '<label class="hyb-toggle"><input type="checkbox" checked> Include hibernating clans</label>' : ''}
         <span class="r src"></span>
-      </div><div class="hyb-note"></div><div class="list"></div>`;
+      </div><div class="list"></div>`;
     const sel = el.querySelector('select');
     const input = el.querySelector('input[type="search"]');
-    const toggle = el.querySelector('.hyb-toggle input');
-    // rows: [rank, cid, name, tag, country, rating, w, l, d, streak, act30, nr1, group, rounds]
+    // rows: [rank, cid, name, tag, country, rating, w, l, d, streak, act30, nr1, group, rounds, cupIcon, cupTitle]
     const cols = [
       { h: 'Rank' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
       { h: 'Streak', cls: 'c', hide: 'xs' }, { h: '30 days', cls: 'num', hide: 'sm' }, { h: 'Nr 1 since', hide: 'sm' },
     ];
-    const rankRow = (r, rankHtml, hyb) => ({
-      cls: hyb ? 'hyb' : r[0] && r[0] <= 3 ? `r${r[0]}` : '',
+    const rankRow = (r, rankHtml, pos) => ({
+      cls: pos && pos <= 3 ? `r${pos}` : '',
       cells: [
         `<span class="rank-cell">${rankHtml}</span>`,
-        `<span class="clan-cell">${flag(r[4])}${clanA(r[1], r[2])}${hyb ? '<span class="hyb-tag" title="In ClanBase’s hibernation list">Hibernating</span>' : ''}</span>`,
+        `<span class="clan-cell">${flag(r[4])}${clanA(r[1], r[2])}${cupGif(r[14], r[15])}</span>`,
         `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
         streak(r[9]), r[10] == null ? '<span class="dim">—</span>' : num(r[10]), r[11] ? day(r[11]) : '<span class="dim">—</span>',
       ],
@@ -309,47 +309,26 @@
     const draw = () => {
       const i = Number(sel.value);
       const snap = snaps[i];
-      const withHyb = Boolean(snap.hyb && (!toggle || toggle.checked || !snap.rows.length));
-      const prev = snaps[i + 1] && snaps[i + 1].rows.length && new Map(snaps[i + 1].rows.map((r) => [r[1], r[0]]));
-      const links = [snap.src && `<a href="${esc(snap.src)}" target="_blank" rel="noopener">Ranking on archive.org ↗</a>`,
-        withHyb && snap.hyb.src && `<a href="${esc(snap.hyb.src)}" target="_blank" rel="noopener">Hibernation list ↗</a>`].filter(Boolean);
-      el.querySelector('.src').innerHTML = links.join(' · ');
+      el.querySelector('.src').innerHTML = snap.src || (snap.hyb && snap.hyb.src)
+        ? `<a href="${esc(snap.src || snap.hyb.src)}" target="_blank" rel="noopener">This ranking on archive.org ↗</a>` : '';
       const q = input.value;
-      const isGroups = snap.rows.some((r) => r[12] || r[13]);
-      const hnote = el.querySelector('.hyb-note');
-      hnote.innerHTML = '';
+      const qq = q.trim().toLowerCase();
+      const match = (r) => !qq || [r[2], r[3]].some((v) => v && String(v).toLowerCase().includes(qq));
 
-      if (isGroups) {
-        const rows = filterRows(snap.rows, q, (r) => [r[2], r[3]]);
-        const sorted = rows.slice().sort((a, b) => String(a[12] || '').localeCompare(String(b[12] || '')) || a[0] - b[0]);
+      if (snap.rows.some((r) => r[12] || r[13])) { // cup group stage
+        const sorted = snap.rows.filter(match).sort((a, b) => String(a[12] || '').localeCompare(String(b[12] || '')) || a[0] - b[0]);
         paged(el.querySelector('.list'), [{ h: 'Group', cls: 'c' }, { h: 'Rank', cls: 'c' }, { h: 'Clan' }, { h: 'W–L–D', cls: 'c' }, { h: 'Rounds', cls: 'c', hide: 'xs' }],
-          sorted.map((r) => ({ cls: r[0] === 1 ? 'r1' : '', cells: [esc(r[12] || '—'), `<span class="rank-n">${r[0]}</span>`, `<span class="clan-cell">${flag(r[4])}${clanA(r[1], r[2])}</span>`, wld(r[6], r[7], r[8]), esc(r[13] || '—')] })),
+          sorted.map((r) => ({ cls: r[0] === 1 ? 'r1' : '', cells: [esc(r[12] || '—'), `<span class="rank-n">${r[0]}</span>`, `<span class="clan-cell">${flag(r[4])}${clanA(r[1], r[2])}${cupGif(r[14], r[15])}</span>`, wld(r[6], r[7], r[8]), esc(r[13] || '—')] })),
           { per: 60, cls: 'compact' });
         return;
       }
 
-      if (!withHyb) {
-        if (anyHyb && !snap.hyb && toggle && toggle.checked) {
-          hnote.innerHTML = note('No hibernation list was saved near this date, so only active clans are shown. Dates marked “+ hibernating” in the list have one.');
-        }
-        const mv = (r) => {
-          if (!prev) return '';
-          const was = prev.get(r[1]);
-          if (was == null) return '<span class="mv new">NEW</span>';
-          return was > r[0] ? `<span class="mv up">▲${was - r[0]}</span>` : was < r[0] ? `<span class="mv dn">▼${r[0] - was}</span>` : '<span class="mv eq">–</span>';
-        };
-        const rows = filterRows(snap.rows, q, (r) => [r[2], r[3]]);
-        paged(el.querySelector('.list'), cols, rows.map((r) => rankRow(r, `<span class="rank-n">${r[0]}</span>${mv(r)}`, false)), { per: 50, cls: 'compact' });
-        return;
-      }
-
-      // Active and hibernating clans ranked together by rating, which is how ClanBase ranked.
-      // A hibernating clan's place is only known where the saved active ranking covers its
-      // rating: above the first saved rank (when ranks 1–40 are missing) or below the last
-      // one (when ranks past 40 are missing) it is listed apart, without a place.
+      // Every clan in one ranking by rating, which is how ClanBase ranked: where ClanBase's
+      // hibernation list was saved, those clans are ranked in with the rest. A clan rated above
+      // or below the part of the ranking that was saved can't be given an exact place.
       const active = snap.rows;
       const seen = new Set(active.map((r) => r[1]));
-      const hyb = snap.hyb.rows.filter((r) => !seen.has(r[1]));
+      const extra = snap.hyb ? snap.hyb.rows.filter((r) => !seen.has(r[1])) : [];
       const ranks = active.map((r) => r[0]).filter(Boolean);
       const firstRank = ranks.length ? Math.min(...ranks) : 1;
       const lastRank = ranks.length ? Math.max(...ranks) : 0;
@@ -357,44 +336,34 @@
       const items = active.map((r) => {
         const key = r[5] ?? (r[0] === 1 ? Infinity : prevKey); // rank 1's rating was hidden
         prevKey = key;
-        return { r, hyb: false, key };
-      }).concat(hyb.map((r) => ({ r, hyb: true, key: r[5] ?? -Infinity })));
-      items.sort((x, y) => y.key - x.key || x.hyb - y.hyb || (x.r[0] || 0) - (y.r[0] || 0));
-      const topKey = active.length && firstRank > 1 ? items.find((m) => !m.hyb).key : Infinity;
-      const bottomKey = active.length && lastRank >= 40 ? items.filter((m) => !m.hyb).pop().key : -Infinity;
+        return { r, extra: false, key };
+      }).concat(extra.map((r) => ({ r, extra: true, key: r[5] ?? -Infinity })));
+      items.sort((x, y) => y.key - x.key || x.extra - y.extra || (x.r[0] || 0) - (y.r[0] || 0));
+      const topKey = active.length && firstRank > 1 ? items.find((m) => !m.extra).key : Infinity;
+      const bottomKey = active.length && lastRank >= 40 ? items.filter((m) => !m.extra).pop().key : -Infinity;
       let lastActive = active.length ? 0 : null;
-      let hybAbove = 0;
+      let added = 0;
       items.forEach((m) => {
-        if (!m.hyb) { m.pos = m.r[0] + hybAbove; lastActive = m.r[0]; return; }
+        if (!m.extra) { m.pos = m.r[0] + added; lastActive = m.r[0]; return; }
         m.zone = m.key > topKey ? 'above' : m.key < bottomKey ? 'below' : 'in';
-        if (m.zone === 'in' && lastActive !== null) m.pos = lastActive + hybAbove + 1;
-        hybAbove += 1;
+        if (m.zone === 'in' && lastActive !== null) m.pos = lastActive + added + 1;
+        added += 1;
       });
       const above = items.filter((m) => m.zone === 'above');
       const below = items.filter((m) => m.zone === 'below');
-      const middle = items.filter((m) => !m.hyb || m.zone === 'in');
+      const middle = items.filter((m) => !m.extra || m.zone === 'in');
       const ordered = [
-        ...above, ...(above.length ? [{ divider: `↑ Rated higher than rank ${firstRank}. Active ranks 1–${firstRank - 1} weren’t saved for this date, so these hibernating clans can’t be placed exactly.` }] : []),
+        ...above, ...(above.length ? [{ divider: `↑ Ranks 1–${firstRank - 1} weren’t saved for this date, so the clans above can’t be placed exactly.` }] : []),
         ...middle,
-        ...(below.length ? [{ divider: `↓ Rated lower than rank ${lastRank}. Active clans past rank ${lastRank} weren’t saved, so these hibernating clans can’t be placed exactly.` }] : []), ...below,
+        ...(below.length ? [{ divider: `↓ Rated lower than the last saved rank. The rest of the ranking wasn’t saved, so these clans can’t be placed exactly.` }] : []), ...below,
       ];
-      const hybMin = snap.hyb.rows.length ? Math.min(...snap.hyb.rows.map((r) => r[5] ?? Infinity)) : -Infinity;
-      const maybeLow = snap.hyb.rows.length >= 40 && items.some((m) => !m.hyb && m.key < hybMin);
-      const days = Math.round(Math.abs(new Date(snap.hyb.t) - new Date(snap.t)) / 864e5);
-      hnote.innerHTML = note(active.length
-        ? `Showing ${plural(active.length, 'active clan')} and ${plural(hyb.length, 'hibernating clan')} together, ranked by rating.
-           The hibernation list is from ${day(snap.hyb.t)}${days ? ` (${plural(days, 'day')} ${new Date(snap.hyb.t) > new Date(snap.t) ? 'after' : 'before'} this ranking)` : ''}; ClanBase showed only its 40 highest-rated clans${maybeLow ? `, so clans rated under ${rating(hybMin)} may sit a few places lower than shown` : ''}.
-           <span class="dim">#</span> is the clan’s rank in the active ranking.`
-        : `Only ClanBase’s hibernation list was saved around ${day(snap.hyb.t)}: its 40 highest-rated clans, which had left the active ranking.`);
-      const qq = q.trim().toLowerCase();
-      const shown = ordered.filter((m) => (m.divider ? !qq : !qq || [m.r[2], m.r[3]].some((v) => v && String(v).toLowerCase().includes(qq))));
+      const shown = ordered.filter((m) => (m.divider ? !qq : match(m.r)));
       paged(el.querySelector('.list'), cols, shown.map((m) => (m.divider ? { divider: m.divider }
-        : rankRow(m.r, `${m.pos ? `<span class="rank-n">${m.pos}</span>` : '<span class="rank-n">·</span>'}${m.hyb ? '' : `<span class="mv eq orig" title="Rank in the active ranking">#${m.r[0]}</span>`}`, m.hyb))),
+        : rankRow(m.r, m.pos ? `<span class="rank-n">${m.pos}</span>` : '<span class="rank-n">·</span>', m.pos))),
       { per: 50, cls: 'compact' });
     };
     sel.addEventListener('change', draw);
     input.addEventListener('input', debounce(draw));
-    if (toggle) toggle.addEventListener('change', draw);
     draw();
   }
 
@@ -446,103 +415,113 @@
     return parts.join('') || note('No rules page for this one was saved by the Wayback Machine.');
   }
 
-  // ---------- clan
+  // ---------- clan: laid out like ClanBase's own clan pages (claninfo.php), where Home,
+  // Matches and Awards were separate pages
   async function clanPage() {
     const id = Number(params.get('id'));
+    const view = ['matches', 'awards'].includes(params.get('view')) ? params.get('view') : 'home';
     const [C, idx] = await Promise.all([clanShard(id), get('index.json')]);
     if (!C) return fail('Clan');
-    document.title = `ClanBase — ${C.name}`;
     const lname = new Map(idx.ladders.map((l) => [l.id, l.name]));
     const ms = C.matches; // [wid, date, lid, opp, oppName, myScore, oppScore, res, maps]
-    const tally = { w: 0, l: 0, d: 0 };
-    ms.forEach((m) => { if (tally[m[7]] != null) tally[m[7]] += 1; });
-    const best = C.ladders.filter((l) => l[2]).sort((a, b) => a[2] - b[2])[0];
-    const defs = [['overview', 'Overview'], ['matches', 'Matches', ms.length], ['members', 'Members', C.roster.length]];
-    // Only link things that look like a web address ("soon" and "-" were common entries).
-    const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) ? (/^https?:\/\//i.test(C.home) ? C.home : `http://${C.home}`) : null;
-    const year = (C.archived || '').slice(0, 4) || '2005';
+    const heading = view === 'home' ? C.name : `${C.name} ${view}`;
+    document.title = `ClanBase — ${heading}`;
+    const tab = (v, label, n) => `<a href="archive-clan.html?id=${id}${v === 'home' ? '' : `&view=${v}`}"${v === view ? ' class="on"' : ''}>${label}${n ? ` <em>${num(n)}</em>` : ''}</a>`;
+    const head = frame({
+      crumbs: `${crumbsBase} › <a href="archive-search.html">Clans</a> › ${view === 'home' ? `<span>${esc(C.name)}</span>` : `<a href="archive-clan.html?id=${id}">${esc(C.name)}</a> › <span>${view === 'awards' ? 'Awards' : 'Matches'}</span>`}`,
+      title: `<h1>${esc(heading)}${C.cup ? cupGif(C.cup.icon, C.cup.title) : ''}</h1>`,
+      sub: [C.country && `${flag(C.country)}${esc(C.country)}`, '<img class="i-game" src="img/mohaa.svg" alt="">Allied Assault'],
+      tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${tab('awards', 'Awards', C.awards.length)}</nav>`,
+    });
 
-    const matchRows = (list) => list.map((m) => [
-      `<span class="dim">${day(m[1])}</span>`, clanA(m[3], m[4]),
-      `<img class="i-game" src="img/mohaa.svg" alt="">${ladderA(m[2], lname.get(m[2]))}`,
-      `<span class="maps">${esc(m[8])}</span>`,
-      `<a class="score" href="archive-match.html?id=${m[0]}">${esc(m[5])}–${esc(m[6])}</a>`, resLabel[m[7]],
-    ]);
-    const mCols = [{ h: 'Date' }, { h: 'Opponent' }, { h: 'Ladder', hide: 'sm' }, { h: 'Maps', hide: 'sm' }, { h: 'Score', cls: 'c' }, { h: 'Result', cls: 'c' }];
-    const award = (a) => {
-      const t = a.title || '';
-      const cls = /\bNr 1\b|^Winner\b|champion/i.test(t) ? 'g' : /\bNr 2\b|second|runner/i.test(t) ? 's' : 'b';
-      return `<div class="trophy"><span class="ico ${cls}">${trophySvg}</span><span><b>${esc(t)}</b><small>Seen ${day(a.first_seen)}${a.last_seen && a.last_seen.slice(0, 10) !== a.first_seen.slice(0, 10) ? ` – ${day(a.last_seen)}` : ''}</small></span></div>`;
-    };
+    if (view === 'awards') {
+      // [icon, league, competition, lid, first seen]
+      app.innerHTML = `${head}
+        <h3 class="sec-h">ClanBase Awards</h3>
+        ${C.awards.length ? `${table([{ h: 'Rank', cls: 'c' }, { h: 'League' }, { h: 'Cup' }, { h: 'Date', cls: 'num' }],
+          C.awards.map((a) => [a[0] ? `<img class="cb-icon" src="img/cb/${esc(a[0])}" alt="">` : '', esc(a[1]),
+            a[3] ? ladderA(a[3], a[2]) : esc(a[2]), day(a[4])]), 'compact awards')}
+          <p class="dim small">Dates are when a saved page first lists the award.</p>` : note('No awards recovered.')}`;
+      return;
+    }
 
-    app.innerHTML = `${frame({
-      crumbs: `${crumbsBase} › <a href="archive-search.html">Clans</a> › <span>${esc(C.name)}</span>`,
-      title: `<div class="clan-id"><div class="clan-logo txt">${initials(C.tag, C.name)}</div><div>
-        <h1>${esc(C.name)}${C.tag && C.tag !== C.name ? ` <span class="tag">${esc(C.tag)}</span>` : ''}</h1>
-        <div class="pt-sub">${[C.country && `${flag(C.country)}${esc(C.country)}`, '<img class="i-game" src="img/mohaa.svg" alt="">Allied Assault', C.founded && `Founded ${esc(C.founded)}`, C.archived && `Profile saved ${tsDay(C.archived)}`].filter(Boolean).map((s) => `<span>${s}</span>`).join('')}</div>
-      </div></div>`,
-      actions: archived(C.src),
-      tabs: tabsNav(defs),
-    })}
-      <section data-pane="overview">
-        <div class="stats">
-          <div class="stat gold"><span>Best rank</span><b>${best ? `#${best[2]} <small>${esc(best[1])}</small>` : '—'}</b></div>
-          <div class="stat"><span>Matches</span><b>${num(ms.length)}</b></div>
-          <div class="stat"><span>Win rate</span><b>${pct(tally.w, tally.l, tally.d)}</b></div>
-          <div class="stat"><span>Record</span><b>${tally.w}<small>W</small> ${tally.l}<small>L</small> ${tally.d}<small>D</small></b></div>
-        </div>
-        ${C.profile ? '' : note('ClanBase’s page for this clan was never saved. What’s here comes from ladder rankings and other clans’ match lists.')}
-        <div class="two-col">
-          <section>
-            <h3 class="sec-h">General</h3>
-            ${kv([
-              ['Name', esc(C.name)], ['Tag', C.tag && esc(C.tag)], ['Also known as', C.names.length && esc(C.names.join(', '))],
-              ['Country', C.country && `${flag(C.country)}${esc(C.country)}`],
-              ['Homepage', homepage && `<a href="https://web.archive.org/web/${year}/${esc(homepage)}" target="_blank" rel="noopener">${esc(C.home.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a> <span class="dim">(archived)</span>`],
-              ['IRC', C.irc && esc(C.irc)], ['Last modified', C.modified && `<span class="dim">${esc(C.modified)}</span>`],
-            ])}
-          </section>
-          <section>
-            <h3 class="sec-h">Awards</h3>
-            ${C.awards.length ? `<div class="trophies">${C.awards.slice(0, 6).map(award).join('')}</div>${C.awards.length > 6 ? `<details class="more"><summary>${C.awards.length - 6} more</summary><div class="trophies">${C.awards.slice(6).map(award).join('')}</div></details>` : ''}` : note('No awards recovered.')}
-          </section>
-        </div>
+    if (view === 'matches') {
+      const matchRows = (list) => list.map((m) => [
+        `<span class="dim">${day(m[1])}</span>`, clanA(m[3], m[4]),
+        `<img class="i-game" src="img/mohaa.svg" alt="">${ladderA(m[2], lname.get(m[2]))}`,
+        `<span class="maps">${esc(m[8])}</span>`,
+        `<a class="score" href="archive-match.html?id=${m[0]}">${esc(m[5])}–${esc(m[6])}</a>`, resLabel[m[7]],
+      ]);
+      const mCols = [{ h: 'Date' }, { h: 'Opponent' }, { h: 'Ladder', hide: 'sm' }, { h: 'Maps', hide: 'sm' }, { h: 'Score', cls: 'c' }, { h: 'Result', cls: 'c' }];
+      app.innerHTML = `${head}
         <h3 class="sec-h">Ladders &amp; cups</h3>
         ${table([{ h: 'Ladder' }, { h: 'Best', cls: 'c' }, { h: 'Last rank', cls: 'c', hide: 'xs' }, { h: 'Rating', cls: 'num', hide: 'sm' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Seen in rankings', hide: 'sm' }],
           C.ladders.map((l) => ({ cls: l[2] === 1 ? 'r1' : '', cells: [
             `<img class="i-game" src="img/mohaa.svg" alt="">${ladderA(l[0], l[1])}`, l[2] ? `<span class="rank-n">${l[2]}</span>` : '<span class="dim">—</span>',
             l[3] ? num(l[3]) : '<span class="dim">—</span>', `<span class="rating">${rating(l[4])}</span>`, `<span class="rec">${wld(l[5], l[6], l[7])}</span>`,
-            `${l[8] ? `${plural(l[8], 'time')} <span class="dim">· ${day(l[9])}${l[10] !== l[9] ? ` – ${day(l[10])}` : ''}</span>` : l[11] ? '' : '<span class="dim">Member</span>'}${l[11] && (!l[10] || l[11] > l[10]) ? `<span class="hyb-tag" title="Last seen in the hibernation list">Hibernating ${day(l[11]).split(' ').pop()}</span>` : ''}`,
+            l[8] ? `${plural(l[8], 'time')} <span class="dim">· ${day(l[9])}${l[10] !== l[9] ? ` – ${day(l[10])}` : ''}</span>` : '<span class="dim">—</span>',
           ] })), 'compact')}
-        <h3 class="sec-h">Recent matches ${ms.length > 10 ? `<span class="r"><a href="#matches">All ${num(ms.length)} »</a></span>` : ''}</h3>
-        ${table(mCols, matchRows(ms.slice(0, 10)))}
-      </section>
-      <section data-pane="matches">
+        <h3 class="sec-h">Matches</h3>
         <div class="toolbar">
           <select class="input sel" aria-label="Ladder"><option value="">All ladders</option>${[...new Set(ms.map((m) => m[2]))].map((lid) => `<option value="${lid}">${esc(lname.get(lid) || `Ladder #${lid}`)}</option>`).join('')}</select>
           <input class="input" type="search" placeholder="Find an opponent…" aria-label="Find an opponent">
           <span class="r dim count"></span>
-        </div><div class="list"></div>
-      </section>
-      <section data-pane="members">
-        ${C.roster.length ? `${table([{ h: 'Player' }, { h: 'Squad' }, { h: 'Country', hide: 'sm' }, { h: 'Seen', hide: 'xs' }],
-          C.roster.map((p) => [
-            `${p[0] ? `<a href="archive-player.html?id=${p[0]}">${esc(p[1])}</a>` : esc(p[1])}${p[4] ? ' <span class="role lead">Leader</span>' : ''}${p[5] === 'suspended' ? ' <span class="dim">(suspended)</span>' : ''}`,
-            esc(p[3] || '—'), `${flag(p[2])}${esc(p[2] || '—')}`, `<span class="dim">${day(p[6])}${p[7] && p[7] !== p[6] ? ` – ${day(p[7])}` : ''}</span>`,
-          ]))}` : note('No member list was saved for this clan.')}
-      </section>`;
+        </div><div class="list"></div>`;
+      const [sel, input] = app.querySelectorAll('.toolbar .input');
+      const draw = () => {
+        const rows = filterRows(ms, input.value, (m) => [m[4]]).filter((m) => !sel.value || String(m[2]) === sel.value);
+        app.querySelector('.count').textContent = plural(rows.length, 'match', 'matches');
+        paged(app.querySelector('.list'), mCols, matchRows(rows));
+      };
+      sel.addEventListener('change', draw);
+      input.addEventListener('input', debounce(draw));
+      draw();
+      return;
+    }
 
-    const pane = app.querySelector('[data-pane="matches"]');
-    const [sel, input] = pane.querySelectorAll('.input');
-    const draw = () => {
-      const rows = filterRows(ms, input.value, (m) => [m[4]]).filter((m) => !sel.value || String(m[2]) === sel.value);
-      pane.querySelector('.count').textContent = plural(rows.length, 'match', 'matches');
-      paged(pane.querySelector('.list'), mCols, matchRows(rows));
+    // Home: General, then the member list in the clan's own squads
+    const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) ? (/^https?:\/\//i.test(C.home) ? C.home : `http://${C.home}`) : null;
+    const year = (C.archived || '').slice(0, 4) || '2005';
+    // roster: [pid, nick, country, squad, leader, status, first, last, squadNo, since, trustee, onLatestPage]
+    const current = C.roster.filter((p) => p[11]);
+    const earlier = C.roster.filter((p) => !p[11]);
+    const squads = [];
+    current.forEach((p) => {
+      const key = `${p[8] ?? ''}|${p[3] ?? ''}`;
+      let sq = squads.find((x) => x.key === key);
+      if (!sq) squads.push(sq = { key, no: p[8], name: p[3], rows: [] });
+      sq.rows.push(p);
+    });
+    squads.sort((a, b) => (a.no ?? 1e9) - (b.no ?? 1e9));
+    const nick = (p) => {
+      const a = p[0] ? `<a href="archive-player.html?id=${p[0]}">${esc(p[1])}</a>` : esc(p[1]);
+      return `${p[4] ? `<b>${a}</b>` : a}${p[10] ? ' *' : ''}`;
     };
-    sel.addEventListener('change', draw);
-    input.addEventListener('input', debounce(draw));
-    draw();
-    wireTabs(defs);
+    // Clans picked their own member columns; "Member since" is shown only if this clan had it.
+    const hasSince = current.some((p) => p[9]);
+    const memberCols = [{ h: 'Name' }, { h: 'Country', cls: 'c' }, ...(hasSince ? [{ h: 'Member since', cls: 'num' }] : [])];
+    const memberRows = (rows) => rows.map((p) => [nick(p), flag(p[2]) || '<span class="dim">—</span>',
+      ...(hasSince ? [p[9] ? esc(p[9]) : '<span class="dim">—</span>'] : [])]);
+
+    app.innerHTML = `${head}
+      ${C.profile ? '' : note('ClanBase’s page for this clan was never saved. What’s here comes from ladder rankings and other clans’ match lists.')}
+      <h3 class="sec-h">General</h3>
+      ${kv([
+        ['Full name', esc(C.name)], ['Tag', C.tag && esc(C.tag)],
+        ['Game', '<img class="i-game" src="img/mohaa.svg" alt="">Allied Assault'],
+        ['Homepage', homepage && `<a href="https://web.archive.org/web/${year}/${esc(homepage)}" target="_blank" rel="noopener">${esc(C.home.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a> <span class="dim">(archived)</span>`],
+        ['IRC', C.irc && esc(C.irc)], ['Country', C.country && `${flag(C.country)}${esc(C.country)}`],
+        ['Last modified on', C.modified && esc(C.modified)],
+      ])}
+      ${C.src ? `<p class="dim small src-line">${C.archived ? `Saved by the Wayback Machine on ${tsDay(C.archived)}. ` : ''}<a href="${esc(C.src)}" target="_blank" rel="noopener">View the original page ↗</a></p>` : ''}
+      <h3 class="sec-h">Members</h3>
+      ${current.length ? `${squads.map((sq) => `<h4 class="squad-h">${sq.no ? `${sq.no}. ` : ''}${esc(sq.name || 'Members')}</h4>${table(memberCols, memberRows(sq.rows), 'compact members')}`).join('')}
+        ${current.some((p) => p[10]) ? '<p class="dim small">(Members marked * are trustee of the clanleader)</p>' : ''}`
+        : note(C.profile ? 'No member list was on the saved page.' : 'No member list was saved for this clan.')}
+      ${earlier.length ? `<details class="more"><summary>Earlier members (${earlier.length}), from older saved pages</summary>
+        ${table([{ h: 'Name' }, { h: 'Country', cls: 'c' }, { h: 'Squad', hide: 'xs' }, { h: 'Last seen', cls: 'num' }],
+          earlier.map((p) => [nick(p), flag(p[2]) || '<span class="dim">—</span>', esc(p[3] || '—'), day(p[7])]), 'compact members')}
+      </details>` : ''}`;
   }
 
   // ---------- match
@@ -639,7 +618,7 @@
       </div>
       <h3 class="sec-h">Clan history</h3>
       ${table([{ h: 'Clan' }, { h: 'Nick', hide: 'sm' }, { h: 'Squad' }, { h: 'Seen', hide: 'xs' }],
-        P.clans.map((c) => [`${clanA(c.cid, c.clan)}${c.status === 'suspended' ? ' <span class="dim">(suspended)</span>' : ''}`, esc(c.nick || '—'), esc(c.squad || '—'),
+        P.clans.map((c) => [clanA(c.cid, c.clan), esc(c.nick || '—'), esc(c.squad || '—'),
           `<span class="dim">${day(c.first)}${c.last && c.last !== c.first ? ` – ${day(c.last)}` : ''}</span>`]))}`;
   }
 

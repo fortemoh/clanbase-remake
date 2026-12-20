@@ -151,6 +151,39 @@ def pair_snapshots(by_t):
     return [out[t] for t in sorted(out)]
 
 
+def covered(r, e):
+    """The site keeps the Europe ladders and the international cups ClanBase ran itself
+    (EuroCup, OpenCup, NationsCup, SummerCup); national ladders and hosted cups are left out.
+    A few 2013 cups have no series name; those with a hosted-style short name ("MoH 5on5")
+    are treated as hosted."""
+    if r['kind'] == 'ladder':
+        return r['region'] == 'Europe'
+    short = e.get('short_name') or ''
+    hosted = ((r['cup_series'] or '').lower().startswith('hosted') or '(hosted)' in (r['name'] or '').lower()
+              or (r['cup_series'] is None and re.match(r'^MoH\s', short) is not None))
+    return not hosted and r['region'] in (None, 'International')
+
+
+AWARD = re.compile(r'^(?:(Winner)(?: (second|third|fourth) league)?|(Second|Third|Fourth) place|Nr (\d+)) (.+)$')
+LEAGUES = {'second': 2, 'third': 3, 'fourth': 4}
+
+
+def award_parts(title):
+    """'Winner second league MoHAA Obj Real OpenCup Fall 2007' -> ('cup2.gif', 'Second', 'MoHAA Obj Real OpenCup Fall 2007').
+
+    The icons are the ones ClanBase's awards page used: smallcup (winner), smallcup_silver/_bronze
+    (second/third place), cupN (winner of the Nth league), ladderN (Nr N in a ladder)."""
+    m = AWARD.match(title or '')
+    if not m:
+        return None, 'Premier', title
+    winner, league, place, nr, name = m.groups()
+    if winner:
+        return (f'cup{LEAGUES[league]}.gif' if league else 'smallcup.gif'), (league or 'premier').capitalize(), name
+    if place:
+        return {'Second': 'smallcup_silver.gif', 'Third': 'smallcup_bronze.gif'}.get(place), 'Premier', name
+    return (f'ladder{nr}.gif' if nr in ('1', '2', '3') else None), 'Premier', name
+
+
 def result_for(m, cid):
     r = (m['result'] or '').split(' ')[0]
     if r == 'draw':
@@ -205,8 +238,36 @@ def main():
     for r in q('select * from ladders'):
         e = json.loads(r['extra'] or '{}')
         ladders[r['lid']] = (r, e, ladder_name(r, e))
+    dropped = {lid: v for lid, v in ladders.items() if not covered(v[0], v[1])}
+    ladders = {lid: v for lid, v in ladders.items() if lid not in dropped}
+    dropped_cups = {v[0]['name'].lower() for v in dropped.values() if v[0]['kind'] == 'cup'}
 
-    matches = q('select * from matches order by date is null, date, wid')
+    # Awards point at competitions by name: "Objective 3on3 (Europe) ladder" or a cup's own name.
+    award_lid = {}
+    for lid, (r, e, name) in sorted(ladders.items(), key=lambda x: x[0]):
+        if r['kind'] == 'cup':
+            award_lid.setdefault(name.lower(), lid)
+        else:
+            award_lid.setdefault(f"{re.sub(r'^MoH:?AA ', '', name)} ({r['region']}) ladder".lower(), lid)
+
+    def keep_award(title):
+        _, _, name = award_parts(title)
+        region = re.search(r'\(([^)]+)\) ladder$', name or '')
+        return not ('(hosted)' in (title or '').lower() or (region and region.group(1) != 'Europe')
+                    or (name or '').lower() in dropped_cups)
+
+    def award_row(a):
+        icon, league, name = award_parts(a['title'])
+        key = (name or '').lower()
+        lid = award_lid.get(key) or award_lid.get(re.sub(r'^moh:?aa ', '', key))
+        return [icon, league, name, lid, (a.get('first_seen') or '')[:10]]
+
+    def cup_of(icon, titles):
+        """ClanBase's icon and tooltip, minus awards from left-out competitions (no icon if none are left)."""
+        kept = [t for t in titles if keep_award(t)]
+        return (icon, '\n'.join(kept)) if icon and kept else (None, None)
+
+    matches = [m for m in q('select * from matches order by date is null, date, wid') if m['lid'] in ladders]
     by_ladder = defaultdict(list)
     by_clan = defaultdict(list)
     years = Counter()
@@ -220,6 +281,8 @@ def main():
     rankings = defaultdict(lambda: defaultdict(list))
     hibernating = defaultdict(dict)  # cid -> lid -> latest hibernation-list row
     for r in q('select * from rankings order by lid, snapshot, rank'):
+        if r['lid'] not in ladders:
+            continue
         rankings[r['lid']][r['snapshot']].append(r)
         if r['tab'] == 'hibernating':
             hibernating[r['cid']][r['lid']] = r
@@ -229,7 +292,8 @@ def main():
         return [x['rank'], x['cid'], clan_label(x['cid'], x['clan_name']), x['tag'], x['country'],
                 x['rating'], x['wins'], x['losses'], x['draws'], x['streak'], x['activity_30d'],
                 x['nr1_since'] if x['rank'] == 1 else None,  # page-2 parses put another date here
-                x['cup_group'], x['rounds']]
+                x['cup_group'], x['rounds'],
+                *cup_of(x['cup_icon'], (x['cup_title'] or '').split('\n'))]  # ClanBase's award GIF and its tooltip
 
     def snap_src(rows):
         return wayback(sources, rows[0]['source_id']) if rows else None
@@ -291,19 +355,22 @@ def main():
 
     # --- clans
     roster = defaultdict(list)
-    for r in q('select * from roster order by leader desc, nick collate nocase'):
+    for r in q('select * from roster order by last_seen desc, pos, nick collate nocase'):
         roster[r['cid']].append(r)
     clan_ladders = defaultdict(set)
     for r in q('select cid, lid from clan_ladders'):
-        clan_ladders[r['cid']].add(r['lid'])
+        if r['lid'] in ladders:
+            clan_ladders[r['cid']].add(r['lid'])
 
     shards = defaultdict(dict)
     search_clans = []
+    kept_cids = set()
     for cid, r in clan_rows.items():
         e = clan_extra[cid]
         standings = defaultdict(list)
         for s in e.get('standings', []):
-            standings[s['lid']].append(s)
+            if s['lid'] in ladders:
+                standings[s['lid']].append(s)
         ladders_out = []
         hib = hibernating.get(cid, {})
         for lid in set(standings) | clan_ladders[cid] | set(hib):
@@ -332,6 +399,16 @@ def main():
             ms.append([m['wid'], m['date'], m['lid'], opp, clan_label(opp, oname),
                        s1 if mine else s2, s2 if mine else s1, result_for(m, cid), maps_text(m['maps'])])
 
+        if not ms and not ladders_out:
+            continue  # only played in left-out ladders and cups
+        kept_cids.add(cid)
+
+        # Everyone is shown as a member: suspended players join the clan's main squad.
+        members = roster.get(cid, [])
+        latest = members[0]['last_seen'] if members else None
+        squads = Counter((x['squad_no'], x['squad']) for x in members if x['last_seen'] == latest and x['squad'])
+        main = next((k for k in squads if re.search(r'member', k[1], re.I)), None) or (squads.most_common(1)[0][0] if squads else (None, 'Members'))
+
         # ClanBase wrapped outside links in its own redirect (cvs.php?url=...).
         homepage = re.sub(r'^https?://(www\.)?clanbase(\.ggl)?\.com/cvs\.php\?url=', '', r['homepage'] or '').strip()
         if not homepage or re.match(r'^(https?://)?(www\.)?clanbase(\.ggl)?\.com/?$', homepage):
@@ -341,11 +418,19 @@ def main():
             'home': no_ip(homepage), 'founded': r['founded'], 'modified': r['last_modified'],
             'profile': bool(r['profile_captured']),
             'names': [n for n in e.get('names_seen', []) if n not in (clan_label(cid), r['tag']) and n not in JUNK_NAMES],
-            'awards': e.get('awards', []),
+            # [icon, league, competition, lid, first seen], as on ClanBase's awards page
+            'awards': [award_row(a) for a in e.get('awards', []) if keep_award(a['title'])],
             'ladders': ladders_out,
+            # [player id, nick, country, squad, leader, status, first seen, last seen, squad number,
+            #  member since, trustee, on the latest saved page]; the latest page's members come first, in its order
             'roster': [[x['hid'] and f'hid:{x["hid"]}' or (x['pid'] and f'pid:{x["pid"]}'), x['nick'], x['country'],
-                        x['squad'], x['leader'], x['status'], (x['first_seen'] or '')[:10], (x['last_seen'] or '')[:10]]
-                       for x in roster.get(cid, [])],
+                        x['squad'] or (main[1] if x['status'] == 'suspended' else None), x['leader'], 'member',
+                        (x['first_seen'] or '')[:10], (x['last_seen'] or '')[:10],
+                        x['squad_no'] if x['squad'] else (main[0] if x['status'] == 'suspended' else None),
+                        x['member_since'], x['trustee'], int(x['last_seen'] == latest)]
+                       for x in members],
+            'cup': (lambda ic, t: {'icon': ic, 'title': t} if ic else None)(
+                *cup_of((e.get('cup') or {}).get('icon'), (e.get('cup') or {}).get('awards') or [])),
             'matches': ms,
             'src': wayback(sources, r['source_id']),
             'archived': (sources.get(r['source_id']) or {}).get('t') if r['profile_captured'] else None,
@@ -391,9 +476,11 @@ def main():
     for r in q('select * from players'):
         e = json.loads(r['extra'] or '{}')
         mem = [{'cid': x['cid'], 'clan': clan_label(x['cid'], x.get('clan_name')), 'nick': x.get('nick'),
-                'squad': x.get('squad'), 'status': x.get('status'),
+                'squad': x.get('squad'),
                 'first': (x.get('first_seen') or '')[:10], 'last': (x.get('last_seen') or '')[:10]}
-               for x in e.get('memberships', [])]
+               for x in e.get('memberships', []) if x['cid'] in kept_cids]
+        if not mem:
+            continue  # only in clans that are left out
         pshards[player_shard(r['player_id'])][r['player_id']] = {
             'nick': r['nick'], 'country': r['country'],
             'nicks': [n for n in e.get('nicks', []) if n != r['nick']], 'clans': mem,
@@ -410,7 +497,7 @@ def main():
     dump(OUT / 'index.json', {
         'totals': {'ladders': sum(1 for x in index_ladders if x['kind'] == 'ladder'),
                    'cups': sum(1 for x in index_ladders if x['kind'] == 'cup'),
-                   'clans': len(clan_rows), 'profiles': sum(1 for r in clan_rows.values() if r['profile_captured']),
+                   'clans': len(kept_cids), 'profiles': sum(1 for c in kept_cids if clan_rows[c]['profile_captured']),
                    'matches': len(matches), 'match_pages': sum(1 for m in matches if m['extra'] and '"detail"' in m['extra']),
                    'players': len(search_players), 'snapshots': snaps_total,
                    'first': min(dates)[:10], 'last': max(dates)[:10]},

@@ -65,7 +65,7 @@
   // Games: icons from fortemoh/moh-icons.
   // Allied Assault links into the archive: its busiest ladders, by matches recovered.
   const games = [
-    { icon: 'img/mohaa.svg', name: 'Allied Assault', n: 82, href: 'archive.html',
+    { icon: 'img/mohaa.svg', name: 'Allied Assault', n: 23, href: 'archive.html',
       ladders: [[595, 'Objective Realism'], [560, 'Objective'], [898, 'Obj Realism 2on2'], [2248, 'Obj Realism 3on3'], [1383, 'Objective 1on1']] },
     { icon: 'img/mohaa-spearhead.svg', name: 'Spearhead', n: 0 },
     { icon: 'img/mohaa-breakthrough.svg', name: 'Breakthrough', n: 0 },
@@ -99,8 +99,6 @@
           <h4>Find</h4>
           <a href="archive-search.html#clans"${on(findClans)}>Clans</a><a href="archive-search.html?type=players#players"${on(findPlayers)}>Players</a>
           <a href="#">Demos</a><a href="#">Bans</a>
-          <h4>Support</h4>
-          <a href="#">FAQ</a><a href="#">Help Desk</a><a href="#">Cheat &amp; Abuse</a>
         </nav>
       </section>
 
@@ -130,7 +128,6 @@
         <div class="foot-brand">${emblem()}<p>ClanBase — the European online league.<br>Medal of Honor ladders, cups and EuroCup, back online.<br><span class="dim">Fan-made remake mockup.</span></p></div>
         <div><h5>Compete</h5><a href="archive.html#ladders">Ladders</a><a href="archive.html#cups">Cups</a><a href="archive-search.html">Clans</a><a href="archive-search.html?type=players#players">Players</a></div>
         <div><h5>Community</h5><a href="#">Forums</a><a href="#">Downloads</a><a href="#">Demos</a></div>
-        <div><h5>Support</h5><a href="#">FAQ</a><a href="#">Help Desk</a><a href="#">Cheat &amp; Abuse</a><a href="#">Rules</a></div>
       </div>
       <div class="wrap foot-legal"><span>All times CET · 1,284 clans online</span><span><a href="#" style="display:inline">Privacy</a> · <a href="#" style="display:inline">Terms</a></span></div>
     </footer>`;

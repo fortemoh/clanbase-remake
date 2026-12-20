@@ -735,21 +735,22 @@ details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; 
 }
 @media (max-width: 480px) {
   .yc-v, .yc-y { font-size: 9px; }
-  .rank-cell .orig { display: none; }
 }
 
-/* Hibernating clans: ClanBase's list of clans that stopped playing but kept their rating. */
-.hyb-tag { display: inline-block; margin-left: 7px; padding: 0 5px; border-radius: 4px; font-size: 9px; line-height: 15px; letter-spacing: .05em; text-transform: uppercase; color: #a9c8ec; background: rgba(110, 160, 220, .12); box-shadow: inset 0 0 0 1px rgba(110, 160, 220, .35); white-space: nowrap; vertical-align: 1px; }
-.tbl tr.hyb td { background: #161619; }
-.tbl tr.hyb td, .tbl tr.hyb .rating { color: var(--muted); }
-.tbl tr.hyb .clan-cell a { color: #d9b44a; }
 .tbl tr.divider td { padding: 7px 10px; text-align: center; white-space: normal; font-size: 10.5px; color: var(--dim); background: #121214; border-top: 1px dashed var(--line); }
-.hyb-toggle { white-space: nowrap; }
 /* Very long clan names are cut short in tables; the full name is in the link's title. */
 .tbl .clan-cell a { display: inline-block; max-width: 19em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 @media (max-width: 600px) {
   .tbl .clan-cell { flex-wrap: wrap; row-gap: 3px; }
   .tbl .clan-cell a { display: inline; max-width: none; white-space: normal; overflow-wrap: anywhere; }
-  .tbl .clan-cell .hyb-tag { margin-left: 0; }
 }
-.hyb-note .arch-note { margin: 0 0 10px; }
+
+/* ClanBase's own award GIFs, at their native pixel size. */
+.cb-cup { flex: none; margin-left: 5px; vertical-align: -2px; image-rendering: pixelated; }
+.pagetitle h1 .cb-cup { margin-left: 8px; vertical-align: 2px; }
+.squad-h { margin: 14px 0 6px; font: 700 11px/1.3 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--amber); }
+.squad-h .dim { font: 10.5px var(--font); letter-spacing: 0; text-transform: none; }
+.tbl.members td:first-child { width: 55%; }
+.src-line { margin: 6px 0 0; }
+.cb-icon { image-rendering: pixelated; vertical-align: middle; }
+.tbl.awards td:first-child { width: 48px; }

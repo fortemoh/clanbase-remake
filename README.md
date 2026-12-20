@@ -2,7 +2,7 @@
 
 A remake of ClanBase, the European online league, built on its 2011 layout and polished. This version covers the Medal of Honor games only: *Allied Assault*, *Spearhead* and *Breakthrough*.
 
-It has two parts: design mockups with made-up content, and an **Allied Assault archive** rebuilt from ClanBase pages saved by the Wayback Machine (2002–2013).
+It has two parts: design mockups with made-up content, and an **Allied Assault archive** rebuilt from ClanBase pages saved by the Wayback Machine (2002–2013). The archive covers the Europe ladders and the international cups ClanBase ran itself (EuroCup, OpenCup, NationsCup, SummerCup); national ladders and hosted cups are left out.
 
 **Live preview:** https://fortemoh.github.io/clanbase-remake/
 
@@ -11,8 +11,8 @@ It has two parts: design mockups with made-up content, and an **Allied Assault a
 | Page | File | What it shows |
 | --- | --- | --- |
 | Archive home | [`mockups/archive.html`](mockups/archive.html) | Totals, matches per year, every Allied Assault ladder and cup, most active clans |
-| Ladder or cup | [`mockups/archive-ladder.html?id=560`](mockups/archive-ladder.html) | Ranking snapshots with rank changes (or cup group standings), with hibernating clans ranked in by rating where ClanBase's hibernation list was saved; every match by year, rules, map pool, most played maps |
-| Clan | [`mockups/archive-clan.html?id=1412415`](mockups/archive-clan.html) | Profile, awards, ladder standings, all matches, member list |
+| Ladder or cup | [`mockups/archive-ladder.html?id=560`](mockups/archive-ladder.html) | Ranking snapshots (or cup group standings), with each clan's award GIF; clans ClanBase had moved to its hibernation list are ranked in with the rest by rating where that list was saved; every match by year, rules, map pool, most played maps |
+| Clan | [`mockups/archive-clan.html?id=1412415`](mockups/archive-clan.html) | Laid out like ClanBase's own clan pages, with Home, Matches and Awards as separate pages: Home has General and the member list in the clan's squads ("1. Management", "2. Members"…); Matches has the ladder standings and every match; Awards is the "ClanBase Awards" table (rank icon, league, cup, date) |
 | Match | [`mockups/archive-match.html?id=1156049`](mockups/archive-match.html) | Scoreboard, rating points, match rules and ClanBase's result text where the match page was saved, head to head |
 | Player | [`mockups/archive-player.html?id=hid:1530977`](mockups/archive-player.html) | Nicknames, country, clan history |
 | Search | [`mockups/archive-search.html`](mockups/archive-search.html) | Clans (by name, tag or former name) and players |
@@ -49,7 +49,8 @@ The layout and palette follow the original `cb_black_1024.css`: the black backgr
 
 ## Assets
 
-- Game icons: [`fortemoh/moh-icons`](https://github.com/fortemoh/moh-icons) (`icons/mohaa.svg`, `icons/mohaa-spearhead.svg`, `icons/mohaa-breakthrough.svg`), in [`mockups/img/`](mockups/img).
+- Game icons: the transparent ones from [`fortemoh/moh-icons`](https://github.com/fortemoh/moh-icons) (`icons/mohaa-transparent.svg`, `icons/mohaa-spearhead-transparent.svg`, `icons/mohaa-breakthrough-transparent.svg`), in [`mockups/img/`](mockups/img) as `mohaa.svg`, `mohaa-spearhead.svg` and `mohaa-breakthrough.svg`.
+- Award icons in [`mockups/img/cb/`](mockups/img/cb): ClanBase's own `smallcup`, `ladder` and `cup` GIFs, saved from the Wayback Machine. As on ClanBase, each clan's icon sits next to its name, and its tooltip lists the clan's awards.
 - Flags are drawn in CSS; every other graphic is inline SVG.
 
 In the mockups, all clans, players, matches and news are made up. The archive shows ClanBase's own public competition data as the Wayback Machine saved it. This is a fan-made project, not affiliated with the original ClanBase or its owners.
