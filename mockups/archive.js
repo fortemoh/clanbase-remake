@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612200903'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612200948'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -324,12 +324,12 @@
         const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => !qq || [r[2], r[3]].some((v) => v && String(v).toLowerCase().includes(qq)));
         paged(el.querySelector('.list'), [
           { h: 'Rank' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
-          { h: 'Streak', cls: 'c', hide: 'xs' }, { h: 'Last saved', cls: 'num', hide: 'sm' },
+          { h: 'Streak', cls: 'c', hide: 'xs' },
         ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
           `<span class="rank-cell"><span class="rank-n">${pos}</span></span>`,
           `<span class="clan-cell">${flag(r[4])}${clanA(r[1], r[2])}${cupGif(r[14], r[15])}</span>`,
           `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
-          streak(r[9]), `<span class="dim">${day(r[16])}</span>`,
+          streak(r[9]),
         ] })), { per: 50, cls: 'compact' });
         return;
       }

@@ -352,6 +352,10 @@ def main():
             if name and name not in JUNK_NAMES:
                 listed[cid][name] += 1
     fixed = dict(NAME_OVERRIDES)
+    # clans restored to their newest saved page with members (scraper/restore_clans.py) show that page's name
+    for k, st in (json.loads(CLAN_STATES.read_text()) if CLAN_STATES.exists() else {}).items():
+        if st.get('use_name') and st.get('name') and int(k) not in fixed:
+            fixed[int(k)] = st['name'].strip()
     for cid, r in clan_rows.items():
         if cid in fixed:
             continue
@@ -679,7 +683,7 @@ def main():
                 'tag': st.get('tag') or rec['tag'], 'country': st.get('country') or rec['country'],
                 'irc': no_ip(st.get('irc')) or rec['irc'], 'home': no_ip(st.get('homepage')) or rec['home'],
                 'modified': st.get('last_modified') or rec['modified'], 'profile': True,
-                'roster': sorted([[pl_of(m), strip_tag(cid, PLAYER_NICKS.get(pl_of(m), m['nick'])), m.get('country'), m.get('squad'), int(bool(m.get('leader'))),
+                'roster': sorted([[pl_of(m), strip_tag(cid, PLAYER_NICKS.get(pl_of(m), m['nick'])), m.get('country'), re.sub(r'\s*\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?', '', m.get('squad') or '') or None, int(bool(m.get('leader'))),
                                    'member', st['captured'][:8], st['captured'][:8], m.get('squad_no'), m.get('since'),
                                    int(bool(m.get('trustee'))), 1, m.get('fields') or {}]
                                   for m in st['members'] if m['nick'] not in SAME_PERSON.get(cid, set()) | HIDE_MEMBERS.get(cid, set())],
