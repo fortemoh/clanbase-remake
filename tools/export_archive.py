@@ -50,7 +50,10 @@ NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy'
 # matches, standings, awards and names show on the target's page, links go there, and the old ids
 # open it. Ratings stay as recorded per account and match; a match between merged accounts is dropped.
 MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
-          269745: 404889}  # #|R->| Reloaded: the 2003 clan into the later one
+          269745: 404889,  # #|R->| Reloaded: the 2003 clan into the later one
+          # MyGspot Gaming: the clan ClanBase killed on 9 Oct 2006 (400341), and the later accounts, into the one
+          # that carried on that day (inCredible Gaming, 1561766, once also MyGspot, stays apart)
+          400341: 1236971, 1706742: 1236971, 1953342: 1236971, 2167329: 1236971}
 
 
 def canon(cid):
