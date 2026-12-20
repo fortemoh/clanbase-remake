@@ -810,3 +810,6 @@ details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; 
 .potm { padding: 0 6px; border-radius: 4px; font-size: 9px; line-height: 15px; letter-spacing: .05em; text-transform: uppercase; color: #1d1400; background: var(--gold); }
 .report-post { margin-bottom: 4px; }
 @media (max-width: 600px) { .lineups { grid-template-columns: 1fr; } }
+
+/* Archive flags: flag-icons SVGs (4:3) */
+img.flag { display: inline-block; flex: none; width: 16px; height: 12px; object-fit: cover; border-radius: 2px; vertical-align: -1px; margin-right: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); background: none; }

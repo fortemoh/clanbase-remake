@@ -66,7 +66,7 @@
   // Allied Assault links into the archive: its busiest ladders, by matches recovered.
   const games = [
     { icon: 'img/mohaa.svg', name: 'Allied Assault', n: 8, href: 'archive.html',
-      ladders: [[595, 'Objective Realism'], [560, 'Objective Default']] },
+      ladders: [[560, 'Objective Default'], [595, 'Objective Realism']] },
     { icon: 'img/mohaa-spearhead.svg', name: 'Spearhead', n: 0 },
     { icon: 'img/mohaa-breakthrough.svg', name: 'Breakthrough', n: 0 },
   ];

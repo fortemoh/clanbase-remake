@@ -42,6 +42,8 @@ JUNK_NAMES = {'Non-Existent Domain', 'www.clanbase.com', 'clanbase.ggl.com'}
 # Players shown under one nick everywhere, whatever nick they used in a clan
 PLAYER_NICKS = {'hid:2647486': 'pstN'}  # also PositioN, kwakboii, FlaasH
 NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy'}
+# Clans put into hibernation by request: left out of the ladders' All clans rankings
+HIBERNATED = {566980}  # Belgian Skilled Veterans
 # Clans shown as they were on an earlier saved page (scraper/clan_state.py): name, details, members
 CLAN_STATES = ROOT / 'data' / 'extra' / 'clan-states.json'  # also kO, Area 51; last saved as "we stole your bike!"
 
@@ -347,6 +349,8 @@ def main():
         for t, rows in sorted(rankings.get(lid, {}).items()):
             second = next((x['rating'] for x in rows if x['rank'] == 2 and x['rating']), None)
             for x in rows:
+                if x['cid'] in HIBERNATED:
+                    continue
                 key = x['rating'] if x['rating'] is not None else ((second or 0) + 0.5 if x['rank'] == 1 else None)
                 if key is not None:
                     last[x['cid']] = (key, t, x)

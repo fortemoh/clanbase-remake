@@ -28,7 +28,7 @@ python3 tools/export_archive.py
 
 Forum posts keep their text, with e-mail addresses, IP addresses and ICQ numbers removed; web addresses in posts are plain text.
 
-Every ladder, clan, match and player page links to the archive.org capture it came from. The archive has gaps: rankings show the top 40, about 10% of clans have a saved profile, about 8% of matches have their own page, and ClanBase match pages never listed who played, so players are not linked to matches. Game-server IP addresses are left out.
+The archive has gaps: rankings show the top 40, about 10% of clans have a saved profile, about 8% of matches have their own page, and ClanBase match pages never listed who played, so players are not linked to matches. Game-server IP addresses are left out.
 
 ## Mockups
 
@@ -56,6 +56,6 @@ The layout and palette follow the original `cb_black_1024.css`: the black backgr
 
 - Game icons: the transparent ones from [`fortemoh/moh-icons`](https://github.com/fortemoh/moh-icons) (`icons/mohaa-transparent.svg`, `icons/mohaa-spearhead-transparent.svg`, `icons/mohaa-breakthrough-transparent.svg`), in [`mockups/img/`](mockups/img) as `mohaa.svg`, `mohaa-spearhead.svg` and `mohaa-breakthrough.svg`.
 - Award icons in [`mockups/img/cb/`](mockups/img/cb): ClanBase's own `smallcup`, `ladder` and `cup` GIFs, saved from the Wayback Machine. As on ClanBase, each clan's icon sits next to its name, and its tooltip lists the clan's awards.
-- Flags are drawn in CSS; every other graphic is inline SVG.
+- Flags: the archive pages use [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis (MIT), in [`mockups/img/flags/`](mockups/img/flags); European regions get the EU flag and ClanBase's "International" the UN flag. The design mockups draw their flags in CSS. Every other graphic is inline SVG.
 
 In the mockups, all clans, players, matches and news are made up. The archive shows ClanBase's own public competition data as the Wayback Machine saved it. This is a fan-made project, not affiliated with the original ClanBase or its owners.

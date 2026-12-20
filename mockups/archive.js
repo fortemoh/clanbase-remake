@@ -1,4 +1,4 @@
-// Archive pages: ClanBase Allied Assault data recovered from the Wayback Machine.
+// Archive pages: ClanBase Allied Assault data, rebuilt from saved copies of ClanBase's pages.
 // Data comes from data/*.json (written by tools/export_archive.py). Each page sets
 // <body data-archive="home|ladder|clan|match|player|search"> and has <main id="app">.
 (() => {
@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612200714'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612200721'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -37,21 +37,35 @@
   const tsDay = (ts) => (ts ? day(`${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}`) : '—');
   const pct = (w, l, d) => { const n = (w || 0) + (l || 0) + (d || 0); return n ? `${Math.round((100 * (w || 0)) / n)}%` : '—'; };
 
+  // Country -> flag file in img/flags (flag-icons by Panayiotis Lipiridis, MIT). European regions get the EU flag,
+  // ClanBase's "International" the UN flag; anything unknown gets no flag.
   const FLAGS = {
-    Netherlands: 'nl', Germany: 'de', Poland: 'pl', Estonia: 'ee', Croatia: 'hr', France: 'fr', Belgium: 'be',
-    Spain: 'es', Portugal: 'pt', Sweden: 'se', Finland: 'fi', Denmark: 'dk', Norway: 'no', 'United Kingdom': 'uk',
-    Europe: 'eu', Hungary: 'hu', Israel: 'il', Italy: 'it', USA: 'us', 'Czech Republic': 'cz', Slovenia: 'si',
-    Austria: 'at', Switzerland: 'ch', Greece: 'gr', Ireland: 'ie', Canada: 'ca', 'Russian Federation': 'ru',
-    Ukraine: 'ua', Romania: 'ro', Lithuania: 'lt', Latvia: 'lv', 'Slovak Republic': 'sk', Iceland: 'is',
-    Turkey: 'tr', Luxembourg: 'lu', Bulgaria: 'bg', Serbia: 'rs', International: 'int',
+    Afghanistan: 'af', Albania: 'al', Algeria: 'dz', Argentina: 'ar', Australia: 'au', Austria: 'at', Azerbaijan: 'az',
+    Belgium: 'be', 'Bosnia Herzegovina': 'ba', 'Bosnia Herzegowina': 'ba', Brazil: 'br', Bulgaria: 'bg', Canada: 'ca',
+    'Central African Republic': 'cf', Chile: 'cl', China: 'cn', Colombia: 'co', Croatia: 'hr', Cyprus: 'cy',
+    'Czech Republic': 'cz', Denmark: 'dk', Egypt: 'eg', Estonia: 'ee', Europe: 'eu', 'Faroe Islands': 'fo',
+    Finland: 'fi', France: 'fr', Germany: 'de', Greece: 'gr', Hungary: 'hu', Iceland: 'is', International: 'un',
+    Iran: 'ir', Iraq: 'iq', Ireland: 'ie', Israel: 'il', Italy: 'it', Jamaica: 'jm', Japan: 'jp', Kazakhstan: 'kz',
+    Korea: 'kr', Kuwait: 'kw', Kyrgyzstan: 'kg', Libya: 'ly', Lichtenstein: 'li', Liechtenstein: 'li', Lithuania: 'lt',
+    Latvia: 'lv', Luxembourg: 'lu', Macedonia: 'mk', Malaysia: 'my', Malta: 'mt', Mexico: 'mx', Moldova: 'md',
+    Mongolia: 'mn', Montenegro: 'me', Morocco: 'ma', Netherlands: 'nl', 'New Zealand': 'nz', Niue: 'nu', Norway: 'no',
+    Pakistan: 'pk', Peru: 'pe', Philippines: 'ph', Poland: 'pl', Portugal: 'pt', Romania: 'ro',
+    'Russian Federation': 'ru', 'San Marino': 'sm', 'Saudi Arabia': 'sa', Serbia: 'rs', Seychelles: 'sc',
+    Singapore: 'sg', 'Slovak Republic': 'sk', Slovenia: 'si', 'South Africa': 'za', Spain: 'es', 'Sri Lanka': 'lk',
+    Suriname: 'sr', Sweden: 'se', Switzerland: 'ch', Syria: 'sy', Thailand: 'th', Tonga: 'to', Tunisia: 'tn',
+    Turkey: 'tr', USA: 'us', Ukraine: 'ua', 'United Arab Emirates': 'ae', 'United Kingdom': 'gb', Uruguay: 'uy',
+    Uzbekistan: 'uz', Venezuela: 've', Vietnam: 'vn', Belarus: 'by', Georgia: 'ge', Armenia: 'am', India: 'in',
+    Indonesia: 'id', 'Korea, Republic of': 'kr', Greenland: 'gl', Andorra: 'ad', Monaco: 'mc', Gibraltar: 'gi',
+    Benelux: 'eu', Scandinavia: 'eu', Skandinavia: 'eu', 'Baltic states': 'eu', 'Eastern Europe': 'eu',
+    'Iberian Peninsula': 'eu', _i: 'un', at: 'at', ca: 'ca', ch: 'ch', co: 'co', cz: 'cz', ie: 'ie', iq: 'iq',
+    lu: 'lu', mn: 'mn', tn: 'tn', to: 'to', vn: 'vn'
   };
-  const flag = (c) => (c ? `<i class="f ${FLAGS[c] || 'xx'}" title="${esc(c)}"></i>` : '');
+  const flag = (c) => (c && FLAGS[c] ? `<img class="f flag" src="img/flags/${FLAGS[c]}.svg" alt="" title="${esc(c)}">` : '');
   const clanA = (cid, name, cls = '') => (cid ? `<a${cls ? ` class="${cls}"` : ''}${String(name || '').length > 28 ? ` title="${esc(name)}"` : ''} href="archive-clan.html?id=${cid}">${esc(name)}</a>` : esc(name));
   const ladderA = (lid, name) => `<a href="archive-ladder.html?id=${lid}">${esc(name || `Ladder #${lid}`)}</a>`;
   // The award GIF ClanBase drew next to a clan's name; hovering it lists the clan's awards.
   const cupGif = (icon, title) => (icon && /^(smallcup(_silver|_bronze)?|ladder\d|cup\d)\.gif$/.test(icon)
     ? `<img class="cb-cup" src="img/cb/${icon}" alt="" title="${esc(title || '')}">` : '');
-  const archived = (url, label = 'View on archive.org') => (url ? `<a class="btn-ghost" href="${esc(url)}" target="_blank" rel="noopener">${label} ↗</a>` : '');
   const icon = '<img class="t-icon" src="img/mohaa.svg" alt="">';
   const crumbsBase = '<a href="archive.html">Allied Assault archive</a>';
   const plural = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
@@ -171,7 +185,7 @@
     app.innerHTML = `${frame({
       crumbs: `<a href="index.html">Home</a> › <span>Allied Assault archive</span>`,
       title: `<h1>${icon}Allied Assault archive</h1>`,
-      sub: ['ClanBase 2002–2013', 'Recovered from the Wayback Machine'],
+      sub: ['ClanBase 2002–2013'],
       tabs: tabsNav([['ladders', 'Ladders', T.ladders], ['cups', 'Cups', T.cups], ['clans', 'Top clans']]),
     })}
       <div class="stats">
@@ -195,7 +209,8 @@
 
     const listPane = (kind) => {
       const pane = app.querySelector(`[data-pane="${kind === 'ladder' ? 'ladders' : 'cups'}"]`);
-      const all = idx.ladders.filter((l) => l.kind === kind).sort((a, b) => b.matches - a.matches || b.snaps - a.snaps);
+      const realism = (l) => (kind === 'ladder' && /Real/.test(l.name) ? 1 : 0); // Default ladders before Realism ones
+      const all = idx.ladders.filter((l) => l.kind === kind).sort((a, b) => realism(a) - realism(b) || b.matches - a.matches || b.snaps - a.snaps);
       const regions = [...new Set(all.map((l) => l.region).filter(Boolean))].sort();
       pane.innerHTML = `
         <div class="toolbar">
@@ -240,7 +255,6 @@
       crumbs: `${crumbsBase} › <a href="archive.html#${cup ? 'cups' : 'ladders'}">${cup ? 'Cups' : 'Ladders'}</a> › <span>${esc(L.name)}</span>`,
       title: `<h1>${icon}${esc(L.name)}</h1>`,
       sub: [L.region && `${flag(L.region)}${esc(L.region)}`, cup ? esc(L.series || 'Cup') : 'Ladder', L.platform && esc(L.platform), L.size && esc(L.size), L.started && `Started ${esc(L.started)}`],
-      actions: archived(L.src),
       tabs: tabsNav(defs),
     })}
       <section data-pane="ranking">
@@ -276,7 +290,7 @@
 
   function rankingPane(L, el) {
     if (!L.snaps.length) {
-      el.innerHTML = note('No ranking page for this one was saved by the Wayback Machine. Its matches are under <a href="#matches">Matches</a>.');
+      el.innerHTML = note('No ranking page for this one was saved. Its matches are under <a href="#matches">Matches</a>.');
       return;
     }
     const snaps = L.snaps.slice().reverse();
@@ -284,7 +298,6 @@
       <div class="toolbar">
         <select class="input sel" aria-label="Snapshot">${L.all && L.all.length ? '<option value="all">All clans</option>' : ''}${snaps.map((s, i) => `<option value="${i}">${day(s.t)}</option>`).join('')}</select>
         <input class="input" type="search" placeholder="Find a clan…" aria-label="Find a clan">
-        <span class="r src"></span>
       </div><div class="list"></div>`;
     const sel = el.querySelector('select');
     const input = el.querySelector('input[type="search"]');
@@ -307,7 +320,6 @@
       if (sel.value === 'all') {
         // Every clan ever saved in this ladder, once, at its last saved rating, ranked together:
         // the ladder as if every clan were back from hibernation.
-        el.querySelector('.src').innerHTML = `<span class="dim">${plural(L.all.length, 'clan')}, each at its last saved rating</span>`;
         const qq = input.value.trim().toLowerCase();
         const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => !qq || [r[2], r[3]].some((v) => v && String(v).toLowerCase().includes(qq)));
         paged(el.querySelector('.list'), [
@@ -323,8 +335,6 @@
       }
       const i = Number(sel.value);
       const snap = snaps[i];
-      el.querySelector('.src').innerHTML = snap.src || (snap.hyb && snap.hyb.src)
-        ? `<a href="${esc(snap.src || snap.hyb.src)}" target="_blank" rel="noopener">This ranking on archive.org ↗</a>` : '';
       const q = input.value;
       const qq = q.trim().toLowerCase();
       const match = (r) => !qq || [r[2], r[3]].some((v) => v && String(v).toLowerCase().includes(qq));
@@ -426,7 +436,7 @@
     if (chapters.length) {
       parts.push(`<h3 class="sec-h">Rules</h3><div class="chapters">${chapters.map(([h, ps]) => `<section><h4>${esc(h)}</h4>${ps.map((p) => `<p>${esc(p)}</p>`).join('')}</section>`).join('')}</div>`);
     }
-    return parts.join('') || note('No rules page for this one was saved by the Wayback Machine.');
+    return parts.join('') || note('No rules page for this one was saved.');
   }
 
   // ---------- clan: laid out like ClanBase's own clan pages (claninfo.php), where Home,
@@ -522,7 +532,6 @@
 
     // Home: General, then the member list in the clan's own squads
     const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) ? (/^https?:\/\//i.test(C.home) ? C.home : `http://${C.home}`) : null;
-    const year = (C.archived || '').slice(0, 4) || '2005';
     // roster: [pid, nick, country, squad, leader, status, first, last, squadNo, since, trustee, onLatestPage]
     const current = C.roster.filter((p) => p[11]);
     const earlier = C.roster.filter((p) => !p[11]);
@@ -553,11 +562,10 @@
       ${kv([
         ['Full name', esc(C.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
         ['Game', '<img class="i-game" src="img/mohaa.svg" alt="">Allied Assault'],
-        ['Homepage', homepage && `<a href="https://web.archive.org/web/${year}/${esc(homepage)}" target="_blank" rel="noopener">${esc(C.home.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a> <span class="dim">(archived)</span>`],
+        ['Homepage', homepage && esc(C.home.replace(/^https?:\/\//, '').replace(/\/$/, ''))],
         ['IRC', C.irc && esc(C.irc)], ['Country', C.country && `${flag(C.country)}${esc(C.country)}`],
         ['Last modified on', C.modified && esc(C.modified)],
       ])}
-      ${C.src ? `<p class="dim small src-line">${C.archived ? `Saved by the Wayback Machine on ${tsDay(C.archived)}. ` : ''}<a href="${esc(C.src)}" target="_blank" rel="noopener">View the original page ↗</a></p>` : ''}
       <h3 class="sec-h">Members</h3>
       ${current.length ? `${squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${sq.no ? `${sq.no}. ` : ''}${esc(sq.name || 'Members')}</h4>`}${roster(sq.rows)}`).join('')}
         ${current.some((p) => p[10]) ? '<p class="dim small">(Members marked * are trustee of the clanleader)</p>' : ''}`
@@ -592,13 +600,11 @@
     const h2hTally = { w: 0, l: 0, d: 0 };
     h2h.forEach((m) => { if (h2hTally[m[7]] != null) h2hTally[m[7]] += 1; });
     const rules = D ? Object.entries(D.rules) : [];
-    const media = M.media.map((u) => `<li><a href="https://web.archive.org/web/2006/${esc(u)}" target="_blank" rel="noopener">${/demo/i.test(u) ? 'Demo' : /\.(jpe?g|png|gif)$/i.test(u) ? 'Screenshot' : 'Link'}</a> <span class="dim">${esc(u.replace(/^https?:\/\//, '').slice(0, 70))}</span></li>`);
 
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › ${ladderA(M.lid, M.lname)} › <span>Match #${num(id)}</span>`,
       title: `<h1>${esc(M.n1)} <span class="dim" style="font-size:16px">vs</span> ${esc(M.n2)}</h1>`,
       sub: [`<img class="i-game" src="img/mohaa.svg" alt="">${esc(M.lname || '')}`, day(when, true), `Match #${num(id)}`],
-      actions: archived(M.src),
     })}
       <section class="scoreboard">
         <span data-emblem style="display:contents"></span>
@@ -626,7 +632,6 @@
           ${h2h.length ? `<div class="h2h"><div><b class="${h2hTally.w > h2hTally.l ? 'lead' : ''}">${h2hTally.w}</b><small>${esc(M.n1)}</small></div><span class="vsx">${plural(h2hTally.d, 'draw')}</span><div><b class="${h2hTally.l > h2hTally.w ? 'lead' : ''}">${h2hTally.l}</b><small>${esc(M.n2)}</small></div></div>
             ${table([{ h: 'Date' }, { h: 'Score', cls: 'c' }, { h: 'Result', cls: 'c' }], h2h.slice(0, 8).map((m) => ({ cls: m[0] === id ? 'r1' : '', cells: [`<span class="dim">${day(m[1])}</span>`, `<a class="score" href="archive-match.html?id=${m[0]}">${esc(m[5])}–${esc(m[6])}</a>`, resLabel[m[7]]] })), 'compact')}`
             : note('No other matches between these clans were recovered.')}
-          ${media.length ? `<h3 class="sec-h">Demos &amp; screenshots</h3><ul class="demos">${media.join('')}</ul><p class="dim small">Links go to the Wayback Machine, which saved few of these files.</p>` : ''}
         </section>
       </div>
       ${M.cup ? cupExtras(M.cup) : ''}`;
@@ -671,7 +676,6 @@
       crumbs: `${crumbsBase} › <a href="archive-search.html?type=players">Players</a> › <span>${esc(P.nick)}</span>`,
       title: `<h1>${esc(P.nick)}</h1>`,
       sub: [P.country && `${flag(P.country)}${esc(P.country)}`, '<img class="i-game" src="img/mohaa.svg" alt="">Allied Assault', id.startsWith('hid') ? `ClanBase ID ${num(id.slice(4))}` : 'Membership record'],
-      actions: archived(P.src),
     })}
       <div class="stats">
         <div class="stat gold"><span>Clans</span><b>${P.clans.length}</b></div>
