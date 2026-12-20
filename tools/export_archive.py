@@ -151,13 +151,17 @@ def pair_snapshots(by_t):
     return [out[t] for t in sorted(out)]
 
 
+LEFT_OUT_LADDERS = re.compile(r'1on1|Roundbased|Deathmatch( Realism)? 2on2|Capture the Flag', re.I)
+
+
 def covered(r, e):
     """The site keeps the Europe ladders and the international cups ClanBase ran itself
-    (EuroCup, OpenCup, NationsCup, SummerCup); national ladders and hosted cups are left out.
-    A few 2013 cups have no series name; those with a hosted-style short name ("MoH 5on5")
-    are treated as hosted."""
+    (EuroCup, OpenCup, NationsCup, SummerCup); national ladders and hosted cups are left out,
+    and so are the 1on1, roundbased, 2on2 deathmatch and capture-the-flag ladders, and #1275,
+    whose name was never saved. A few 2013 cups have no series name; those with a hosted-style
+    short name ("MoH 5on5") are treated as hosted."""
     if r['kind'] == 'ladder':
-        return r['region'] == 'Europe'
+        return r['region'] == 'Europe' and not LEFT_OUT_LADDERS.search(r['name'] or '') and r['lid'] != 1275
     short = e.get('short_name') or ''
     hosted = ((r['cup_series'] or '').lower().startswith('hosted') or '(hosted)' in (r['name'] or '').lower()
               or (r['cup_series'] is None and re.match(r'^MoH\s', short) is not None))
@@ -240,7 +244,9 @@ def main():
         ladders[r['lid']] = (r, e, ladder_name(r, e))
     dropped = {lid: v for lid, v in ladders.items() if not covered(v[0], v[1])}
     ladders = {lid: v for lid, v in ladders.items() if lid not in dropped}
-    dropped_cups = {v[0]['name'].lower() for v in dropped.values() if v[0]['kind'] == 'cup'}
+    dropped_cups = {v[0]['name'].lower() for v in dropped.values() if v[0]['kind'] == 'cup'} | {
+        f"{re.sub(r'^MoH:?AA ', '', v[0]['name'] or '')} ({v[0]['region']}) ladder".lower()
+        for v in dropped.values() if v[0]['kind'] == 'ladder' and v[0]['region'] == 'Europe'}
 
     # Awards point at competitions by name: "Objective 3on3 (Europe) ladder" or a cup's own name.
     award_lid = {}
@@ -253,8 +259,9 @@ def main():
     def keep_award(title):
         _, _, name = award_parts(title)
         region = re.search(r'\(([^)]+)\) ladder$', name or '')
+        key = (name or '').lower()
         return not ('(hosted)' in (title or '').lower() or (region and region.group(1) != 'Europe')
-                    or (name or '').lower() in dropped_cups)
+                    or key in dropped_cups or re.sub(r'^moh:?aa ', '', key) in dropped_cups)
 
     def award_row(a):
         icon, league, name = award_parts(a['title'])
@@ -294,6 +301,20 @@ def main():
                 x['nr1_since'] if x['rank'] == 1 else None,  # page-2 parses put another date here
                 x['cup_group'], x['rounds'],
                 *cup_of(x['cup_icon'], (x['cup_title'] or '').split('\n'))]  # ClanBase's award GIF and its tooltip
+
+    def all_clans(lid):
+        """Every clan saved in a ladder's rankings, once, at its last saved row (main ranking,
+        page 2 or hibernation list), ranked by that rating: the ladder as if no clan were
+        hibernating. Rank 1's rating was hidden; it sorts just above that page's rank 2."""
+        last = {}
+        for t, rows in sorted(rankings.get(lid, {}).items()):
+            second = next((x['rating'] for x in rows if x['rank'] == 2 and x['rating']), None)
+            for x in rows:
+                key = x['rating'] if x['rating'] is not None else ((second or 0) + 0.5 if x['rank'] == 1 else None)
+                if key is not None:
+                    last[x['cid']] = (key, t, x)
+        ordered = sorted(last.values(), key=lambda v: (-v[0], v[1]), reverse=False)
+        return [rank_row(x)[:11] + [None, None, None] + rank_row(x)[14:16] + [t[:10]] for _, t, x in ordered]
 
     def snap_src(rows):
         return wayback(sources, rows[0]['source_id']) if rows else None
@@ -346,6 +367,8 @@ def main():
             'match_years': dict(sorted(my.items())), 'match_total': len(lm),
             'recent': [match_row(m) for m in sorted((m for m in lm if m['date']), key=lambda m: m['date'], reverse=True)[:RECENT]],
             'snaps': snap_out, 'src': wayback(sources, r['source_id']),
+            # [rank, cid, name, tag, country, rating, w, l, d, streak, act30, -, -, -, cupIcon, cupTitle, saved]
+            'all': all_clans(lid) if r['kind'] == 'ladder' and snaps else [],
         })
         per_year = defaultdict(list)
         for m in lm:

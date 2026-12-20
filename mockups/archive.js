@@ -51,7 +51,6 @@
   const cupGif = (icon, title) => (icon && /^(smallcup(_silver|_bronze)?|ladder\d|cup\d)\.gif$/.test(icon)
     ? `<img class="cb-cup" src="img/cb/${icon}" alt="" title="${esc(title || '')}">` : '');
   const archived = (url, label = 'View on archive.org') => (url ? `<a class="btn-ghost" href="${esc(url)}" target="_blank" rel="noopener">${label} ↗</a>` : '');
-  const initials = (tag, name) => esc((String(tag || name || '?').replace(/[^\p{L}\p{N}]/gu, '') || '?').slice(0, 3));
   const icon = '<img class="t-icon" src="img/mohaa.svg" alt="">';
   const crumbsBase = '<a href="archive.html">Allied Assault archive</a>';
   const plural = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
@@ -285,7 +284,7 @@
     const snaps = L.snaps.slice().reverse();
     el.innerHTML = `
       <div class="toolbar">
-        <select class="input sel" aria-label="Snapshot">${snaps.map((s, i) => `<option value="${i}">${day(s.t)}</option>`).join('')}</select>
+        <select class="input sel" aria-label="Snapshot">${L.all && L.all.length ? '<option value="all">All clans</option>' : ''}${snaps.map((s, i) => `<option value="${i}">${day(s.t)}</option>`).join('')}</select>
         <input class="input" type="search" placeholder="Find a clan…" aria-label="Find a clan">
         <span class="r src"></span>
       </div><div class="list"></div>`;
@@ -307,6 +306,23 @@
     });
 
     const draw = () => {
+      if (sel.value === 'all') {
+        // Every clan ever saved in this ladder, once, at its last saved rating, ranked together:
+        // the ladder as if every clan were back from hibernation.
+        el.querySelector('.src').innerHTML = `<span class="dim">${plural(L.all.length, 'clan')}, each at its last saved rating</span>`;
+        const qq = input.value.trim().toLowerCase();
+        const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => !qq || [r[2], r[3]].some((v) => v && String(v).toLowerCase().includes(qq)));
+        paged(el.querySelector('.list'), [
+          { h: 'Rank' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
+          { h: 'Streak', cls: 'c', hide: 'xs' }, { h: 'Last saved', cls: 'num', hide: 'sm' },
+        ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
+          `<span class="rank-cell"><span class="rank-n">${pos}</span></span>`,
+          `<span class="clan-cell">${flag(r[4])}${clanA(r[1], r[2])}${cupGif(r[14], r[15])}</span>`,
+          `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
+          streak(r[9]), `<span class="dim">${day(r[16])}</span>`,
+        ] })), { per: 50, cls: 'compact' });
+        return;
+      }
       const i = Number(sel.value);
       const snap = snaps[i];
       el.querySelector('.src').innerHTML = snap.src || (snap.hyb && snap.hyb.src)
@@ -495,13 +511,12 @@
     squads.sort((a, b) => (a.no ?? 1e9) - (b.no ?? 1e9));
     const nick = (p) => {
       const a = p[0] ? `<a href="archive-player.html?id=${p[0]}">${esc(p[1])}</a>` : esc(p[1]);
-      return `${p[4] ? `<b>${a}</b>` : a}${p[10] ? ' *' : ''}`;
+      return `${flag(p[2])}${p[4] ? `<b>${a}</b>` : a}${p[10] ? ' *' : ''}`;
     };
     // Clans picked their own member columns; "Member since" is shown only if this clan had it.
     const hasSince = current.some((p) => p[9]);
-    const memberCols = [{ h: 'Name' }, { h: 'Country', cls: 'c' }, ...(hasSince ? [{ h: 'Member since', cls: 'num' }] : [])];
-    const memberRows = (rows) => rows.map((p) => [nick(p), flag(p[2]) || '<span class="dim">—</span>',
-      ...(hasSince ? [p[9] ? esc(p[9]) : '<span class="dim">—</span>'] : [])]);
+    const memberCols = [{ h: 'Name' }, ...(hasSince ? [{ h: 'Member since', cls: 'num' }] : [])];
+    const memberRows = (rows) => rows.map((p) => [nick(p), ...(hasSince ? [p[9] ? esc(p[9]) : '<span class="dim">—</span>'] : [])]);
 
     app.innerHTML = `${head}
       ${C.profile ? '' : note('ClanBase’s page for this clan was never saved. What’s here comes from ladder rankings and other clans’ match lists.')}
@@ -519,8 +534,7 @@
         ${current.some((p) => p[10]) ? '<p class="dim small">(Members marked * are trustee of the clanleader)</p>' : ''}`
         : note(C.profile ? 'No member list was on the saved page.' : 'No member list was saved for this clan.')}
       ${earlier.length ? `<details class="more"><summary>Earlier members (${earlier.length}), from older saved pages</summary>
-        ${table([{ h: 'Name' }, { h: 'Country', cls: 'c' }, { h: 'Squad', hide: 'xs' }, { h: 'Last seen', cls: 'num' }],
-          earlier.map((p) => [nick(p), flag(p[2]) || '<span class="dim">—</span>', esc(p[3] || '—'), day(p[7])]), 'compact members')}
+        ${table([{ h: 'Name' }, { h: 'Squad' }], earlier.map((p) => [nick(p), esc(p[3] || '—')]), 'compact members')}
       </details>` : ''}`;
   }
 
@@ -540,7 +554,6 @@
     const delta = (p) => (p == null ? '' : `<span class="delta ${p >= 0 ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${Math.abs(p)}</span>`);
     const team = (cid, name, C, pts, away) => `
       <div class="sb-team${away ? ' away' : ''}">
-        <div class="clan-logo txt">${initials(C && C.tag, name)}</div>
         <div>
           <div class="sb-name">${clanA(cid, name)}</div>
           <div class="sb-meta">${C && C.country ? `<span>${flag(C.country)}${esc(C.country)}</span>` : ''}${pts != null ? `<span>${delta(pts)} pts</span>` : ''}</div>
@@ -617,9 +630,8 @@
         <section><h3 class="sec-h">About this record</h3>${note('Rebuilt from saved clan member lists. ClanBase match pages didn’t list who played, so a player’s matches can’t be recovered: see each clan’s matches instead.')}</section>
       </div>
       <h3 class="sec-h">Clan history</h3>
-      ${table([{ h: 'Clan' }, { h: 'Nick', hide: 'sm' }, { h: 'Squad' }, { h: 'Seen', hide: 'xs' }],
-        P.clans.map((c) => [clanA(c.cid, c.clan), esc(c.nick || '—'), esc(c.squad || '—'),
-          `<span class="dim">${day(c.first)}${c.last && c.last !== c.first ? ` – ${day(c.last)}` : ''}</span>`]))}`;
+      ${table([{ h: 'Clan' }, { h: 'Nick', hide: 'sm' }, { h: 'Squad' }],
+        P.clans.map((c) => [clanA(c.cid, c.clan), esc(c.nick || '—'), esc(c.squad || '—')]))}`;
   }
 
   // ---------- search
@@ -646,10 +658,10 @@
       const c = filterRows(clans, q, (r) => [r[1], r[2], r[5]]);
       const p = filterRows(players, q, (r) => [r[1]]);
       app.querySelector('.count').textContent = cur === 'clans' ? plural(c.length, 'clan') : plural(p.length, 'player');
-      paged(app.querySelector('[data-pane="clans"] .list'), [{ h: 'Clan' }, { h: 'Tag', hide: 'xs' }, { h: 'Country', hide: 'sm' }, { h: 'Matches', cls: 'num' }],
-        c.map((r) => [`<span class="clan-cell">${flag(r[3])}${clanA(r[0], r[1])}</span>${r[5] && q.trim() && !`${r[1]} ${r[2]}`.toLowerCase().includes(q.trim().toLowerCase()) ? ` <span class="dim small">aka ${esc(r[5].split(' | ').find((n) => n.toLowerCase().includes(q.trim().toLowerCase())) || '')}</span>` : ''}`, esc(r[2] || ''), esc(r[3] || '—'), num(r[4])]), { per: 50, empty: 'No clan matches that.' });
-      paged(app.querySelector('[data-pane="players"] .list'), [{ h: 'Player' }, { h: 'Country', hide: 'xs' }, { h: 'Clans', cls: 'num' }],
-        p.map((r) => [`<a href="archive-player.html?id=${r[0]}">${esc(r[1])}</a>`, `${flag(r[2])}${esc(r[2] || '—')}`, num(r[3])]), { per: 50, empty: 'No player matches that.' });
+      paged(app.querySelector('[data-pane="clans"] .list'), [{ h: 'Clan' }, { h: 'Tag', hide: 'xs' }, { h: 'Matches', cls: 'num' }],
+        c.map((r) => [`<span class="clan-cell">${flag(r[3])}${clanA(r[0], r[1])}</span>${r[5] && q.trim() && !`${r[1]} ${r[2]}`.toLowerCase().includes(q.trim().toLowerCase()) ? ` <span class="dim small">aka ${esc(r[5].split(' | ').find((n) => n.toLowerCase().includes(q.trim().toLowerCase())) || '')}</span>` : ''}`, esc(r[2] || ''), num(r[4])]), { per: 50, empty: 'No clan matches that.' });
+      paged(app.querySelector('[data-pane="players"] .list'), [{ h: 'Player' }, { h: 'Clans', cls: 'num' }],
+        p.map((r) => [`${flag(r[2])}<a href="archive-player.html?id=${r[0]}">${esc(r[1])}</a>`, num(r[3])]), { per: 50, empty: 'No player matches that.' });
     };
     input.addEventListener('input', debounce(() => {
       const u = new URL(location.href);

@@ -65,8 +65,8 @@
   // Games: icons from fortemoh/moh-icons.
   // Allied Assault links into the archive: its busiest ladders, by matches recovered.
   const games = [
-    { icon: 'img/mohaa.svg', name: 'Allied Assault', n: 23, href: 'archive.html',
-      ladders: [[595, 'Objective Realism'], [560, 'Objective'], [898, 'Obj Realism 2on2'], [2248, 'Obj Realism 3on3'], [1383, 'Objective 1on1']] },
+    { icon: 'img/mohaa.svg', name: 'Allied Assault', n: 15, href: 'archive.html',
+      ladders: [[595, 'Objective Realism'], [560, 'Objective'], [898, 'Obj Realism 2on2'], [2248, 'Obj Realism 3on3'], [588, 'Objective 2on2']] },
     { icon: 'img/mohaa-spearhead.svg', name: 'Spearhead', n: 0 },
     { icon: 'img/mohaa-breakthrough.svg', name: 'Breakthrough', n: 0 },
   ];
