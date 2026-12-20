@@ -40,7 +40,11 @@ RECENT = 50
 JUNK_NAMES = {'Non-Existent Domain', 'www.clanbase.com', 'clanbase.ggl.com'}
 # Clans shown under an earlier name the team asked for, instead of the last one saved
 # Players shown under one nick everywhere, whatever nick they used in a clan
-PLAYER_NICKS = {'hid:2647486': 'pstN'}  # also PositioN, kwakboii, FlaasH
+PLAYER_NICKS = {'hid:2647486': 'pstN',  # also PositioN, kwakboii, FlaasH
+                'hid:2400337': 'Sco)2pioN',
+                'hid:2181583': 'Synergy'}  # kO's svrN; the clan log shows that membership also named Synergy
+# ... whose other nicks are not searchable either (some read like a real name)
+HIDE_OLD_NICKS = {'hid:2400337'}
 NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy', 503584: 'Sixth Sense^'}
 # Accounts merged into one clan by request (the same clan under several ClanBase accounts): their
 # matches, standings, awards and names show on the target's page, links go there, and the old ids
@@ -115,7 +119,18 @@ def replay_merged(target, accounts, by_clan, rankings, ladders):
 # Clans put into hibernation by request: left out of the ladders' All clans rankings
 HIBERNATED = {566980}  # Belgian Skilled Veterans
 # Clans shown as they were on an earlier saved page (scraper/clan_state.py): name, details, members
-CLAN_STATES = ROOT / 'data' / 'extra' / 'clan-states.json'  # also kO, Area 51; last saved as "we stole your bike!"
+CLAN_STATES = ROOT / 'data' / 'extra' / 'clan-states.json'
+# ... and members of a combined state (clan_state.py --all) that are the same person as another entry
+SAME_PERSON = {428502: {'karma (wa)', "Syn'gy"}}  # Synergy's earlier memberships in kO; shown once, as Synergy
+# ... and members left off a clan's list by request
+HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
+# ... and clan tags taken off members' nicks by request (member list and player clan history)
+TAG_STRIP = {428502: re.compile(r'^ko\.\s*|\s*\.ko$', re.I)}
+
+
+def strip_tag(cid, nick):
+    rx = TAG_STRIP.get(canon(cid))
+    return rx.sub('', nick) if rx and nick else nick
 
 
 def dump(path, obj):
@@ -648,9 +663,11 @@ def main():
                 'tag': st.get('tag') or rec['tag'], 'country': st.get('country') or rec['country'],
                 'irc': no_ip(st.get('irc')) or rec['irc'], 'home': no_ip(st.get('homepage')) or rec['home'],
                 'modified': st.get('last_modified') or rec['modified'], 'profile': True,
-                'roster': [[pl_of(m), PLAYER_NICKS.get(pl_of(m), m['nick']), m.get('country'), m.get('squad'), int(bool(m.get('leader'))),
-                            'member', st['captured'][:8], st['captured'][:8], m.get('squad_no'), m.get('since'),
-                            int(bool(m.get('trustee'))), 1, m.get('fields') or {}] for m in st['members']],
+                'roster': sorted([[pl_of(m), strip_tag(cid, PLAYER_NICKS.get(pl_of(m), m['nick'])), m.get('country'), m.get('squad'), int(bool(m.get('leader'))),
+                                   'member', st['captured'][:8], st['captured'][:8], m.get('squad_no'), m.get('since'),
+                                   int(bool(m.get('trustee'))), 1, m.get('fields') or {}]
+                                  for m in st['members'] if m['nick'] not in SAME_PERSON.get(cid, set()) | HIDE_MEMBERS.get(cid, set())],
+                                 key=lambda r: r[1].lower() if st.get('combined') else 0),
                 'src': st['url'], 'archived': st['captured'],
                 'names': [n for n in e.get('names_seen', []) if n != rec['name'] and n not in JUNK_NAMES],
             })
@@ -743,7 +760,7 @@ def main():
     for r in q('select * from players'):
         e = json.loads(r['extra'] or '{}')
         mem = [{'cid': canon(x['cid']), 'clan': clan_label(x['cid'], x.get('clan_name')),
-                'nick': PLAYER_NICKS.get(r['player_id'], x.get('nick')), 'squad': x.get('squad'),
+                'nick': strip_tag(x['cid'], PLAYER_NICKS.get(r['player_id'], x.get('nick'))), 'squad': x.get('squad'),
                 'cup': shards[canon(x['cid']) % CLAN_SHARDS].get(canon(x['cid']), {}).get('cup'),
                 'first': (x.get('first_seen') or '')[:10], 'last': (x.get('last_seen') or '')[:10]}
                for x in e.get('memberships', []) if canon(x['cid']) in kept_cids]
@@ -757,7 +774,7 @@ def main():
             'src': wayback(sources, r['source_id']),
         }
         search_players.append([r['player_id'], PLAYER_NICKS.get(r['player_id'], r['nick']), r['country'], len(mem)]
-                              + ([' | '.join(e.get('nicks', []))] if r['player_id'] in PLAYER_NICKS else []))
+                              + ([' | '.join(e.get('nicks', []))] if r['player_id'] in PLAYER_NICKS and r['player_id'] not in HIDE_OLD_NICKS else []))
     for n, d in pshards.items():
         dump(OUT / 'p' / f'{n}.json', d)
     search_players.sort(key=lambda x: (-x[3], (x[1] or '').lower()))
