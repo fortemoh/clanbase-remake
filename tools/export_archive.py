@@ -126,6 +126,12 @@ CLAN_STATES = ROOT / 'data' / 'extra' / 'clan-states.json'
 # ... and members of a combined state (clan_state.py --all) that are the same person as another entry
 SAME_PERSON = {428502: {'karma (wa)', "Syn'gy"}}  # Synergy's earlier memberships in kO; shown once, as Synergy
 # ... and members left off a clan's list by request
+# ... and clan leaders set by request: the only member shown in bold
+LEADERS = {1236971: 'hid:2103378'}  # MyGspot Gaming: bassie
+# ... and members brought back from an account's older saved pages (scraper/extra_members.py), shown in one list
+EXTRA_MEMBERS = ROOT / 'data' / 'extra' / 'extra-members.json'
+EXTRA_MEMBER_PLAYERS = {'RelaX': 'hid:1956380',  # same Dutch player, also in phased.nl (the clan's earlier name)
+                        'Supervision': 'pid:2024748'}  # same Dutch player, also in Gspot ß&ß
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
 # ... and clan tags taken off members' nicks by request (member list and player clan history)
 TAG_STRIP = {428502: re.compile(r'^ko\.\s*|\s*\.ko$', re.I)}
@@ -679,6 +685,21 @@ def main():
     for acc, target in MERGES.items():  # the old ids open the merged clan
         if target in kept_cids:
             shards[acc % CLAN_SHARDS][acc] = {'merged_into': target, 'name': clan_rows[acc]['name']}
+    extra_members = json.loads(EXTRA_MEMBERS.read_text()) if EXTRA_MEMBERS.exists() else {}
+    for cid, added in extra_members.items():
+        clan = shards[int(cid) % CLAN_SHARDS].get(int(cid))
+        if not clan or 'roster' not in clan:
+            continue
+        current = clan['roster']  # the merged accounts' members too (Sco)2pioN led the 2009 one)
+        for row in current:
+            row[3] = row[8] = None  # one list, no squads
+            row[11] = 1
+        current += [[EXTRA_MEMBER_PLAYERS.get(m['nick']), m['nick'], m.get('country'), None, 0, 'member',
+                     m['first'], m['last'], None, None, int(m['trustee']), 1, {}] for m in added]
+        clan['roster'] = sorted(current, key=lambda row: row[1].lower())
+    for cid, leader in LEADERS.items():
+        for row in shards[cid % CLAN_SHARDS].get(cid, {}).get('roster', []):
+            row[4] = int(row[0] == leader)
     for n, d in shards.items():
         dump(OUT / 'c' / f'{n}.json', d)
     forte_members = {}  # player id -> membership, for the players' clan histories
