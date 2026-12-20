@@ -65,8 +65,8 @@
   // Games: icons from fortemoh/moh-icons.
   // Allied Assault links into the archive: its busiest ladders, by matches recovered.
   const games = [
-    { icon: 'img/mohaa.svg', name: 'Allied Assault', n: 15, href: 'archive.html',
-      ladders: [[595, 'Objective Realism'], [560, 'Objective'], [898, 'Obj Realism 2on2'], [2248, 'Obj Realism 3on3'], [588, 'Objective 2on2']] },
+    { icon: 'img/mohaa.svg', name: 'Allied Assault', n: 8, href: 'archive.html',
+      ladders: [[595, 'Objective Realism'], [560, 'Objective Default']] },
     { icon: 'img/mohaa-spearhead.svg', name: 'Spearhead', n: 0 },
     { icon: 'img/mohaa-breakthrough.svg', name: 'Breakthrough', n: 0 },
   ];
@@ -98,7 +98,7 @@
           <a href="index.html"${on(page === 'home')}>News</a><a href="archive-forum.html"${on(arch === 'forum' || arch === 'thread')}>Forums</a><a href="#">Downloads</a>
           <h4>Find</h4>
           <a href="archive-search.html#clans"${on(findClans)}>Clans</a><a href="archive-search.html?type=players#players"${on(findPlayers)}>Players</a>
-          <a href="#">Demos</a><a href="#">Bans</a>
+          <a href="#">Demos</a>
         </nav>
       </section>
 
@@ -111,7 +111,7 @@
               <a href="${g.href || '#'}"${g.href ? on(aaActive) : ''}>
                 <img class="gicon" src="${g.icon}" alt="">${g.name}<span class="n">${g.n}</span>
               </a>
-              ${g.ladders && aaActive ? `<div class="sub">${g.ladders.map(([id, l]) =>
+              ${g.ladders ? `<div class="sub">${g.ladders.map(([id, l]) =>
                 `<a href="archive-ladder.html?id=${id}"${id === curLadder ? ' class="on"' : ''}>${l}</a>`).join('')}<a href="archive.html#ladders"${arch === 'home' ? ' class="on"' : ''}>All ladders »</a></div>` : ''}`).join('')}
           </div>
           <h4 style="margin-top:12px">Cups</h4>

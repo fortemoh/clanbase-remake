@@ -2,7 +2,7 @@
 
 A remake of ClanBase, the European online league, built on its 2011 layout and polished. This version covers the Medal of Honor games only: *Allied Assault*, *Spearhead* and *Breakthrough*.
 
-It has two parts: design mockups with made-up content, and an **Allied Assault archive** rebuilt from ClanBase pages saved by the Wayback Machine (2002–2013). The archive covers the Europe ladders and the international cups ClanBase ran itself (EuroCup, OpenCup, NationsCup, SummerCup). National ladders, hosted cups, and the 1on1, roundbased, 2on2 deathmatch and capture-the-flag ladders are left out.
+It has two parts: design mockups with made-up content, and an **Allied Assault archive** rebuilt from ClanBase pages saved by the Wayback Machine (2002–2013). The archive covers the Europe ladders and the international cups ClanBase ran itself (EuroCup, OpenCup, NationsCup, SummerCup). National ladders, hosted cups, and the 1on1, roundbased, 2on2 deathmatch, capture-the-flag, rapid, sniper-only, rifle-only and custom-map ladders are left out, but the overview's match totals still count their matches. Ladders that aren't realism ones are named Default (MoHAA Objective Default).
 
 **Live preview:** https://fortemoh.github.io/clanbase-remake/
 

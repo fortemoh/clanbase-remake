@@ -159,6 +159,16 @@ def pair_snapshots(by_t):
 
 
 LEFT_OUT_LADDERS = re.compile(r'1on1|Roundbased|Deathmatch( Realism)? 2on2|Capture the Flag', re.I)
+# also left out by request: #1275 (name never saved), Objective Rapid, the sniper-only, rifle-only and
+# custom-map ladders, and TDM Default/Realism
+LEFT_OUT_LADDER_IDS = {1275, 2276, 2216, 2278, 1550, 9308, 9309, 12583}
+
+
+def default_name(name):
+    """A ladder that isn't a realism one is a default one: 'MoHAA Objective 2on2' -> 'MoHAA Objective Default 2on2'."""
+    if re.search(r'Real', name):
+        return name
+    return re.sub(r'^(MoH:?AA (?:Objective|Obj\.?|Deathmatch|TDM))\b', r'\1 Default', name)
 
 
 def covered(r, e):
@@ -168,7 +178,7 @@ def covered(r, e):
     whose name was never saved. A few 2013 cups have no series name; those with a hosted-style
     short name ("MoH 5on5") are treated as hosted."""
     if r['kind'] == 'ladder':
-        return r['region'] == 'Europe' and not LEFT_OUT_LADDERS.search(r['name'] or '') and r['lid'] != 1275
+        return r['region'] == 'Europe' and not LEFT_OUT_LADDERS.search(r['name'] or '') and r['lid'] not in LEFT_OUT_LADDER_IDS
     short = e.get('short_name') or ''
     hosted = ((r['cup_series'] or '').lower().startswith('hosted') or '(hosted)' in (r['name'] or '').lower()
               or (r['cup_series'] is None and re.match(r'^MoH\s', short) is not None))
@@ -264,13 +274,16 @@ def main():
         ladders[r['lid']] = (r, e, ladder_name(r, e))
     dropped = {lid: v for lid, v in ladders.items() if not covered(v[0], v[1])}
     ladders = {lid: v for lid, v in ladders.items() if lid not in dropped}
+    raw_name = {lid: v[2] for lid, v in ladders.items()}  # ClanBase's own name, which awards refer to
+    ladders = {lid: (r, e, default_name(name) if r['kind'] == 'ladder' else name) for lid, (r, e, name) in ladders.items()}
     dropped_cups = {v[0]['name'].lower() for v in dropped.values() if v[0]['kind'] == 'cup'} | {
         f"{re.sub(r'^MoH:?AA ', '', v[0]['name'] or '')} ({v[0]['region']}) ladder".lower()
         for v in dropped.values() if v[0]['kind'] == 'ladder' and v[0]['region'] == 'Europe'}
 
     # Awards point at competitions by name: "Objective 3on3 (Europe) ladder" or a cup's own name.
     award_lid = {}
-    for lid, (r, e, name) in sorted(ladders.items(), key=lambda x: x[0]):
+    for lid, (r, e, _) in sorted(ladders.items(), key=lambda x: x[0]):
+        name = raw_name[lid]
         if r['kind'] == 'cup':
             award_lid.setdefault(name.lower(), lid)
         else:
@@ -506,7 +519,7 @@ def main():
         roster_rows = []
         for m in forte['members']:  # one list, no squads; the leader in bold, the officer marked *
             pl = player_for(m['nick'])
-            since = '-'.join(reversed(m['joined'].split('-'))) if m['joined'] else None
+            since = m.get('since') or ('-'.join(reversed(m['joined'].split('-'))) if m['joined'] else None)
             roster_rows.append([pl['player_id'] if pl else None, m['nick'], m.get('country') or (pl['country'] if pl else None),
                                 None, int(m['role'] == 'Team Leader'), 'member', m['joined'] or saved_day, saved_day,
                                 None, since, int(m['role'] == 'Team Officer'), 1, {}])
@@ -667,18 +680,32 @@ def main():
         dump(OUT / 'forum-index.json', index)
 
     snaps_total = sum(len(v) for v in snapshots.values())
-    dates = [m['date'] for m in matches if m['date']]
+    # The overview counts every recovered match, also those of ladders and cups left out of the site
+    every = q('select date, extra from matches')
+    dates = [m['date'] for m in every if m['date']]
+    years = Counter(d[:4] for d in dates)
     dump(OUT / 'index.json', {
         'totals': {'ladders': sum(1 for x in index_ladders if x['kind'] == 'ladder'),
                    'cups': sum(1 for x in index_ladders if x['kind'] == 'cup'),
                    'clans': len(kept_cids), 'profiles': sum(1 for c in kept_cids if c in clan_rows and clan_rows[c]['profile_captured']),
-                   'matches': len(matches), 'match_pages': sum(1 for m in matches if m['extra'] and '"detail"' in m['extra']),
+                   'matches': len(every), 'match_pages': sum(1 for m in every if m['extra'] and '"detail"' in m['extra']),
                    'players': len(search_players), 'snapshots': snaps_total,
                    'first': min(dates)[:10], 'last': max(dates)[:10]},
         'years': dict(sorted(years.items())),
         'ladders': index_ladders,
         'top_clans': search_clans[:12],
     })
+
+    # Version every script, stylesheet and data link, so browsers fetch the new files after a push
+    # instead of the copies they cached (GitHub Pages lets browsers keep files for 10 minutes)
+    version = datetime.now().strftime('%Y%m%d%H%M')
+    for page in OUT.parent.glob('*.html'):
+        html = page.read_text()
+        new = re.sub(r'(href="style\.css|src="partials\.js|src="archive\.js)(\?v=\w+)?"', rf'\1?v={version}"', html)
+        if new != html:
+            page.write_text(new)
+    js = OUT.parent / 'archive.js'
+    js.write_text(re.sub(r"const DATA_V = '\w*';", f"const DATA_V = '{version}';", js.read_text()))
 
     files = list(OUT.rglob('*.json'))
     size = sum(f.stat().st_size for f in files)

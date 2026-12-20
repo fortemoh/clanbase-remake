@@ -6,12 +6,13 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
+  const DATA_V = '202612200644'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
   const get = (path) => {
     if (!cache.has(path)) {
-      cache.set(path, fetch(`data/${path}`).then((r) => {
+      cache.set(path, fetch(`data/${path}${DATA_V ? `?v=${DATA_V}` : ''}`).then((r) => {
         if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
         return r.json();
       }));
@@ -179,9 +180,6 @@
         <div class="stat"><span>Ladders &amp; cups</span><b>${num(T.ladders + T.cups)}</b></div>
         <div class="stat"><span>Players</span><b>${num(T.players)}</b></div>
       </div>
-      ${note(`Everything here was rebuilt from ClanBase pages saved by the Wayback Machine between ${day(T.first)} and ${day(T.last)}.
-        The archive only holds pages someone happened to save, so the record has gaps: rankings show the top 40,
-        ${num(T.profiles)} clans have a full profile, and ${num(T.match_pages)} matches have their own page.`)}
       <h3 class="sec-h">Matches per year</h3>
       <figure class="yc" role="img" aria-label="Matches recovered per year: ${years.map(([y, n]) => `${y}: ${n}`).join(', ')}">
         ${years.map(([y, n]) => `<div class="yc-col${y === peak ? ' peak' : ''}" tabindex="0"><span class="yc-v">${num(n)}</span><i style="height:${Math.max(1.5, (100 * n) / max)}%"></i><span class="yc-y">${y.slice(2)}</span></div>`).join('')}
@@ -550,8 +548,6 @@
     const oneList = squads.length === 1 && !squads[0].name;
 
     app.innerHTML = `${head}
-      ${C.source === 'ScrimBase' ? note(`This clan comes from ScrimBase, which ran MOHAA ladders after ClanBase closed. Its standings, awards and matches are ScrimBase’s; members are linked to their ClanBase player pages by nickname.${C.manual ? ` ${esc(C.manual)}` : ''}`) : ''}
-      ${C.profile ? '' : note('ClanBase’s page for this clan was never saved. What’s here comes from ladder rankings and other clans’ match lists.')}
       <h3 class="sec-h">General</h3>
       ${kv([
         ['Full name', esc(C.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
@@ -623,7 +619,6 @@
             ['Rating points', (M.p1 != null || M.p2 != null) && `${esc(M.n1)} ${delta(M.p1) || '—'} · ${esc(M.n2)} ${delta(M.p2) || '—'}`],
           ])}
           ${D && D.text ? `<blockquote class="report">${esc(D.text)}</blockquote>` : ''}
-          ${D ? '' : note('Only the clans’ match lists were saved for this match, not its own page, so the kick-off time, server rules and lineups are unknown.')}
         </section>
         <section>
           <h3 class="sec-h">Head to head</h3>
@@ -685,7 +680,6 @@
       </div>
       <div class="two-col">
         <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(P.nick)], ['Also known as', P.nicks.length && esc(P.nicks.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`]])}</section>
-        <section><h3 class="sec-h">About this record</h3>${note('Rebuilt from saved clan member lists. ClanBase match pages didn’t list who played, so a player’s matches can’t be recovered: see each clan’s matches instead.')}</section>
       </div>
       <h3 class="sec-h">Clan history</h3>
       ${table([{ h: 'Clan' }, { h: 'Nick', hide: 'sm' }, { h: 'Squad' }],
