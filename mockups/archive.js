@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612200644'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612200659'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -538,13 +538,12 @@
       const a = p[0] ? `<a href="archive-player.html?id=${p[0]}">${esc(p[1])}</a>` : esc(p[1]);
       return `${flag(p[2])}${p[4] ? `<b>${a}</b>` : a}${p[10] ? ' *' : ''}`;
     };
-    // Clans picked their own member columns: their game-related ones (Task, Rank, Weapon...) are
-    // shown, and "Member since" if the clan had it. Personal ones were never saved.
-    const hasSince = current.some((p) => p[9]);
+    // ClanBase's own member table: the name (flag, bold leader, * for trustees) and the clan's own
+    // game-related columns (Task, Rank, Weapon...). Personal columns were never saved.
     const fieldNames = [...new Set(current.flatMap((p) => Object.keys(p[12] || {})))];
-    const memberCols = [{ h: 'Name' }, ...fieldNames.map((f) => ({ h: esc(f), hide: 'sm' })), ...(hasSince ? [{ h: 'Member since', cls: 'num' }] : [])];
-    const memberRows = (rows) => rows.map((p) => [nick(p), ...fieldNames.map((f) => esc((p[12] || {})[f] || '')),
-      ...(hasSince ? [p[9] ? esc(p[9]) : '<span class="dim">—</span>'] : [])]);
+    const memberCols = [{ h: 'Name' }, ...fieldNames.map((f) => ({ h: esc(f), hide: 'sm' }))];
+    const memberRows = (rows) => rows.map((p) => [nick(p), ...fieldNames.map((f) => esc((p[12] || {})[f] || ''))]);
+    const memberCls = `compact members${fieldNames.length ? ' with-fields' : ''}`;
     const oneList = squads.length === 1 && !squads[0].name;
 
     app.innerHTML = `${head}
@@ -558,7 +557,7 @@
       ])}
       ${C.src ? `<p class="dim small src-line">${C.archived ? `Saved by the Wayback Machine on ${tsDay(C.archived)}. ` : ''}<a href="${esc(C.src)}" target="_blank" rel="noopener">View the original page ↗</a></p>` : ''}
       <h3 class="sec-h">Members</h3>
-      ${current.length ? `${squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${sq.no ? `${sq.no}. ` : ''}${esc(sq.name || 'Members')}</h4>`}${table(memberCols, memberRows(sq.rows), 'compact members')}`).join('')}
+      ${current.length ? `${squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${sq.no ? `${sq.no}. ` : ''}${esc(sq.name || 'Members')}</h4>`}${table(memberCols, memberRows(sq.rows), memberCls)}`).join('')}
         ${current.some((p) => p[10]) ? '<p class="dim small">(Members marked * are trustee of the clanleader)</p>' : ''}`
         : note(C.profile ? 'No member list was on the saved page.' : 'No member list was saved for this clan.')}
       ${earlier.length ? `<details class="more"><summary>Earlier members (${earlier.length}), from older saved pages</summary>
