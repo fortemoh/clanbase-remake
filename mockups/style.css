@@ -754,3 +754,46 @@ details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; 
 .src-line { margin: 6px 0 0; }
 .cb-icon { image-rendering: pixelated; vertical-align: middle; }
 .tbl.awards td:first-child { width: 48px; }
+
+/* ---------- Forum: a plain, readable list of threads and every post of a thread on one page ---------- */
+.thread-list { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
+.thread-list li + li { border-top: 1px solid var(--line-soft); }
+.thread-list > .dim { padding: 14px 16px; }
+.thread-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "title count" "meta count"; gap: 3px 16px; align-items: center; padding: 11px 16px; color: var(--text); }
+.thread-row:hover { background: #26262a; color: var(--text); }
+.t-title { grid-area: title; font-size: 13px; font-weight: bold; color: var(--gold); overflow-wrap: anywhere; }
+.thread-row:hover .t-title { color: var(--gold-hi); }
+.t-meta { grid-area: meta; font-size: 11px; color: var(--muted); }
+.t-count { grid-area: count; min-width: 34px; padding: 4px 8px; border-radius: 999px; text-align: center; font-size: 11px; font-weight: bold; color: var(--text); background: #2e2e33; font-variant-numeric: tabular-nums; }
+.posts { display: grid; gap: 12px; margin-top: 4px; }
+.post { padding: 14px 18px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.post.op { border-color: rgba(255, 204, 0, .28); }
+.post header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-bottom: 9px; margin-bottom: 10px; border-bottom: 1px solid var(--line-soft); font-size: 11.5px; }
+.p-author { display: inline-flex; align-items: center; font-weight: bold; }
+.p-clan { color: var(--muted); }
+.p-clan::before { content: "·"; margin-right: 10px; color: var(--dim); }
+.post time { margin-left: auto; color: var(--dim); font-size: 11px; white-space: nowrap; }
+.crew-tag { margin-left: 7px; padding: 0 5px; border-radius: 4px; font-size: 9px; line-height: 15px; letter-spacing: .06em; text-transform: uppercase; color: #1d1400; background: var(--gold); }
+.p-subject { margin: 0 0 6px; font-size: 12.5px; color: #fff; }
+.p-body { max-width: 72ch; font-size: 13px; line-height: 1.65; color: #dcdce0; overflow-wrap: anywhere; }
+.p-body blockquote { margin: 6px 0 10px; padding: 8px 12px; border-left: 3px solid var(--amber); border-radius: 0 8px 8px 0; background: #18181b; color: var(--muted); font-size: 12px; }
+.thread-nav { display: flex; justify-content: space-between; gap: 10px; margin: 18px 0 4px; }
+@media (max-width: 600px) {
+  .post { padding: 12px 14px 14px; }
+  .post time { margin-left: 0; width: 100%; }
+  .thread-nav { flex-wrap: wrap; }
+  .thread-nav > * { flex: 1 1 auto; text-align: center; }
+}
+.tbl.clan-log td:first-child { width: 150px; white-space: nowrap; }
+.tbl.clan-log td:nth-child(2) { width: 28px; }
+.tbl.clan-log td:last-child { white-space: normal; }
+
+/* Cup match extras */
+.lineups { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lineup { padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.lineup h4 { margin: 0 0 8px; font-size: 12.5px; }
+.lineup li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 0; font-size: 12px; border-top: 1px solid var(--line-soft); }
+.lineup li:first-child { border-top: 0; }
+.potm { padding: 0 6px; border-radius: 4px; font-size: 9px; line-height: 15px; letter-spacing: .05em; text-transform: uppercase; color: #1d1400; background: var(--gold); }
+.report-post { margin-bottom: 4px; }
+@media (max-width: 600px) { .lineups { grid-template-columns: 1fr; } }

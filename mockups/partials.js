@@ -8,7 +8,7 @@
   const on = (yes) => (yes ? ' class="active"' : '');
   const findClans = page === 'clan' || arch === 'clan' || (arch === 'search' && qs.get('type') !== 'players' && location.hash !== '#players');
   const findPlayers = page === 'player' || arch === 'player' || (arch === 'search' && !findClans);
-  const aaActive = ['ladder', 'match', 'archive'].includes(page) && !findClans && !findPlayers;
+  const aaActive = ['ladder', 'match', 'archive'].includes(page) && !findClans && !findPlayers && !['forum', 'thread'].includes(arch);
   const curLadder = arch === 'ladder' ? Number(qs.get('id')) : null;
 
   // The CB emblem, redrawn after the original: a calligraphic gold oval split by a
@@ -95,7 +95,7 @@
         <h3 class="panel-h">Menu</h3>
         <nav class="panel-b menu">
           <h4>Info</h4>
-          <a href="index.html"${on(page === 'home')}>News</a><a href="#">Forums</a><a href="#">Downloads</a>
+          <a href="index.html"${on(page === 'home')}>News</a><a href="archive-forum.html"${on(arch === 'forum' || arch === 'thread')}>Forums</a><a href="#">Downloads</a>
           <h4>Find</h4>
           <a href="archive-search.html#clans"${on(findClans)}>Clans</a><a href="archive-search.html?type=players#players"${on(findPlayers)}>Players</a>
           <a href="#">Demos</a><a href="#">Bans</a>
@@ -127,7 +127,7 @@
       <div class="wrap foot-in">
         <div class="foot-brand">${emblem()}<p>ClanBase — the European online league.<br>Medal of Honor ladders, cups and EuroCup, back online.<br><span class="dim">Fan-made remake mockup.</span></p></div>
         <div><h5>Compete</h5><a href="archive.html#ladders">Ladders</a><a href="archive.html#cups">Cups</a><a href="archive-search.html">Clans</a><a href="archive-search.html?type=players#players">Players</a></div>
-        <div><h5>Community</h5><a href="#">Forums</a><a href="#">Downloads</a><a href="#">Demos</a></div>
+        <div><h5>Community</h5><a href="archive-forum.html">Forums</a><a href="#">Downloads</a><a href="#">Demos</a></div>
       </div>
       <div class="wrap foot-legal"><span>All times CET · 1,284 clans online</span><span><a href="#" style="display:inline">Privacy</a> · <a href="#" style="display:inline">Terms</a></span></div>
     </footer>`;
