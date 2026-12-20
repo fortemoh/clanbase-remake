@@ -1,10 +1,15 @@
-// Shared chrome for the mockups: radio strip, masthead, left column, footer.
-// Each page sets <body data-page="home|ladder|clan">.
+// Shared chrome for every page: masthead, left column, footer.
+// Each page sets <body data-page="home|ladder|clan|match|player|archive">; archive pages
+// also set data-archive="home|ladder|clan|match|player|search".
 (() => {
   const page = document.body.dataset.page || 'home';
-  const act = (p) => (p === page ? ' class="active"' : '');
-  const gamePage = page === 'match' ? 'ladder' : page; // a match belongs to its ladder's game
-  const actGame = (p) => (p === gamePage ? ' class="active"' : '');
+  const arch = document.body.dataset.archive || '';
+  const qs = new URLSearchParams(location.search);
+  const on = (yes) => (yes ? ' class="active"' : '');
+  const findClans = page === 'clan' || arch === 'clan' || (arch === 'search' && qs.get('type') !== 'players' && location.hash !== '#players');
+  const findPlayers = page === 'player' || arch === 'player' || (arch === 'search' && !findClans);
+  const aaActive = ['ladder', 'match', 'archive'].includes(page) && !findClans && !findPlayers;
+  const curLadder = arch === 'ladder' ? Number(qs.get('id')) : null;
 
   // The CB emblem, redrawn after the original: a calligraphic gold oval split by a
   // centre stem, with a small "C" inside and a spear-tipped crossbar closing the "B".
@@ -58,19 +63,21 @@
     </defs></svg>`;
 
   // Games: icons from fortemoh/moh-icons.
+  // Allied Assault links into the archive: its busiest ladders, by matches recovered.
   const games = [
-    { icon: 'img/mohaa.svg', name: 'Allied Assault', n: 9, page: 'ladder',
-      ladders: ['Objective 6on6', 'TDM 5on5', 'Rifles 3on3', 'Duel 1on1'] },
-    { icon: 'img/mohaa-spearhead.svg', name: 'Spearhead', n: 6 },
-    { icon: 'img/mohaa-breakthrough.svg', name: 'Breakthrough', n: 4 },
+    { icon: 'img/mohaa.svg', name: 'Allied Assault', n: 82, href: 'archive.html',
+      ladders: [[595, 'Objective Realism'], [560, 'Objective'], [898, 'Obj Realism 2on2'], [2248, 'Obj Realism 3on3'], [1383, 'Objective 1on1']] },
+    { icon: 'img/mohaa-spearhead.svg', name: 'Spearhead', n: 0 },
+    { icon: 'img/mohaa-breakthrough.svg', name: 'Breakthrough', n: 0 },
   ];
+  const goSearch = 'onsubmit="location.href=\'archive-search.html?q=\'+encodeURIComponent(this.q.value);return false"';
 
   const top = `
     <header class="wrap masthead">
       <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <a class="logo" href="index.html" aria-label="ClanBase home">${emblem()}${wordmark()}</a>
-      <form class="search" onsubmit="return false">
-        <input type="search" placeholder="Search clans, players, ladders, cups…" aria-label="Search">
+      <form class="search" ${goSearch}>
+        <input type="search" name="q" placeholder="Search clans and players…" aria-label="Search">
         <button class="btn" type="submit" style="border-radius:999px">Search</button>
       </form>
       <div class="mast-actions"><a class="btn-ghost" href="#">Log in</a><a class="btn join-btn" href="#">Join ClanBase</a></div>
@@ -81,16 +88,16 @@
     <aside class="col-left" id="site-menu">
       <div class="drawer-only drawer-top">
         <div class="drawer-head"><span class="drawer-title">ClanBase</span><button class="drawer-close" type="button" aria-label="Close menu">✕</button></div>
-        <form class="search" onsubmit="return false"><input type="search" placeholder="Search…" aria-label="Search"><button class="btn" type="submit" style="border-radius:999px">Go</button></form>
+        <form class="search" ${goSearch}><input type="search" name="q" placeholder="Search…" aria-label="Search"><button class="btn" type="submit" style="border-radius:999px">Go</button></form>
         <div class="drawer-actions"><a class="btn-ghost" href="#">Log in</a><a class="btn" href="#">Join ClanBase</a></div>
       </div>
       <section class="panel">
         <h3 class="panel-h">Menu</h3>
         <nav class="panel-b menu">
           <h4>Info</h4>
-          <a href="index.html"${act('home')}>News</a><a href="#">Forums</a><a href="#">Downloads</a>
+          <a href="index.html"${on(page === 'home')}>News</a><a href="#">Forums</a><a href="#">Downloads</a>
           <h4>Find</h4>
-          <a href="clan.html"${act('clan')}>Clans</a><a href="player.html"${act('player')}>Players</a>
+          <a href="archive-search.html#clans"${on(findClans)}>Clans</a><a href="archive-search.html?type=players#players"${on(findPlayers)}>Players</a>
           <a href="#">Demos</a><a href="#">Bans</a>
           <h4>Support</h4>
           <a href="#">FAQ</a><a href="#">Help Desk</a><a href="#">Cheat &amp; Abuse</a>
@@ -103,16 +110,16 @@
           <h4>Ladders <small>Medal of Honor</small></h4>
           <div class="games">
             ${games.map((g) => `
-              <a href="${g.page ? 'ladder.html' : '#'}"${g.page ? actGame(g.page) : ''}>
+              <a href="${g.href || '#'}"${g.href ? on(aaActive) : ''}>
                 <img class="gicon" src="${g.icon}" alt="">${g.name}<span class="n">${g.n}</span>
               </a>
-              ${g.page === gamePage && g.ladders ? `<div class="sub">${g.ladders.map((l, i) =>
-                `<a href="ladder.html"${i === 0 ? ' class="on"' : ''}>${l}</a>`).join('')}</div>` : ''}`).join('')}
+              ${g.ladders && aaActive ? `<div class="sub">${g.ladders.map(([id, l]) =>
+                `<a href="archive-ladder.html?id=${id}"${id === curLadder ? ' class="on"' : ''}>${l}</a>`).join('')}<a href="archive.html#ladders"${arch === 'home' ? ' class="on"' : ''}>All ladders »</a></div>` : ''}`).join('')}
           </div>
-<h4 style="margin-top:12px">Cups</h4>
-          <a class="lnk cup" href="#">EuroCup XXV <span class="tri">▶</span></a>
-          <a class="lnk cup" href="#">OpenCup Winter <span class="tri">▶</span></a>
-          <a class="lnk" href="#">Hall of Fame</a>
+          <h4 style="margin-top:12px">Cups</h4>
+          <a class="lnk cup" href="archive-ladder.html?id=12891">EuroCup XXVI <span class="tri">▶</span></a>
+          <a class="lnk cup" href="archive-ladder.html?id=12892">OpenCup Fall 2012 <span class="tri">▶</span></a>
+          <a class="lnk" href="archive.html#cups">All cups</a>
         </div>
       </section>
     </aside>`;
@@ -121,7 +128,7 @@
     <footer class="footer">
       <div class="wrap foot-in">
         <div class="foot-brand">${emblem()}<p>ClanBase — the European online league.<br>Medal of Honor ladders, cups and EuroCup, back online.<br><span class="dim">Fan-made remake mockup.</span></p></div>
-        <div><h5>Compete</h5><a href="ladder.html">Ladders</a><a href="#">Cups</a><a href="#">EuroCup</a><a href="#">Hall of Fame</a></div>
+        <div><h5>Compete</h5><a href="archive.html#ladders">Ladders</a><a href="archive.html#cups">Cups</a><a href="archive-search.html">Clans</a><a href="archive-search.html?type=players#players">Players</a></div>
         <div><h5>Community</h5><a href="#">Forums</a><a href="#">Downloads</a><a href="#">Demos</a></div>
         <div><h5>Support</h5><a href="#">FAQ</a><a href="#">Help Desk</a><a href="#">Cheat &amp; Abuse</a><a href="#">Rules</a></div>
       </div>
@@ -136,6 +143,7 @@
       <a href="clan.html"${page === 'clan' ? ' class="on"' : ''}>Clan</a>
       <a href="match.html"${page === 'match' ? ' class="on"' : ''}>Match</a>
       <a href="player.html"${page === 'player' ? ' class="on"' : ''}>Player</a>
+      <a href="archive.html"${page === 'archive' ? ' class="on"' : ''}>Archive</a>
     </nav>`;
 
   const swap = (sel, html) => { const el = document.querySelector(sel); if (el) el.outerHTML = html; };
@@ -144,6 +152,7 @@
   swap('#cb-left', left);
   swap('#cb-footer', footer);
   document.querySelectorAll('[data-emblem]').forEach((el) => el.insertAdjacentHTML('beforeend', emblem()));
+  window.cbEmblem = emblem; // archive pages draw their scoreboards after the data loads
 
   document.body.insertAdjacentHTML('beforeend', switcher);
 

@@ -662,3 +662,94 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .demos li > .dim:nth-child(2) { display: none; }
   .foot-legal { flex-direction: column; gap: 4px; }
 }
+
+/* ---------- Archive pages (real data from the Wayback Machine) ---------- */
+.f.hu { background: linear-gradient(#ce2939 33.3%, #fff 0 66.6%, #477050 0); }
+.f.il { background: linear-gradient(#fff 14%, #0038b8 0 26%, #fff 0 74%, #0038b8 0 86%, #fff 0); }
+.f.it { background: linear-gradient(90deg, #009246 33.3%, #fff 0 66.6%, #ce2b37 0); }
+.f.ie { background: linear-gradient(90deg, #169b62 33.3%, #fff 0 66.6%, #ff883e 0); }
+.f.ro { background: linear-gradient(90deg, #002b7f 33.3%, #fcd116 0 66.6%, #ce1126 0); }
+.f.ca { background: linear-gradient(90deg, #d52b1e 25%, #fff 0 75%, #d52b1e 0); }
+.f.at { background: linear-gradient(#c8102e 33.3%, #fff 0 66.6%, #c8102e 0); }
+.f.si, .f.sk, .f.ru { background: linear-gradient(#fff 33.3%, #0039a6 0 66.6%, #d52b1e 0); }
+.f.rs { background: linear-gradient(#c6363c 33.3%, #0c4076 0 66.6%, #fff 0); }
+.f.bg { background: linear-gradient(#fff 33.3%, #00966e 0 66.6%, #d62612 0); }
+.f.lt { background: linear-gradient(#fdb913 33.3%, #006a44 0 66.6%, #c1272d 0); }
+.f.lv { background: linear-gradient(#9e3039 40%, #fff 0 60%, #9e3039 0); }
+.f.lu { background: linear-gradient(#ed2939 33.3%, #fff 0 66.6%, #00a1de 0); }
+.f.ua { background: linear-gradient(#0057b7 50%, #ffd700 0); }
+.f.tr { background: radial-gradient(circle at 40% 50%, #fff 2.6px, transparent 2.8px), #e30a17; }
+.f.gr { background: repeating-linear-gradient(#0d5eaf 0 1.22px, #fff 0 2.44px); }
+.f.ch { background: linear-gradient(90deg, transparent 40%, #fff 0 60%, transparent 0) 50% 50% / 100% 60% no-repeat, linear-gradient(transparent 40%, #fff 0 60%, transparent 0) 50% 50% / 60% 100% no-repeat, #da291c; }
+.f.is { background: linear-gradient(90deg, transparent 33%, #dc1e35 0 42%, transparent 0), linear-gradient(transparent 43%, #dc1e35 0 57%, transparent 0), linear-gradient(90deg, transparent 28%, #fff 0 47%, transparent 0), linear-gradient(transparent 34%, #fff 0 66%, transparent 0), #02529c; }
+.f.cz { background: linear-gradient(to bottom right, #11457e 50%, transparent 0) 0 0 / 50% 50% no-repeat, linear-gradient(to top right, #11457e 50%, transparent 0) 0 100% / 50% 50% no-repeat, linear-gradient(#fff 50%, #d7141a 0); }
+.f.us { background: linear-gradient(#3c3b6e 0 0) 0 0 / 45% 54% no-repeat, repeating-linear-gradient(#b22234 0 .85px, #fff 0 1.7px); }
+.f.int { background: radial-gradient(circle, transparent 2.2px, #ffcc00 2.4px 3px, transparent 3.2px), #2a2a30; }
+.f.xx { background: linear-gradient(135deg, #4a4a52, #2c2c32); }
+
+.arch-note { margin: 14px 0; padding: 10px 14px; border: 1px solid rgba(255, 204, 0, .18); border-left: 3px solid var(--amber); border-radius: 8px; background: rgba(255, 204, 0, .04); color: var(--muted); font-size: 11.5px; line-height: 1.6; }
+.arch-note a { font-weight: bold; }
+.loading { padding: 40px 0; text-align: center; }
+.small { font-size: 10.5px; }
+.more-link { margin: 8px 0 0; font-size: 11.5px; text-align: right; }
+.input.sel { width: auto; max-width: 260px; border-radius: 999px; padding: 5px 12px; background-color: #18181b; color: var(--text); }
+.toolbar .input.wide { width: min(420px, 100%); }
+.toolbar .src a, .toolbar .count { font-size: 11px; }
+.tbl a.score { color: #fff; }
+.tbl a.score:hover { color: var(--gold-hi); }
+.tabs + * { scroll-margin-top: 80px; }
+[data-pane][hidden] { display: none; }
+
+/* Matches per year: one series, so one hue and no legend; the peak year is labelled,
+   other years show their count on hover or focus. */
+.yc { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 160px; margin: 6px 0 22px; padding-top: 16px; border-bottom: 1px solid var(--line); }
+.yc-col { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; outline: none; }
+.yc-col i { display: block; width: min(34px, 80%); border-radius: 4px 4px 0 0; background: #cc9900; transition: background .12s; }
+.yc-col:hover i, .yc-col:focus-visible i { background: var(--gold); }
+.yc-v { margin-bottom: 3px; font-size: 10.5px; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; visibility: hidden; }
+.yc-col:hover .yc-v, .yc-col:focus-visible .yc-v, .yc-col.peak .yc-v { visibility: visible; }
+.yc-y { position: absolute; top: calc(100% + 4px); font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.chapters { display: grid; gap: 10px; }
+.chapters section { padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.chapters h4 { margin: 0 0 6px; font: 700 11px/1.3 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--amber); }
+.chapters p { margin: 0 0 6px; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
+.cvars { font: 11px/1.6 ui-monospace, "DejaVu Sans Mono", Menlo, monospace; color: var(--text); }
+.report { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 8px 8px 0; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
+details.more { margin-top: 8px; font-size: 11px; }
+details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; }
+.demos { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.demos li a { font-weight: bold; }
+
+@media (max-width: 760px) {
+  .toolbar { flex-wrap: wrap; }
+  .toolbar .r { margin-left: 0; width: 100%; }
+  .input.sel { max-width: 100%; }
+  .yc { height: 120px; }
+}
+@media (max-width: 600px) {
+  /* Long clan names wrap instead of pushing the table sideways. */
+  .tbl td:not(.c) { white-space: normal; }
+  .tbl .clan-cell { white-space: normal; align-items: flex-start; }
+  .tbl .clan-cell .f { margin-top: 2px; }
+}
+@media (max-width: 480px) {
+  .yc-v, .yc-y { font-size: 9px; }
+  .rank-cell .orig { display: none; }
+}
+
+/* Hibernating clans: ClanBase's list of clans that stopped playing but kept their rating. */
+.hyb-tag { display: inline-block; margin-left: 7px; padding: 0 5px; border-radius: 4px; font-size: 9px; line-height: 15px; letter-spacing: .05em; text-transform: uppercase; color: #a9c8ec; background: rgba(110, 160, 220, .12); box-shadow: inset 0 0 0 1px rgba(110, 160, 220, .35); white-space: nowrap; vertical-align: 1px; }
+.tbl tr.hyb td { background: #161619; }
+.tbl tr.hyb td, .tbl tr.hyb .rating { color: var(--muted); }
+.tbl tr.hyb .clan-cell a { color: #d9b44a; }
+.tbl tr.divider td { padding: 7px 10px; text-align: center; white-space: normal; font-size: 10.5px; color: var(--dim); background: #121214; border-top: 1px dashed var(--line); }
+.hyb-toggle { white-space: nowrap; }
+/* Very long clan names are cut short in tables; the full name is in the link's title. */
+.tbl .clan-cell a { display: inline-block; max-width: 19em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+@media (max-width: 600px) {
+  .tbl .clan-cell { flex-wrap: wrap; row-gap: 3px; }
+  .tbl .clan-cell a { display: inline; max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  .tbl .clan-cell .hyb-tag { margin-left: 0; }
+}
+.hyb-note .arch-note { margin: 0 0 10px; }
