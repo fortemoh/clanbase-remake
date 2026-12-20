@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612200704'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612200714'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -683,8 +683,8 @@
         <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(P.nick)], ['Also known as', P.nicks.length && esc(P.nicks.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`]])}</section>
       </div>
       <h3 class="sec-h">Clan history</h3>
-      ${table([{ h: 'Clan' }, { h: 'Nick', hide: 'sm' }, { h: 'Squad' }],
-        P.clans.map((c) => [clanA(c.cid, c.clan), esc(c.nick || '—'), esc(c.squad || '—')]))}`;
+      ${table([{ h: 'Clan' }, { h: 'Nick' }],
+        P.clans.map((c) => [`${clanA(c.cid, c.clan)}${c.cup ? cupGif(c.cup.icon, c.cup.title) : ''}`, esc(c.nick || '—')]))}`;
   }
 
   // ---------- search
@@ -709,7 +709,7 @@
     const draw = () => {
       const q = input.value;
       const c = filterRows(clans, q, (r) => [r[1], r[2], r[5]]);
-      const p = filterRows(players, q, (r) => [r[1]]);
+      const p = filterRows(players, q, (r) => [r[1], r[4]]); // r[4]: other nicks of players shown under one name
       app.querySelector('.count').textContent = cur === 'clans' ? plural(c.length, 'clan') : plural(p.length, 'player');
       paged(app.querySelector('[data-pane="clans"] .list'), [{ h: 'Clan' }, { h: 'Tag', hide: 'xs' }, { h: 'Matches', cls: 'num' }],
         c.map((r) => [`<span class="clan-cell">${flag(r[3])}${clanA(r[0], r[1])}</span>${r[5] && q.trim() && !`${r[1]} ${r[2]}`.toLowerCase().includes(q.trim().toLowerCase()) ? ` <span class="dim small">aka ${esc(r[5].split(' | ').find((n) => n.toLowerCase().includes(q.trim().toLowerCase())) || '')}</span>` : ''}`, esc(r[2] || ''), num(r[4])]), { per: 50, empty: 'No clan matches that.' });
