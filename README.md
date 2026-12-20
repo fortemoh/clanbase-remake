@@ -61,3 +61,5 @@ The layout and palette follow the original `cb_black_1024.css`: the black backgr
 - Flags: the archive pages use [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis (MIT), in [`mockups/img/flags/`](mockups/img/flags); European regions get the EU flag and ClanBase's "International" the UN flag. The design mockups draw their flags in CSS. Every other graphic is inline SVG.
 
 In the mockups, all clans, players, matches and news are made up. The archive shows ClanBase's own public competition data as the Wayback Machine saved it. This is a fan-made project, not affiliated with the original ClanBase or its owners.
+
+The gold, silver and bronze cups next to clan names are ClanBase's award GIFs redrawn as SVG (`mockups/img/cb/smallcup*.svg`); the other award and log icons are ClanBase's own GIFs.

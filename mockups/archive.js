@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612200948'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612200951'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -64,8 +64,10 @@
   const clanA = (cid, name, cls = '') => (cid ? `<a${cls ? ` class="${cls}"` : ''}${String(name || '').length > 28 ? ` title="${esc(name)}"` : ''} href="archive-clan.html?id=${cid}">${esc(name)}</a>` : esc(name));
   const ladderA = (lid, name) => `<a href="archive-ladder.html?id=${lid}">${esc(name || `Ladder #${lid}`)}</a>`;
   // The award GIF ClanBase drew next to a clan's name; hovering it lists the clan's awards.
+  // ClanBase's award GIFs; the gold, silver and bronze cups are redrawn as SVG so they stay sharp
+  const cbImg = (icon) => `img/cb/${String(icon).replace(/^(smallcup(?:_silver|_bronze)?)\.gif$/, '$1.svg')}`;
   const cupGif = (icon, title) => (icon && /^(smallcup(_silver|_bronze)?|ladder\d|cup\d)\.gif$/.test(icon)
-    ? `<img class="cb-cup" src="img/cb/${icon}" alt="" title="${esc(title || '')}">` : '');
+    ? `<img class="cb-cup" src="${cbImg(icon)}" alt="" title="${esc(title || '')}">` : '');
   const icon = '<img class="t-icon" src="img/mohaa.svg" alt="">';
   const crumbsBase = '<a href="archive.html">Allied Assault archive</a>';
   const plural = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
@@ -447,7 +449,7 @@
     const [C, idx] = await Promise.all([clanShard(id), get('index.json')]);
     if (!C) return fail('Clan');
     if (C.merged_into) { // an account merged into another clan: open that clan
-      location.replace(`archive-clan.html?id=${C.merged_into}${view === 'home' ? '' : `&view=${view}`}`);
+      location.replace(`archive-clan.html?id=${C.merged_into}${view === 'home' ? '' : `&view=${view}`}${params.get('ladder') ? `&ladder=${encodeURIComponent(params.get('ladder'))}` : ''}`);
       return;
     }
     const lname = new Map(idx.ladders.map((l) => [l.id, l.name]));
@@ -488,7 +490,7 @@
       app.innerHTML = `${head}
         <h3 class="sec-h">ClanBase Awards</h3>
         ${C.awards.length ? `${table([{ h: 'Rank', cls: 'c' }, { h: 'League' }, { h: 'Cup' }, { h: 'Date', cls: 'num' }],
-          C.awards.map((a) => [a[0] ? `<img class="cb-icon" src="img/cb/${esc(a[0])}" alt="">` : '', esc(a[1]),
+          C.awards.map((a) => [a[0] ? `<img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="">` : '', esc(a[1]),
             a[3] ? ladderA(a[3], a[2]) : esc(a[2]), day(a[4])]), 'compact awards')}
           <p class="dim small">Dates are when a saved page first lists the award.</p>` : note('No awards recovered.')}`;
       return;
@@ -506,31 +508,56 @@
         pts(m[9]),
       ]);
       const ladderKey = (m) => String(m[2] ?? m[10]);
-      const mCols = [{ h: 'Date' }, { h: 'Opponent' }, { h: 'Ladder', hide: 'sm' }, { h: 'Maps', hide: 'sm' }, { h: 'Score', cls: 'c' }, { h: 'Result', cls: 'c' }, { h: 'Points', cls: 'num', hide: 'xs' }];
+      const mCols = [{ h: 'Date' }, { h: 'Opponent' }, { h: 'Maps', hide: 'sm' }, { h: 'Score', cls: 'c' }, { h: 'Result', cls: 'c' }, { h: 'Points', cls: 'num', hide: 'xs' }];
+      // Like ClanBase's own Matches tab: first the ladders and cups the clan played in, then a
+      // ladder's matches. One entry per ladder or cup, from its matches and its saved standings.
+      const kind = new Map(idx.ladders.map((l) => [String(l.id), l.kind]));
+      const standing = new Map(C.ladders.map((l) => [String(l[0]), l]));
+      const groups = new Map();
+      ms.forEach((m) => {
+        const k = ladderKey(m);
+        if (!groups.has(k)) groups.set(k, { key: k, lid: m[2], name: m[2] ? lname.get(m[2]) || `Ladder #${m[2]}` : m[10], list: [] });
+        groups.get(k).list.push(m);
+      });
+      C.ladders.forEach((l) => { if (!groups.has(String(l[0]))) groups.set(String(l[0]), { key: String(l[0]), lid: l[0], name: l[1], list: [] }); });
+      const pageUrl = (k) => `archive-clan.html?id=${id}&view=matches${k ? `&ladder=${encodeURIComponent(k)}` : ''}`;
+      const tally = (list) => wld(...['w', 'l', 'd'].map((r) => list.filter((m) => m[7] === r).length));
+      const picked = groups.get(params.get('ladder') || '');
+      if (picked) {
+        const st = standing.get(picked.key);
+        app.innerHTML = `${head}
+          <p class="back"><a href="${pageUrl()}">‹ All ladders &amp; cups</a></p>
+          <h3 class="sec-h">${picked.lid ? ladderA(picked.lid, picked.name) : esc(picked.name)}</h3>
+          ${st ? kv([['Best rank', st[2] && `<span class="rank-n">${st[2]}</span>`], ['Last rank', st[3] && num(st[3])],
+            ['Rating', st[4] && `<span class="rating">${rating(st[4])}</span>`], ['Record', st[5] != null && `<span class="rec">${wld(st[5], st[6], st[7])}</span>`]]) : ''}
+          <div class="toolbar">
+            <input class="input" type="search" placeholder="Find an opponent…" aria-label="Find an opponent">
+            <span class="r dim count"></span>
+          </div><div class="list"></div>`;
+        const input = app.querySelector('.toolbar .input');
+        const draw = () => {
+          const rows = filterRows(picked.list, input.value, (m) => [m[4]]);
+          app.querySelector('.count').textContent = plural(rows.length, 'match', 'matches');
+          paged(app.querySelector('.list'), mCols, matchRows(rows).map((cells) => cells.filter((_, i) => i !== 2)),
+            { empty: 'No matches of this clan in this one were saved.' });
+        };
+        input.addEventListener('input', debounce(draw));
+        draw();
+        return;
+      }
+      const isCup = (g) => kind.get(g.key) === 'cup';
+      const order = [...groups.values()].sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name));
+      const list = (title, gs) => (gs.length ? `<h3 class="sec-h">${title}</h3>
+        ${table([{ h: title === 'Cups' ? 'Cup' : 'Ladder' }, { h: 'Matches', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Best rank', cls: 'c', hide: 'xs' }, { h: 'Rating', cls: 'num', hide: 'sm' }],
+          gs.map((g) => { const st = standing.get(g.key); return { cls: st && st[2] === 1 ? 'r1' : '', cells: [
+            `<img class="i-game" src="img/mohaa.svg" alt=""><a href="${pageUrl(g.key)}">${esc(g.name)}</a>`,
+            g.list.length ? num(g.list.length) : '<span class="dim">—</span>', `<span class="rec">${g.list.length ? tally(g.list) : '—'}</span>`,
+            st && st[2] ? `<span class="rank-n">${st[2]}</span>` : '<span class="dim">—</span>', `<span class="rating">${rating(st && st[4])}</span>`,
+          ] }; }), 'compact')}` : '');
       app.innerHTML = `${head}
-        <h3 class="sec-h">Ladders &amp; cups</h3>
-        ${table([{ h: 'Ladder' }, { h: 'Best', cls: 'c' }, { h: 'Last rank', cls: 'c', hide: 'xs' }, { h: 'Rating', cls: 'num', hide: 'sm' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Seen in rankings', hide: 'sm' }],
-          C.ladders.map((l) => ({ cls: l[2] === 1 ? 'r1' : '', cells: [
-            `<img class="i-game" src="img/mohaa.svg" alt="">${ladderA(l[0], l[1])}`, l[2] ? `<span class="rank-n">${l[2]}</span>` : '<span class="dim">—</span>',
-            l[3] ? num(l[3]) : '<span class="dim">—</span>', `<span class="rating">${rating(l[4])}</span>`, `<span class="rec">${wld(l[5], l[6], l[7])}</span>`,
-            C.source ? `<span class="dim">${esc(C.source)} standing, ${day(l[10])}</span>`
-              : l[8] ? `${plural(l[8], 'time')} <span class="dim">· ${day(l[9])}${l[10] !== l[9] ? ` – ${day(l[10])}` : ''}</span>` : '<span class="dim">—</span>',
-          ] })), 'compact')}
-        <h3 class="sec-h">Matches</h3>
-        <div class="toolbar">
-          <select class="input sel" aria-label="Ladder"><option value="">All ladders</option>${[...new Map(ms.map((m) => [ladderKey(m), m[2] ? lname.get(m[2]) || `Ladder #${m[2]}` : m[10]])).entries()].map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('')}</select>
-          <input class="input" type="search" placeholder="Find an opponent…" aria-label="Find an opponent">
-          <span class="r dim count"></span>
-        </div><div class="list"></div>`;
-      const [sel, input] = app.querySelectorAll('.toolbar .input');
-      const draw = () => {
-        const rows = filterRows(ms, input.value, (m) => [m[4]]).filter((m) => !sel.value || ladderKey(m) === sel.value);
-        app.querySelector('.count').textContent = plural(rows.length, 'match', 'matches');
-        paged(app.querySelector('.list'), mCols, matchRows(rows));
-      };
-      sel.addEventListener('change', draw);
-      input.addEventListener('input', debounce(draw));
-      draw();
+        ${list('Ladders', order.filter((g) => !isCup(g)))}
+        ${list('Cups', order.filter(isCup))}
+        ${groups.size ? '' : note('No matches of this clan were saved.')}`;
       return;
     }
 

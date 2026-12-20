@@ -813,3 +813,6 @@ details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; 
 
 /* Archive flags: flag-icons SVGs (4:3) */
 img.flag { display: inline-block; flex: none; width: 16px; height: 12px; object-fit: cover; border-radius: 2px; vertical-align: -1px; margin-right: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); background: none; }
+
+/* clan Matches: back to the ladder list */
+p.back{margin:14px 0 -4px;font-size:13px}
