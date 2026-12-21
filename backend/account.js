@@ -175,11 +175,13 @@ export async function useInvite(c) {
 // Who an old player page belongs to now
 export async function player(c) {
   const id = c.url.searchParams.get('id') || '';
-  if (!PLAYER_ID.test(id)) fail('Unknown player.', 404);
-  const u = await c.db.one('SELECT u.id, u.nick, u.country FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0', id);
+  const fresh = id.match(/^user:(\d{1,12})$/); // someone new here goes by their account, until they get an old page back
+  if (!fresh && !PLAYER_ID.test(id)) fail('Unknown player.', 404);
+  const u = fresh ? await c.db.one('SELECT id, nick, country, (SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created LIMIT 1) AS old FROM users WHERE id = ? AND ready = 1 AND banned = 0', Number(fresh[1]))
+    : await c.db.one('SELECT u.id, u.nick, u.country FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0', id);
   if (!u) return { user: null };
   return {
-    user: { nick: u.nick, country: u.country },
+    user: { id: u.id, nick: u.nick, country: u.country }, old: u.old || undefined,
     clans: await c.db.all('SELECT k.id, k.name, k.country, m.leader FROM members m JOIN clans k ON k.id = m.clan_id WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', u.id),
   };
 }
@@ -191,9 +193,14 @@ export async function claims(c) {
   return { claims: await c.db.all(`SELECT x.player_id, u.id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0 AND x.player_id IN (${ids.map(() => '?')})`, ...ids) };
 }
 
-// The nick each old player who is back uses today, for the search page
+// For the search page: the nick each old player who is back uses today, and the players who are new here
 export async function nicks(c) {
-  return { nicks: (await c.db.all('SELECT x.player_id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0')).map((r) => [r.player_id, r.nick]) };
+  const [back, fresh] = await Promise.all([
+    c.db.all('SELECT x.player_id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0'),
+    c.db.all(`SELECT id, nick, country, (SELECT count(*) FROM members m JOIN clans k ON k.id = m.clan_id WHERE m.user_id = users.id AND k.removed = 0) AS clans
+      FROM users WHERE ready = 1 AND banned = 0 AND NOT EXISTS (SELECT 1 FROM claims WHERE user_id = users.id)`),
+  ]);
+  return { nicks: back.map((r) => [r.player_id, r.nick]), fresh: fresh.map((r) => [`user:${r.id}`, r.nick, r.country, r.clans]) };
 }
 
 // Players with an account, by nick: for a leader who wants to invite one

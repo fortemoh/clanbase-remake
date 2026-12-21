@@ -813,13 +813,36 @@
   }
 
   // ---------- player
+  const playsFor = (R) => R.clans.map((k) => `${flag(k.country)}<a href="${cbUrl.team(k.id)}">${esc(k.name)}</a>`).join(', ');
+  const wireRename = (user) => app.querySelector('#rename')?.addEventListener('click', (e) => window.cbRename(e.target, user));
+
+  // Someone who is new here, so without a page in the archive
+  async function newPlayerPage(id) {
+    const [R, me] = await Promise.all([live(`player?id=${id}`), window.cbMe]);
+    if (!R?.user) return fail('Player');
+    if (R.old) { location.replace(cbUrl.player(R.old)); return; } // has an old page back since
+    const { nick, country } = R.user;
+    document.title = `ClanBase — ${nick}`;
+    app.innerHTML = `${frame({
+      actions: me?.user?.id === R.user.id ? '<button class="btn-ghost" id="rename">Change nick</button>' : '',
+      crumbs: `<a href="/">Home</a> › <a href="/players">Players</a> › <span>${esc(nick)}</span>`,
+      title: `<h1>${esc(nick)}</h1>`,
+      sub: [country && `${flag(country)}${esc(country)}`],
+    })}
+      <div class="two-col">
+        <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(nick)], ['Country', country && `${flag(country)}${esc(country)}`], ['Plays now for', playsFor(R)]])}</section>
+      </div>`;
+    wireRename(me?.user);
+  }
+
   async function playerPage() {
     const id = params.get('id') || '';
+    if (/^user:\d+$/.test(id)) return newPlayerPage(id);
     if (!/^(hid|pid):\d+$/.test(id)) return fail('Player');
     const [P, back] = await Promise.all([playerShard(id), live(`player?id=${id}`)]);
     if (!P) return fail('Player');
     if (P.moved) { location.replace(cbUrl.player(P.moved)); return; } // merged into another page
-    const now = back?.user ? back.clans.map((k) => `${flag(k.country)}<a href="${cbUrl.team(k.id)}">${esc(k.name)}</a>`).join(', ') : '';
+    const now = back?.user ? playsFor(back) : '';
     setGame((P.games || [])[0]);
     const nick = back?.user?.nick || P.nick; // whoever has the account back can rename it
     const aka = [P.nick, ...P.nicks].filter((n) => n !== nick);
@@ -850,7 +873,7 @@
       <h3 class="sec-h">Clan history</h3>
       ${table([{ h: 'Clan' }, { h: 'Nick' }],
         P.clans.map((c) => [`${clanA(c.cid, c.clan)}${c.cup ? cupGif(c.cup.icon, c.cup.title) : ''}`, esc(c.nick || '—')]))}`;
-    app.querySelector('#rename')?.addEventListener('click', (e) => window.cbRename(e.target, viewer.user));
+    wireRename(viewer?.user);
     app.querySelector('#invite')?.addEventListener('click', (e) => window.cbInvite(e.target, id, P.nick, (html) => {
       app.querySelector('.made')?.remove();
       app.querySelector('.pagetitle').insertAdjacentHTML('afterend', `<div class="form made" style="max-width:none;margin-top:14px">${html}</div>`);
@@ -886,7 +909,7 @@
     } else {
       const [saved, renamed] = await Promise.all([get('search-players.json'), live('nicks')]);
       const now = new Map(renamed?.nicks); // players who are back go by the nick they use today, and are still found by the old one
-      const players = saved.map((r) => (now.has(r[0]) && now.get(r[0]) !== r[1] ? [r[0], now.get(r[0]), r[2], r[3], [r[1], r[4]].filter(Boolean).join(' | ')] : r));
+      const players = saved.map((r) => (now.has(r[0]) && now.get(r[0]) !== r[1] ? [r[0], now.get(r[0]), r[2], r[3], [r[1], r[4]].filter(Boolean).join(' | ')] : r)).concat(renamed?.fresh || []);
       draw = (q) => {
         const p = filterRows(players, q, (r) => [r[1], r[4]]); // r[4]: other nicks of players shown under one name
         count.textContent = plural(p.length, 'player');

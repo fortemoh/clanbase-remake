@@ -4,7 +4,7 @@ const PAGES = [
   [/^\/(allied-assault|spearhead)$/, 'archive'],
   [/^\/(clans|players)$/, 'archive-search'],
   [/^\/clan\/\d{1,12}(\/(matches|awards|log))?$/, 'archive-clan'],
-  [/^\/player\/p?\d{1,12}$/, 'archive-player'], // p: known from a clan's member list only
+  [/^\/player\/[pu]?\d{1,12}$/, 'archive-player'], // p: known from a clan's member list only; u: new here, by account
   [/^\/ladder\/\d{1,12}$/, 'archive-ladder'],
   [/^\/match\/\d{1,12}$/, 'archive-match'],
   [/^\/forum(\/spearhead)?$/, 'archive-forum'],

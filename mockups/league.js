@@ -380,7 +380,7 @@
       lead && playing.length ? '<button class="btn" id="dare">Challenge a clan</button>' : '',
       ...rivals.map((c) => `<a class="btn" href="${dareUrl(c)}">Challenge${rivals.length > 1 ? ` with ${esc(c.name)}` : ''}</a>`), joining].join('');
 
-    const player = (m) => { const nick = m.players?.length ? `<a href="${cbUrl.player(m.players[0])}">${esc(m.nick)}</a>` : esc(m.nick); return `${flag(m.country)}${m.leader ? `<b title="Leader">${nick}</b>` : nick}`; };
+    const player = (m) => { const nick = `<a href="${cbUrl.player(m.players?.[0] || `user:${m.id}`)}">${esc(m.nick)}</a>`; return `${flag(m.country)}${m.leader ? `<b title="Leader">${nick}</b>` : nick}`; };
     const row = (who, buttons) => `<li><span class="r-name">${who}</span>${buttons ? `<span class="acts">${buttons}</span>` : ''}</li>`;
     const memberRow = (m) => row(player(m), !lead || !many ? '' : `
       ${m.leader && leaders < 2 ? '' : `<button class="btn-ghost btn-xs member" data-user="${m.id}" data-do="${m.leader ? 'member' : 'leader'}">${m.leader ? 'Make member' : 'Make leader'}</button>`}

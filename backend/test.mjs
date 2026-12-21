@@ -165,7 +165,7 @@ test('an insecure address goes to the secure one', async () => {
 test('every page has a short address, and the older ones lead there', async () => {
   const at = (path, host = 'mohbase.com') => worker.fetch(new Request(`https://${host}${path}`), env);
   for (const [path, name] of Object.entries({
-    '/': 'home', '/clans': 'search', '/players?q=x': 'search', '/clan/5': 'clan', '/clan/5/matches': 'clan', '/player/5': 'player', '/player/p5': 'player', '/ladder/560': 'ladder',
+    '/': 'home', '/clans': 'search', '/players?q=x': 'search', '/clan/5': 'clan', '/clan/5/matches': 'clan', '/player/5': 'player', '/player/p5': 'player', '/player/u5': 'player', '/ladder/560': 'ladder',
     '/match/5': 'match', '/forum': 'forum', '/forum/spearhead': 'forum', '/thread/IyEwnzr_': 'thread', '/allied-assault': 'home', '/spearhead': 'home', '/team/5': 'team', '/war/5': 'war',
   })) {
     const res = await at(path);
@@ -243,6 +243,10 @@ test('an old player is yours once the admin approves, with its nick and country'
   await a.ok('me', { nick: 'pstN again', country: '' });
   assert.equal((await b.ok(`player?id=${PSTN}`)).user.nick, 'pstN again', 'the old page goes by the nick used today');
   assert.deepEqual((await b.ok('nicks')).nicks, [[PSTN, 'pstN again']]);
+  assert.deepEqual((await b.ok('nicks')).fresh.map((r) => r[0]), [`user:${admin.id}`], 'who has an account without an old page');
+  assert.equal((await b.ok(`player?id=user:${admin.id}`)).user.nick, 'user11111', 'someone new has a page too');
+  assert.equal((await b.ok(`player?id=user:${b.id}`)).user, null, 'but not before choosing');
+  assert.equal((await b.ok(`player?id=user:${a.id}`)).old, PSTN, 'which leads to the old one once they have it back');
   await a.ok('me', { nick: 'pstN', country: 'Canada' });
 
   // the other one who asked is refused, and still has to choose

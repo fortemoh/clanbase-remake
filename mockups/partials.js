@@ -23,7 +23,7 @@
     game: (g) => at + (GAMES[g] || GAMES.aa),
     forum: (g) => `${at}forum${g === 'sh' ? '/spearhead' : ''}`,
     clan: (id, view) => `${at}clan/${id}${view && view !== 'home' ? `/${view}` : ''}`,
-    player: (id) => `${at}player/${String(id).replace(/^hid:/, '').replace(/^pid:/, 'p')}`,
+    player: (id) => `${at}player/${String(id).replace(/^hid:/, '').replace(/^pid:/, 'p').replace(/^user:/, 'u')}`,
     ...Object.fromEntries(['ladder', 'match', 'thread', 'team', 'war'].map((k) => [k, (id) => `${at}${k}/${id}`])),
   };
   const qs = window.cbParams = new URLSearchParams(search);
@@ -31,7 +31,7 @@
     const [kind, id, view] = pathname.slice(1).split('/');
     const g = Object.keys(GAMES).find((k) => GAMES[k] === (kind === 'forum' ? id : kind));
     if (g) qs.set('game', g);
-    else if (id) qs.set('id', kind === 'player' ? id.replace(/^p?/, (p) => (p ? 'pid:' : 'hid:')) : id);
+    else if (id) qs.set('id', kind === 'player' ? id.replace(/^[pu]?/, (x) => ({ p: 'pid:', u: 'user:' }[x] || 'hid:')) : id);
     if (view) qs.set('view', view);
     if (kind === 'players') qs.set('type', 'players');
   }
