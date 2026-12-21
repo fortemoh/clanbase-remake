@@ -684,14 +684,12 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .tabs + * { scroll-margin-top: 80px; }
 [data-pane][hidden] { display: none; }
 
-/* Matches per year: one series, so one hue and no legend; the peak year is labelled,
-   other years show their count on hover or focus. */
-.yc { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 160px; margin: 6px 0 22px; padding-top: 16px; border-bottom: 1px solid var(--line); }
-.yc-col { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; outline: none; }
-.yc-col i { display: block; width: min(34px, 80%); border-radius: 4px 4px 0 0; background: #cc9900; transition: background .12s; }
-.yc-col:hover i, .yc-col:focus-visible i { background: var(--gold); }
-.yc-v { margin-bottom: 3px; font-size: 10.5px; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; visibility: hidden; }
-.yc-col:hover .yc-v, .yc-col:focus-visible .yc-v, .yc-col.peak .yc-v { visibility: visible; }
+/* Matches per year: one series, so one hue and no legend; every bar has its count on top. */
+.yc { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 160px; margin: 6px 0 26px; padding-top: 18px; border-bottom: 1px solid var(--line); }
+.yc-col { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+.yc-col i { flex: none; display: block; width: min(34px, 80%); border-radius: 4px 4px 0 0; background: #cc9900; transition: background .12s; }
+.yc-col:hover i { background: var(--gold); }
+.yc-v { margin-bottom: 3px; font-size: 10.5px; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .yc-y { position: absolute; top: calc(100% + 4px); font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .chapters { display: grid; gap: 10px; }

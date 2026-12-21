@@ -7,7 +7,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612211053'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612211105'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -203,7 +203,6 @@
     const years = Object.entries(idx.years);
     const span = [...years.map(([y]) => y), ...idx.ladders.flatMap((l) => [l.from, l.to])].filter(Boolean).sort(); // first to last year saved
     const max = Math.max(1, ...years.map(([, n]) => n));
-    const peak = (years.find(([, n]) => n === max) || [])[0];
     const tabs = [['ladders', 'Ladders', T.ladders], ...(T.cups ? [['cups', 'Cups', T.cups]] : []), ...(T.clans ? [['clans', 'Top clans']] : [])];
     document.title = `ClanBase — ${G.name} archive`;
 
@@ -221,7 +220,7 @@
       </div>
       ${years.length ? `<h3 class="sec-h">Matches per year</h3>
       <figure class="yc" role="img" aria-label="Matches recovered per year: ${years.map(([y, n]) => `${y}: ${n}`).join(', ')}">
-        ${years.map(([y, n]) => `<div class="yc-col${y === peak ? ' peak' : ''}" tabindex="0"><span class="yc-v">${num(n)}</span><i style="height:${Math.max(1.5, (100 * n) / max)}%"></i><span class="yc-y">${y.slice(2)}</span></div>`).join('')}
+        ${years.map(([y, n]) => `<div class="yc-col"><span class="yc-v">${num(n)}</span><i style="height:${Math.max(1.5, (100 * n) / max)}%"></i><span class="yc-y">${y}</span></div>`).join('')}
       </figure>` : ''}
       <section data-pane="ladders"></section>
       <section data-pane="cups"></section>
