@@ -32,6 +32,10 @@ Forum posts keep their text, with e-mail addresses, IP addresses, chat accounts 
 
 The archive has gaps: rankings show the top 40, many clans have no saved profile, about 7% of matches have their own page, and ClanBase match pages never listed who played, so players are not linked to matches. Game-server IP addresses are left out.
 
+## Front page
+
+[`mockups/index.html`](mockups/index.html) opens with the launch post, then ClanBase's own Medal of Honor announcements from 2002 to 2013: the original headline, author and date, a short summary in new words, and a link to the page as the Wayback Machine saved it (front pages and cup pages, which don't show visitors' comments, wherever the comments held IP addresses).
+
 ## The live league
 
 Players log in with Discord, take back their old account (the admin approves it) or create a new one, run old and new clans, and play wars on three Allied Assault ladders. Returning clans carry on with their archived rating and record. The backend is in [`backend/`](backend), its pages are `account.html`, `team.html`, `war.html` and `admin.html`, and the ladder, clan and player pages show what is live next to the archive.
@@ -40,7 +44,6 @@ Players log in with Discord, take back their old account (the admin approves it)
 
 | Page | File | What it shows |
 | --- | --- | --- |
-| Home | [`mockups/index.html`](mockups/index.html) | Featured-news slider, news grouped by day, cup news, latest results |
 | Ladder | [`mockups/ladder.html`](mockups/ladder.html) | Allied Assault Objective 6on6: ladder info, rank 1 record, ranking table, latest results, map picks |
 | Clan | [`mockups/clan.html`](mockups/clan.html) | Clan profile: general info, awards, ladder standings, recent matches, members, next match |
 | Match | [`mockups/match.html`](mockups/match.html) | Match report: scoreboard with rating change, maps with rounds and sides, lineups, screenshots, demos, comments, head to head |
@@ -64,7 +67,7 @@ The layout and palette follow the original `cb_black_1024.css`: the black backgr
 - Award icons in [`mockups/img/cb/`](mockups/img/cb): ClanBase's own `smallcup`, `ladder` and `cup` GIFs, saved from the Wayback Machine. As on ClanBase, each clan's icon sits next to its name, and its tooltip lists the clan's awards.
 - Flags: the archive pages use [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis (MIT), in [`mockups/img/flags/`](mockups/img/flags); European regions get the EU flag and ClanBase's "International" the UN flag. The design mockups draw their flags in CSS. Every other graphic is inline SVG.
 
-In the mockups, all clans, players, matches and news are made up. The archive shows ClanBase's own public competition data as the Wayback Machine saved it. This is a fan-made project, not affiliated with the original ClanBase or its owners. To have something about you or your work removed, [open an issue](https://github.com/fortemoh/clanbase-remake/issues/new?title=Removal%20request).
+In the mockups, all clans, players and matches are made up; `mockups/.assetsignore` keeps those pages off the live site. The archive shows ClanBase's own public competition data as the Wayback Machine saved it. This is a fan-made project, not affiliated with the original ClanBase or its owners. To have something about you or your work removed, [open an issue](https://github.com/fortemoh/clanbase-remake/issues/new?title=Removal%20request).
 
 The gold, silver and bronze cups next to clan names are ClanBase's award GIFs redrawn as SVG (`mockups/img/cb/smallcup*.svg`); the other award and log icons are ClanBase's own GIFs.
 
