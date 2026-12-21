@@ -54,7 +54,8 @@ PLAYER_NICKS = {'hid:2647486': 'pstN',  # also PositioN, kwakboii, FlaasH
 # ... whose other nicks are not searchable either (some read like a real name)
 HIDE_OLD_NICKS = {'hid:2400337'}
 # Players whose page goes by another of their nicks, by request; clans still list them as they were there
-PAGE_NICKS = {'hid:2612606': 'Inco^'}  # was (-o-) Ectoplasma #094, only used in (-o-) Pokemon
+PAGE_NICKS = {'hid:2612606': 'Inco^',  # was (-o-) Ectoplasma #094, only used in (-o-) Pokemon
+              'hid:2729922': 'MoffenMoller'}  # was piet friet; also mrcl
 NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy', 503584: 'Sixth Sense^',
                   301285: 'GODLIKE!'}  # saved as '_______] .: GODLIKE! :. [_______'
 

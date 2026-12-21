@@ -8,7 +8,7 @@
   const app = document.getElementById('app');
   const { cbUrl, cbParams: params } = window; // partials.js
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '20261221170811'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612211708'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
