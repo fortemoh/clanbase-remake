@@ -867,6 +867,7 @@ def main():
     for d in shards.values():  # players' countries set by request, on every clan's list
         for clan in d.values():
             for row in clan.get('roster', []) if isinstance(clan, dict) else []:
+                del row[12:]  # the clans' own columns (connection, weapon, task...) are not shown
                 if row[0] in PLAYER_COUNTRIES:
                     row[2] = PLAYER_COUNTRIES[row[0]]
     for cid, rename in CLAN_NICKS.items():

@@ -12,7 +12,7 @@ It has two parts: design mockups with made-up content, and an **Allied Assault a
 | --- | --- | --- |
 | Archive home | [`mockups/archive.html`](mockups/archive.html) | Totals, matches per year, every Allied Assault ladder and cup, most active clans |
 | Ladder or cup | [`mockups/archive-ladder.html?id=560`](mockups/archive-ladder.html) | "All clans" (every clan ever saved in the ladder, at its last saved rating, ranked together as if none were hibernating), then each saved ranking (or cup group standings), with each clan's award GIF; every match by year, rules, map pool, most played maps |
-| Clan | [`mockups/archive-clan.html?id=1412415`](mockups/archive-clan.html) | Laid out like ClanBase's own clan pages, with Home, Matches and Awards as separate pages: Home has General and the member list in the clan's squads ("1. Management", "2. Members"…) with the clan's own game-related columns (Task, Rank, Weapon, Connection…); Matches has the ladder standings and every match; Awards is the "ClanBase Awards" table (rank icon, league, cup, date); a few clans also have their Log |
+| Clan | [`mockups/archive-clan.html?id=1412415`](mockups/archive-clan.html) | Laid out like ClanBase's own clan pages, with Home, Matches and Awards as separate pages: Home has General and the member list (flag and nick, the leader in bold) in the clan's squads ("1. Management", "2. Members"…); Matches lists the ladders and cups it played in, each opening its matches there; Awards is the "ClanBase Awards" table (rank icon, league, cup, date); a few clans also have their Log |
 | Match | [`mockups/archive-match.html?id=1156049`](mockups/archive-match.html) | Scoreboard, rating points, match rules and ClanBase's result text where the match page was saved, head to head |
 | Player | [`mockups/archive-player.html?id=hid:1530977`](mockups/archive-player.html) | Nicknames, country, clan history |
 | Search | [`mockups/archive-search.html`](mockups/archive-search.html) | Clans (by name, tag or former name) and players |
@@ -52,7 +52,7 @@ Then go to http://localhost:8766. A switcher in the bottom-right corner moves be
 
 ## What comes from the 2011 site
 
-The layout and palette follow the original `cb_black_1024.css`: the black background, gold `#ffcc00` links, orange headlines, grey side panels with gold uppercase headers and rounded dark title bars. The page has two columns (menu and competitions on the left) and folds the menu into a slide-out drawer on small screens. The CB emblem and the CLANBASE wordmark are redrawn as vectors after the original logo.
+The layout and palette follow the original `cb_black_1024.css`: the black background, gold `#ffcc00` links, orange headlines, grey side panels with gold uppercase headers and rounded dark title bars. The page has two columns (menu and competitions on the left); the sidebar always stays in view, above the page on phones. The CB emblem and the CLANBASE wordmark are redrawn as vectors after the original logo.
 
 ## Assets
 
