@@ -21,8 +21,11 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
 IDS = Path(__file__).resolve().parent / 'added_players.json'
 FIRST = 9000001
-# clan id -> [player's page or None, nick in this clan, country]. When they were in it isn't known.
-MEMBERS = {}  # e.g. 806868: [('pid:4144602', 'OrSLA', 'Sweden'), (None, 'dimy', 'Greece')]
+# clan id -> [player's page or None, nick in this clan, country, and optionally True: its leader]. When they were in it
+# isn't known.
+MEMBERS = {
+    633569: [('pid:3491955', 'daNny (>)', 'United Kingdom', True)],  # our little farm, by request
+}  # also e.g. 806868: [('pid:4144602', 'OrSLA', 'Sweden'), (None, 'dimy', 'Greece')]
 
 
 def load(p):
@@ -45,7 +48,7 @@ def add_members(out):
         shard = load(f)
         C = shard[str(cid)]
         roster = C.setdefault('roster', [])
-        for player, nick, country in members:
+        for player, nick, country, *lead in members:
             page = None
             while player:  # their page, or the one it was merged into
                 file = out / 'p' / f'{int(player[4:]) % 200}.json'
@@ -56,7 +59,10 @@ def add_members(out):
                 player = page['moved']
             if any(r[0] == player if player else r[1] == nick for r in roster):
                 continue
-            roster.append([player, nick, country, None, 0, 'member', None, None, None, None, 0, 1, {}])
+            if lead:  # the clan's one leader
+                for r in roster:
+                    r[4] = 0
+            roster.append([player, nick, country, None, int(bool(lead)), 'member', None, None, None, None, 0, 1, {}])
             if not page:
                 continue  # gets one in add()
             page['clans'].append({'cid': cid, 'clan': C['name'], 'nick': nick, 'squad': None, 'cup': C.get('cup'), 'first': '', 'last': ''})

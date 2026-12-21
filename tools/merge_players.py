@@ -36,6 +36,8 @@ PLAYER_MERGES = {
     'pid:9000178': 'hid:1274995',  # Rammstein, the British one (pid:4555244 is Hungarian)
     'pid:6031391': 'hid:2551240', 'pid:2599280': 'hid:2551240', 'pid:6011068': 'hid:2551240',  # ZaZu
     'hid:3085060': 'hid:2680556',  # [ rem1x.pk3 ] into remix
+    # daNny, British, by request: into the page his account on the site holds
+    'pid:3731477': 'pid:3491955', 'pid:3437040': 'pid:3491955', 'pid:3725985': 'pid:3491955', 'hid:3051566': 'pid:3491955',
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
