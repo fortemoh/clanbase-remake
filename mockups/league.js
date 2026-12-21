@@ -408,9 +408,10 @@
       <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
       ${shown.length || alive ? h3('Ladders') : ''}
       ${shown.length ? table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(lead ? [['', 'num']] : [])], shown.map((l) => {
-        const s = standing.get(l);
+        const s = standing.get(l), busy = !s?.active && T.busy.find((x) => x.lid === l); // nobody plays a ladder for two clans
         return [`<a href="${cbUrl.ladder(l)}">${esc(T.open[l].name)}</a>`, s ? `<span class="rating">${rating(s.rating)}</span>` : '', s ? wld(s) : '',
-          ...(lead ? [`${s?.active ? '' : T.busy.filter((x) => x.lid === l).slice(0, 1).map((x) => `<span class="dim">${esc(x.nick)} plays this for ${teamA(x.id, x.name)}</span> `).join('')}<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
+          ...(lead ? [busy ? `<span class="dim">${esc(busy.nick)} plays this for ${teamA(busy.id, busy.name)}</span>`
+            : `<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
       })) : alive ? note('Not on any ladder.') : ''}
       ${T.wars.length ? h3('Wars') + warTable(T.wars, T.open, lead ? [id] : []) : ''}
       ${k.killed ? '' : h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}
