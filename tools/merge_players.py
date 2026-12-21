@@ -57,6 +57,77 @@ PLAYER_MERGES = {
     'hid:3085060': 'hid:2680556',  # [ rem1x.pk3 ] into remix
     # daNny, British, by request: into the page his account on the site holds
     'pid:3731477': 'pid:3491955', 'pid:3437040': 'pid:3491955', 'pid:3725985': 'pid:3491955', 'hid:3051566': 'pid:3491955',
+    # Same nick, written the same, in the same clan and the same country: one person with a page per membership.
+    # Found by search, merged by request (69 sets); a page someone holds on the site, or a ClanBase account, stays.
+    'hid:3289616': 'hid:2500633',  # $eba
+    'hid:3399817': 'hid:2894207',  # $n@ke
+    'hid:3174453': 'hid:2745712',  # *BOBO*
+    'pid:2361639': 'pid:2361636',  # -[FPS]-Pvt.Winstoned
+    'pid:2342302': 'pid:2342300',  # <{ABC}> DutcHFusioN
+    'pid:2202819': 'pid:2202817', 'pid:2202820': 'pid:2202817',  # [LRRP] Buck Wild
+    'pid:2202759': 'pid:2202757', 'pid:2202762': 'pid:2202757',  # [LRRP] Courage
+    'pid:2202733': 'pid:2202732', 'pid:2202736': 'pid:2202732', 'pid:2202739': 'pid:2202732',  # [LRRP] Falco
+    'pid:2202795': 'pid:2202794', 'pid:2202796': 'pid:2202794',  # [LRRP] MAc
+    'pid:4565362': 'hid:2274453', 'pid:5124912': 'hid:2274453',  # [O]rb!t@|
+    'pid:4529972': 'pid:4346380',  # [SAS] Kaloz
+    'pid:2339571': 'hid:2881536',  # Aquiles
+    'pid:3839617': 'pid:3638473',  # b[!]ertje.oX
+    'pid:4667527': 'hid:2612756',  # Blood@ngel - zZz
+    'pid:4124083': 'pid:4025030',  # boerke
+    'pid:2191770': 'pid:2191766', 'pid:2191771': 'pid:2191766', 'pid:2191772': 'pid:2191766',  # Bosko_Buha
+    'pid:3152258': 'pid:3043520',  # Burr
+    'pid:2221300': 'hid:1677931', 'pid:2707509': 'hid:1677931',  # D-M@nic
+    'pid:5618628': 'pid:5597845',  # drypek
+    'hid:2971634': 'hid:2776426',  # Eddy*
+    'hid:2850762': 'hid:2735236',  # FDCP_Brandweer
+    'hid:3037452': 'hid:2686448',  # FDCP_Skelet-NL
+    'hid:3083044': 'hid:2944209',  # FDCP_tofastl
+    'pid:5118663': 'hid:2430460',  # fum4n
+    'pid:3507921': 'pid:3498187',  # GaUcHe
+    'hid:2937854': 'hid:2525259',  # gifty
+    'pid:3087965': 'pid:2499996',  # GraVeDigGer
+    'pid:4531028': 'pid:3088090',  # GreyZ
+    'pid:3992759': 'pid:3992757',  # HansKlossLublin
+    'pid:5203303': 'pid:4692588',  # Hatebreed
+    'pid:5021884': 'hid:2137636',  # I3uNnY^
+    'pid:5419564': 'hid:2041916',  # illusioN
+    'hid:2629299': 'hid:2751689',  # insaNe! >
+    'pid:4501889': 'hid:2398005',  # jjwTje^
+    'pid:5160415': 'hid:2270096',  # Killer_Vedder
+    'hid:3399815': 'hid:2899125',  # Kopersky
+    'pid:2045679': 'hid:2092618', 'pid:2729245': 'hid:2092618',  # lt.w00x
+    'pid:1737683': 'hid:1520683', 'pid:2707365': 'hid:1520683', 'pid:3438182': 'hid:1520683',  # muSSolini
+    'pid:5839164': 'pid:4827755',  # Nacho
+    'pid:3549116': 'pid:3549113',  # Ninja- (>)
+    'pid:9000029': 'pid:3146612',  # nOnline
+    'hid:16711713': 'hid:2965005', 'pid:5804644': 'hid:2965005',  # ofeR^
+    'pid:1932436': 'hid:2323395',  # PikkOn
+    'pid:3372991': 'pid:2531074',  # pMaN^
+    'pid:9000038': 'pid:5305671',  # Pris0wneR!
+    'hid:3100444': 'hid:2313983',  # Pulse
+    'pid:5806245': 'pid:5494032',  # record
+    'pid:4689154': 'hid:1956380',  # RelaX
+    'hid:3427716': 'hid:3146012',  # rolex
+    'pid:2735950': 'hid:2400337', 'pid:3812071': 'hid:2400337',  # Sco)2pioN
+    'pid:6014414': 'pid:5914385',  # Silence^
+    'pid:2920214': 'pid:2302088',  # Sparkles
+    'pid:5890751': 'pid:5890749',  # SugarComa*
+    'pid:4664712': 'pid:2707481',  # Superman3000
+    'pid:2775674': 'pid:2024748',  # Supervision
+    'pid:9000035': 'pid:5170157',  # Survivant
+    'pid:3833383': 'pid:3833382',  # Timo
+    'pid:3604807': 'pid:3551374',  # Tony Montana
+    'hid:2944732': 'hid:2784157',  # torrente
+    'pid:9000033': 'pid:5283347',  # toxiside
+    'pid:5118664': 'hid:2396635',  # toxjee
+    'pid:5933000': 'pid:5442924',  # tut1stRuKt
+    'pid:4581345': 'hid:2606441',  # vitunhullu
+    'pid:2239722': 'pid:2221293',  # WATERDOG
+    'hid:3117588': 'hid:2830230',  # Wolfwood
+    'hid:3418168': 'hid:2602440',  # zyzi3k^
+    'pid:1737652': 'hid:2154478', 'pid:2707404': 'hid:2154478',  # |=BHC=|Ubermensch
+    'hid:2517104': 'hid:1459620',  # |AoW| AEROX
+    'pid:3538988': 'hid:2309017',  # |I| quick^
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
