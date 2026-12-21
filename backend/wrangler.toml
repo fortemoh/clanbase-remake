@@ -1,5 +1,5 @@
 # Cloudflare settings. No secrets here: DISCORD_CLIENT_SECRET and OWNER_DISCORD_ID are set with
-# "wrangler secret put", and database_id and DISCORD_CLIENT_ID are filled in at the first deploy.
+# "wrangler secret put" and never written down here.
 name = "clanbase-remake"
 main = "worker.js"
 compatibility_date = "2026-12-01"
@@ -12,7 +12,7 @@ html_handling = "none"      # keep .html in addresses
 [[d1_databases]]
 binding = "DB"
 database_name = "clanbase"
-database_id = ""
+database_id = "aac7aaff-0828-4b62-973a-df55076d7a17"  # an id, not a secret
 
 [vars]
 DISCORD_CLIENT_ID = ""
