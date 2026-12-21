@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Give every clan member without a player page one, in the exported archive (mockups/data).
+"""Add clan members by request, and give every member without a player page one, in the exported archive
+(mockups/data).
+
+To add someone to a clan: a line in MEMBERS, then run this. With their page's id if they have one (look first!),
+or None, and they get a page of their own.
 
 Some members are only known by their nick: added by hand (dimy in Forte), or from a member list that was
 saved without links. They get an id of our own, pid:9000001 and up (ClanBase's own stay far below), and a
@@ -17,6 +21,15 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
 IDS = Path(__file__).resolve().parent / 'added_players.json'
 FIRST = 9000001
+# clan id -> [player's page or None, nick in this clan, country]. When they were in it isn't known.
+MEMBERS = {
+    806868: [  # SCRiNiUM: no member list was saved; these four were together in luRkisar! later on
+        ('pid:4144602', 'OrSLA', 'Sweden'),
+        ('pid:4159146', 'ZAHN', 'Sweden'),
+        ('pid:3026323', 'kavlevpuppelarn', 'Sweden'),
+        ('pid:3024852', 'ironphoenix', 'Sweden'),
+    ],
+}
 
 
 def load(p):
@@ -31,7 +44,55 @@ def day(d):  # 20050529 or 2005-05-29
     return f'{d[:4]}-{d[4:6]}-{d[6:8]}' if d and '-' not in d else d or ''
 
 
+def add_members(out):
+    search = load(out / 'search-players.json')
+    more = {}
+    for cid, members in MEMBERS.items():
+        f = out / 'c' / f'{cid % 500}.json'
+        shard = load(f)
+        C = shard[str(cid)]
+        roster = C.setdefault('roster', [])
+        for player, nick, country in members:
+            page = None
+            while player:  # their page, or the one it was merged into
+                file = out / 'p' / f'{int(player[4:]) % 200}.json'
+                pages = load(file)
+                page = pages[player]
+                if 'moved' not in page:
+                    break
+                player = page['moved']
+            if any(r[0] == player if player else r[1] == nick for r in roster):
+                continue
+            roster.append([player, nick, country, None, 0, 'member', None, None, None, None, 0, 1, {}])
+            if not page:
+                continue  # gets one in add()
+            page['clans'].append({'cid': cid, 'clan': C['name'], 'nick': nick, 'squad': None, 'cup': C.get('cup'), 'first': '', 'last': ''})
+            for g in C.get('games') or []:
+                if g not in page['games']:
+                    page['games'].append(g)
+                    more[g] = more.get(g, 0) + 1
+            page['games'].sort(key=('aa', 'sh', 'bt').index)
+            dump(file, pages)
+            for r in search:
+                if r[0] == player:
+                    r[3] = len(page['clans'])
+            print(f"{nick} ({player}) added to {C['name']}")
+        dump(f, shard)
+    search.sort(key=lambda x: (-x[3], (x[1] or '').lower()))
+    dump(out / 'search-players.json', search)
+    count(out, more)
+
+
+def count(out, more):  # game -> how many players more
+    for g, name in (('aa', 'index.json'), ('sh', 'index-sh.json'), ('bt', 'index-bt.json')):
+        if more.get(g) and (out / name).exists():
+            idx = load(out / name)
+            idx['totals']['players'] += more[g]
+            dump(out / name, idx)
+
+
 def add(out=DATA):
+    add_members(out)
     ids = load(IDS) if IDS.exists() else {}  # "clan id/nick" -> number
     number = max(ids.values(), default=FIRST - 1) + 1
     pages, changed, rows, players = {}, set(), [], {}
@@ -65,11 +126,7 @@ def add(out=DATA):
     search = load(out / 'search-players.json') + rows
     search.sort(key=lambda x: (-x[3], (x[1] or '').lower()))
     dump(out / 'search-players.json', search)
-    for g, name in (('aa', 'index.json'), ('sh', 'index-sh.json'), ('bt', 'index-bt.json')):
-        if g in players and (out / name).exists():
-            idx = load(out / name)
-            idx['totals']['players'] += players[g]
-            dump(out / name, idx)
+    count(out, players)
     IDS.write_text(json.dumps(ids, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     print(f'{len(rows)} members without a player page have one now')
 

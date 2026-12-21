@@ -1351,7 +1351,7 @@ def main():
     if old.exists():
         shutil.rmtree(old)
     merge_ladders(OUT)  # Allied Assault's 2on2 and 3on3 ladders are one, by request
-    add_players(OUT)  # members known by their nick only get a player page too
+    add_players(OUT)  # members added by request, and a player page for those known by their nick only
     merge_players(OUT)  # some players' pages are one, by request
 
     # Version every script, stylesheet and data link, so browsers fetch the new files after a push
