@@ -5,12 +5,13 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | File | What it does |
 | --- | --- |
 | `worker.js` | Every endpoint, who may call it, and the hourly job |
-| `account.js` | Discord log in, sessions, the player's account, getting old player pages back |
+| `account.js` | Discord log in, sessions, choosing an old player or creating an account |
 | `clans.js` | Registering, taking over old clans, members, ladders, rankings |
 | `wars.js` | Challenges, results, disputes, rating points |
-| `admin.js` | Invite links, disputes, closing clans, blocking players |
+| `admin.js` | Approving old accounts, disputes, closing clans, blocking players |
 | `lib.js` | Input checks, database and archive access, the open ladders |
 | `schema.sql` | The tables |
+| `nicks.mjs` | Writes `mockups/old-nicks.json`, the other nicknames people can find their old account by. Run it after every new export of `mockups/data`; a test fails if it's out of date |
 
 The pages are `account.html`, `team.html`, `war.html` and `admin.html` in `mockups/`, drawn by `mockups/league.js`.
 
@@ -28,6 +29,10 @@ Then open http://localhost:8790/account.html. Discord is replaced by a page with
 node --test backend/test.mjs
 ```
 
+## Who you are
+
+Logging in with Discord creates no account. You choose the old player you were and the admin approves it, or you create a new account. More old accounts can be added later, each approved by the admin. Someone who logs in and never chooses is forgotten after a week.
+
 ## How it treats the archive
 
 `mockups/data/` is only read. A returning clan keeps its archive id and starts each ladder with its last archived rating and record; new clans get ids from 10,000,000 and start at 1.000, new wars ids from 100,000,000. A ranking is always the starting rating plus the clan's final wars, so correcting a war corrects the ranking.
@@ -36,4 +41,4 @@ Ratings are Elo on ClanBase's scale (K = 100, as in `tools/export_archive.py`); 
 
 ## Personal data
 
-Stored: Discord id and username, a nick, an optional country, and hashes of session tokens. Not stored: e-mail, IP address, Discord's access token. Usernames, war notes and dispute texts are only shown to the two clans of a war and the admin. "Delete my account" removes the person at once; war results stay with their clans.
+Stored: Discord id and username, a nick, an optional country, notes to the admin, and hashes of session tokens. Not stored: e-mail, IP address, Discord's access token. Usernames, war notes and dispute texts are only shown to the two clans of a war and the admin. "Delete my account" removes the person at once; war results stay with their clans.

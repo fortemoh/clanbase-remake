@@ -1,35 +1,46 @@
-// The admin (OWNER_DISCORD_ID): old-account links, disputes, and closing clans or players.
-import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, fail, hash, int, token } from './lib.js';
+// The admin (OWNER_DISCORD_ID): who is which old player, disputes, and closing clans or players.
+import { FIRST_CLAN, PLAYER_ID, fail, int } from './lib.js';
+import { give } from './account.js';
 import { drop } from './clans.js';
 import { WAR, readResult, settle } from './wars.js';
 
-const INVITE_DAYS = 30;
-
 export async function overview(c) {
-  const [disputes, invites, claims, clans, users] = await Promise.all([
+  const [disputes, requests, claims, clans, users] = await Promise.all([
     c.db.all(`${WAR} WHERE w.state = 'disputed' ORDER BY w.at`),
-    c.db.all('SELECT player_id, expires FROM invites WHERE expires > ? ORDER BY expires DESC', c.now),
+    c.db.all('SELECT r.player_id, r.user_id, r.note, u.discord_name AS discord, u.nick, u.ready FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 ORDER BY r.created'),
     c.db.all('SELECT player_id, user_id FROM claims ORDER BY created DESC'),
     c.db.all('SELECT k.id, k.name, k.country, k.removed, (SELECT count(*) FROM members m WHERE m.clan_id = k.id) AS members FROM clans k ORDER BY k.created DESC'),
-    c.db.all('SELECT id, nick, country, discord_name AS discord, banned FROM users ORDER BY created DESC'),
+    c.db.all('SELECT id, nick, country, discord_name AS discord, ready, banned FROM users ORDER BY created DESC'),
   ]);
-  return { disputes, invites, claims, clans, users };
-}
-
-// A one-time link that gives an old player page to whoever opens it; a new one replaces the last
-export async function invite(c) {
-  const id = c.body.player;
-  const P = await archivePlayer(c, id);
-  if (!P) fail('Player not found.', 404);
-  if (await c.db.one('SELECT 1 FROM claims WHERE player_id = ?', id)) fail('This old account already belongs to someone.', 409);
-  const t = token();
-  await c.db.run('INSERT OR REPLACE INTO invites (token_hash, player_id, expires) VALUES (?, ?, ?)', await hash(t), id, c.now + INVITE_DAYS * DAY);
-  return { nick: P.nick, link: `${c.url.origin}/account.html#invite=${t}` }; // after the #, so it never reaches a server log
+  return { disputes, requests, claims, clans, users };
 }
 
 const playerId = (c) => (PLAYER_ID.test(c.body.player || '') ? c.body.player : fail('Player not found.', 404));
-export async function uninvite(c) { await c.db.run('DELETE FROM invites WHERE player_id = ?', playerId(c)); }
-export async function unclaim(c) { await c.db.run('DELETE FROM claims WHERE player_id = ?', playerId(c)); }
+
+// Is this Discord user that old player?
+export async function request(c) {
+  const id = playerId(c), who = int(c.body.user, 'The player', 1, 1e12);
+  if (!await c.db.one('SELECT 1 FROM requests WHERE player_id = ? AND user_id = ? AND refused = 0', id, who)) fail('This request is gone.', 404);
+  if (c.body.approve) await give(c, id, who);
+  else {
+    await c.db.batch([
+      ['UPDATE requests SET refused = 1 WHERE player_id = ? AND user_id = ?', id, who],
+      ['UPDATE users SET created = ? WHERE id = ? AND ready = 0', c.now, who], // a week to see it and choose again
+    ]);
+  }
+}
+
+// Takes an old account back. Someone left with no old account and no clan chooses again.
+export async function unclaim(c) {
+  const id = playerId(c);
+  const x = await c.db.one('SELECT user_id FROM claims WHERE player_id = ?', id);
+  if (!x) return;
+  await c.db.batch([
+    ['DELETE FROM claims WHERE player_id = ?', id],
+    [`UPDATE users SET ready = 0, nick = discord_name, country = NULL, created = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM claims WHERE user_id = users.id)
+      AND NOT EXISTS (SELECT 1 FROM members WHERE user_id = users.id)`, c.now, x.user_id],
+  ]);
+}
 
 // Close a clan (it disappears from the live pages; an old one goes back to its archived self),
 // open it again, or make one of its members the leader.

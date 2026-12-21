@@ -6,16 +6,18 @@ import * as wars from './wars.js';
 import * as admin from './admin.js';
 import { Fail, db, fail, hash, now } from './lib.js';
 
-// [method, path, who may call it, handler]. ":id" matches a number, passed to the handler.
+// [method, path, who may call it, handler]. "login": logged in with Discord; "user": also has an account
+// (an old player the admin approved, or a new one). ":id" matches a number, passed to the handler.
 const ROUTES = [
   ['GET', '/api/login', 'any', account.login],
   ['GET', '/api/callback', 'any', account.callback],
-  ['POST', '/api/logout', 'user', account.logout],
+  ['POST', '/api/logout', 'login', account.logout],
   ['GET', '/api/me', 'any', account.me],
   ['POST', '/api/me', 'user', account.update],
-  ['POST', '/api/me/delete', 'user', account.remove],
-  ['POST', '/api/invite', 'user', account.acceptInvite],
-  ['POST', '/api/invite/peek', 'any', account.peekInvite],
+  ['POST', '/api/me/delete', 'login', account.remove],
+  ['POST', '/api/account', 'login', account.create],
+  ['POST', '/api/request', 'login', account.request],
+  ['POST', '/api/request/withdraw', 'login', account.withdraw],
   ['GET', '/api/player', 'any', account.player],
 
   ['GET', '/api/clans', 'any', clans.which],
@@ -40,8 +42,7 @@ const ROUTES = [
   ['POST', '/api/wars/:id/dispute', 'user', wars.dispute],
 
   ['GET', '/api/admin', 'owner', admin.overview],
-  ['POST', '/api/admin/invite', 'owner', admin.invite],
-  ['POST', '/api/admin/uninvite', 'owner', admin.uninvite],
+  ['POST', '/api/admin/request', 'owner', admin.request],
   ['POST', '/api/admin/unclaim', 'owner', admin.unclaim],
   ['POST', '/api/admin/clan', 'owner', admin.clan],
   ['POST', '/api/admin/user', 'owner', admin.user],
@@ -85,6 +86,7 @@ export default {
       }
       c.owner = isOwner(env, c.user);
       if (route.who !== 'any' && !c.user) fail('Log in first.', 401);
+      if (route.who === 'user' && !c.user.ready) fail('Choose your player first.', 403);
       if (route.who === 'owner' && !c.owner) fail('Only the admin can do this.', 403);
       c.body = req.method === 'POST' ? await readBody(req, url) : {};
 

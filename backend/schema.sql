@@ -8,23 +8,28 @@ CREATE TABLE users (
   discord_name TEXT NOT NULL,          -- shown only to the leaders of a clan you have a war with
   nick TEXT NOT NULL,
   country TEXT,
+  ready INTEGER NOT NULL DEFAULT 0,    -- 0: logged in, but not yet an old player or a new account
   banned INTEGER NOT NULL DEFAULT 0,
-  created INTEGER NOT NULL
+  created INTEGER NOT NULL             -- or when they last had to choose again; see tidy() in wars.js
 );
 
--- Only hashes of session and invite tokens are kept, so a leaked database can't log anyone in.
+-- Only hashes of session tokens are kept, so a leaked database can't log anyone in.
 CREATE TABLE sessions (
   token_hash TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   expires INTEGER NOT NULL
 );
 
--- Open one-time links that give an old player page back; deleted when used.
-CREATE TABLE invites (
-  token_hash TEXT PRIMARY KEY,
-  player_id TEXT NOT NULL UNIQUE,      -- hid:<n> or pid:<n>
-  expires INTEGER NOT NULL
+-- Who says they are which old player, waiting for the admin; a refused one can't be asked again.
+CREATE TABLE requests (
+  player_id TEXT NOT NULL,             -- hid:<n> or pid:<n>
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  note TEXT,                           -- for the admin only
+  refused INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (player_id, user_id)
 );
+CREATE INDEX requests_user ON requests(user_id);
 
 -- Old player pages given back.
 CREATE TABLE claims (

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import worker from './worker.js';
 import { points } from './wars.js';
 import { assets, openDb } from './local.mjs';
+import { oldNicks } from './nicks.mjs';
 
 const SITE = 'https://cb.test';
 const HOUR = 3600, DAY = 86400;
@@ -36,7 +37,8 @@ const call = (path, { cookie, body, method, origin = SITE } = {}) => worker.fetc
 }), env);
 
 const cookieOf = (res, name) => res.headers.getSetCookie().map((x) => x.split(';')[0]).find((x) => x.startsWith(`${name}=`));
-async function login(id, code = id) {
+// Logs in, and creates a new account unless `fresh`: then it's still to choose who it is
+async function login(id, { code = id, fresh = false } = {}) {
   const start = await call('login');
   const state = new URL(start.headers.get('location')).searchParams.get('state');
   const res = await call(`callback?code=${code}&state=${state}`, { cookie: cookieOf(start, '__Host-cb-login') });
@@ -55,9 +57,15 @@ async function login(id, code = id) {
     assert.equal(r.status, status, `${path} should be refused, got ${r.status} ${JSON.stringify(r)}`);
     return r.error;
   };
-  return { cookie, res, ok, no, id: cookie ? (await ok('me')).user.id : null };
+  const user = cookie && (await ok('me')).user;
+  if (user && !user.ready && !fresh) await ok('account', { nick: `user${id}` });
+  return { cookie, res, ok, no, id: user ? user.id : null };
 }
-const inviteFor = async (admin, player) => (await admin.ok('admin/invite', { player })).link.split('#invite=')[1];
+// Asks for an old account, which the admin approves
+async function become(who, admin, player) {
+  await who.ok('request', { player, note: 'It is me' });
+  await admin.ok('admin/request', { player, user: who.id, approve: true });
+}
 async function clanOf(leader, name, lid = 595) {
   const { id } = await leader.ok('clans', { name, tag: 'T', country: 'Belgium' });
   if (lid) await leader.ok(`clans/${id}/ladder`, { lid, on: true });
@@ -97,7 +105,7 @@ test('log in asks Discord for identify only and refuses a wrong state or code', 
   assert.match(forged.headers.get('location'), /login=failed/);
   assert.equal(cookieOf(forged, '__Host-cb'), undefined);
   assert.match((await call('callback?code=22222&state=x')).headers.get('location'), /login=failed/);
-  assert.equal((await login('1', 'bad')).cookie, undefined);
+  assert.equal((await login('1', { code: 'bad' })).cookie, undefined);
 });
 
 test('after log in you return to a page of this site only', async () => {
@@ -127,40 +135,106 @@ test('changes need a log in and must come from the site itself', async () => {
   assert.equal((await call('clans', { cookie: a.cookie, method: 'DELETE' })).status, 405);
 });
 
-// ---------- old accounts
-test('an invite link gives an old player page back, once', async () => {
-  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
-  const token = await inviteFor(admin, PSTN);
-  assert.equal((await a.ok('invite/peek', { token })).nick, 'pstN');
-  await a.ok('invite', { token });
+// ---------- who you are
+test('logging in creates no account: you choose an old player or create one', async () => {
+  const a = await login('22222', { fresh: true });
   const me = await a.ok('me');
-  assert.deepEqual(me.players, [PSTN]);
-  assert.equal(me.user.nick, 'pstN');
-  await b.no(404, 'invite', { token });
-  await admin.no(409, 'admin/invite', { player: PSTN });
-  assert.equal((await b.ok(`player?id=${PSTN}`)).user.nick, 'pstN');
+  assert.equal(me.user.ready, false);
+  for (const [path, body] of [['clans', { name: 'Alpha' }], ['me', { nick: 'x' }], ['clans/join', { token: 'x' }], ['wars', {}]]) {
+    assert.match(await a.no(403, path, body), /Choose your player/);
+  }
+  await a.no(400, 'account', { nick: ' ' });
+  await a.ok('account', { nick: 'Newcomer', country: 'Belgium' });
+  assert.equal((await a.ok('me')).user.nick, 'Newcomer');
+  await a.no(409, 'account', { nick: 'Again' });
+  await a.ok('clans', { name: 'Alpha' });
 });
 
-test('a chosen nick is kept, and one person can hold several old pages', async () => {
+test('an old player is yours once the admin approves, with its nick and country', async () => {
+  const admin = await login('11111');
+  const [a, b] = [await login('22222', { fresh: true }), await login('33333', { fresh: true })];
+  await a.ok('request', { player: PSTN, note: 'We played kO in 2005' });
+  await b.ok('request', { player: PSTN });
+  assert.equal((await a.ok('me')).user.ready, false, 'asking is not enough');
+  await a.no(403, 'clans', { name: 'Alpha' });
+  await a.no(403, 'admin/request', { player: PSTN, user: a.id, approve: true });
+  await a.no(409, 'request', { player: PSTN });
+
+  assert.equal((await admin.ok('me')).user.todo, 2);
+  const [first] = (await admin.ok('admin')).requests;
+  assert.deepEqual([first.player_id, first.discord, first.note], [PSTN, 'user22222', 'We played kO in 2005']);
+  await admin.ok('admin/request', { player: PSTN, user: a.id, approve: true });
+  const me = await a.ok('me');
+  assert.deepEqual([me.user.ready, me.user.nick, me.user.country, me.players, me.requests], [true, 'pstN', 'Canada', [PSTN], []]);
+  assert.equal((await b.ok(`player?id=${PSTN}`)).user.nick, 'pstN');
+
+  // the other one who asked is refused, and still has to choose
+  const other = await b.ok('me');
+  assert.deepEqual([other.user.ready, other.requests], [false, [{ player_id: PSTN, refused: 1 }]]);
+  await b.no(409, 'request', { player: PSTN });
+});
+
+test('a refused request can not be repeated, a withdrawn one can', async () => {
+  const admin = await login('11111');
+  const a = await login('22222', { fresh: true });
+  await a.ok('request', { player: PSTN });
+  await a.ok('request/withdraw', { player: PSTN });
+  await admin.no(404, 'admin/request', { player: PSTN, user: a.id, approve: true });
+  await a.ok('request', { player: PSTN });
+  await admin.ok('admin/request', { player: PSTN, user: a.id, approve: false });
+  await a.ok('request/withdraw', { player: PSTN });
+  assert.match(await a.no(409, 'request', { player: PSTN }), /did not approve/);
+  await a.no(404, 'request', { player: 'hid:1' });
+  await a.no(404, 'request', { player: '../x' });
+  await a.no(400, 'request', { player: BOOMER, note: 'x'.repeat(301) });
+});
+
+test('a player with an account can add more old accounts, and keeps their nick', async () => {
   const [admin, a] = [await login('11111'), await login('22222')];
   await a.ok('me', { nick: 'Mine', country: 'Belgium' });
-  await a.ok('invite', { token: await inviteFor(admin, PSTN) });
-  await a.ok('invite', { token: await inviteFor(admin, BOOMER) });
+  await become(a, admin, PSTN);
+  await become(a, admin, BOOMER);
   const me = await a.ok('me');
-  assert.equal(me.user.nick, 'Mine');
-  assert.equal(me.players.length, 2);
+  assert.deepEqual([me.user.nick, me.user.country, me.players.length], ['Mine', 'Belgium', 2]);
+  const P = Object.keys(JSON.parse(await (await assets.fetch(new Request(`${SITE}/data/p/3.json`))).text())).slice(0, 4);
+  for (const player of P.slice(0, 3)) await a.ok('request', { player });
+  await a.no(400, 'request', { player: P[3] }); // three at a time
 });
 
-test('invite links expire, are replaced by a newer one, and only the admin makes them', async () => {
-  const [admin, a] = [await login('11111'), await login('22222')];
-  await a.no(403, 'admin/invite', { player: PSTN });
-  await a.no(403, 'admin');
-  await admin.no(404, 'admin/invite', { player: 'hid:1' });
-  await admin.no(404, 'admin/invite', { player: '../x' });
-  const first = await inviteFor(admin, PSTN), second = await inviteFor(admin, PSTN);
-  await a.no(404, 'invite', { token: first });
-  clock += 31 * DAY;
-  await a.no(404, 'invite', { token: second });
+test('the admin gets an old account at once, and can take accounts back', async () => {
+  const admin = await login('11111', { fresh: true });
+  await admin.ok('request', { player: PSTN });
+  assert.equal((await admin.ok('me')).user.nick, 'pstN');
+  const a = await login('22222', { fresh: true });
+  await become(a, admin, BOOMER);
+  await a.no(403, 'admin/unclaim', { player: PSTN });
+  await admin.ok('admin/unclaim', { player: BOOMER });
+  const me = await a.ok('me');
+  assert.deepEqual([me.user.ready, me.user.nick, me.players], [false, 'user22222', []], 'chooses again');
+  await a.ok('request', { player: BOOMER });
+});
+
+test('the other nicknames people can search for are those of the current archive', async () => {
+  const file = await (await assets.fetch(new Request(`${SITE}/old-nicks.json`))).json();
+  assert.deepEqual(file, oldNicks(), 'run: node backend/nicks.mjs');
+  assert.ok(file[BOOMER].includes('boomeR'));
+});
+
+test('someone who logs in but never chooses is forgotten after a week', async () => {
+  const admin = await login('11111');
+  await login('22222', { fresh: true });
+  const b = await login('33333', { fresh: true });
+  await b.ok('request', { player: PSTN });
+  clock += 8 * DAY;
+  await worker.scheduled({}, env);
+  assert.deepEqual(env.DB.sql.prepare('SELECT discord_id FROM users ORDER BY id').all().map((u) => u.discord_id), ['11111', '33333']);
+  await admin.ok('admin/request', { player: PSTN, user: b.id, approve: false }); // answered late, still seen
+  clock += 6 * DAY;
+  await worker.scheduled({}, env);
+  assert.equal((await b.ok('me')).requests[0].refused, 1);
+  clock += 2 * DAY;
+  await worker.scheduled({}, env);
+  assert.equal((await b.ok('me')).user, null);
 });
 
 test('no admin exists while OWNER_DISCORD_ID is not set', async () => {
@@ -171,8 +245,8 @@ test('no admin exists while OWNER_DISCORD_ID is not set', async () => {
 // ---------- old clans
 test('an old member takes over an old clan, with its old rating; others need its link', async () => {
   const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333'), await login('44444')];
-  await a.ok('invite', { token: await inviteFor(admin, PSTN) });
-  await b.ok('invite', { token: await inviteFor(admin, BOOMER) });
+  await become(a, admin, PSTN);
+  await become(b, admin, BOOMER);
   await x.no(403, 'clans/take', { id: ICR });
   assert.equal((await a.ok('clans/take', { id: 1556699 })).id, ICR, 'a merged account leads to the clan it was merged into');
   await b.no(409, 'clans/take', { id: ICR });
@@ -194,8 +268,8 @@ test('an old member takes over an old clan, with its old rating; others need its
 
 test('a clan everyone left can be taken over again', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
-  await a.ok('invite', { token: await inviteFor(admin, PSTN) });
-  await b.ok('invite', { token: await inviteFor(admin, BOOMER) });
+  await become(a, admin, PSTN);
+  await become(b, admin, BOOMER);
   await a.ok('clans/take', { id: ICR });
   await a.ok(`clans/${ICR}/leave`, {});
   await b.ok('clans/take', { id: ICR });
@@ -451,17 +525,17 @@ test('the admin closes and reopens clans, and blocks players', async () => {
 test('deleting an account removes everything about the person, not the war results', async () => {
   const p = await pair();
   const admin = await login('11111');
-  await p.a.ok('invite', { token: await inviteFor(admin, PSTN) });
+  await become(p.a, admin, PSTN);
   const id = await agreed(p);
   await p.a.ok(`wars/${id}/report`, { rounds: [9, 5, 8, 6] });
   await p.b.ok(`wars/${id}/confirm`, { reported_at: clock });
   await p.a.ok('me/delete', {});
   assert.equal((await p.a.ok('me')).user, null);
-  for (const t of ['users', 'sessions', 'claims', 'members', 'clans', 'wars']) {
+  for (const t of ['users', 'sessions', 'claims', 'requests', 'members', 'clans', 'wars']) {
     const rows = JSON.stringify(env.DB.sql.prepare(`SELECT * FROM ${t}`).all());
     assert.ok(!rows.includes('22222') && !rows.includes(PSTN), t);
   }
   assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM members WHERE user_id = ?').get(p.a.id).n, 0);
   assert.equal((await p.b.ok(`wars/${id}`)).war.state, 'final');
-  await inviteFor(admin, PSTN); // free to be given out again
+  await become(p.b, admin, PSTN); // free to be asked for again
 });

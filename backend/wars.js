@@ -156,7 +156,8 @@ export async function tidy(c) {
     ["UPDATE wars SET state = 'cancelled' WHERE state = 'challenge' AND at < ?", c.now - 2 * DAY],
     ["UPDATE wars SET state = 'cancelled' WHERE state = 'accepted' AND at < ?", c.now - 14 * DAY],
     ['DELETE FROM sessions WHERE expires < ?', c.now],
-    ['DELETE FROM invites WHERE expires < ?', c.now],
+    // Discord users who never became a player are not kept
+    ['DELETE FROM users WHERE ready = 0 AND banned = 0 AND created < ? AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.user_id = users.id AND r.refused = 0)', c.now - 7 * DAY],
   ]);
   // A few at a time: the free plan allows 50 queries per run
   const due = await c.db.all("SELECT * FROM wars WHERE state = 'reported' AND reported_at <= ? ORDER BY reported_at LIMIT 12", c.now - ANSWER_DAYS * DAY);

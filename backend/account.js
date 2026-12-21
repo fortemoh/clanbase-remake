@@ -1,5 +1,5 @@
 // Logging in with Discord, the player's own account, and getting old player pages back.
-import { DAY, PLAYER_ID, archivePlayer, country, fail, hash, text, token, LADDERS } from './lib.js';
+import { DAY, PLAYER_ID, archivePlayer, country, fail, hash, optional, text, token, LADDERS } from './lib.js';
 import { drop } from './clans.js';
 import { OPEN, WAR, forViewer } from './wars.js';
 
@@ -50,7 +50,8 @@ export async function callback(c) {
   const d = who && who.ok ? await who.json() : null;
   if (!d || !/^\d{5,25}$/.test(d.id || '')) return redirect('/account.html?login=failed', clear);
 
-  // Only the id and username are kept; Discord's token is dropped here.
+  // Only the id and username are kept; Discord's token is dropped here. This is not an account yet:
+  // that takes choosing an old player or creating a new one.
   const name = String(d.username || 'player').slice(0, 32);
   const user = await c.db.one(`INSERT INTO users (discord_id, discord_name, nick, created) VALUES (?, ?, ?, ?)
     ON CONFLICT (discord_id) DO UPDATE SET discord_name = excluded.discord_name RETURNING id, banned`, d.id, name, name, c.now);
@@ -68,15 +69,17 @@ export async function logout(c) {
 export async function me(c) {
   if (!c.user) return { user: null };
   const u = c.user;
-  const [players, clans, wars] = await Promise.all([
+  const [requests, players, clans, wars, todo] = await Promise.all([
+    c.db.all('SELECT player_id, refused FROM requests WHERE user_id = ? ORDER BY created', u.id),
     c.db.all('SELECT player_id FROM claims WHERE user_id = ? ORDER BY created', u.id),
     c.db.all(`SELECT k.id, k.name, k.tag, k.country, m.leader FROM members m JOIN clans k ON k.id = m.clan_id
       WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE`, u.id),
     c.db.all(`${WAR} WHERE w.state IN (${OPEN}) AND (w.c1 IN (SELECT clan_id FROM members WHERE user_id = ?) OR w.c2 IN (SELECT clan_id FROM members WHERE user_id = ?)) ORDER BY w.at`, u.id, u.id),
+    c.owner ? c.db.one("SELECT (SELECT count(*) FROM requests WHERE refused = 0) + (SELECT count(*) FROM wars WHERE state = 'disputed') AS n") : null,
   ]);
   return {
-    user: { id: u.id, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner },
-    players: players.map((p) => p.player_id), clans, wars: wars.map((w) => forViewer(w, true)), ladders: LADDERS,
+    user: { id: u.id, ready: !!u.ready, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner, todo: todo?.n },
+    requests, players: players.map((p) => p.player_id), clans, wars: wars.map((w) => forViewer(w, true)), ladders: LADDERS,
   };
 }
 
@@ -91,38 +94,48 @@ export async function remove(c) {
   await c.db.batch([
     ['DELETE FROM sessions WHERE user_id = ?', c.user.id],
     ['DELETE FROM claims WHERE user_id = ?', c.user.id],
+    ['DELETE FROM requests WHERE user_id = ?', c.user.id],
     ['DELETE FROM users WHERE id = ?', c.user.id],
   ]);
   return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': setCookie(SESSION, '', 0) } });
 }
 
-// ---------- old player pages
-const openInvite = async (c) => {
-  const h = await hash(c.body.token || '');
-  const inv = await c.db.one('SELECT * FROM invites WHERE token_hash = ? AND expires > ?', h, c.now);
-  return inv || fail('This link was already used or has expired. Ask for a new one.', 404);
-};
-
-export async function peekInvite(c) {
-  const inv = await openInvite(c);
-  const P = await archivePlayer(c, inv.player_id);
-  return { player: inv.player_id, nick: P ? P.nick : inv.player_id };
+// ---------- who you are: an old player, once the admin approves it, or a new one
+export async function create(c) {
+  const done = await c.db.run('UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', text(c.body.nick, 'Your nick', 32), country(c.body.country), c.user.id);
+  if (!done) fail('You already have an account.', 409);
 }
 
-export async function acceptInvite(c) {
-  const inv = await openInvite(c);
-  const P = await archivePlayer(c, inv.player_id);
-  // In one go, so a link can't be used twice; the claim's key keeps a page to one person.
-  const [claimed] = await c.db.batch([
-    ['INSERT OR IGNORE INTO claims (player_id, user_id, created) SELECT player_id, ?, ? FROM invites WHERE token_hash = ?', c.user.id, c.now, inv.token_hash],
-    ['DELETE FROM invites WHERE token_hash = ?', inv.token_hash],
+const MAX_WAITING = 3;
+export async function request(c) {
+  const id = c.body.player;
+  const note = optional(c.body.note, 'The note', 300);
+  if (!await archivePlayer(c, id)) fail('Player not found.', 404);
+  if (await c.db.one('SELECT 1 FROM claims WHERE player_id = ?', id)) fail('This old account already belongs to someone.', 409);
+  const asked = await c.db.all('SELECT player_id, refused FROM requests WHERE user_id = ?', c.user.id);
+  const same = asked.find((r) => r.player_id === id);
+  if (same) fail(same.refused ? 'The admin did not approve this one.' : 'You already asked for this one.', 409);
+  if (asked.filter((r) => !r.refused).length >= MAX_WAITING) fail('Wait until the admin has answered your other requests.');
+  if (c.owner) return give(c, id, c.user.id); // the admin needs nobody's approval
+  await c.db.run('INSERT OR IGNORE INTO requests (player_id, user_id, note, created) VALUES (?, ?, ?, ?)', id, c.user.id, note, c.now);
+}
+
+export async function withdraw(c) {
+  await c.db.run('DELETE FROM requests WHERE player_id = ? AND user_id = ? AND refused = 0', String(c.body.player || ''), c.user.id);
+}
+
+// Makes an old player page someone's. Their first one also becomes their account: its nick and
+// country. Anyone else who asked for the same page is refused.
+export async function give(c, id, who) {
+  const P = await archivePlayer(c, id);
+  if (!P || await c.db.one('SELECT 1 FROM claims WHERE player_id = ?', id)) fail('This old account already belongs to someone.', 409);
+  await c.db.batch([
+    ['INSERT INTO claims (player_id, user_id, created) VALUES (?, ?, ?)', id, who, c.now],
+    ['DELETE FROM requests WHERE player_id = ? AND user_id = ?', id, who],
+    ['UPDATE requests SET refused = 1 WHERE player_id = ?', id],
+    ['UPDATE users SET created = ? WHERE ready = 0 AND id IN (SELECT user_id FROM requests WHERE player_id = ?)', c.now, id],
+    ['UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', String(P.nick || 'player').slice(0, 32), P.country || null, who],
   ]);
-  if (!claimed.meta.changes) fail('This old account already belongs to someone.', 409);
-  // Someone who hasn't chosen a nick yet gets the old one
-  if (P && c.user.nick === c.user.discord_name) {
-    await c.db.run('UPDATE users SET nick = ?, country = coalesce(country, ?) WHERE id = ?', String(P.nick || c.user.nick).slice(0, 32), P.country || null, c.user.id);
-  }
-  return { player: inv.player_id };
 }
 
 // Who an old player page belongs to now

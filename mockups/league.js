@@ -14,7 +14,11 @@
     if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.');
     return j;
   };
-  const archive = async (path) => { const r = await fetch(`data/${path}`); return r.ok ? r.json() : null; };
+  const files = new Map();
+  const archive = (path, dir = 'data/') => {
+    if (!files.has(path)) files.set(path, fetch(dir + path).then((r) => (r.ok ? r.json() : null)));
+    return files.get(path);
+  };
   const oldPlayer = async (id) => ((await archive(`p/${Number(id.slice(4)) % 200}.json`)) || {})[id] || { nick: id, clans: [] };
   const rating = (n) => Number(n).toLocaleString('de-DE');
   const when = (t) => new Date(t * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -26,7 +30,7 @@
   const countrySelect = (cur) => `<select class="input" name="country"><option value="">Not shown</option>${[...new Set([...Object.keys(COUNTRIES), ...(cur ? [cur] : [])])].map((c) => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
 
   const teamA = (id, name) => `<a href="team.html?id=${id}">${esc(name)}</a>`;
-  const table = (heads, rows) => `<div class="tbl-wrap"><table class="tbl compact"><thead><tr>${heads.map(([h, cls = '']) => `<th class="${cls}">${h}</th>`).join('')}</tr></thead>
+  const table = (heads, rows, cls = '') => `<div class="tbl-wrap"><table class="tbl compact ${cls}"><thead><tr>${heads.map(([h, cls = '']) => `<th class="${cls}">${h}</th>`).join('')}</tr></thead>
     <tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${heads[i][1] || ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const field = (label, input, cls = '') => `<label class="${cls}"><span>${label}</span>${input}</label>`;
   const title = (crumb, h, sub = [], actions = '') => {
@@ -87,38 +91,111 @@
     const box = document.querySelector('.mast-actions');
     if (!box) return;
     if (!me.user) { box.innerHTML = `<a class="btn" href="${esc(loginUrl())}">Log in</a>`; return; }
+    const dot = (n, title) => (n ? ` <span class="me-dot" title="${title}">${n}</span>` : '');
+    const admin = me.user.owner ? `<a class="btn-ghost" href="admin.html">Admin${dot(me.user.todo, 'Waiting for you')}</a>` : '';
+    if (!me.user.ready) {
+      const asked = me.requests.some((q) => !q.refused);
+      box.innerHTML = `${admin}<a class="${asked ? 'btn-ghost' : 'btn'}" href="account.html">${asked ? esc(me.user.discord) : 'Choose your player'}</a>`;
+      return;
+    }
     const lead = me.clans.filter((k) => k.leader).map((k) => k.id);
     const n = me.wars.filter((w) => waiting(w, lead)[1]).length;
-    box.innerHTML = `${me.user.owner ? '<a class="btn-ghost" href="admin.html">Admin</a>' : ''}<a class="btn-ghost" href="account.html">${esc(me.user.nick)}${n ? ` <span class="me-dot" title="Wars waiting for you">${n}</span>` : ''}</a>`;
+    box.innerHTML = `${admin}<a class="btn-ghost" href="account.html">${esc(me.user.nick)}${dot(n, 'Wars waiting for you')}</a>`;
+  }
+
+  // ---------- who you are: finding your old player
+  const oldA = (id, p) => `${flag(p.country)}<a href="archive-player.html?id=${id}" target="_blank">${esc(p.nick)}</a>`;
+  const clansOf = (p) => { // the first few old clans, enough to tell players with the same nick apart
+    const names = p.clans.map((c) => c.clan);
+    return `<span class="dim">${esc(names.slice(0, 4).join(', '))}${names.length > 4 ? ` and ${names.length - 4} more` : ''}</span>`;
+  };
+
+  // A search for old players; picking one asks the admin for that account
+  function oldPicker(box, done) {
+    box.innerHTML = '<div class="toolbar" style="margin:0 0 10px"><input class="input wide" type="search" placeholder="Your old nickname…" aria-label="Your old nickname"></div><div class="hits"></div>';
+    const input = $('input', box), hits = $('.hits', box);
+    let turn = 0;
+    const draw = async () => {
+      const q = input.value.trim().toLowerCase();
+      const now = ++turn;
+      if (q.length < 2) { hits.innerHTML = ''; return; }
+      const [all, nicks] = await Promise.all([archive('search-players.json'), archive('old-nicks.json', '')]);
+      const other = (p) => (p[1].toLowerCase().includes(q) ? '' : (nicks[p[0]] || []).find((n) => n.toLowerCase().includes(q)) || '');
+      const found = all.filter((p) => p[1].toLowerCase().includes(q) || other(p));
+      const rows = found.sort((a, b) => (b[1].toLowerCase() === q) - (a[1].toLowerCase() === q) || !other(b) - !other(a) || b[3] - a[3]).slice(0, 10);
+      const players = await Promise.all(rows.map((p) => oldPlayer(p[0])));
+      if (now !== turn) return; // typed on
+      hits.innerHTML = rows.length ? table([['Player'], ['Old clans'], ['', 'num']], rows.map((p, i) => [`${oldA(p[0], players[i])}${other(p) ? `<br><span class="dim">also ${esc(other(p))}</span>` : ''}`, clansOf(players[i]),
+        `<button class="btn-ghost btn-xs pick" data-i="${i}">This is me</button>`]), 'roomy') + (found.length > rows.length ? note(`${found.length - rows.length} more. Type more of the nickname to find yours.`) : '')
+        : note('No old player has this nickname. Try another one you used.');
+      $$('.pick', hits).forEach((b) => b.addEventListener('click', () => ask(rows[b.dataset.i][0], players[b.dataset.i])));
+    };
+    const ask = (id, p) => {
+      hits.innerHTML = `<form class="form"><h4>${flag(p.country)}${esc(p.nick)}</h4>${clansOf(p)}
+        ${field('Note', '<textarea class="input" name="note" maxlength="300" placeholder="Anything that helps the admin recognise you"></textarea>', 'top')}
+        <div class="acts"><button class="btn">Ask for this account</button><button type="button" class="btn-ghost back">Back</button></div></form>`;
+      $('.back', hits).addEventListener('click', draw);
+      $('form', hits).addEventListener('submit', (e) => {
+        e.preventDefault();
+        run(e.target, async () => { await api('request', { player: id, note: e.target.note.value }); await done(); });
+      });
+    };
+    let t;
+    input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(draw, 200); });
   }
 
   // ---------- my account
-  // Links carry their token after the #; it is kept for this tab while you log in.
-  function pendingLink() {
-    const m = location.hash.match(/^#(invite|join)=([\w-]+)$/);
-    if (m) { sessionStorage.setItem('cb-link', `${m[1]}=${m[2]}`); history.replaceState(null, '', location.pathname + location.search); }
-    const [kind, token] = (sessionStorage.getItem('cb-link') || '').split('=');
-    return token ? { kind, token } : null;
+  // A clan's join link carries its token after the #; it is kept for this tab while you log in.
+  function joinLink() {
+    const m = location.hash.match(/^#join=([\w-]+)$/);
+    if (m) { sessionStorage.setItem('cb-join', m[1]); history.replaceState(null, '', location.pathname + location.search); }
+    return sessionStorage.getItem('cb-join');
   }
 
   async function accountPage(me) {
-    const link = pendingLink();
-    let offer = '';
-    if (link) {
-      try {
-        const got = await api(link.kind === 'invite' ? 'invite/peek' : 'clans/peek', { token: link.token });
-        offer = link.kind === 'invite' ? `This link gives you <b>${esc(got.nick)}</b>’s old ClanBase account.` : `You are invited to join <b>${esc(got.name)}</b>.`;
-      } catch (e) { sessionStorage.removeItem('cb-link'); app.dataset.sorry = e.message; }
+    const token = joinLink();
+    let offer = '', sorry = { failed: 'Logging in did not work. Try again.', banned: 'This account is blocked.' }[params.get('login')] || '';
+    if (token) {
+      try { offer = `You are invited to join <b>${esc((await api('clans/peek', { token })).name)}</b>.`; } catch (e) { sessionStorage.removeItem('cb-join'); sorry = e.message; }
     }
-    const sorry = app.dataset.sorry || { failed: 'Logging in did not work. Try again.', banned: 'This account is blocked.' }[params.get('login')];
-    delete app.dataset.sorry;
+    const oops = sorry ? `<p class="msg" role="alert">${esc(sorry)}</p>` : '';
+    const redraw = async () => { const m = await api('me'); header(m); await accountPage(m); };
+    const logout = () => click('#logout', async () => { await api('logout', {}); location.href = 'index.html'; });
+    const withdraw = () => click('.withdraw', async (b) => { await api('request/withdraw', { player: b.dataset.id }); await redraw(); });
 
     if (!me.user) {
-      app.innerHTML = `${title('Log in', 'Log in')}
-        ${offer ? `<p class="arch-note">${offer}</p>` : ''}
-        ${sorry ? `<p class="msg" role="alert">${esc(sorry)}</p>` : ''}
+      app.innerHTML = `${title('Log in', 'Log in')}${offer ? note(offer) : ''}${oops}
         <div class="acts" style="margin-top:14px">${loginButton()}</div>
         ${note('We keep your Discord id and username, and never see your e-mail address or password.')}`;
+      return;
+    }
+
+    const asked = await Promise.all(me.requests.map(async (q) => ({ id: q.player_id, refused: q.refused, ...(await oldPlayer(q.player_id)) })));
+    const waiting = asked.filter((q) => !q.refused);
+    const waitRow = (q) => [oldA(q.id, q), clansOf(q), `<span class="acts" style="justify-content:flex-end"><span class="now">Waiting for the admin</span><button class="btn-ghost btn-xs withdraw" data-id="${q.id}">Withdraw</button></span>`];
+
+    // Logged in, but not anyone yet: an old player or a new one
+    if (!me.user.ready) {
+      app.innerHTML = `${title('Who are you?', 'Who are you?', [`Discord: ${esc(me.user.discord)}`], '<button class="btn-ghost" id="logout">Log out</button>')}
+        ${oops}${offer ? note(`${offer} First choose who you are, then open the link again.`) : ''}
+        ${asked.filter((q) => q.refused).map((q) => note(`The admin did not approve <b>${esc(q.nick)}</b> for you.`)).join('')}
+        ${waiting.length ? `${h3('Your old account')}${table([['Player'], ['Old clans'], ['', 'num']], waiting.map(waitRow), 'roomy')}${note('Come back later: once the admin approves it, this account is yours.')}` : `
+        ${h3('I played on ClanBase')}<div id="old"></div>
+        ${h3('I’m new here')}
+        <form class="form" id="create">
+          ${field('Nick', '<input class="input" name="nick" maxlength="32" required>')}
+          ${field('Country', countrySelect())}
+          <div class="acts"><button class="btn">Create account</button></div>
+        </form>`}`;
+      logout(); withdraw();
+      if (waiting.length) return;
+      oldPicker($('#old'), redraw);
+      submit('#create', async (v) => {
+        const same = (await archive('search-players.json')).some((p) => p[1].toLowerCase() === v.nick.trim().toLowerCase());
+        if (same && !confirm(`There is an old player called ${v.nick.trim()}. If that is you, press Cancel and choose it above. Create a new account anyway?`)) return;
+        await api('account', v);
+        await redraw();
+      });
       return;
     }
 
@@ -126,11 +203,10 @@
     const cids = [...new Set(old.flatMap((p) => p.clans.map((c) => c.cid)))].filter((id) => !me.clans.some((k) => k.id === id));
     const back = new Map((cids.length ? (await api(`clans?ids=${cids.slice(0, 50)}`)).clans : []).map((k) => [k.id, k]));
     const lead = me.clans.filter((k) => k.leader).map((k) => k.id);
-    const redraw = async () => { const m = await api('me'); header(m); await accountPage(m); };
 
     app.innerHTML = `${title('My account', `${flag(me.user.country)}${esc(me.user.nick)}`, [`Discord: ${esc(me.user.discord)}`], '<button class="btn-ghost" id="logout">Log out</button>')}
-      ${sorry ? `<p class="msg" role="alert">${esc(sorry)}</p>` : ''}
-      ${offer ? `<div class="form" style="margin-top:14px"><p style="color:var(--text)">${offer}</p><div class="acts"><button class="btn" id="accept">Accept</button><button class="btn-ghost" id="ignore">No thanks</button></div></div>` : ''}
+      ${oops}
+      ${offer ? `<div class="form" style="margin-top:14px"><p style="color:var(--text)">${offer}</p><div class="acts"><button class="btn" id="accept">Join</button><button class="btn-ghost" id="ignore">No thanks</button></div></div>` : ''}
       ${me.wars.length ? h3('Wars') + warTable(me.wars, me.ladders, lead) : ''}
       ${h3('Clans')}
       ${me.clans.length ? table([['Clan'], ['', 'num']], me.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${teamA(k.id, k.name)}</span>`, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span>`])) : note('You are not in a clan yet. Start one, or ask a clan for its join link.')}
@@ -141,13 +217,17 @@
         ${field('Country', countrySelect(me.user.country))}
         <div class="acts"><button class="btn">Start the clan</button></div>
       </form>
-      ${old.length ? h3('Old accounts') + table([['Player'], ['Old clans']], old.map((p) => [
-        `${flag(p.country)}<a href="archive-player.html?id=${p.id}">${esc(p.nick)}</a>`,
+      ${h3('Old accounts')}
+      ${old.length ? table([['Player'], ['Old clans']], old.map((p) => [
+        oldA(p.id, p),
         p.clans.map((c) => {
           const mine = me.clans.some((k) => k.id === c.cid);
           const k = back.get(c.cid);
           return `<div class="acts" style="padding:3px 0"><a href="archive-clan.html?id=${c.cid}">${esc(c.clan)}</a>${mine ? '' : k?.removed ? '' : k?.taken ? '<span class="dim">is back</span>' : `<button class="btn-ghost btn-xs take" data-id="${c.cid}" data-name="${esc(c.clan)}">Take over</button>`}</div>`;
         }).join('')])) : ''}
+      ${waiting.length ? `<div${old.length ? ' style="margin-top:10px"' : ''}>${table([['Player'], ['Old clans'], ['', 'num']], waiting.map(waitRow), 'roomy')}</div>` : ''}
+      <div class="acts" style="margin-top:10px"><button class="btn-ghost" id="more">Add an old account</button></div>
+      <div id="old" style="margin-top:10px" hidden></div>
       ${h3('Settings')}
       <form class="form" id="me-form">
         ${field('Nick', `<input class="input" name="nick" maxlength="32" required value="${esc(me.user.nick)}">`)}
@@ -155,18 +235,15 @@
         <div class="acts"><button class="btn">Save</button><button type="button" class="btn-ghost danger" id="delete">Delete my account</button></div>
       </form>`;
 
-    click('#logout', async () => { await api('logout', {}); location.href = 'index.html'; });
-    click('#ignore', async () => { sessionStorage.removeItem('cb-link'); await redraw(); });
-    click('#accept', async () => {
-      const got = await api(link.kind === 'invite' ? 'invite' : 'clans/join', { token: link.token });
-      sessionStorage.removeItem('cb-link');
-      if (got.id) location.href = `team.html?id=${got.id}`; else await redraw();
-    });
+    logout(); withdraw();
+    click('#ignore', async () => { sessionStorage.removeItem('cb-join'); await redraw(); });
+    click('#accept', async () => { const k = await api('clans/join', { token }); sessionStorage.removeItem('cb-join'); location.href = `team.html?id=${k.id}`; });
     click('#new', async () => { const f = $('#new-form'); f.hidden = !f.hidden; if (!f.hidden) f.name.focus(); });
     submit('#new-form', async (v) => { location.href = `team.html?id=${(await api('clans', v)).id}`; });
     click('.take', async (b) => {
       if (confirm(`Take over ${b.dataset.name}? You become its leader.`)) location.href = `team.html?id=${(await api('clans/take', { id: Number(b.dataset.id) })).id}`;
     });
+    click('#more', async () => { const box = $('#old'); box.hidden = !box.hidden; if (!box.hidden) { oldPicker(box, redraw); $('input', box).focus(); } });
     submit('#me-form', async (v) => { await api('me', v); await redraw(); });
     click('#delete', async () => {
       if (!confirm('Delete your account? Your log in, old accounts and clan memberships are removed for good.')) return;
@@ -352,39 +429,28 @@
   // ---------- admin
   async function adminPage(me) {
     if (!me.user?.owner) { app.innerHTML = `${title('Admin', 'Admin')}${note('Only the admin can open this page.')}`; return; }
-    const [A, players] = await Promise.all([api('admin'), archive('search-players.json')]);
-    const nick = new Map(players.map((p) => [p[0], p]));
-    const oldA = (id) => { const p = nick.get(id); return `${flag(p?.[2])}<a href="archive-player.html?id=${id}">${esc(p?.[1] || id)}</a>`; };
+    const A = await api('admin');
+    const ids = [...new Set([...A.requests, ...A.claims].map((x) => x.player_id))];
+    const old = new Map(await Promise.all(ids.map(async (id) => [id, await oldPlayer(id)])));
     const user = new Map(A.users.map((u) => [u.id, u]));
-    const redraw = () => adminPage(me);
+    const redraw = async () => { const m = await api('me'); header(m); await adminPage(m); };
     app.innerHTML = `${title('Admin', 'Admin')}
+      ${h3('Requests')}
+      ${A.requests.length ? table([['Old account'], ['Asked by'], ['', 'num']], A.requests.map((q) => [`${oldA(q.player_id, old.get(q.player_id))}<br>${clansOf(old.get(q.player_id))}`,
+        `<b>${esc(q.discord)}</b>${q.ready ? ` <span class="dim">(${esc(q.nick)})</span>` : ''}${q.note ? `<br>${esc(q.note)}` : ''}`,
+        `<span class="acts" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-xs answer" data-id="${q.player_id}" data-user="${q.user_id}" data-ok="1">Approve</button><button class="btn-ghost btn-xs danger answer" data-id="${q.player_id}" data-user="${q.user_id}" data-ok="">Refuse</button></span>`]), 'roomy') : note('Nobody is asking for an old account.')}
       ${A.disputes.length ? h3('Disputes') + warTable(A.disputes, me.ladders, []) : ''}
-      ${h3('Give an old account back')}
-      <div class="toolbar" style="margin-top:0"><input class="input wide" id="find" type="search" placeholder="Old nickname…" aria-label="Find an old player"></div>
-      <div id="made"></div><div id="found"></div>
-      ${A.invites.length ? h3('Open links') + table([['Player'], ['Works until'], ['', 'num']], A.invites.map((i) => [oldA(i.player_id), `<span class="dim">${when(i.expires)}</span>`, `<button class="btn-ghost btn-xs danger uninvite" data-id="${i.player_id}">Withdraw</button>`])) : ''}
-      ${A.claims.length ? h3('Accounts given back') + table([['Old account'], ['Now'], ['', 'num']], A.claims.map((x) => [oldA(x.player_id), esc(user.get(x.user_id)?.nick), `<button class="btn-ghost btn-xs danger unclaim" data-id="${x.player_id}">Take back</button>`])) : ''}
+      ${A.claims.length ? h3('Accounts given back') + table([['Old account'], ['Now'], ['', 'num']], A.claims.map((x) => [oldA(x.player_id, old.get(x.player_id)), `${esc(user.get(x.user_id)?.nick)} <span class="dim">(${esc(user.get(x.user_id)?.discord)})</span>`, `<button class="btn-ghost btn-xs danger unclaim" data-id="${x.player_id}">Take back</button>`])) : ''}
       ${A.clans.length ? h3('Clans') + table([['Clan'], ['Members', 'num'], ['', 'num']], A.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${k.removed ? `<span class="dim">${esc(k.name)}</span>` : teamA(k.id, k.name)}</span>`, k.members,
         `<button class="btn-ghost btn-xs${k.removed ? '' : ' danger'} clan" data-id="${k.id}" data-do="${k.removed ? 'open' : 'close'}" data-name="${esc(k.name)}">${k.removed ? 'Open again' : 'Close'}</button>`])) : ''}
       ${h3('Players')}
-      ${table([['Player'], ['Discord'], ['', 'num']], A.users.map((u) => [`${flag(u.country)}${esc(u.nick)}`, `<span class="dim">${esc(u.discord)}</span>`,
-        u.id === me.user.id ? '' : `<button class="btn-ghost btn-xs${u.banned ? '' : ' danger'} user" data-id="${u.id}" data-ban="${u.banned ? '' : 1}" data-name="${esc(u.nick)}">${u.banned ? 'Unblock' : 'Block'}</button>`]))}`;
+      ${table([['Player'], ['Discord'], ['', 'num']], A.users.map((u) => [u.ready ? `${flag(u.country)}${esc(u.nick)}` : '<span class="dim">Still choosing</span>', `<span class="dim">${esc(u.discord)}</span>`,
+        u.id === me.user.id ? '' : `<button class="btn-ghost btn-xs${u.banned ? '' : ' danger'} user" data-id="${u.id}" data-ban="${u.banned ? '' : 1}" data-name="${esc(u.discord)}">${u.banned ? 'Unblock' : 'Block'}</button>`]))}`;
 
-    const taken = new Set(A.claims.map((x) => x.player_id));
-    const invite = () => click('.invite', async (b) => {
-      const got = await api('admin/invite', { player: b.dataset.id });
-      $('#made').innerHTML = `<div class="form" style="max-width:none"><p>Send this to <b style="color:#fff">${esc(got.nick)}</b>. It works once, for 30 days, and is only shown now.</p>${linkRow(got.link)}</div>`;
-      copy('#made .copy');
+    click('.answer', async (b) => {
+      await api('admin/request', { player: b.dataset.id, user: Number(b.dataset.user), approve: !!b.dataset.ok });
+      await redraw();
     });
-    $('#find').addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      const hits = q.length < 2 ? [] : players.filter((p) => `${p[1]} ${p[4] || ''}`.toLowerCase().includes(q))
-        .sort((a, b) => (b[1].toLowerCase() === q) - (a[1].toLowerCase() === q) || b[3] - a[3]).slice(0, 20);
-      $('#found').innerHTML = hits.length ? table([['Player'], ['Clans', 'num'], ['', 'num']], hits.map((p) => [oldA(p[0]), p[3],
-        taken.has(p[0]) ? '<span class="dim">Given back</span>' : `<button class="btn-ghost btn-xs invite" data-id="${p[0]}">Make a link</button>`])) : q.length < 2 ? '' : note('No old player has this nickname.');
-      invite();
-    });
-    click('.uninvite', async (b) => { await api('admin/uninvite', { player: b.dataset.id }); await redraw(); });
     click('.unclaim', async (b) => { if (confirm('Take this old account back?')) { await api('admin/unclaim', { player: b.dataset.id }); await redraw(); } });
     click('.clan', async (b) => { if (b.dataset.do === 'open' || confirm(`Close ${b.dataset.name}? Its members and open wars are removed.`)) { await api('admin/clan', { id: Number(b.dataset.id), do: b.dataset.do }); await redraw(); } });
     click('.user', async (b) => { if (!b.dataset.ban || confirm(`Block ${b.dataset.name}? They leave their clans and can’t log in.`)) { await api('admin/user', { id: Number(b.dataset.id), banned: !!b.dataset.ban }); await redraw(); } });
