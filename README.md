@@ -2,7 +2,7 @@
 
 A remake of ClanBase, the European online league, built on its 2011 layout and polished. This version covers the Medal of Honor games only: *Allied Assault*, *Spearhead* and *Breakthrough*.
 
-It has two parts: design mockups with made-up content, and an **Allied Assault archive** rebuilt from ClanBase pages saved by the Wayback Machine (2002–2013). The archive covers the Europe ladders and the international cups ClanBase ran itself (EuroCup, OpenCup, NationsCup, SummerCup). National ladders, hosted cups, and the 1on1, roundbased, 2on2 deathmatch, capture-the-flag, rapid, sniper-only, rifle-only and custom-map ladders are left out, but the overview's match totals still count their matches. Ladders that aren't realism ones are named Default (MoHAA Objective Default).
+It has two parts: design mockups with made-up content, and an **archive** of the three games rebuilt from ClanBase pages saved by the Wayback Machine (2002–2013). The archive covers the Europe ladders and the international cups ClanBase ran itself (EuroCup, OpenCup, NationsCup, SummerCup). National ladders, hosted cups, and the 1on1, roundbased, 2on2 deathmatch, capture-the-flag, rapid, sniper-only, rifle-only and custom-map ladders are left out, but the overview's match totals still count their matches. Ladders that aren't realism ones are named Default (MoHAA Objective Default). Spearhead follows the same rules: 11 ladders (its Tug of War, SDR and MPSH ones included) and 56 cups. Breakthrough had a single ladder, Liberation, and no cups. A clan that played more than one game has one page with all of it.
 
 **Live preview:** https://fortemoh.github.io/clanbase-remake/
 
@@ -10,13 +10,13 @@ It has two parts: design mockups with made-up content, and an **Allied Assault a
 
 | Page | File | What it shows |
 | --- | --- | --- |
-| Archive home | [`mockups/archive.html`](mockups/archive.html) | Totals, matches per year, every Allied Assault ladder and cup, most active clans |
+| Archive home | [`mockups/archive.html`](mockups/archive.html) (`?game=sh` Spearhead, `?game=bt` Breakthrough) | Totals, matches per year, every ladder and cup of the game, most active clans |
 | Ladder or cup | [`mockups/archive-ladder.html?id=560`](mockups/archive-ladder.html) | "All clans" (every clan ever saved in the ladder, at its last saved rating, ranked together as if none were hibernating), then each saved ranking (or cup group standings), with each clan's award GIF; every match by year, rules, map pool, most played maps |
 | Clan | [`mockups/archive-clan.html?id=1412415`](mockups/archive-clan.html) | Laid out like ClanBase's own clan pages, with Home, Matches and Awards as separate pages: Home has General and the member list (flag and nick, the leader in bold) in the clan's squads ("1. Management", "2. Members"…); Matches lists the ladders and cups it played in, each opening its matches there; Awards is the "ClanBase Awards" table (rank icon, league, cup, date); a few clans also have their Log |
 | Match | [`mockups/archive-match.html?id=1156049`](mockups/archive-match.html) | Scoreboard, rating points, match rules and ClanBase's result text where the match page was saved, head to head |
 | Player | [`mockups/archive-player.html?id=hid:1530977`](mockups/archive-player.html) | Nicknames, country, clan history |
 | Search | [`mockups/archive-search.html`](mockups/archive-search.html) | Clans (by name, tag or former name) and players |
-| Forum | [`mockups/archive-forum.html`](mockups/archive-forum.html), [`archive-thread.html`](mockups/archive-thread.html) | ClanBase's MoH: Allied Assault forum (2007–2013): every saved thread, each with all its posts on one page |
+| Forum | [`mockups/archive-forum.html`](mockups/archive-forum.html), [`archive-thread.html`](mockups/archive-thread.html) | ClanBase's MoH: Allied Assault forum and MoH: Spearhead forum (`?game=sh`): every saved thread, each with all its posts on one page |
 
 The pages read small JSON files from `mockups/data/`, which [`tools/export_archive.py`](tools/export_archive.py) writes from the scraped dataset (`data/clanbase-mohaa/clanbase-mohaa.sqlite`, made by the scraper):
 
@@ -28,9 +28,9 @@ python3 tools/export_archive.py
 
 A few clans are adjusted by request (`NAME_OVERRIDES`, `MERGES`, `HIBERNATED` and `PLAYER_NICKS` in `tools/export_archive.py`): Sixth Sense^'s three ClanBase accounts (492803, 655114, 503584) are merged into 503584, the 2003 #|R->| Reloaded (269745) into the later one (404889), and the MyGspot Gaming that ClanBase killed in October 2006 (400341) and three later MyGspot accounts (1706742, 1953342, 2167329) into the one that carried on (1236971), Who Dares Wins (873877), which started the day kO went into hibernation, into Team KnockOut | Area51 (428502), Insomnia's two older accounts (1023118, 245828) into 1207493, inCredible (1556699) into inCredible Gaming (1561766), and The pers0wnages Clan : EU (642965) and the Portuguese account (353604) into The pers0wnages Clan (754091). In each ladder more than one of its accounts played, a merged clan has the highest of their last saved ratings and their combined record (elsewhere, that account's own saved row); its matches keep the points ClanBase recorded. Team KnockOut | Area51 (428502) lists everyone on its pages saved between 2004 and 2011 (`scraper/clan_state.py --all`), without the kO tag and less a few members left off by request (`HIDE_MEMBERS`, `TAG_STRIP`). The pers0wnages Clan (754091) shows its members at the end of 2005, replayed from its clan log (no page from then was saved). inCredible Gaming (1561766) shows its members of November 2011. Machinae Supremacy (808074) is shown as on its April 2005 page, with pstN, Gr1m, mrcl and pluttnic added and its members named by the nick in their <...> (`CLAN_NICKS`); its Objective Default rating is set back to 1.585, before its last four losses (`RATING_FIXES`). Gr1m is shown as Belgian on every clan's list (`PLAYER_COUNTRIES`). Reloaded lists TiTaN and Superman3000 again, from its own older pages. MyGspot Gaming also lists seven long-time members from the killed account's older pages (`scraper/extra_members.py`), with its leader set by request (`LEADERS`). A few players show under one nick everywhere (`PLAYER_NICKS`). Clans in the top 100 of a ladder whose last saved page lists no members are shown as on their newest saved page that does (`scraper/restore_clans.py`), or with the members their clan log gives (`scraper/members_from_log.py`); that page's name is used only where the later name was a placeholder or a bare tag.
 
-Forum posts keep their text, with e-mail addresses, IP addresses and ICQ numbers removed; web addresses in posts are plain text.
+Forum posts keep their text, with e-mail addresses, IP addresses, chat accounts (ICQ, Xfire, Skype…) and real names removed; web addresses in posts are plain text.
 
-The archive has gaps: rankings show the top 40, about 10% of clans have a saved profile, about 8% of matches have their own page, and ClanBase match pages never listed who played, so players are not linked to matches. Game-server IP addresses are left out.
+The archive has gaps: rankings show the top 40, many clans have no saved profile, about 7% of matches have their own page, and ClanBase match pages never listed who played, so players are not linked to matches. Game-server IP addresses are left out.
 
 ## Mockups
 
@@ -60,7 +60,7 @@ The layout and palette follow the original `cb_black_1024.css`: the black backgr
 - Award icons in [`mockups/img/cb/`](mockups/img/cb): ClanBase's own `smallcup`, `ladder` and `cup` GIFs, saved from the Wayback Machine. As on ClanBase, each clan's icon sits next to its name, and its tooltip lists the clan's awards.
 - Flags: the archive pages use [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis (MIT), in [`mockups/img/flags/`](mockups/img/flags); European regions get the EU flag and ClanBase's "International" the UN flag. The design mockups draw their flags in CSS. Every other graphic is inline SVG.
 
-In the mockups, all clans, players, matches and news are made up. The archive shows ClanBase's own public competition data as the Wayback Machine saved it. This is a fan-made project, not affiliated with the original ClanBase or its owners.
+In the mockups, all clans, players, matches and news are made up. The archive shows ClanBase's own public competition data as the Wayback Machine saved it. This is a fan-made project, not affiliated with the original ClanBase or its owners. To have something about you or your work removed, [open an issue](https://github.com/fortemoh/clanbase-remake/issues/new?title=Removal%20request).
 
 The gold, silver and bronze cups next to clan names are ClanBase's award GIFs redrawn as SVG (`mockups/img/cb/smallcup*.svg`); the other award and log icons are ClanBase's own GIFs.
 

@@ -1,4 +1,5 @@
-// Archive pages: ClanBase Allied Assault data, rebuilt from saved copies of ClanBase's pages.
+// Archive pages: ClanBase's Medal of Honor data (Allied Assault, Spearhead, Breakthrough), rebuilt from saved
+// copies of ClanBase's pages.
 // Data comes from data/*.json (written by tools/export_archive.py). Each page sets
 // <body data-archive="home|ladder|clan|match|player|search"> and has <main id="app">.
 (() => {
@@ -6,7 +7,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612202254'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612211053'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -68,8 +69,26 @@
   const cbImg = (icon) => `img/cb/${String(icon).replace(/^(smallcup(?:_silver|_bronze)?)\.gif$/, `$1.svg?v=${DATA_V}`)}`;
   const cupGif = (icon, title) => (icon && /^(smallcup(_silver|_bronze)?|ladder\d|cup\d)\.gif$/.test(icon)
     ? `<img class="cb-cup" src="${cbImg(icon)}" alt="" title="${esc(title || '')}">` : '');
-  const icon = '<img class="t-icon" src="img/mohaa.svg" alt="">';
-  const crumbsBase = '<a href="archive.html">Allied Assault archive</a>';
+  // The three games. The overview and the forum take theirs from ?game=sh|bt (Allied Assault without it); a ladder, cup,
+  // match or thread knows its own. setGame() also marks it in the menu and points the menu's cup links at it.
+  const GAMES = {
+    aa: { name: 'Allied Assault', icon: 'img/mohaa.svg', index: 'index.json', forum: 'forum-index.json' },
+    sh: { name: 'Spearhead', icon: 'img/mohaa-spearhead.svg', index: 'index-sh.json', forum: 'forum-index-sh.json' },
+    bt: { name: 'Breakthrough', icon: 'img/mohaa-breakthrough.svg', index: 'index-bt.json' },
+  };
+  const gi = (g) => `<img class="i-game" src="${(GAMES[g] || GAMES.aa).icon}" alt="">`;
+  const homeUrl = (g, q = '') => { const u = [g && g !== 'aa' && `game=${g}`, q].filter(Boolean).join('&'); return `archive.html${u ? `?${u}` : ''}`; };
+  const gameList = (gs) => (gs && gs.length ? gs : ['aa']).map((g) => `${gi(g)}${GAMES[g].name}`).join(' · ');
+  let game = 'aa';
+  let icon = '';
+  let crumbsBase = '';
+  const setGame = (g) => {
+    game = GAMES[g] ? g : 'aa';
+    icon = `<img class="t-icon" src="${GAMES[game].icon}" alt="">`;
+    crumbsBase = `<a href="${homeUrl(game)}">${GAMES[game].name} archive</a>`;
+    if (window.cbSetGame) window.cbSetGame(game);
+  };
+  setGame(params.get('game'));
   const plural = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 
   const won = (result, side) => {
@@ -178,17 +197,21 @@
 
   // ---------- archive home: totals, matches per year, every ladder and cup
   async function homePage() {
-    const idx = await get('index.json');
+    const G = GAMES[game];
+    const idx = await get(G.index);
     const T = idx.totals;
     const years = Object.entries(idx.years);
-    const max = Math.max(...years.map(([, n]) => n));
-    const peak = years.find(([, n]) => n === max)[0];
+    const span = [...years.map(([y]) => y), ...idx.ladders.flatMap((l) => [l.from, l.to])].filter(Boolean).sort(); // first to last year saved
+    const max = Math.max(1, ...years.map(([, n]) => n));
+    const peak = (years.find(([, n]) => n === max) || [])[0];
+    const tabs = [['ladders', 'Ladders', T.ladders], ...(T.cups ? [['cups', 'Cups', T.cups]] : []), ...(T.clans ? [['clans', 'Top clans']] : [])];
+    document.title = `ClanBase — ${G.name} archive`;
 
     app.innerHTML = `${frame({
-      crumbs: `<a href="index.html">Home</a> › <span>Allied Assault archive</span>`,
-      title: `<h1>${icon}Allied Assault archive</h1>`,
-      sub: ['ClanBase 2002–2013'],
-      tabs: tabsNav([['ladders', 'Ladders', T.ladders], ['cups', 'Cups', T.cups], ['clans', 'Top clans']]),
+      crumbs: `<a href="index.html">Home</a> › <span>${G.name} archive</span>`,
+      title: `<h1>${icon}${G.name} archive</h1>`,
+      sub: [`ClanBase ${span[0] ? (span[0] === span[span.length - 1] ? span[0] : `${span[0]}–${span[span.length - 1]}`) : ''}`],
+      tabs: tabsNav(tabs),
     })}
       <div class="stats">
         <div class="stat gold"><span>Matches</span><b>${num(T.matches)}</b></div>
@@ -196,17 +219,17 @@
         <div class="stat"><span>Ladders &amp; cups</span><b>${num(T.ladders + T.cups)}</b></div>
         <div class="stat"><span>Players</span><b>${num(T.players)}</b></div>
       </div>
-      <h3 class="sec-h">Matches per year</h3>
+      ${years.length ? `<h3 class="sec-h">Matches per year</h3>
       <figure class="yc" role="img" aria-label="Matches recovered per year: ${years.map(([y, n]) => `${y}: ${n}`).join(', ')}">
         ${years.map(([y, n]) => `<div class="yc-col${y === peak ? ' peak' : ''}" tabindex="0"><span class="yc-v">${num(n)}</span><i style="height:${Math.max(1.5, (100 * n) / max)}%"></i><span class="yc-y">${y.slice(2)}</span></div>`).join('')}
-      </figure>
+      </figure>` : ''}
       <section data-pane="ladders"></section>
       <section data-pane="cups"></section>
       <section data-pane="clans">
         <h3 class="sec-h">Most matches recovered</h3>
         ${table([{ h: '#', cls: 'c' }, { h: 'Clan' }, { h: 'Tag', hide: 'xs' }, { h: 'Matches', cls: 'num' }],
           idx.top_clans.map((c, i) => [`<span class="rank-n">${i + 1}</span>`, `<span class="clan-cell">${flag(c[3])}${clanA(c[0], c[1])}</span>`, esc(c[2]), num(c[4])]), 'compact')}
-        <p class="more-link"><a href="archive-search.html">Search all ${num(T.clans)} clans »</a></p>
+        <p class="more-link"><a href="archive-search.html">Search all clans »</a></p>
       </section>`;
 
     // Cups by type (EuroCup, OpenCup, NationsCup, SummerCup), each split by mode, newest first.
@@ -222,12 +245,12 @@
       let cur = TYPES.includes(asked) ? asked : '';
       pane.innerHTML = `
         <nav class="chips" aria-label="Cup type">${['', ...TYPES].filter((t) => n(t)).map((t) =>
-          `<a href="archive.html${t ? `?cups=${t}` : ''}#cups" data-type="${t}">${t ? typeName(t) : 'All cups'} <em>${num(n(t))}</em></a>`).join('')}</nav>
+          `<a href="${homeUrl(game, t && `cups=${t}`)}#cups" data-type="${t}">${t ? typeName(t) : 'All cups'} <em>${num(n(t))}</em></a>`).join('')}</nav>
         <div class="toolbar"><input class="input" type="search" placeholder="Filter cups…" aria-label="Filter cups"><span class="r dim count"></span></div>
         <div class="list"></div>`;
       const input = pane.querySelector('input.input');
       const cols = [{ h: 'Cup' }, { h: 'Year', cls: 'c' }, { h: 'Matches', cls: 'num' }, { h: 'Rankings', cls: 'num', hide: 'xs' }];
-      const row = (l) => [`<img class="i-game" src="img/mohaa.svg" alt="">${ladderA(l.id, l.name)}`,
+      const row = (l) => [`${gi(game)}${ladderA(l.id, l.name)}`,
         l.year || '<span class="dim">—</span>',
         l.matches ? num(l.matches) : '<span class="dim">0</span>', l.snaps ? num(l.snaps) : '<span class="dim">0</span>'];
       const newest = (a, b) => (b.year || '').localeCompare(a.year || '') || b.id - a.id;
@@ -275,7 +298,7 @@
         const rows = filterRows(all, input.value, (l) => [l.name, l.series]).filter((l) => !sel.value || l.region === sel.value);
         pane.querySelector('.count').textContent = plural(rows.length, kind);
         paged(pane.querySelector('.list'), cols, rows.map((l) => [
-          `<img class="i-game" src="img/mohaa.svg" alt="">${ladderA(l.id, l.name)}`,
+          `${gi(game)}${ladderA(l.id, l.name)}`,
           `${flag(l.region)}${esc(l.region || '—')}`, esc(l.size || '—'),
           l.from ? (l.from === l.to ? l.from : `${l.from}–${l.to.slice(2)}`) : '—',
           l.matches ? num(l.matches) : '<span class="dim">0</span>', l.snaps ? num(l.snaps) : '<span class="dim">0</span>',
@@ -287,7 +310,7 @@
     };
     listPane('ladder');
     cupsPane();
-    wireTabs([['ladders'], ['cups'], ['clans']]);
+    wireTabs(tabs);
   }
 
   // ---------- ladder or cup
@@ -295,13 +318,14 @@
     const id = Number(params.get('id'));
     let L;
     try { L = await get(`l/${id}.json`); } catch { return fail('Ladder'); }
+    setGame(L.game);
     document.title = `ClanBase — ${L.name}`;
     const cup = L.kind === 'cup';
     const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ['rules', 'Rules']];
     const rec = (L.record || '').match(/^(\d+)\s*(.*)$/);
 
     app.innerHTML = `${frame({
-      crumbs: `${crumbsBase} › <a href="archive.html#${cup ? 'cups' : 'ladders'}">${cup ? 'Cups' : 'Ladders'}</a> › <span>${esc(L.name)}</span>`,
+      crumbs: `${crumbsBase} › <a href="${homeUrl(game)}#${cup ? 'cups' : 'ladders'}">${cup ? 'Cups' : 'Ladders'}</a> › <span>${esc(L.name)}</span>`,
       title: `<h1>${icon}${esc(L.name)}</h1>`,
       sub: [L.region && `${flag(L.region)}${esc(L.region)}`, cup ? esc(L.series || 'Cup') : 'Ladder', L.platform && esc(L.platform), L.size && esc(L.size), L.started && `Started ${esc(L.started)}`],
       tabs: tabsNav(defs),
@@ -493,13 +517,15 @@
   async function clanPage() {
     const id = Number(params.get('id'));
     const view = ['matches', 'awards', 'log'].includes(params.get('view')) ? params.get('view') : 'home';
-    const [C, idx] = await Promise.all([clanShard(id), get('index.json')]);
+    const [C, all] = await Promise.all([clanShard(id), get('ladders.json')]); // all: lid -> [name, kind, game]
     if (!C) return fail('Clan');
     if (C.merged_into) { // an account merged into another clan: open that clan
       location.replace(`archive-clan.html?id=${C.merged_into}${view === 'home' ? '' : `&view=${view}`}${params.get('ladder') ? `&ladder=${encodeURIComponent(params.get('ladder'))}` : ''}`);
       return;
     }
-    const lname = new Map(idx.ladders.map((l) => [l.id, l.name]));
+    setGame((C.games || [])[0]);
+    const lname = new Map(Object.entries(all).map(([lid, l]) => [Number(lid), l[0]]));
+    const lgame = (lid) => (all[lid] || [])[2];
     const ms = C.matches; // [wid, date, lid, opp, oppName, myScore, oppScore, res, maps]
     const heading = view === 'home' ? C.name : `${C.name} ${view}`;
     document.title = `ClanBase — ${heading}`;
@@ -507,7 +533,7 @@
     const head = frame({
       crumbs: `${crumbsBase} › <a href="archive-search.html">Clans</a> › ${view === 'home' ? `<span>${esc(C.name)}</span>` : `<a href="archive-clan.html?id=${id}">${esc(C.name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
       title: `<h1>${esc(heading)}${C.cup ? cupGif(C.cup.icon, C.cup.title) : ''}</h1>`,
-      sub: [C.country && `${flag(C.country)}${esc(C.country)}`, '<img class="i-game" src="img/mohaa.svg" alt="">Allied Assault', C.source && `From ${esc(C.source)}`],
+      sub: [C.country && `${flag(C.country)}${esc(C.country)}`, gameList(C.games), C.source && `From ${esc(C.source)}`],
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
 
@@ -549,7 +575,7 @@
       const pts = (n) => (n == null ? '<span class="dim">—</span>' : `<span class="delta ${n >= 0 ? 'up' : 'dn'}">${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n)}</span>`);
       const matchRows = (list) => list.map((m) => [
         `<span class="dim">${day(m[1])}</span>`, clanA(m[3], m[4]),
-        `<img class="i-game" src="img/mohaa.svg" alt="">${m[2] ? ladderA(m[2], lname.get(m[2])) : esc(m[10] || '')}`,
+        `${gi(lgame(m[2]))}${m[2] ? ladderA(m[2], lname.get(m[2])) : esc(m[10] || '')}`,
         `<span class="maps">${esc(m[8])}</span>`,
         m[0] ? `<a class="score" href="archive-match.html?id=${m[0]}">${esc(m[5])}–${esc(m[6])}</a>` : `<span class="score">${esc(m[5])}–${esc(m[6])}</span>`, resLabel[m[7]],
         pts(m[9]),
@@ -558,7 +584,7 @@
       const mCols = [{ h: 'Date' }, { h: 'Opponent' }, { h: 'Maps', hide: 'sm' }, { h: 'Score', cls: 'c' }, { h: 'Result', cls: 'c' }, { h: 'Points', cls: 'num', hide: 'xs' }];
       // Like ClanBase's own Matches tab: first the ladders and cups the clan played in, then a
       // ladder's matches. One entry per ladder or cup, from its matches and its saved standings.
-      const kind = new Map(idx.ladders.map((l) => [String(l.id), l.kind]));
+      const kind = new Map(Object.entries(all).map(([lid, l]) => [lid, l[1]]));
       const standing = new Map(C.ladders.map((l) => [String(l[0]), l]));
       const groups = new Map();
       ms.forEach((m) => {
@@ -597,7 +623,7 @@
       const list = (title, gs) => (gs.length ? `<h3 class="sec-h">${title}</h3>
         ${table([{ h: title === 'Cups' ? 'Cup' : 'Ladder' }, { h: 'Matches', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Best rank', cls: 'c', hide: 'xs' }, { h: 'Rating', cls: 'num', hide: 'sm' }],
           gs.map((g) => { const st = standing.get(g.key); return { cls: st && st[2] === 1 ? 'r1' : '', cells: [
-            `<img class="i-game" src="img/mohaa.svg" alt=""><a href="${pageUrl(g.key)}">${esc(g.name)}</a>`,
+            `${gi(lgame(g.lid))}<a href="${pageUrl(g.key)}">${esc(g.name)}</a>`,
             g.list.length ? num(g.list.length) : '<span class="dim">—</span>', `<span class="rec">${g.list.length ? tally(g.list) : '—'}</span>`,
             st && st[2] ? `<span class="rank-n">${st[2]}</span>` : '<span class="dim">—</span>', `<span class="rating">${rating(st && st[4])}</span>`,
           ] }; }), 'compact')}` : '');
@@ -639,7 +665,7 @@
       <h3 class="sec-h">General</h3>
       ${kv([
         ['Full name', esc(C.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
-        ['Game', '<img class="i-game" src="img/mohaa.svg" alt="">Allied Assault'],
+        [(C.games || []).length > 1 ? 'Games' : 'Game', gameList(C.games)],
         ['Homepage', homepage && esc(C.home.replace(/^https?:\/\//, '').replace(/\/$/, ''))],
         ['IRC', C.irc && esc(C.irc)], ['Country', C.country && `${flag(C.country)}${esc(C.country)}`],
         ['Last modified on', C.modified && esc(C.modified)],
@@ -658,6 +684,7 @@
     const id = Number(params.get('id'));
     const M = await matchShard(id);
     if (!M) return fail('Match');
+    setGame(M.game);
     const [C1, C2] = await Promise.all([clanShard(M.c1), clanShard(M.c2)]);
     document.title = `ClanBase — ${M.n1} vs ${M.n2}`;
     const r1 = won(M.result, 'clan1');
@@ -682,7 +709,7 @@
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › ${ladderA(M.lid, M.lname)} › <span>Match #${num(id)}</span>`,
       title: `<h1>${esc(M.n1)} <span class="dim" style="font-size:16px">vs</span> ${esc(M.n2)}</h1>`,
-      sub: [`<img class="i-game" src="img/mohaa.svg" alt="">${esc(M.lname || '')}`, day(when, true), `Match #${num(id)}`],
+      sub: [`${gi(game)}${esc(M.lname || '')}`, day(when, true), `Match #${num(id)}`],
     })}
       <section class="scoreboard">
         <span data-emblem style="display:contents"></span>
@@ -747,13 +774,14 @@
     if (!/^(hid|pid):\d+$/.test(id)) return fail('Player');
     const P = await playerShard(id);
     if (!P) return fail('Player');
+    setGame((P.games || [])[0]);
     document.title = `ClanBase — ${P.nick}`;
     const firsts = P.clans.map((c) => c.first).filter(Boolean).sort();
     const lasts = P.clans.map((c) => c.last).filter(Boolean).sort();
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › <a href="archive-search.html?type=players">Players</a> › <span>${esc(P.nick)}</span>`,
       title: `<h1>${esc(P.nick)}</h1>`,
-      sub: [P.country && `${flag(P.country)}${esc(P.country)}`, '<img class="i-game" src="img/mohaa.svg" alt="">Allied Assault', id.startsWith('hid') ? `ClanBase ID ${num(id.slice(4))}` : 'Membership record'],
+      sub: [P.country && `${flag(P.country)}${esc(P.country)}`, gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${num(id.slice(4))}` : 'Membership record'],
     })}
       <div class="stats">
         <div class="stat gold"><span>Clans</span><b>${P.clans.length}</b></div>
@@ -775,7 +803,7 @@
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › <span>Search</span>`,
       title: `<h1>${icon}Find clans and players</h1>`,
-      sub: ['Allied Assault, 2002–2013'],
+      sub: ['Medal of Honor, 2002–2013'],
       tabs: tabsNav([['clans', 'Clans'], ['players', 'Players']]),
     })}
       <div class="toolbar">
@@ -807,17 +835,21 @@
     wireTabs([['clans'], ['players']], (t) => { cur = t; draw(); });
   }
 
-  // ---------- forum: ClanBase's MoH: Allied Assault forum, every saved thread
+  // ---------- forums: ClanBase's MoH: Allied Assault and MoH: Spearhead forums, every saved thread
   const posterA = (nick, pl, country) => `${flag(country)}${pl ? `<a href="archive-player.html?id=${pl}">${esc(nick)}</a>` : esc(nick || 'Unknown')}`;
 
+  const forumUrl = (g) => `archive-forum.html${g && g !== 'aa' ? `?game=${g}` : ''}`;
+
   async function forumPage() {
-    const idx = await get('forum-index.json'); // [id, title, starter, starterId, first, last, posts, lastNick]
+    if (!GAMES[game].forum) setGame('aa');
+    const idx = await get(GAMES[game].forum); // [id, title, starter, starterId, first, last, posts, lastNick]
     const posts = idx.reduce((n, t) => n + t[6], 0);
     const years = idx.map((t) => (t[4] || '').slice(0, 4)).filter(Boolean).sort();
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › <span>Forum</span>`,
-      title: `<h1>${icon}MoH: Allied Assault forum</h1>`,
+      title: `<h1>${icon}MoH: ${GAMES[game].name} forum</h1>`,
       sub: [plural(idx.length, 'thread'), plural(posts, 'post'), years.length ? `${years[0]}–${years[years.length - 1]}` : ''],
+      tabs: `<nav class="tabs">${['aa', 'sh'].map((g) => `<a href="${forumUrl(g)}"${g === game ? ' class="on"' : ''}>${GAMES[g].name}</a>`).join('')}</nav>`,
     })}
       <div class="toolbar">
         <input class="input wide" type="search" placeholder="Search titles and authors…" aria-label="Search the forum">
@@ -861,6 +893,7 @@
     if (!/^\w+$/.test(id)) return fail('Thread');
     let T;
     try { T = await get(`forum/${id}.json`); } catch { return fail('Thread'); }
+    setGame(T.game);
     document.title = `ClanBase — ${T.title}`;
     // posts: [nick, playerId, country, clan, cid, crew, date, subject, html, depth], each reply after the
     // post it answers, one deeper; shown nested, like the comments on Reddit
@@ -880,7 +913,7 @@
       return out;
     };
     app.innerHTML = `${frame({
-      crumbs: `${crumbsBase} › <a href="archive-forum.html">Forum</a> › <span>${esc(T.title)}</span>`,
+      crumbs: `${crumbsBase} › <a href="${forumUrl(game)}">Forum</a> › <span>${esc(T.title)}</span>`,
       title: `<h1>${esc(T.title)}</h1>`,
       sub: [`Started by ${esc(first[0] || 'Unknown')}`, day(first[6])],
     })}
@@ -888,7 +921,7 @@
       ${T.posts.length > 1 ? `<div class="comments">${replies(1)}</div>` : ''}
       <nav class="thread-nav">
         ${T.newer ? `<a class="btn-ghost" href="archive-thread.html?id=${T.newer}">← Newer thread</a>` : '<span></span>'}
-        <a class="btn-ghost" href="archive-forum.html">All threads</a>
+        <a class="btn-ghost" href="${forumUrl(game)}">All threads</a>
         ${T.older ? `<a class="btn-ghost" href="archive-thread.html?id=${T.older}">Older thread →</a>` : '<span></span>'}
       </nav>`;
   }
