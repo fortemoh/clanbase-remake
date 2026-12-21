@@ -358,6 +358,16 @@ def cup_badge(awards):
     return {'icon': order[cups[0][0]], 'title': '\n'.join(f'{place[k]} {awards[i][2]}' for k, i in cups)}
 
 
+def unquote(body, parent):
+    """A forum reply without the quote it opens with, when that is most of the post right above it."""
+    m = re.match(r'\s*<blockquote>(.*?) wrote:(?:<br>)?((?:(?!<blockquote>).)*?)</blockquote>', body, re.S)
+    if not m or not parent:
+        return body
+    plain = lambda h: re.sub(r'\W+', '', html_lib.unescape(re.sub(r'<blockquote>.*?</blockquote>|<[^>]+>', ' ', h, flags=re.S))).lower()
+    quoted, said = plain(m.group(2)), plain(parent['html'])
+    return body[m.end():] if quoted and quoted in said and len(quoted) >= .6 * len(said) and plain(body[m.end():]) else body
+
+
 def norm_map(m):
     m = m.strip().lower()
     for pat, name in MAP_ALIASES:
@@ -918,7 +928,7 @@ def main():
                 row[11] = 1
             squad = (None, None)
         else:  # into the clan's own playing squad, after its members
-            squad = next(((r[3], r[8]) for r in current if r[11] and r[3] and 'moh' in r[3].lower()), (None, None))
+            squad = next(((r[3], r[8]) for r in current if r[11] and r[3] and re.search('moh|medal of honor', r[3], re.I)), (None, None))
         link = lambda m: (EXTRA_MEMBER_PLAYERS.get(m['nick']) or next((k for k in (m.get('hid') and f"hid:{m['hid']}", m.get('pid') and f"pid:{m['pid']}")
                                                                         if k and k in player_ids), None))
         current += [[link(m), nickname(link(m), m['nick']), m.get('country'), squad[0], 0, 'member', m['first'], m['last'], squad[1], None,
@@ -1049,6 +1059,11 @@ def main():
                 'cup': shards[canon(x['cid']) % CLAN_SHARDS].get(canon(x['cid']), {}).get('cup'),
                 'first': (x.get('first_seen') or '')[:10], 'last': (x.get('last_seen') or '')[:10]}
                for x in e.get('memberships', []) if canon(x['cid']) in kept_cids and (canon(x['cid']), r['player_id']) not in LEFT_OUT_MEMBERS]
+        day = lambda d: f'{d[:4]}-{d[4:6]}-{d[6:8]}'
+        mem += [{'cid': int(cid), 'clan': clan_label(int(cid)), 'nick': CLAN_NICKS.get(int(cid), lambda p, n: n)(r['player_id'], nickname(r['player_id'], m['nick'])),
+                 'squad': None, 'cup': shards[int(cid) % CLAN_SHARDS].get(int(cid), {}).get('cup'), 'first': day(m['first']), 'last': day(m['last'])}
+                for cid, added in extra_members.items() for m in added  # clans they were added to by hand
+                if r['player_id'] in (m.get('hid') and f"hid:{m['hid']}", EXTRA_MEMBER_PLAYERS.get(m['nick']))]
         once = {}  # a clan once, over all its accounts and memberships: the newest nick, the whole time span
         for m in mem:
             o = once.get(m['cid'])
@@ -1145,15 +1160,24 @@ def main():
         for n, t in enumerate(threads):
             title = t['title']
             rows = []
+            by_id = {po['id']: po for po in t['posts']}
             for po in t['posts']:
                 pl, country = poster(po['pid'])
                 subj = po['subject']
                 bare = re.sub(r'^(re:\s*)+', '', subj, flags=re.I).strip().lower()
                 text = html_lib.unescape(re.sub(r'<[^>]+>', ' ', po['html'])).strip().lower()
-                if bare == title.lower() or (bare and text.startswith(bare.rstrip('.… '))):
-                    subj = ''  # "RE:<thread title>", or the message's own first words, say nothing new
+                if re.match(r're:', subj, re.I) or bare == title.lower() or (bare and text.startswith(bare.rstrip('.… '))):
+                    subj = ''  # "RE:..." (the reply sits under the post it answers), or the message's own first words
+                body = re.sub(r'(?:<br>\s*){3,}', '<br><br>', unquote(po['html'], by_id.get(po.get('parent'))))
+                body = re.sub(r'^(?:\s*<br>)+|(?:<br>\s*)+$', '', body.strip())
+                up = (by_id.get(po.get('parent')) or {}).get('subject') or ''
+                if re.match(r're\w', subj, re.I) and up.lower().endswith(subj[2:].lower()):
+                    subj = ''  # "RE:Problems", whose ":P" ClanBase turned into a smiley
+                letters = lambda v: re.sub(r'\W+', '', v).lower()
+                if subj and letters(subj) == letters(html_lib.unescape(re.sub(r'<[^>]+>', ' ', body))):
+                    body, subj = html_lib.escape(subj), ''  # the title is the message, with its smiley as text
                 rows.append([nickname(pl, po['nick']), pl, country, po['clan'], canon(po['cid']) if canon(po['cid']) in kept_cids else None,
-                             int(po['crew']), po['date'], subj, po['html']])
+                             int(po['crew']), po['date'], subj, body, po.get('depth', 0)])
             first, last = t['posts'][0], max(t['posts'], key=lambda po: po['date'] or '')
             dump(OUT / 'forum' / f"{t['id']}.json", {
                 'id': t['id'], 'title': title, 'posts': rows,

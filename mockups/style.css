@@ -752,7 +752,7 @@ details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; 
 .thread-list { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
 .thread-list li + li { border-top: 1px solid var(--line-soft); }
 .thread-list > .dim { padding: 14px 16px; }
-.thread-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "title count" "meta count"; gap: 3px 16px; align-items: center; padding: 11px 16px; color: var(--text); }
+.thread-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "title count" "meta count"; gap: 1px 14px; align-items: center; padding: 7px 14px; color: var(--text); }
 .thread-row:hover { background: #26262a; color: var(--text); }
 .t-title { grid-area: title; font-size: 13px; font-weight: bold; color: var(--gold); overflow-wrap: anywhere; }
 .thread-row:hover .t-title { color: var(--gold-hi); }
@@ -809,3 +809,23 @@ p.back{margin:14px 0 -4px;font-size:13px}
 /* full match reports: the report's own headings (First level: ..., Conclusion) */
 .report-post .p-body h4 { margin: 14px 0 4px; font-size: 13px; color: var(--amber); }
 .report-post .p-body .report-shot { display: block; max-width: 100%; height: auto; margin: 8px 0; border: 1px solid #2c2c31; border-radius: 6px; }
+
+/* Forum threads: the post, then one quiet card per comment with its replies indented under it */
+.c-op, .comments > .cmt { padding: 11px 16px 13px; border-radius: 10px; background: var(--panel); }
+.c-op { border: 1px solid rgba(255, 204, 0, .28); }
+.c-op header, .cmt header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 9px; font-size: 11px; line-height: 1.6; }
+.c-op .p-clan, .c-op .p-clan a, .cmt .p-clan, .cmt .p-clan a { color: var(--muted); }
+.c-op .p-clan::before, .cmt .p-clan::before { content: none; }
+.c-op time, .cmt time { color: var(--dim); font-size: 10.5px; white-space: nowrap; }
+.c-op .p-body, .cmt .p-body { line-height: 1.5; }
+.c-op .p-body blockquote, .cmt .p-body blockquote { margin: 2px 0 5px; padding: 0 0 0 10px; border-left: 2px solid #3a3a40; border-radius: 0; background: none; font-size: 11.5px; }
+.c-subject { display: block; font-size: 12.5px; color: #fff; }
+.comments { display: grid; gap: 7px; margin-top: 7px; }
+.cmt { min-width: 0; }
+.kids { display: grid; gap: 9px; margin: 9px 0 0 22px; }
+.kids.deep { margin-left: 0; }
+@media (max-width: 600px) {
+  .c-op, .comments > .cmt { padding: 10px 12px 11px; }
+  .kids { margin-left: 13px; }
+  .kids .kids .kids .kids .kids { margin-left: 0; }
+}

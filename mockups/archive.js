@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612202245'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612202254'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -862,24 +862,30 @@
     let T;
     try { T = await get(`forum/${id}.json`); } catch { return fail('Thread'); }
     document.title = `ClanBase — ${T.title}`;
-    // posts: [nick, playerId, country, clan, cid, crew, date, subject, html]
+    // posts: [nick, playerId, country, clan, cid, crew, date, subject, html, depth], each reply after the
+    // post it answers, one deeper; shown nested, like the comments on Reddit
     const first = T.posts[0];
+    const by = (p) => `<span class="p-author">${posterA(p[0], p[1], p[2])}${p[5] ? '<span class="crew-tag">Crew</span>' : ''}</span>
+      ${p[3] ? `<span class="p-clan">${p[4] ? clanA(p[4], p[3]) : esc(p[3])}</span>` : ''}<time>${day(p[6], true)}</time>`;
+    const said = (p) => `${p[7] ? `<b class="c-subject">${esc(p[7])}</b>` : ''}<div class="p-body">${p[8] || (p[7] ? '' : '<span class="dim">(empty)</span>')}</div>`;
+    let at = 1;
+    const replies = (depth) => {
+      let out = '';
+      while (at < T.posts.length && T.posts[at][9] >= depth) {
+        const p = T.posts[at];
+        at += 1;
+        const kids = replies(p[9] + 1);
+        out += `<div class="cmt"><header>${by(p)}</header>${said(p)}${kids ? `<div class="kids${p[9] > 6 ? ' deep' : ''}">${kids}</div>` : ''}</div>`;
+      }
+      return out;
+    };
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › <a href="archive-forum.html">Forum</a> › <span>${esc(T.title)}</span>`,
       title: `<h1>${esc(T.title)}</h1>`,
-      sub: [`Started by ${esc(first[0] || 'Unknown')}`, day(first[6]), plural(T.posts.length - 1, 'reply', 'replies')],
+      sub: [`Started by ${esc(first[0] || 'Unknown')}`, day(first[6])],
     })}
-      <div class="posts">${T.posts.map((p, n) => `
-        <article class="post${n === 0 ? ' op' : ''}">
-          <header>
-            <span class="p-author">${posterA(p[0], p[1], p[2])}${p[5] ? '<span class="crew-tag">Crew</span>' : ''}</span>
-            ${p[3] ? `<span class="p-clan">${p[4] ? clanA(p[4], p[3]) : esc(p[3])}</span>` : ''}
-            <time>${day(p[6], true)}</time>
-          </header>
-          ${p[7] ? `<h3 class="p-subject">${esc(p[7])}</h3>` : ''}
-          <div class="p-body">${p[8] || '<span class="dim">(empty)</span>'}</div>
-        </article>`).join('')}
-      </div>
+      <article class="c-op"><header>${by(first)}</header>${said(first)}</article>
+      ${T.posts.length > 1 ? `<div class="comments">${replies(1)}</div>` : ''}
       <nav class="thread-nav">
         ${T.newer ? `<a class="btn-ghost" href="archive-thread.html?id=${T.newer}">← Newer thread</a>` : '<span></span>'}
         <a class="btn-ghost" href="archive-forum.html">All threads</a>
