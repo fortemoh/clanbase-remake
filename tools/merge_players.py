@@ -15,7 +15,14 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
 # page that goes -> page that stays
-PLAYER_MERGES = {'hid:3273584': 'hid:2363860'}  # Reyalz (illskillz^, GHANDI) into reyalz (scotty)
+PLAYER_MERGES = {
+    'hid:3273584': 'hid:2363860',  # Reyalz (illskillz^, GHANDI) into reyalz (scotty)
+    # Four Swedes who played together in SCRiNiUM and luRkisar!, each with a page per clan
+    'pid:4144602': 'hid:1495430', 'pid:1707257': 'hid:1495430',  # OrSLA
+    'pid:4084903': 'pid:4159146', 'pid:1878464': 'pid:4159146',  # Zahn
+    'pid:1707244': 'pid:3026323',  # kavlevpuppelarn
+    'pid:3024852': 'hid:1351673', 'pid:1483975': 'hid:1351673',  # ironphoenix
+}
 
 
 def load(p):
