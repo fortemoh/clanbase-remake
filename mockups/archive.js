@@ -371,6 +371,7 @@
   function addLive(L, R) {
     if (!R) return;
     const old = new Map(L.all.map((r) => [r[1], r]));
+    L.now = new Set(R.clans.filter((c) => c.active).map((c) => c.id)); // run by someone, so they can be challenged
     R.clans.forEach((c) => {
       const o = old.get(c.id) || [];
       const row = [null, c.id, c.name, c.tag, c.country, c.rating, c.w, c.l, c.d, c.streak, null, null, null, null, o[14], o[15]];
@@ -396,7 +397,7 @@
     const snaps = L.snaps.slice().reverse();
     el.innerHTML = `
       <div class="toolbar">
-        <select class="input sel" aria-label="Snapshot">${L.all && L.all.length ? '<option value="all">All clans</option>' : ''}${snaps.map((s, i) => `<option value="${i}">${day(s.t)}</option>`).join('')}</select>
+        <select class="input sel" aria-label="Snapshot">${L.all && L.all.length ? '<option value="all">All clans</option>' : ''}${L.now?.size ? `<option value="now">Playing now (${L.now.size})</option>` : ''}${snaps.map((s, i) => `<option value="${i}">${day(s.t)}</option>`).join('')}</select>
         <input class="input" type="search" placeholder="Find a clan…" aria-label="Find a clan">
       </div><div class="list"></div>`;
     const sel = el.querySelector('select');
@@ -417,11 +418,11 @@
     });
 
     const draw = () => {
-      if (sel.value === 'all') {
+      if (sel.value === 'all' || sel.value === 'now') {
         // Every clan ever saved in this ladder, once, at its last saved rating, ranked together:
         // the ladder as if every clan were back from hibernation.
         const qq = input.value.trim().toLowerCase();
-        const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => !qq || [r[2], r[3]].some((v) => v && String(v).toLowerCase().includes(qq)));
+        const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => sel.value === 'all' || L.now.has(r[1])).filter(([r]) => !qq || [r[2], r[3]].some((v) => v && String(v).toLowerCase().includes(qq)));
         paged(el.querySelector('.list'), [
           { h: 'Rank' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
           { h: 'Streak', cls: 'c', hide: 'xs' },

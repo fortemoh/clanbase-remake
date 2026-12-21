@@ -3,8 +3,9 @@ import { beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './worker.js';
 import { points } from './wars.js';
+import { archiveClan, archiveStanding } from './lib.js';
 import { assets, openDb } from './local.mjs';
-import { oldNicks } from './nicks.mjs';
+import { oldNicks, oldStandings } from './extract.mjs';
 
 const SITE = 'https://cb.test';
 const HOUR = 3600, DAY = 86400;
@@ -310,7 +311,8 @@ test('the admin gets an old account at once, and can take accounts back', async 
 
 test('the other nicknames people can search for are those of the current archive', async () => {
   const file = await (await assets.fetch(new Request(`${SITE}/old-nicks.json`))).json();
-  assert.deepEqual(file, oldNicks(), 'run: node backend/nicks.mjs');
+  assert.deepEqual(file, oldNicks(), 'run: node backend/extract.mjs');
+  assert.deepEqual(await (await assets.fetch(new Request(`${SITE}/old-standings.json`))).json(), JSON.parse(JSON.stringify(oldStandings())), 'run: node backend/extract.mjs');
   assert.ok(file[BOOMER].includes('boomeR'));
 });
 
@@ -346,7 +348,6 @@ test('an old member takes over an old clan, with its old rating; others need its
   await b.no(409, 'clans/take', { id: ICR });
   await b.no(403, `clans/${ICR}/ladder`, { lid: 560, on: true });
 
-  await a.ok(`clans/${ICR}/ladder`, { lid: 560, on: true });
   const L = await (await assets.fetch(new Request(`${SITE}/data/l/560.json`))).json();
   const old = L.all.find((r) => r[1] === ICR);
   const s = await standing(a, 560, ICR);
@@ -358,6 +359,67 @@ test('an old member takes over an old clan, with its old rating; others need its
   assert.equal((await b.ok(`clans/${ICR}`)).clan.join, undefined, 'only leaders see the join link');
   await x.ok('clans/join', { token: link });
   assert.equal((await x.ok(`clans/${ICR}`)).role, 'member');
+});
+
+const MQ = 631365, EMPEROR = 'hid:2160278'; // -move Quickly!-, ranked on all three ladders; also in inCredible Gaming
+const on = async (who, clan) => Object.fromEntries((await who.ok(`clans/${clan}`)).ladders.map((s) => [s.lid, s.active]));
+
+test('an old clan is on the ladders it played as soon as someone takes it over', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+  await become(a, admin, EMPEROR);
+  await a.ok('clans/take', { id: MQ });
+  assert.deepEqual(await on(a, MQ), { 560: 1, 595: 1, 898: 1 });
+  for (const [lid, want] of Object.entries(oldStandings())) {
+    const s = await standing(a, lid, MQ);
+    assert.deepEqual([s.rating, s.w, s.l, s.d, s.streak], want[MQ]);
+  }
+  const B = await clanOf(b, 'Bravo');
+  await b.ok('wars', dare(B, MQ)); // can be challenged at once
+  assert.deepEqual(await on(b, B), { 595: 1 }, 'a new clan only plays where it joined');
+});
+
+test('a hidden rating keeps its place, and a missing record is counted from the saved matches', async () => {
+  const c = { env, url: new URL(SITE) };
+  const get = async (id, lid) => archiveStanding(c, await archiveClan(c, id), lid);
+  const all = JSON.parse(await (await assets.fetch(new Request(`${SITE}/data/l/595.json`))).text()).all;
+  const i = all.findIndex((r) => r[1] === 1740064); // PURE!, first when its last ranking was saved
+  assert.equal(all[i][5], null);
+  assert.equal((await get(1740064, 595)).rating, all[i + 1][5] + 1);
+  const forte = await get(9000001, 560);
+  assert.equal(forte.rating, 1612);
+  assert.ok(forte.w + forte.l + forte.d > 50, JSON.stringify(forte));
+  assert.equal(await get(1617925, 560), null, 'deathz never played Objective Default');
+});
+
+test('a ladder its leader left stays off, also after the clan changes hands; one that went off with the clan comes back', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+  await become(a, admin, PSTN);
+  await become(b, admin, BOOMER);
+  await a.ok('clans/take', { id: ICR });
+  await a.ok(`clans/${ICR}/ladder`, { lid: 595, on: false });
+  await a.ok(`clans/${ICR}/leave`, {});
+  assert.deepEqual(await on(a, ICR), { 560: 0, 595: 0, 898: 0 }, 'nobody runs it');
+  await b.ok('clans/take', { id: ICR });
+  assert.deepEqual(await on(b, ICR), { 560: 1, 595: 0, 898: 1 });
+  await b.ok(`clans/${ICR}/kill`, {});
+  await b.ok('clans/take', { id: ICR });
+  assert.deepEqual(await on(b, ICR), { 560: 1, 595: 0, 898: 1 });
+  await b.ok(`clans/${ICR}/ladder`, { lid: 595, on: true });
+  assert.equal((await standing(b, 595, ICR)).rating, oldStandings()[595][ICR][0]);
+});
+
+test('someone back in two old clans plays a ladder for the first; the other stays off it and says why', async () => {
+  const [admin, a] = [await login('11111'), await login('22222')];
+  await become(a, admin, EMPEROR);
+  await a.ok('clans/take', { id: MQ });
+  await a.ok(`clans/${MQ}/ladder`, { lid: 898, on: false });
+  await a.ok('clans/take', { id: ICR }); // taking it over is not blocked
+  assert.deepEqual(await on(a, ICR), { 560: 0, 595: 0, 898: 1 });
+  const { busy } = await a.ok(`clans/${ICR}`);
+  assert.deepEqual(busy.filter((x) => x.lid === 560).map((x) => [x.nick, x.name]), [['user22222', '-move Quickly!-']]);
+  assert.match(await a.no(409, `clans/${ICR}/ladder`, { lid: 560, on: true }), /already plays Objective Default for -move Quickly!-/);
+  await a.ok(`clans/${MQ}/ladder`, { lid: 560, on: false });
+  await a.ok(`clans/${ICR}/ladder`, { lid: 560, on: true });
 });
 
 test('old members are members: they walk back in, until they leave or are kicked', async () => {

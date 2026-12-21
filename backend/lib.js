@@ -45,8 +45,8 @@ export const db = (env) => {
 };
 
 // ---------- the archive: the same files the pages read (shard sizes as in tools/export_archive.py)
-const data = async (c, path) => {
-  const r = await c.env.ASSETS.fetch(new Request(new URL(`/data/${path}`, c.url)));
+const data = async (c, path, dir = '/data/') => {
+  const r = await c.env.ASSETS.fetch(new Request(new URL(dir + path, c.url || 'https://assets.local')));
   return r.ok ? r.json() : null;
 };
 export const PLAYER_ID = /^(hid|pid):\d{1,12}$/;
@@ -61,15 +61,16 @@ export const archiveClan = async (c, id) => {
   if (!C) return null;
   return C.merged_into ? archiveClan(c, C.merged_into) : { ...C, id };
 };
-// The rating and record an old clan carries on with: as in the ladder's "All clans" ranking,
-// else (a hibernating clan) as on its own page.
-export const archiveStanding = async (c, id, lid) => {
-  const fresh = { rating: 1000, w: 0, l: 0, d: 0, streak: 0 };
-  if (id >= FIRST_CLAN) return fresh;
-  const r = ((await data(c, `l/${lid}.json`))?.all || []).find((x) => x[1] === id);
-  if (r) return { rating: r[5] ?? 1000, w: r[6] || 0, l: r[7] || 0, d: r[8] || 0, streak: r[9] || 0 };
-  const s = ((await archiveClan(c, id))?.ladders || []).find((x) => x[0] === lid);
-  return s ? { rating: s[4] ?? 1000, w: s[5] || 0, l: s[6] || 0, d: s[7] || 0, streak: 0 } : fresh;
+// The rating and record an old clan carries on with in a ladder: as in its "All clans" ranking, else as on
+// the clan's own page (a hibernating clan). Null for a ladder the clan never played.
+export const archiveStanding = async (c, C, lid) => {
+  const r = (await data(c, 'old-standings.json', '/'))?.[lid]?.[C.id];
+  const s = (C.ladders || []).find((x) => x[0] === lid);
+  const played = (C.matches || []).filter((m) => m[2] === lid); // [match, date, ladder, ..., 7: w, l or d]
+  if (!r && !s && !played.length) return null;
+  const known = r?.[1] != null ? r.slice(1, 4) : s?.[5] != null ? s.slice(5, 8) : ['w', 'l', 'd'].map((x) => played.filter((m) => m[7] === x).length);
+  const [w, l, d] = known.map((n) => n || 0);
+  return { rating: r?.[0] ?? s?.[4] ?? 1000, w, l, d, streak: r?.[4] || 0 };
 };
 
 // ---------- the league

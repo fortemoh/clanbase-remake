@@ -11,7 +11,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `admin.js` | Approving old accounts, personal links, disputes, closing clans, blocking players |
 | `lib.js` | Input checks, database and archive access, the open ladders |
 | `schema.sql` | The tables |
-| `nicks.mjs` | Writes `mockups/old-nicks.json`, the other nicknames people can find their old account by. Run it after every new export of `mockups/data`; a test fails if it's out of date |
+| `extract.mjs` | Writes `mockups/old-nicks.json` (the other nicknames people can find their old account by) and `mockups/old-standings.json` (the archived ratings on the open ladders). Run it after every new export of `mockups/data`; a test fails if they're out of date |
 
 The pages are `account.html`, `team.html`, `war.html` and `admin.html` in `mockups/`, drawn by `mockups/league.js`.
 
@@ -35,7 +35,7 @@ Logging in with Discord creates no account. You choose the old player you were a
 
 ## How it treats the archive
 
-`mockups/data/` is only read. An old clan's archived members count as its members: they are listed with the others and can join again without asking, until they leave or are kicked (table `former`). A returning clan keeps its archive id and starts each ladder with its last archived rating and record; new clans get ids from 10,000,000 and start at 1.000, new wars ids from 100,000,000. A ranking is always the starting rating plus the clan's final wars, so correcting a war corrects the ranking.
+`mockups/data/` is only read. An old clan's archived members count as its members: they are listed with the others and can join again without asking, until they leave or are kicked (table `former`). A returning clan keeps its archive id and is on every open ladder it played as soon as someone runs it, with its last archived rating and record (not on one its leader left, or where a member already plays for another clan); new clans get ids from 10,000,000 and start at 1.000, new wars ids from 100,000,000. A ranking is always the starting rating plus the clan's final wars, so correcting a war corrects the ranking.
 
 Ratings are Elo on ClanBase's scale (K = 100, as in `tools/export_archive.py`); a no-show moves 10 points, as on ClanBase.
 

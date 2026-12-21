@@ -334,7 +334,7 @@
     const standing = new Map(T.ladders.map((s) => [s.lid, s]));
     const lids = Object.keys(T.open).map(Number).sort((a, b) => T.open[a].name.localeCompare(T.open[b].name));
     const playing = lids.filter((l) => standing.get(l)?.active);
-    const shown = lids.filter((l) => lead || standing.has(l));
+    const shown = lids.filter((l) => lead || standing.get(l)?.active);
     const many = T.members.length > 1;
     const leaders = T.members.filter((m) => m.leader).length;
     const alive = T.members.length > 0;
@@ -387,7 +387,7 @@
       ${shown.length ? table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(lead ? [['', 'num']] : [])], shown.map((l) => {
         const s = standing.get(l);
         return [`<a href="archive-ladder.html?id=${l}">${esc(T.open[l].name)}</a>`, s ? `<span class="rating">${rating(s.rating)}</span>` : '', s ? wld(s) : '',
-          ...(lead ? [`<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
+          ...(lead ? [`${s?.active ? '' : T.busy.filter((x) => x.lid === l).slice(0, 1).map((x) => `<span class="dim">${esc(x.nick)} plays this for ${teamA(x.id, x.name)}</span> `).join('')}<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
       })) : alive ? note('Not on any ladder.') : ''}
       ${T.wars.length ? h3('Wars') + warTable(T.wars, T.open, lead ? [id] : []) : ''}
       ${k.killed ? '' : h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}
@@ -471,11 +471,12 @@
         ${field('Ladder', `<select class="input" name="lid">${playing.map((l) => `<option value="${l}"${l === lid ? ' selected' : ''}>${esc(ladders[l].name)}</option>`).join('')}</select>`)}
         ${rivals.length ? `
         ${field('Opponent', `<select class="input" name="opponent" required><option value="">Pick a clan</option>${rivals.map((s) => `<option value="${s.id}"${s.id === pick.opponent ? ' selected' : ''}>${esc(s.name)} (${rating(s.rating)})</option>`).join('')}</select>`)}
+        <p>Only clans that someone runs again are listed. The others can’t answer a challenge.</p>
         ${timeField()}
         ${sizes.length > 1 ? field('Team size', `<select class="input" name="size">${sizes.map((n) => `<option value="${n}"${n === 6 ? ' selected' : ''}>${n}on${n}</option>`).join('')}</select>`) : `<input type="hidden" name="size" value="${sizes[0]}">`}
         ${mapField('Your map', L.maps)}
         ${field('Note', '<textarea class="input" name="note" maxlength="300" placeholder="Server, weapon limits…"></textarea>', 'top')}
-        <div class="acts"><button class="btn">Send the challenge</button></div>` : '<p>No other clan is playing on this ladder yet.</p>'}`;
+        <div class="acts"><button class="btn">Send the challenge</button></div>` : '<p>No other clan on this ladder is back yet, so there is nobody to challenge.</p>'}`;
       f.lid.addEventListener('change', () => draw(Number(f.lid.value)));
     };
     await draw(playing.includes(pick.lid) ? pick.lid : playing[0]);

@@ -41,7 +41,7 @@ export async function standings(c, where, ...args) {
   return [...byKey.values()].map((s) => {
     // A streak that covers every new war goes on from the archived one
     const old = s.run?.open && Math.sign(s.streak) === s.run.sign ? s.streak : 0;
-    return { id: s.clan_id, lid: s.lid, name: s.name, tag: s.tag, country: s.country, active: s.active,
+    return { id: s.clan_id, lid: s.lid, name: s.name, tag: s.tag, country: s.country, active: s.active === 1 ? 1 : 0,
       rating: s.rating, w: s.w, l: s.l, d: s.d, streak: s.run ? s.run.sign * s.run.n + old : s.streak };
   });
 }
@@ -57,19 +57,22 @@ export async function which(c) { // ?ids=1,2,3: which of these clans are back, a
 export async function show(c, id) {
   const k = await find(c, id, 2); // a killed clan still has its wars
   const mine = await role(c, id);
-  const [members, ladders, wars, invitations, former] = await Promise.all([
+  const [members, ladders, wars, invitations, former, busy] = await Promise.all([
     c.db.all(`SELECT u.id, u.nick, u.country, m.leader, (SELECT group_concat(player_id) FROM claims x WHERE x.user_id = u.id) AS players
       FROM members m JOIN users u ON u.id = m.user_id WHERE m.clan_id = ? ORDER BY m.leader DESC, u.nick COLLATE NOCASE`, id),
     standings(c, 'clan_id', id),
     c.db.all(`${WAR} WHERE w.c1 = ? OR w.c2 = ? ORDER BY w.at DESC LIMIT 100`, id, id),
     c.user ? c.db.all('SELECT i.asked, u.id, u.nick, u.country FROM invitations i JOIN users u ON u.id = i.user_id WHERE i.clan_id = ? ORDER BY i.created', id) : [],
     c.db.all('SELECT player FROM former WHERE clan_id = ?', id),
+    c.db.all(`SELECT DISTINCT s.lid, u.nick, k.id, k.name FROM members a JOIN members b ON b.user_id = a.user_id AND b.clan_id <> a.clan_id
+      JOIN standings s ON s.clan_id = b.clan_id AND s.active = 1 JOIN users u ON u.id = a.user_id JOIN clans k ON k.id = b.clan_id WHERE a.clan_id = ?`, id),
   ]);
   const me = invitations.find((i) => i.id === c.user?.id);
   return {
     clan: { id: k.id, name: k.name, tag: k.tag, country: k.country, old: k.id < FIRST_CLAN, killed: !!k.removed, join: mine?.leader ? k.join_token : undefined },
     role: mine ? (mine.leader ? 'leader' : 'member') : null,
     me: c.user?.id, ladders,
+    busy, // members who play a ladder for another clan, which keeps this one off it
     members: members.map((m) => ({ ...m, players: (m.players || '').split(',').filter(Boolean) })),
     former: former.map((f) => f.player), // archived members who are no longer in the clan
     mine: me ? (me.asked ? 'asked' : 'invited') : null, // you asked to join, or are invited
@@ -119,6 +122,21 @@ async function wasIn(c, C) {
 const BACK_IN = 'DELETE FROM former WHERE clan_id = ? AND player IN (SELECT player_id FROM claims WHERE user_id = ?)';
 
 // An old clan goes to the first old member who takes it over; the rest join by its link.
+// Puts an old clan on every open ladder it played, unless a leader once took it off. On a ladder one of its
+// members already plays for another clan it stays off (nobody plays for two), which its page then says.
+const BUSY = `EXISTS (SELECT 1 FROM members a JOIN members b ON b.user_id = a.user_id AND b.clan_id <> a.clan_id
+  JOIN standings s ON s.clan_id = b.clan_id AND s.lid = ? AND s.active = 1 WHERE a.clan_id = ?)`;
+export async function enrol(c, C) {
+  for (const lid of Object.keys(LADDERS).map(Number)) {
+    const s = await archiveStanding(c, C, lid);
+    if (!s) continue;
+    await c.db.batch([
+      ['INSERT OR IGNORE INTO standings (clan_id, lid, rating, w, l, d, streak, active) VALUES (?, ?, ?, ?, ?, ?, ?, 2)', C.id, lid, s.rating, s.w, s.l, s.d, s.streak],
+      [`UPDATE standings SET active = 1 WHERE clan_id = ? AND lid = ? AND active = 2 AND NOT ${BUSY}`, C.id, lid, lid, C.id],
+    ]);
+  }
+}
+
 export async function take(c) {
   const C = await archiveClan(c, int(c.body.id, 'The clan', 1, FIRST_CLAN - 1));
   if (!C) fail('Clan not found.', 404);
@@ -132,6 +150,7 @@ export async function take(c) {
   ]);
   if (!joined.meta.changes) fail('Someone already runs this clan.', 409);
   await c.db.run(BACK_IN, C.id, c.user.id);
+  await enrol(c, C);
   return { id: C.id };
 }
 
@@ -217,7 +236,7 @@ export const drop = (c, clan, user, deleted = false) => c.db.batch([
   [`UPDATE members SET leader = 1 WHERE clan_id = ? AND user_id = (SELECT user_id FROM members WHERE clan_id = ? ORDER BY joined, user_id LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ? AND leader = 1)`, clan, clan, clan],
   ["UPDATE wars SET state = 'cancelled' WHERE state IN ('challenge', 'accepted') AND (c1 = ? OR c2 = ?) AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ?)", clan, clan, clan],
-  ['UPDATE standings SET active = 0 WHERE clan_id = ? AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ?)', clan, clan],
+  ['UPDATE standings SET active = 2 WHERE clan_id = ? AND active = 1 AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ?)', clan, clan],
 ]);
 
 export async function leave(c, id) {
@@ -232,7 +251,7 @@ export async function kill(c, id) {
   await mustLead(c, id);
   await c.db.batch([
     ["UPDATE wars SET state = 'cancelled' WHERE state IN ('challenge', 'accepted') AND (c1 = ? OR c2 = ?)", id, id],
-    ['UPDATE standings SET active = 0 WHERE clan_id = ?', id],
+    ['UPDATE standings SET active = 2 WHERE clan_id = ? AND active = 1', id],
     ['DELETE FROM invitations WHERE clan_id = ?', id],
     ['DELETE FROM former WHERE clan_id = ?', id],
     ['DELETE FROM members WHERE clan_id = ?', id],
@@ -270,12 +289,11 @@ export async function ladder(c, id) {
     return;
   }
   if (!await c.db.one('SELECT 1 FROM standings WHERE clan_id = ? AND lid = ?', id, lid)) {
-    const s = await archiveStanding(c, id, lid);
+    const C = id < FIRST_CLAN ? await archiveClan(c, id) : null;
+    const s = (C && await archiveStanding(c, C, lid)) || { rating: 1000, w: 0, l: 0, d: 0, streak: 0 };
     await c.db.run('INSERT OR IGNORE INTO standings (clan_id, lid, rating, w, l, d, streak, active) VALUES (?, ?, ?, ?, ?, ?, ?, 0)', id, lid, s.rating, s.w, s.l, s.d, s.streak);
   }
-  const done = await c.db.run(`UPDATE standings SET active = 1 WHERE clan_id = ? AND lid = ? AND NOT EXISTS (
-    SELECT 1 FROM members a JOIN members b ON b.user_id = a.user_id AND b.clan_id <> a.clan_id
-    JOIN standings s ON s.clan_id = b.clan_id AND s.lid = ? AND s.active = 1 WHERE a.clan_id = ?)`, id, lid, lid, id);
+  const done = await c.db.run(`UPDATE standings SET active = 1 WHERE clan_id = ? AND lid = ? AND NOT ${BUSY}`, id, lid, lid, id);
   if (!done) {
     const x = await c.db.one(`SELECT u.nick, k.name FROM members a JOIN members b ON b.user_id = a.user_id AND b.clan_id <> a.clan_id
       JOIN standings s ON s.clan_id = b.clan_id AND s.lid = ? AND s.active = 1 JOIN users u ON u.id = a.user_id JOIN clans k ON k.id = b.clan_id WHERE a.clan_id = ? LIMIT 1`, lid, id);
