@@ -26,6 +26,7 @@ PLAYER_MERGES = {
     # eU Gaming's members known by their nick only (its log), by request: into their page from European Unit
     'pid:9000157': 'hid:1495430',  # OrSLA
     'pid:9000159': 'hid:1011719',  # TiTaN
+    'pid:2373202': 'hid:1011719', 'pid:2710853': 'hid:1011719',  # TiTaN in #reality (2004) and #|R->| Reloaded ™ (2004-2005), by request
     'pid:9000178': 'hid:1274995',  # Rammstein, the British one (pid:4555244 is Hungarian)
     'pid:6031391': 'hid:2551240', 'pid:2599280': 'hid:2551240', 'pid:6011068': 'hid:2551240',  # ZaZu
     'hid:3085060': 'hid:2680556',  # [ rem1x.pk3 ] into remix
