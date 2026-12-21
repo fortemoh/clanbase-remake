@@ -57,6 +57,15 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           873877: 428502}  # Who Dares Wins, which started the day kO hibernated (Mar 2005), into Team KnockOut | Area51
 
 
+WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
+
+
+def nickname(player_id, nick=None):
+    """The nick a player is shown under: a fixed one (PLAYER_NICKS) or the given one, without "(wa)"."""
+    n = PLAYER_NICKS.get(player_id, nick)
+    return WA.sub('', n).strip() or n if isinstance(n, str) else n
+
+
 def canon(cid):
     return MERGES.get(cid, cid)
 
@@ -131,6 +140,7 @@ SAME_PERSON = {428502: {'karma (wa)', "Syn'gy"}}  # Synergy's earlier membership
 LEADERS = {1236971: 'hid:2103378'}  # MyGspot Gaming: bassie
 # ... and members brought back from an account's older saved pages (scraper/extra_members.py), shown in one list
 EXTRA_MEMBERS = ROOT / 'data' / 'extra' / 'extra-members.json'
+EXTRA_ONE_LIST = {1236971}  # MyGspot Gaming: shown as one list; elsewhere they join the clan's playing squad
 EXTRA_MEMBER_PLAYERS = {'RelaX': 'hid:1956380',  # same Dutch player, also in phased.nl (the clan's earlier name)
                         'Supervision': 'pid:2024748'}  # same Dutch player, also in Gspot ß&ß
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
@@ -660,7 +670,7 @@ def main():
             # [player id, nick, country, squad, leader, status, first seen, last seen, squad number,
             #  member since, trustee, on the latest saved page]; the latest page's members come first, in its order
             'roster': [[x['hid'] and f'hid:{x["hid"]}' or (x['pid'] and f'pid:{x["pid"]}'),
-                        PLAYER_NICKS.get(x['hid'] and f'hid:{x["hid"]}' or (x['pid'] and f'pid:{x["pid"]}'), x['nick']), x['country'],
+                        nickname(x['hid'] and f'hid:{x["hid"]}' or (x['pid'] and f'pid:{x["pid"]}'), x['nick']), x['country'],
                         x['squad'] or (main[1] if x['status'] == 'suspended' else None), x['leader'], 'member',
                         (x['first_seen'] or '')[:10], (x['last_seen'] or '')[:10],
                         x['squad_no'] if x['squad'] else (main[0] if x['status'] == 'suspended' else None),
@@ -683,7 +693,7 @@ def main():
                 'tag': st.get('tag') or rec['tag'], 'country': st.get('country') or rec['country'],
                 'irc': no_ip(st.get('irc')) or rec['irc'], 'home': no_ip(st.get('homepage')) or rec['home'],
                 'modified': st.get('last_modified') or rec['modified'], 'profile': True,
-                'roster': sorted([[pl_of(m), strip_tag(cid, PLAYER_NICKS.get(pl_of(m), m['nick'])), m.get('country'), re.sub(r'\s*\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?', '', m.get('squad') or '') or None, int(bool(m.get('leader'))),
+                'roster': sorted([[pl_of(m), strip_tag(cid, nickname(pl_of(m), m['nick'])), m.get('country'), re.sub(r'\s*\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?', '', m.get('squad') or '') or None, int(bool(m.get('leader'))),
                                    'member', st['captured'][:8], st['captured'][:8], m.get('squad_no'), m.get('since'),
                                    int(bool(m.get('trustee'))), 1, m.get('fields') or {}]
                                   for m in st['members'] if m['nick'] not in SAME_PERSON.get(cid, set()) | HIDE_MEMBERS.get(cid, set())],
@@ -701,13 +711,18 @@ def main():
         clan = shards[int(cid) % CLAN_SHARDS].get(int(cid))
         if not clan or 'roster' not in clan:
             continue
-        current = clan['roster']  # the merged accounts' members too (Sco)2pioN led the 2009 one)
-        for row in current:
-            row[3] = row[8] = None  # one list, no squads
-            row[11] = 1
-        current += [[EXTRA_MEMBER_PLAYERS.get(m['nick']), m['nick'], m.get('country'), None, 0, 'member',
-                     m['first'], m['last'], None, None, int(m['trustee']), 1, {}] for m in added]
-        clan['roster'] = sorted(current, key=lambda row: row[1].lower())
+        current = clan['roster']
+        if int(cid) in EXTRA_ONE_LIST:  # one alphabetical list, the merged accounts' members too (Sco)2pioN led the 2009 one)
+            for row in current:
+                row[3] = row[8] = None
+                row[11] = 1
+            squad = (None, None)
+        else:  # into the clan's own playing squad, after its members
+            squad = next(((r[3], r[8]) for r in current if r[11] and r[3] and 'moh' in r[3].lower()), (None, None))
+        current += [[EXTRA_MEMBER_PLAYERS.get(m['nick']) or (f"pid:{m['pid']}" if f"pid:{m['pid']}" in player_ids else None),
+                     nickname(None, m['nick']), m.get('country'), squad[0], 0, 'member', m['first'], m['last'], squad[1], None,
+                     int(m['trustee']), 1, {}] for m in added]
+        clan['roster'] = sorted(current, key=lambda row: row[1].lower()) if int(cid) in EXTRA_ONE_LIST else current
     for cid, leader in LEADERS.items():
         for row in shards[cid % CLAN_SHARDS].get(cid, {}).get('roster', []):
             row[4] = int(row[0] == leader)
@@ -735,7 +750,7 @@ def main():
                                 None, since, int(m['role'] == 'Team Officer'), 1, {}])
             if pl:
                 forte_members[pl['player_id']] = {'cid': FORTE_CID, 'clan': forte['name'],
-                                                  'nick': PLAYER_NICKS.get(pl['player_id'], m['nick']), 'squad': None,
+                                                  'nick': nickname(pl['player_id'], m['nick']), 'squad': None,
                                                   'cup': {'icon': forte_cup[0], 'title': forte_cup[1]} if forte_cup[0] else None,
                                                   'first': m['joined'] or saved_day, 'last': saved_day}
         names = {v[0]['lid']: v[2] for v in ladders.values()}
@@ -795,7 +810,7 @@ def main():
     for r in q('select * from players'):
         e = json.loads(r['extra'] or '{}')
         mem = [{'cid': canon(x['cid']), 'clan': clan_label(x['cid'], x.get('clan_name')),
-                'nick': strip_tag(x['cid'], PLAYER_NICKS.get(r['player_id'], x.get('nick'))), 'squad': x.get('squad'),
+                'nick': strip_tag(x['cid'], nickname(r['player_id'], x.get('nick'))), 'squad': x.get('squad'),
                 'cup': shards[canon(x['cid']) % CLAN_SHARDS].get(canon(x['cid']), {}).get('cup'),
                 'first': (x.get('first_seen') or '')[:10], 'last': (x.get('last_seen') or '')[:10]}
                for x in e.get('memberships', []) if canon(x['cid']) in kept_cids]
@@ -804,11 +819,13 @@ def main():
         if not mem:
             continue  # only in clans that are left out
         pshards[player_shard(r['player_id'])][r['player_id']] = {
-            'nick': PLAYER_NICKS.get(r['player_id'], r['nick']), 'country': r['country'],
-            'nicks': [] if r['player_id'] in PLAYER_NICKS else [n for n in e.get('nicks', []) if n != r['nick']], 'clans': mem,
+            'nick': nickname(r['player_id'], r['nick']), 'country': r['country'],
+            'nicks': [] if r['player_id'] in PLAYER_NICKS else
+                     list(dict.fromkeys(n for n in (nickname(None, x) for x in e.get('nicks', [])) if n and n != nickname(None, r['nick']))),
+            'clans': mem,
             'src': wayback(sources, r['source_id']),
         }
-        search_players.append([r['player_id'], PLAYER_NICKS.get(r['player_id'], r['nick']), r['country'], len(mem)]
+        search_players.append([r['player_id'], nickname(r['player_id'], r['nick']), r['country'], len(mem)]
                               + ([' | '.join(e.get('nicks', []))] if r['player_id'] in PLAYER_NICKS and r['player_id'] not in HIDE_OLD_NICKS else []))
     for n, d in pshards.items():
         dump(OUT / 'p' / f'{n}.json', d)
@@ -840,13 +857,13 @@ def main():
                 return poster(pid)
             m['cup'] = {
                 'lineups': [{'cid': canon(side['cid']) if canon(side['cid']) in kept_cids else None, 'clan': side['clan'],
-                             'players': [[PLAYER_NICKS.get(nick_player.get(side['cid'], {}).get(p['nick'].lower()), p['nick']),
+                             'players': [[nickname(nick_player.get(side['cid'], {}).get(p['nick'].lower()), p['nick']),
                                           nick_player.get(side['cid'], {}).get(p['nick'].lower()), p['country'], int(p['potm'])]
                                          for p in side['players']]} for side in x['lineups']],
-                'report': ({'title': x['report']['title'], 'nick': PLAYER_NICKS.get(who(x['report']['pid'])[0], x['report']['nick']),
+                'report': ({'title': x['report']['title'], 'nick': nickname(who(x['report']['pid'])[0], x['report']['nick']),
                             'player': who(x['report']['pid'])[0],
                             'html': x['report']['html'], 'full': bool(x['report'].get('full'))} if x['report'] else None),
-                'comments': [[PLAYER_NICKS.get(who(c['pid'])[0], c['nick']), *who(c['pid']), c['clan'], canon(c['cid']) if canon(c['cid']) in kept_cids else None, c['date'], c['html']]
+                'comments': [[nickname(who(c['pid'])[0], c['nick']), *who(c['pid']), c['clan'], canon(c['cid']) if canon(c['cid']) in kept_cids else None, c['date'], c['html']]
                              for c in x['comments']],
             }
     for n, d in mshards.items():
@@ -858,7 +875,7 @@ def main():
         def linked(html):
             def a(m):
                 pl, _ = poster(int(m.group(1)))
-                return f'<a href="archive-player.html?id={pl}">{PLAYER_NICKS.get(pl, m.group(2))}</a>' if pl else m.group(2)
+                return f'<a href="archive-player.html?id={pl}">{nickname(pl, m.group(2))}</a>' if pl else m.group(2)
             return re.sub(r'<a data-pid="(\d+)">(.*?)</a>', a, html)
         merged_logs = defaultdict(list)  # merged accounts' logs join the clan they were merged into
         for cid, entries in json.loads(logs_file.read_text()).items():
@@ -888,14 +905,14 @@ def main():
                 text = html_lib.unescape(re.sub(r'<[^>]+>', ' ', po['html'])).strip().lower()
                 if bare == title.lower() or (bare and text.startswith(bare.rstrip('.… '))):
                     subj = ''  # "RE:<thread title>", or the message's own first words, say nothing new
-                rows.append([PLAYER_NICKS.get(pl, po['nick']), pl, country, po['clan'], canon(po['cid']) if canon(po['cid']) in kept_cids else None,
+                rows.append([nickname(pl, po['nick']), pl, country, po['clan'], canon(po['cid']) if canon(po['cid']) in kept_cids else None,
                              int(po['crew']), po['date'], subj, po['html']])
             first, last = t['posts'][0], max(t['posts'], key=lambda po: po['date'] or '')
             dump(OUT / 'forum' / f"{t['id']}.json", {
                 'id': t['id'], 'title': title, 'posts': rows,
                 'newer': threads[n - 1]['id'] if n else None, 'older': threads[n + 1]['id'] if n + 1 < len(threads) else None})
-            index.append([t['id'], title, PLAYER_NICKS.get(poster(first['pid'])[0], first['nick']), poster(first['pid'])[0],
-                          first['date'], last['date'], len(t['posts']), PLAYER_NICKS.get(poster(last['pid'])[0], last['nick'])])
+            index.append([t['id'], title, nickname(poster(first['pid'])[0], first['nick']), poster(first['pid'])[0],
+                          first['date'], last['date'], len(t['posts']), nickname(poster(last['pid'])[0], last['nick'])])
         dump(OUT / 'forum-index.json', index)
 
     snaps_total = sum(len(v) for v in snapshots.values())

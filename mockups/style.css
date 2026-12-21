@@ -733,7 +733,7 @@ details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; 
 .pagetitle h1 .cb-cup { height: .78em; width: auto; margin-left: 5px; vertical-align: baseline; } /* as tall as the clan name's capitals */
 .squad-h { margin: 14px 0 6px; font: 700 11px/1.3 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--amber); }
 .squad-h .dim { font: 10.5px var(--font); letter-spacing: 0; text-transform: none; }
-/* Member list: two columns of names (leader in bold, * for trustees), the clan's own columns under each name */
+/* Member list: two columns of names (leader in bold), the clan's own columns under each name */
 .roster { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
 .roster li { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 8px 16px; border-top: 1px solid var(--line-soft); }
 .roster li:nth-child(-n+2) { border-top: 0; }
@@ -741,7 +741,6 @@ details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; 
 .r-name { display: flex; align-items: center; font-size: 12px; overflow-wrap: anywhere; }
 .r-sub { font-size: 10.5px; color: var(--muted); }
 .roster li.f-on .r-sub { padding-left: 22px; }  /* line up under the name, past the flag */
-.trustee { margin-left: 4px; }
 @media (max-width: 600px) {
   .roster { grid-template-columns: 1fr; }
   .roster li:nth-child(2) { border-top: 1px solid var(--line-soft); }

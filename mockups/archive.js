@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612201857'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612201906'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -576,9 +576,9 @@
     squads.sort((a, b) => (a.no ?? 1e9) - (b.no ?? 1e9));
     const nick = (p) => {
       const a = p[0] ? `<a href="archive-player.html?id=${p[0]}">${esc(p[1])}</a>` : esc(p[1]);
-      return `${flag(p[2])}${p[4] ? `<b>${a}</b>` : a}${p[10] ? '<span class="trustee">*</span>' : ''}`;
+      return `${flag(p[2])}${p[4] ? `<b>${a}</b>` : a}`;
     };
-    // ClanBase's own member table: the name (flag, bold leader, * for trustees) and the clan's own
+    // ClanBase's own member table: the name (flag, bold leader) and the clan's own
     // game-related columns (Task, Rank, Weapon...). Personal columns were never saved.
     const fieldNames = [...new Set(current.flatMap((p) => Object.keys(p[12] || {})))];
     // Two columns of names; the clan's own columns go on a quiet line under each name
@@ -599,7 +599,7 @@
       ])}
       <h3 class="sec-h">Members</h3>
       ${current.length ? `${squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${sq.no ? `${sq.no}. ` : ''}${esc(sq.name || 'Members')}</h4>`}${roster(sq.rows)}`).join('')}
-        ${current.some((p) => p[10]) ? '<p class="dim small">(Members marked * are trustee of the clanleader)</p>' : ''}`
+`
         : note(C.profile ? 'No member list was on the saved page.' : 'No member list was saved for this clan.')}
       ${earlier.length ? `<details class="more"><summary>Earlier members (${earlier.length}), from older saved pages</summary>
         ${roster(earlier, (p) => esc(p[3] || ''))}
