@@ -35,7 +35,7 @@ Logging in with Discord creates no account. You choose the old player you were (
 
 ## After a new export of the archive
 
-`tools/export_archive.py` merges the 2on2 and 3on3 ladders (`tools/merge_ladders.py`) and the players in `tools/merge_players.py` by itself. Then:
+`tools/export_archive.py` merges the 2on2 and 3on3 ladders (`tools/merge_ladders.py`) and the players in `tools/merge_players.py`, and gives members known by their nick only a player page (`tools/add_players.py`), by itself. Then:
 
 1. `node backend/extract.mjs` rebuilds `mockups/old-nicks.json` and `mockups/old-standings.json`.
 2. `node --test backend/test.mjs` fails if those are out of date, or if a clan or player the tests use has changed.
