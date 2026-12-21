@@ -33,6 +33,16 @@ node --test backend/test.mjs
 
 Logging in with Discord creates no account. You choose the old player you were and the admin approves it, or you create a new account. The admin can also make a personal link for an old player: whoever opens it and logs in gets that account at once, without choosing or approval. It works once, for 30 days. More old accounts can be added later, each approved by the admin. Someone who logs in and never chooses is forgotten after a week.
 
+## After a new export of the archive
+
+`tools/export_archive.py` merges the 2on2 and 3on3 ladders by itself. Then:
+
+1. `node backend/extract.mjs` rebuilds `mockups/old-nicks.json` and `mockups/old-standings.json`.
+2. `node --test backend/test.mjs` fails if those are out of date, or if a clan or player the tests use has changed.
+3. If player pages moved (`{"moved": id}`), check the live `claims`, `requests`, `invites` and `former` tables for the old ids.
+
+Clans that are already back keep the starting rating stored when they came back, also if the archive's changes.
+
 ## How it treats the archive
 
 `mockups/data/` is only read. An old clan's archived members count as its members: they are listed with the others and can join again without asking, until they leave or are kicked (table `former`). A returning clan keeps its archive id and is on every open ladder it played as soon as someone runs it, with its last archived rating and record (not on one its leader left, or where a member already plays for another clan); new clans get ids from 10,000,000 and start at 1.000, new wars ids from 100,000,000. A ranking is always the starting rating plus the clan's final wars, so correcting a war corrects the ranking.
