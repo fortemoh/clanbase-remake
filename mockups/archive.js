@@ -817,9 +817,13 @@
     document.title = `ClanBase — ${P.nick}`;
     const firsts = P.clans.map((c) => c.first).filter(Boolean).sort();
     const lasts = P.clans.map((c) => c.last).filter(Boolean).sort();
-    const invite = back && !back.user && (await window.cbMe)?.user?.owner; // nobody's yet: the admin can invite them
+    // Nobody's yet: the admin can invite them, anyone else can say it's them
+    const me = back && !back.user ? await window.cbMe : null;
+    const invite = me?.user?.owner;
+    const asked = me?.requests?.find((q) => q.player_id === id);
+    const claim = !me || invite ? '' : asked ? (asked.refused ? '' : '<span class="now">Waiting for the admin</span>') : `<a class="btn" href="account.html#claim=${id}">This is me</a>`;
     app.innerHTML = `${frame({
-      actions: invite ? '<button class="btn" id="invite">Create invite</button>' : '',
+      actions: invite ? '<button class="btn" id="invite">Create invite</button>' : claim,
       crumbs: `${crumbsBase} › <a href="archive-search.html?type=players">Players</a> › <span>${esc(P.nick)}</span>`,
       title: `<h1>${esc(P.nick)}</h1>`,
       sub: [P.country && `${flag(P.country)}${esc(P.country)}`, gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${num(id.slice(4))}` : 'Membership record'],

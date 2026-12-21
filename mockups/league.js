@@ -163,16 +163,17 @@
   }
 
   // For players: ask the admin for the account
-  const askForOld = (box, done) => oldPicker(box, { placeholder: 'Your old nickname…', button: 'This is me', pick(hits, id, p, nick, back) {
+  const askForOld = (box, done) => oldPicker(box, { placeholder: 'Your old nickname…', button: 'This is me', pick: (hits, id, p, nick, back) => askForm(hits, id, p, back, done) });
+  function askForm(hits, id, p, back, done) {
     hits.innerHTML = `<form class="form"><h4>${flag(p.country)}${esc(p.nick)}</h4>${clansOf(p)}
       ${field('Note', '<textarea class="input" name="note" maxlength="300" placeholder="Anything that helps the admin recognise you"></textarea>', 'top')}
       <div class="acts"><button class="btn">Ask for this account</button><button type="button" class="btn-ghost back">Back</button></div></form>`;
     $('.back', hits).addEventListener('click', back);
     $('form', hits).addEventListener('submit', (e) => {
       e.preventDefault();
-      run(e.target, async () => { await api('request', { player: id, note: e.target.note.value }); await done(); });
+      run(e.target, async () => { await api('request', { player: id, note: e.target.note.value }); forget('claim'); await done(); });
     });
-  } });
+  }
 
   // For the admin: a personal link to an old account in one click, copied right away. `show` puts it on the page.
   const createInvite = (button, player, nick, show) => run(button, async () => {
@@ -194,18 +195,22 @@
   } });
 
   // ---------- my account
-  // A clan's join link and the admin's personal links carry their token after the #; it is kept in
-  // this browser while you log in.
+  // A clan's join link and the admin's personal links carry their token after the #, and "This is me" on
+  // an old player's page the player; it is kept in this browser while you log in.
   const saved = (kind) => localStorage.getItem(`cb-${kind}`);
   const forget = (kind) => localStorage.removeItem(`cb-${kind}`);
   function readLink() {
-    const m = location.hash.match(/^#(join|invite)=([\w-]+)$/);
+    const m = location.hash.match(/^#(join|invite)=([\w-]+)$/) || location.hash.match(/^#(claim)=((?:hid|pid):\d+)$/);
     if (m) { localStorage.setItem(`cb-${m[1]}`, m[2]); history.replaceState(null, '', location.pathname + location.search); }
   }
 
   async function accountPage(me) {
     readLink();
     const token = saved('join'), personal = saved('invite');
+    if (me.players?.includes(saved('claim')) || me.requests?.some((q) => q.player_id === saved('claim'))) forget('claim'); // theirs, or asked for already
+    const claimed = saved('claim') && await oldPlayer(saved('claim'));
+    if (claimed?.nick === saved('claim')) forget('claim'); // no such player
+    const claim = saved('claim');
     let gift = '';
     let offer = '', sorry = { failed: 'Logging in did not work. Try again.', banned: 'This account is blocked.' }[params.get('login')] || '';
     if (token) {
@@ -227,10 +232,13 @@
     const oops = sorry ? `<p class="msg" role="alert">${esc(sorry)}</p>` : '';
     const redraw = async () => { const m = await api('me'); header(m); await accountPage(m); };
     const logout = () => click('#logout', async () => { await api('logout', {}); location.href = 'index.html'; });
+    const askClaimed = (box) => { // came from an old player's page: that one is picked already
+      if (claim) askForm($('.hits', box), claim, claimed, () => { forget('claim'); $('.hits', box).innerHTML = ''; }, redraw);
+    };
     const withdraw = () => click('.withdraw', async (b) => { await api('request/withdraw', { player: b.dataset.id }); await redraw(); });
 
     if (!me.user) {
-      app.innerHTML = `${title('Log in', gift ? `Welcome back, ${esc(gift)}` : 'Log in')}${gift ? note('This link gives you your old ClanBase account. Log in with Discord and it’s yours.') : ''}${offer ? note(offer) : ''}${oops}
+      app.innerHTML = `${title('Log in', gift ? `Welcome back, ${esc(gift)}` : claim ? `${flag(claimed.country)}Are you ${esc(claimed.nick)}?` : 'Log in')}${claim && !gift ? note(`Log in with Discord to ask for this old account. ${clansOf(claimed)}`) : ''}${gift ? note('This link gives you your old ClanBase account. Log in with Discord and it’s yours.') : ''}${offer ? note(offer) : ''}${oops}
         <div class="acts" style="margin-top:14px">${loginButton()}</div>
         ${note('We keep your Discord id and username, and never see your e-mail address or password.')}`;
       return;
@@ -245,7 +253,7 @@
       app.innerHTML = `${title('Who are you?', 'Who are you?', [`Discord: ${esc(me.user.discord)}`], '<button class="btn-ghost" id="logout">Log out</button>')}
         ${oops}${offer ? note(`${offer} First choose who you are, then open the link again.`) : ''}
         ${asked.filter((q) => q.refused).map((q) => note(`The admin did not approve <b>${esc(q.nick)}</b> for you.`)).join('')}
-        ${waiting.length ? `${h3('Your old account')}${table([['Player'], ['Old clans'], ['', 'num']], waiting.map(waitRow), 'roomy')}${note('Come back later: once the admin approves it, this account is yours.')}` : `
+        ${waiting.length ? `${h3('Your old account')}${table([['Player'], ['Old clans'], ['', 'num']], waiting.map(waitRow), 'roomy')}${note('Come back later: once the admin approves it, this account is yours.')}${claim ? '<div id="old"></div>' : ''}` : `
         ${h3('I played on ClanBase')}<div id="old"></div>
         ${h3('I’m new here')}
         <form class="form" id="create">
@@ -254,8 +262,10 @@
           <div class="acts"><button class="btn">Create account</button></div>
         </form>`}`;
       logout(); withdraw();
-      if (waiting.length) return;
+      if (waiting.length && !claim) return;
       askForOld($('#old'), redraw);
+      askClaimed($('#old'));
+      if (waiting.length) return;
       submit('#create', async (v) => {
         const same = (await archive('search-players.json')).some((p) => p[1].toLowerCase() === v.nick.trim().toLowerCase());
         if (same && !confirm(`There is an old player called ${v.nick.trim()}. If that is you, press Cancel and choose it above. Create a new account anyway?`)) return;
@@ -320,6 +330,7 @@
       if (confirm(`Take over ${b.dataset.name}? You become its leader.`)) location.href = `team.html?id=${(await api('clans/take', { id: Number(b.dataset.id) })).id}`;
     });
     click('#more', async () => { const box = $('#old'); box.hidden = !box.hidden; if (!box.hidden) { askForOld(box, redraw); $('input', box).focus(); } });
+    if (claim) { const box = $('#old'); box.hidden = false; askForOld(box, redraw); askClaimed(box); box.scrollIntoView({ block: 'center' }); }
     click('#rename', async () => { const f = $('#me-form'); f.hidden = !f.hidden; if (!f.hidden) f.nick.select(); });
     submit('#me-form', async (v) => { await api('me', v); await redraw(); });
     click('#delete', async () => {
