@@ -756,6 +756,7 @@ def main():
     search_clans = []
     kept_cids = set()
     clan_states = json.loads(CLAN_STATES.read_text()) if CLAN_STATES.exists() else {}
+    pid_hid = {r['pid']: r['hid'] for r in q('select pid, hid from roster where pid is not null and hid is not null')}
     player_ids = {r[0] for r in q('select player_id from players')}
     for cid, r in clan_rows.items():
         if cid in MERGES:
@@ -858,8 +859,8 @@ def main():
         if st:  # the clan as it was on that page
             rec = shards[cid % CLAN_SHARDS][cid]
             def pl_of(m):
-                pl = f"hid:{m['hid']}" if m.get('hid') else (f"pid:{m['pid']}" if m.get('pid') else None)
-                return pl if pl in player_ids else None
+                hid = m.get('hid') or pid_hid.get(m.get('pid'))  # older pages only give the membership's id
+                return next((k for k in (hid and f'hid:{hid}', m.get('pid') and f"pid:{m['pid']}") if k and k in player_ids), None)
             rec.update({
                 'tag': st.get('tag') or rec['tag'], 'country': CLAN_COUNTRIES.get(cid) or st.get('country') or rec['country'],
                 'irc': no_ip(st.get('irc')) or rec['irc'], 'home': no_ip(st.get('homepage')) or rec['home'],
