@@ -180,6 +180,10 @@ CLAN_NICKS = {808074: machinae_nick,
               2143422: lambda player_id, nick: 'Gr1m-' if player_id == 'hid:2206564' else nick}  # EXITUS: Gr1m- was listed as DRG
 
 
+def day_of(ts):
+    return f'{ts[:4]}-{ts[4:6]}-{ts[6:8]}'
+
+
 def shown_nick(player_id, nick):
     """A player's own nick: as nickname(), and a Machinae-style nick as in that clan's list."""
     n = PAGE_NICKS.get(player_id) or nickname(player_id, nick)
@@ -239,7 +243,10 @@ def irc_of(v):
 
 
 def squad_of(v):
-    """A squad's name without a game server's address: 'MoH:SH [Public server 1.2.3.4:12203]' -> 'MoH:SH'."""
+    """A squad's name without a game server's address: 'MoH:SH [Public server 1.2.3.4:12203]' -> 'MoH:SH'.
+    Two clans called their members' squad "Suspended members (The following players are ...)": left out, as nobody is shown as suspended."""
+    if v and re.match(r'\W*suspended members \(', v, re.I):
+        return None
     return re.sub(r'\s*[\[(]?\s*(?:public )?(?:server |ip:? ?)?\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\s*[\])]?', '', v, flags=re.I).strip() or None if v and IP.search(v) else v
 
 
@@ -969,7 +976,7 @@ def main():
 
         # ClanBase wrapped outside links in its own redirect (cvs.php?url=...).
         homepage = re.sub(r'^https?://(www\.)?clanbase(\.ggl)?\.com/cvs\.php\?url=', '', r['homepage'] or '').strip()
-        if not homepage or re.match(r'^(https?://)?(www\.)?clanbase(\.ggl)?\.com/?$', homepage):
+        if not homepage or re.match(r'^(https?://)?(www\.)?clanbase(\.ggl)?\.com/?$', homepage) or not re.search(r'\w\.\w', homepage):
             homepage = None
         shards[cid % CLAN_SHARDS][cid] = {
             'name': clan_label(cid), 'games': list(clan_games[cid]), 'tag': r['tag'], 'country': r['country'], 'irc': irc_of(r['irc']),
@@ -987,7 +994,7 @@ def main():
             #  member since, trustee, on the latest saved page]; the latest page's members come first, in its order
             'roster': [[x['hid'] and f'hid:{x["hid"]}' or (x['pid'] and f'pid:{x["pid"]}'),
                         nickname(x['hid'] and f'hid:{x["hid"]}' or (x['pid'] and f'pid:{x["pid"]}'), x['nick']), x['country'],
-                        squad_of(x['squad']) or (main[1] if x['status'] == 'suspended' else None), x['leader'], 'member',
+                        squad_of(x['squad']) or (squad_of(main[1]) if x['status'] == 'suspended' else None), x['leader'], 'member',
                         (x['first_seen'] or '')[:10], (x['last_seen'] or '')[:10],
                         x['squad_no'] if x['squad'] else (main[0] if x['status'] == 'suspended' else None),
                         x['member_since'], x['trustee'], int(x['last_seen'] == latest),
@@ -1179,6 +1186,11 @@ def main():
         }
 
     # --- players
+    in_state = defaultdict(list)  # player -> [(clan, member)] on restored lists, where a saved page names the person
+    for cid, st in clan_states.items():
+        for m in st['members']:
+            if m.get('hid') and canon(int(cid)) in kept_cids:
+                in_state[f"hid:{m['hid']}"].append((canon(int(cid)), m, (st.get('as_of') or day_of(st['captured']))[:10]))
     pshards = defaultdict(dict)
     search_players = []
     game_players = Counter()
@@ -1195,6 +1207,9 @@ def main():
                  'squad': None, 'cup': shards[int(cid) % CLAN_SHARDS].get(int(cid), {}).get('cup'), 'first': day(m['first']), 'last': day(m['last'])}
                 for cid, added in extra_members.items() for m in added  # clans they were added to by hand
                 if r['player_id'] in (m.get('hid') and f"hid:{m['hid']}", EXTRA_MEMBER_PLAYERS.get(m['nick']))]
+        mem += [{'cid': cid, 'clan': clan_label(cid), 'nick': nickname(r['player_id'], m['nick']), 'squad': None,
+                 'cup': shards[cid % CLAN_SHARDS].get(cid, {}).get('cup'), 'first': on, 'last': on}
+                for cid, m, on in in_state.get(r['player_id'], []) if cid not in {x['cid'] for x in mem}]
         once = {}  # a clan once, over all its accounts and memberships: the newest nick, the whole time span
         for m in mem:
             o = once.get(m['cid'])
@@ -1228,6 +1243,7 @@ def main():
     dump(OUT / 'search-players.json', search_players)
 
     known = {p[0]: p[2] for p in search_players}  # player id -> country
+    player_nick = {p[0]: p[1] for p in search_players}
     pid_player = {}
     for r in q('select pid, hid from roster where pid is not null'):
         pid_player[r['pid']] = f"hid:{r['hid']}" if r['hid'] else f"pid:{r['pid']}"
@@ -1272,7 +1288,8 @@ def main():
         def linked(html):
             def a(m):
                 pl, _ = poster(int(m.group(1)))
-                return f'<a href="archive-player?id={pl}">{nickname(pl, m.group(2))}</a>' if pl else m.group(2)
+                nick = m.group(2) or (html_lib.escape(player_nick.get(pl) or '') or '(no name)')  # a nick of spaces only
+                return f'<a href="archive-player?id={pl}">{nickname(pl, nick)}</a>' if pl else nick
             return re.sub(r'<a data-pid="(\d+)">(.*?)</a>', a, html)
         merged_logs = defaultdict(list)  # merged accounts' logs join the clan they were merged into
         for cid, entries in json.loads(logs_file.read_text()).items():
@@ -1285,6 +1302,19 @@ def main():
             clan = shards[cid % CLAN_SHARDS][cid]
             clan['log'] = len(entries)
             dump(OUT / 'c' / f'{cid % CLAN_SHARDS}.json', shards[cid % CLAN_SHARDS])
+
+    # --- a player's own log: every clan they joined and left, for whoever saved theirs
+    logs_file = DB.parent / 'player-logs.json'
+    for pl, entries in (json.loads(logs_file.read_text()) if logs_file.exists() else {}).items():
+        def to_clan(m):
+            cid = canon(int(m.group(1)))
+            name = m.group(2).strip() or html_lib.escape(clan_label(cid))
+            return f'<a href="archive-clan?id={cid}">{name}</a>' if cid in kept_cids else name
+        page = pshards[player_shard(pl)].get(pl)
+        if page:
+            page['log'] = len(entries)
+            dump(OUT / 'log' / f"{pl.replace(':', '-')}.json", [[e[0], e[1], re.sub(r'<a data-cid="(\d+)">(.*?)</a>', to_clan, e[2])] for e in entries])
+            dump(OUT / 'p' / f'{player_shard(pl)}.json', pshards[player_shard(pl)])
 
     # --- forums (scraper/build_forum.py): one file per thread, every post on it
     for game, name in (('aa', 'forum.json'), ('sh', 'forum-sh.json')):

@@ -8,7 +8,7 @@
   const app = document.getElementById('app');
   const { cbUrl, cbParams: params } = window; // partials.js
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '20261221155837'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612211629'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -143,6 +143,23 @@
         el.scrollIntoView({ block: 'start', behavior: 'smooth' });
       }));
     };
+    draw();
+  };
+
+  // A log, a clan's or a player's own: [date, icon, entry html (built by the export, players and clans linked)]
+  const logBox = (find) => `<div class="toolbar"><input class="input" type="search" placeholder="${find}" aria-label="Filter the log"><span class="r dim count"></span></div><div class="list"></div>`;
+  const drawLog = (entries, per) => {
+    const input = app.querySelector('.toolbar .input');
+    const ico = (n) => (/^(prop|addmember|delmember|joinladder|leaveladder|newcl|star|ladder[123])\.gif$/.test(n) ? `<img class="cb-icon" src="/img/cb/${n}" alt="">` : '');
+    const link = (s) => s.replace(/href="archive-(player|clan)(?:\.html)?\?id=((?:(?:hid|pid):)?\d+)"/g, (_, kind, id) => `href="${cbUrl[kind](id)}"`);
+    const draw = () => {
+      const qq = input.value.trim().toLowerCase();
+      const rows = qq ? entries.filter((e) => e[2].replace(/<[^>]+>/g, '').toLowerCase().includes(qq)) : entries;
+      app.querySelector('.count').textContent = plural(rows.length, 'entry', 'entries');
+      paged(app.querySelector('.list'), [{ h: 'Date' }, { h: '', cls: 'c' }, { h: 'Event' }],
+        rows.map((e) => [`<span class="dim">${day(e[0], true)}</span>`, ico(e[1]), link(e[2])]), { per, cls: 'compact clan-log' });
+    };
+    input.addEventListener('input', debounce(draw));
     draw();
   };
 
@@ -574,20 +591,9 @@
       // ClanBase's clan log: [date, icon, entry html (built by the export, players linked)]
       const entries = C.log ? await get(`log/${id}.json`) : [];
       app.innerHTML = `${head}
-        ${entries.length ? `<div class="toolbar"><input class="input" type="search" placeholder="Find a player or ladder…" aria-label="Filter the log"><span class="r dim count"></span></div><div class="list"></div>
+        ${entries.length ? `${logBox('Find a player or ladder…')}
           <p class="dim small">Merged from every saved copy of this clan’s log.</p>` : note('No log was saved for this clan.')}`;
-      if (!entries.length) return;
-      const input = app.querySelector('.toolbar .input');
-      const ico = (n) => (/^(prop|addmember|delmember|joinladder|leaveladder|newcl|star|ladder[123])\.gif$/.test(n) ? `<img class="cb-icon" src="/img/cb/${n}" alt="">` : '');
-      const draw = () => {
-        const qq = input.value.trim().toLowerCase();
-        const rows = qq ? entries.filter((e) => e[2].replace(/<[^>]+>/g, '').toLowerCase().includes(qq)) : entries;
-        app.querySelector('.count').textContent = plural(rows.length, 'entry', 'entries');
-        paged(app.querySelector('.list'), [{ h: 'Date' }, { h: '', cls: 'c' }, { h: 'Event' }],
-          rows.map((e) => [`<span class="dim">${day(e[0], true)}</span>`, ico(e[1]), e[2].replace(/href="archive-player(?:\.html)?\?id=((?:hid|pid):\d+)"/g, (_, p) => `href="${cbUrl.player(p)}"`)]), { per: 100, cls: 'compact clan-log' });
-      };
-      input.addEventListener('input', debounce(draw));
-      draw();
+      if (entries.length) drawLog(entries, 100);
       return;
     }
 
@@ -840,6 +846,7 @@
     const lasts = P.clans.map((c) => c.last).filter(Boolean).sort();
     // Theirs: they can rename it. Nobody's yet: the admin can invite them, anyone else can say it's them
     const viewer = back && await window.cbMe, me = back?.user ? null : viewer;
+    const log = P.log ? await get(`log/${id.replace(':', '-')}.json`) : []; // the clans they joined and left
     const mine = back?.user && viewer?.players?.includes(id);
     const invite = me?.user?.owner;
     const asked = me?.requests?.find((q) => q.player_id === id);
@@ -861,7 +868,10 @@
       </div>
       <h3 class="sec-h">Clan history</h3>
       ${table([{ h: 'Clan' }, { h: 'Nick' }],
-        P.clans.map((c) => [`${clanA(c.cid, c.clan)}${c.cup ? cupGif(c.cup.icon, c.cup.title) : ''}`, esc(c.nick || '—')]))}`;
+        P.clans.map((c) => [`${clanA(c.cid, c.clan)}${c.cup ? cupGif(c.cup.icon, c.cup.title) : ''}`, esc(c.nick || '—')]))}
+      ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
+      ${logBox('Find a clan…')}` : ''}`;
+    if (log.length) drawLog(log, 25);
     wireRename(viewer?.user);
     app.querySelector('#invite')?.addEventListener('click', (e) => window.cbInvite(e.target, id, P.nick, (html) => {
       app.querySelector('.made')?.remove();
