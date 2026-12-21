@@ -337,7 +337,6 @@
       return free ? `<a class="btn btn-xs" href="${cbUrl.team(free.id)}?dare=${cid}&ladder=${id}">Challenge</a>` : `<a class="btn-ghost btn-xs" href="${matchUrl(w.id)}">${w.state === 'accepted' ? 'War planned' : 'Challenged'}</a>`;
     });
     const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ['rules', 'Rules']];
-    const rec = (L.record || '').match(/^(\d+)\s*(.*)$/);
 
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › <a href="${homeUrl(game)}#${cup ? 'cups' : 'ladders'}">${cup ? 'Cups' : 'Ladders'}</a> › <span>${esc(L.name)}</span>`,
@@ -346,28 +345,18 @@
       tabs: tabsNav(defs),
     })}
       <section data-pane="ranking">
-        <section class="ladder-top">
-          ${kv([
-            ['Clans', L.clans != null && `${num(L.clans)}${L.active != null ? ` <span class="dim">· ${num(L.active)} active when last saved</span>` : ''}`],
-            ['Supervisors', L.sups.length && L.sups.map((s) => esc(s.nick)).join(', ')],
-            ['Map pool', L.map_pool.length && esc(L.map_pool.join(', '))],
-            ['IRC', L.irc && esc(L.irc)],
-            ['Saved', L.first && `${day(L.first)} – ${day(L.last)}`],
-            ['Snapshots', L.snaps.length && plural(L.snaps.length, 'ranking page')],
-          ])}
-          <div class="record">
-            <span data-emblem style="display:contents"></span>
-            ${rec ? `<span class="k">Rank 1 record</span><div class="big">${rec[1]} <small>${esc(rec[2])}</small></div>
-              ${L.holder ? `<div class="holder">${clanA(L.holder.cid, L.holder.name)}&nbsp;<span class="dim">· record holder</span></div>` : ''}`
-              : `<span class="k">Matches recovered</span><div class="big">${num(L.match_total)}</div>`}
-            <div class="facts">${rec ? `<span>Matches recovered: <b>${num(L.match_total)}</b></span>` : ''}${L.top_maps.length ? `<span>Most played: <b>${esc(L.top_maps[0][0])}</b></span>` : ''}</div>
-          </div>
-        </section>
+        ${kv([
+          ['Clans', L.clans != null && `${num(L.clans)}${L.active != null ? ` <span class="dim">· ${num(L.active)} active when last saved</span>` : ''}`],
+          ['Supervisors', L.sups.length && L.sups.map((s) => esc(s.nick)).join(', ')],
+          ['Map pool', L.map_pool.length && esc(L.map_pool.join(', '))],
+          ['IRC', L.irc && esc(L.irc)],
+          ['Saved', L.first && `${day(L.first)} – ${day(L.last)}`],
+          ['Snapshots', L.snaps.length && plural(L.snaps.length, 'ranking page')],
+        ])}
         <div id="ranking"></div>
       </section>
       <section data-pane="matches"><div id="matches"></div></section>
       <section data-pane="rules">${rulesPane(L)}</section>`;
-    app.querySelectorAll('[data-emblem]').forEach((el) => window.cbEmblem && el.insertAdjacentHTML('beforeend', window.cbEmblem()));
 
     rankingPane(L, app.querySelector('#ranking'));
     let matchesDrawn = false;
