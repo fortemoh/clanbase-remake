@@ -35,6 +35,21 @@ PLAYER_MERGES = {
     'pid:9000162': 'hid:2729922',  # mrcl in eU Gaming
     'pid:4698795': 'hid:2694596',  # Linkie in sCREW (2006), Finnish like him, by request
     'pid:9000155': 'hid:2694596',  # Linkie in eU Gaming (2005, from its log), by request
+    # eU Gaming's other members (known from its log by nick only), by request: into their page with the same nick and,
+    # where one person had several pages, the others with the same nick and flag, often in the same clans as other eU players
+    'pid:9000161': 'hid:1379368',  # lolindir
+    'pid:9000163': 'hid:1817367', 'pid:2134716': 'hid:1817367',  # Appel007, also in Reloaded (2003)
+    'pid:9000166': 'hid:2817701', 'pid:5871644': 'hid:2817701',  # raKa-, also #UnforGiven Multigaming (2007)
+    'pid:9000168': 'hid:2372500', 'pid:3672935': 'hid:2372500', 'pid:5557981': 'hid:2372500',  # DruliStankovic: High Five, tactical mechanism
+    'pid:9000181': 'hid:2881386', 'pid:5436647': 'hid:2881386',  # ThUg-, also [DF] Dutch Fubar (2007)
+    'pid:9000183': 'hid:2615839', 'pid:5110788': 'hid:2615839', 'pid:5744777': 'hid:2615839', 'pid:6044769': 'hid:2615839',  # maniak (Italy)
+    'pid:9000184': 'hid:2182364',  # stekhousE
+    'pid:9000185': 'hid:1273988',  # Kimosabe*
+    'pid:9000158': 'hid:2937509', 'pid:3211069': 'hid:2937509', 'pid:5136695': 'hid:2937509',  # MasterM (Germany), later JIMMY
+    'pid:9000176': 'pid:3639903',  # Bull^
+    'pid:9000180': 'hid:1626935', 'pid:2449034': 'hid:1626935',  # Thompson (UK), also in Reloaded (2003)
+    'pid:9000189': 'pid:2754647',  # Woima (Finland)
+    'pid:9000172': 'pid:3753196',  # RaCheEnGeL!, also in Reloaded (2004)
     'pid:9000178': 'hid:1274995',  # Rammstein, the British one (pid:4555244 is Hungarian)
     'pid:6031391': 'hid:2551240', 'pid:2599280': 'hid:2551240', 'pid:6011068': 'hid:2551240',  # ZaZu
     'hid:3085060': 'hid:2680556',  # [ rem1x.pk3 ] into remix
