@@ -65,7 +65,8 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           642965: 754091, 353604: 754091,  # The pers0wnages Clan : EU and the Portuguese account into The pers0wnages Clan
           1023118: 1207493, 245828: 1207493,  # Insomnia's two older accounts into the one with a member list
           1556699: 1561766,  # inCredible (2009) into inCredible Gaming
-          873877: 428502}  # Who Dares Wins, which started the day kO hibernated (Mar 2005), into Team KnockOut | Area51
+          873877: 428502,  # Who Dares Wins, which started the day kO hibernated (Mar 2005), into Team KnockOut | Area51
+          806868: 537427}  # SCRiNiUM (Dec 2004 to Apr 2005) into luRkisar!
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
@@ -248,9 +249,10 @@ def wayback(sources, sid):
     return s['url'] if s else None
 
 
-# The three games share one dataset (many clans played more than one of them); every ladder and cup has its game.
+# The games share one dataset (many clans played more than one of them); every ladder and cup has its game.
+# Breakthrough is left out by request, with the clans and players known from its one ladder only (covered()).
 GAME_KEYS = {'MoH: Allied Assault': 'aa', 'MoH: Spearhead': 'sh', 'MoH: Breakthrough': 'bt'}
-GAME_TAGS = {'aa': 'MoHAA', 'sh': 'MoH:SH', 'bt': 'MoH:BT'}
+GAME_TAGS = {'aa': 'MoHAA', 'sh': 'MoH:SH'}
 
 
 def game_of(extra):
@@ -264,12 +266,11 @@ def ladder_name(row, extra):
         return LADDER_NAMES[row['lid']]
     if game_of(extra) != 'aa':  # 'MoHAA: SH Objective' and 'SH Objective' -> 'MoH:SH Objective'
         name = re.sub(r'^(?:MoH(?:AA)?: ?)?SH ', 'MoH:SH ', name, flags=re.I)
-        name = re.sub(r'^MoHAA Breakthrough ', 'MoH:BT ', name)
     year = (row['first_capture'] or '')[:4]
     if name in JUNK_NAMES:
         intro = ((extra.get('rules') or {}).get('chapters') or {}).get('Introduction') or ['']
         m = re.search(r'apply to (MoH:?AA [^,]+?) but', intro[0])
-        return m.group(1).replace('MoH:AA', 'MoHAA') if m else f'{GAME_TAGS[game_of(extra)]} ladder #{row["lid"]}'
+        return m.group(1).replace('MoH:AA', 'MoHAA') if m else f'{GAME_TAGS.get(game_of(extra))} ladder #{row["lid"]}'
     if name.startswith('None - '):
         return f'{short or name[7:]} ({year})' if year else (short or name[7:])
     return name
@@ -495,8 +496,8 @@ LEFT_OUT_LADDERS = re.compile(r'1on1|Roundbased|Deathmatch( Realism)? 2on2|Captu
 # custom-map ladders, and TDM Default/Realism
 LEFT_OUT_LADDER_IDS = {1275, 2276, 2216, 2278, 1550, 9308, 9309, 12583,
                        9550}  # Spearhead's 4on4 seasonal ladder: closed without clans or matches
-# ... and Spearhead's and Breakthrough's of the same kinds
-LEFT_OUT_SHBT = re.compile(r'\bRO\b|Rifle|Sniper|Custom Maps|Rapid', re.I)
+# ... and Spearhead's of the same kinds
+LEFT_OUT_SH = re.compile(r'\bRO\b|Rifle|Sniper|Custom Maps|Rapid', re.I)
 LADDER_NAMES = {1426: 'MoH:SH Objective Realism 2on2',  # "2v2-5v5" only at the very end
                 972: 'MoH:SH Objective Realism SDR'}  # "Objective SDR Realism", last listed as just "Objective SDR"
 
@@ -514,9 +515,11 @@ def covered(r, e):
     and so are the 1on1, roundbased, 2on2 deathmatch and capture-the-flag ladders, and #1275,
     whose name was never saved. A few 2013 cups have no series name; those with a hosted-style
     short name ("MoH 5on5") are treated as hosted."""
+    if game_of(e) not in GAME_TAGS:
+        return False
     if r['kind'] == 'ladder':
         return (r['region'] == 'Europe' and not LEFT_OUT_LADDERS.search(r['name'] or '') and r['lid'] not in LEFT_OUT_LADDER_IDS
-                and not (game_of(e) != 'aa' and LEFT_OUT_SHBT.search(r['name'] or '')))
+                and not (game_of(e) != 'aa' and LEFT_OUT_SH.search(r['name'] or '')))
     short = e.get('short_name') or ''
     hosted = ((r['cup_series'] or '').lower().startswith('hosted') or '(hosted)' in (r['name'] or '').lower()
               or (r['cup_series'] is None and re.match(r'^(MoH|SH)\s', short) is not None))
@@ -682,7 +685,7 @@ def main():
     def keep_award(title):
         _, _, name = award_parts(title)
         if name and name.endswith(' ladder') and (re.match(r'Obj Real(ism)? (RO|Rifle Only)\b', name)  # Spearhead's, though not named so
-                                                  or (re.match('MoH:SH ', name) and (LEFT_OUT_SHBT.search(name) or LEFT_OUT_LADDERS.search(name)))):
+                                                  or (re.match('MoH:SH ', name) and (LEFT_OUT_SH.search(name) or LEFT_OUT_LADDERS.search(name)))):
             return False
         region = re.search(r'\(([^)]+)\) ladder$', name or '')
         key = (name or '').lower()
@@ -1315,7 +1318,7 @@ def main():
                           first['date'], last['date'], len(t['posts']), nickname(poster(last['pid'])[0], last['nick'])])
         dump(OUT / ('forum-index.json' if game == 'aa' else f'forum-index-{game}.json'), index)
 
-    # One overview per game: index.json (Allied Assault), index-sh.json, index-bt.json. It counts every recovered
+    # One overview per game: index.json (Allied Assault) and index-sh.json. It counts every recovered
     # match, also those of ladders and cups left out of the site
     all_games = {r['lid']: game_of(json.loads(r['extra'] or '{}')) for r in q('select lid, extra from ladders')}
     every = defaultdict(list)

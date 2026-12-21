@@ -1,7 +1,7 @@
 // The site's addresses. /player/5 shows archive-player.html, which reads the 5 from the address
 // (mockups/partials.js), and the older addresses (/archive-player.html?id=hid:5) lead to the short ones.
 const PAGES = [
-  [/^\/(allied-assault|spearhead|breakthrough)$/, 'archive'],
+  [/^\/(allied-assault|spearhead)$/, 'archive'],
   [/^\/(clans|players)$/, 'archive-search'],
   [/^\/clan\/\d{1,12}(\/(matches|awards|log))?$/, 'archive-clan'],
   [/^\/player\/p?\d{1,12}$/, 'archive-player'], // p: known from a clan's member list only
@@ -14,13 +14,12 @@ const PAGES = [
 ];
 export const pageFor = (path) => PAGES.find(([at]) => at.test(path))?.[1];
 
-const GAMES = { sh: '/spearhead', bt: '/breakthrough' };
 export function shortAddress(url) {
   const q = new URLSearchParams(url.search);
   const take = (key) => { const v = q.get(key) || ''; q.delete(key); return v; };
   const one = (path, none, id = take('id')) => (/^[\w-]{1,40}$/.test(id) ? `${path}/${id}` : none);
   const old = new Map([
-    ['archive', () => GAMES[take('game')] || '/allied-assault'],
+    ['archive', () => (take('game') === 'sh' ? '/spearhead' : '/allied-assault')],
     ['archive-search', () => (take('type') === 'players' ? '/players' : '/clans')],
     ['archive-clan', () => { const view = take('view'), at = one('/clan', '/clans'); return at !== '/clans' && /^(matches|awards|log)$/.test(view) ? `${at}/${view}` : at; }],
     ['archive-player', () => one('/player', '/players', take('id').replace(/^hid:/, '').replace(/^pid:/, 'p'))],

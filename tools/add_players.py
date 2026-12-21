@@ -22,14 +22,7 @@ DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
 IDS = Path(__file__).resolve().parent / 'added_players.json'
 FIRST = 9000001
 # clan id -> [player's page or None, nick in this clan, country]. When they were in it isn't known.
-MEMBERS = {
-    806868: [  # SCRiNiUM: no member list was saved; these four were together in luRkisar! later on
-        ('pid:4144602', 'OrSLA', 'Sweden'),
-        ('pid:4159146', 'ZAHN', 'Sweden'),
-        ('pid:3026323', 'kavlevpuppelarn', 'Sweden'),
-        ('pid:3024852', 'ironphoenix', 'Sweden'),
-    ],
-}
+MEMBERS = {}  # e.g. 806868: [('pid:4144602', 'OrSLA', 'Sweden'), (None, 'dimy', 'Greece')]
 
 
 def load(p):
@@ -71,7 +64,7 @@ def add_members(out):
                 if g not in page['games']:
                     page['games'].append(g)
                     more[g] = more.get(g, 0) + 1
-            page['games'].sort(key=('aa', 'sh', 'bt').index)
+            page['games'].sort(key=('aa', 'sh').index)
             dump(file, pages)
             for r in search:
                 if r[0] == player:
@@ -84,7 +77,7 @@ def add_members(out):
 
 
 def count(out, more):  # game -> how many players more
-    for g, name in (('aa', 'index.json'), ('sh', 'index-sh.json'), ('bt', 'index-bt.json')):
+    for g, name in (('aa', 'index.json'), ('sh', 'index-sh.json')):
         if more.get(g) and (out / name).exists():
             idx = load(out / name)
             idx['totals']['players'] += more[g]

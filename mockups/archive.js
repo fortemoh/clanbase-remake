@@ -1,4 +1,4 @@
-// Archive pages: ClanBase's Medal of Honor data (Allied Assault, Spearhead, Breakthrough), rebuilt from saved
+// Archive pages: ClanBase's Medal of Honor data (Allied Assault and Spearhead), rebuilt from saved
 // copies of ClanBase's pages.
 // Data comes from data/*.json (written by tools/export_archive.py). Each page sets
 // <body data-archive="home|ladder|clan|match|player|search"> and has <main id="app">.
@@ -8,7 +8,7 @@
   const app = document.getElementById('app');
   const { cbUrl, cbParams: params } = window; // partials.js
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '20261221150002'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '20261221150455'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -74,12 +74,11 @@
   const cbImg = (icon) => `/img/cb/${String(icon).replace(/^(smallcup(?:_silver|_bronze)?)\.gif$/, `$1.svg?v=${DATA_V}`)}`;
   const cupGif = (icon, title) => (icon && /^(smallcup(_silver|_bronze)?|ladder\d|cup\d)\.gif$/.test(icon)
     ? `<img class="cb-cup" src="${cbImg(icon)}" alt="" title="${esc(title || '')}">` : '');
-  // The three games. The overview and the forum take theirs from the address (/spearhead, /forum/spearhead); a ladder, cup,
+  // The two games. The overview and the forum take theirs from the address (/spearhead, /forum/spearhead); a ladder, cup,
   // match or thread knows its own. setGame() also marks it in the menu and points the menu's cup links at it.
   const GAMES = {
     aa: { name: 'Allied Assault', icon: '/img/mohaa.svg', index: 'index.json', forum: 'forum-index.json' },
     sh: { name: 'Spearhead', icon: '/img/mohaa-spearhead.svg', index: 'index-sh.json', forum: 'forum-index-sh.json' },
-    bt: { name: 'Breakthrough', icon: '/img/mohaa-breakthrough.svg', index: 'index-bt.json' },
   };
   const gi = (g) => `<img class="i-game" src="${(GAMES[g] || GAMES.aa).icon}" alt="">`;
   const homeUrl = (g, q = '') => `${cbUrl.game(g)}${q ? `?${q}` : ''}`;

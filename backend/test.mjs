@@ -154,13 +154,13 @@ test('every page has a short address, and the older ones lead there', async () =
   for (const [old, short] of Object.entries({
     '/archive-player.html?id=hid:5': '/player/5', '/archive-player?id=pid%3A5': '/player/p5', '/archive-player': '/players', '/archive-clan.html?id=5&view=matches&ladder=595': '/clan/5/matches?ladder=595',
     '/archive-clan?view=log': '/clans', '/archive-ladder.html?id=560': '/ladder/560', '/archive-match?id=5': '/match/5', '/archive-thread.html?id=00FF75E6': '/thread/00FF75E6', '/archive-forum?game=sh': '/forum/spearhead',
-    '/archive.html': '/allied-assault', '/archive?game=sh&cups=EuroCup': '/spearhead?cups=EuroCup', '/archive-search?type=players&q=a+b': '/players?q=a+b', '/archive-search.html?q=x': '/clans?q=x',
+    '/archive.html': '/allied-assault', '/archive?game=sh&cups=EuroCup': '/spearhead?cups=EuroCup', '/archive?game=bt': '/allied-assault', '/archive-search?type=players&q=a+b': '/players?q=a+b', '/archive-search.html?q=x': '/clans?q=x',
     '/team.html?id=5&dare=6&ladder=595': '/team/5?dare=6&ladder=595', '/war?id=5': '/war/5', '/player/5/': '/player/5', '/team?id=//evil.test': '/account',
   })) {
     const res = await at(old);
     assert.deepEqual([res.status, res.headers.get('location')], [302, `https://mohbase.com${short}`], old);
   }
-  for (const path of ['/nothing', '/constructor', '/player/x', '/clan/5/secret', '/clan', '/ladder.html']) assert.equal((await at(path)).status, 404, path);
+  for (const path of ['/nothing', '/constructor', '/player/x', '/clan/5/secret', '/clan', '/ladder.html', '/breakthrough']) assert.equal((await at(path)).status, 404, path);
   for (const host of ['www.mohbase.com', 'clanbase-remake.clanbasemoh.workers.dev']) assert.equal((await at('/player/5?a=b', host)).headers.get('location'), 'https://mohbase.com/player/5?a=b');
   // None of the pages or scripts still uses an old one
   const dir = new URL('../mockups/', import.meta.url), mockups = ['ladder.html', 'clan.html', 'match.html', 'player.html'];

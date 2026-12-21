@@ -18,7 +18,7 @@
 
   // Short addresses, /player/5 or /clan/5/matches (backend/pages.js has them all). cbUrl makes them and cbParams
   // reads them, for the other scripts too: the id, and the view or game that goes with it.
-  const GAMES = { aa: 'allied-assault', sh: 'spearhead', bt: 'breakthrough' };
+  const GAMES = { aa: 'allied-assault', sh: 'spearhead' };
   const cbUrl = window.cbUrl = {
     game: (g) => at + (GAMES[g] || GAMES.aa),
     forum: (g) => `${at}forum${g === 'sh' ? '/spearhead' : ''}`,
@@ -40,7 +40,7 @@
   const findPlayers = page === 'player' || arch === 'player' || (arch === 'search' && !findClans);
   const gameActive = ['ladder', 'match', 'archive'].includes(page) && !findClans && !findPlayers && !['forum', 'thread'].includes(arch);
   const curLadder = arch === 'ladder' ? Number(qs.get('id')) : null;
-  const asked = ['sh', 'bt'].includes(qs.get('game')) ? qs.get('game') : 'aa'; // archive.js calls cbSetGame once it knows better
+  const asked = qs.get('game') === 'sh' ? 'sh' : 'aa'; // archive.js calls cbSetGame once it knows better
 
   // The CB emblem, redrawn after the original: a calligraphic gold oval split by a
   // centre stem, with a small "C" inside and a spear-tipped crossbar closing the "B".
@@ -100,8 +100,6 @@
       ladders: [[560, 'Objective Default'], [595, 'Objective Realism']] },
     { key: 'sh', icon: `${img}mohaa-spearhead.svg`, name: 'Spearhead', n: 11, href: cbUrl.game('sh'),
       ladders: [[766, 'Objective Default'], [902, 'Objective Realism']] },
-    { key: 'bt', icon: `${img}mohaa-breakthrough.svg`, name: 'Breakthrough', n: 1, href: cbUrl.game('bt'),
-      ladders: [[1234, 'Liberation']] },
   ];
   const cupsUrl = (g, t) => `${cbUrl.game(g)}${t ? `?cups=${t}` : ''}#cups`;
   const goSearch = `onsubmit="location.href='${at}clans?q='+encodeURIComponent(this.q.value);return false"`;
@@ -164,7 +162,7 @@
   document.querySelectorAll('[data-emblem]').forEach((el) => el.insertAdjacentHTML('beforeend', emblem()));
   window.cbEmblem = emblem; // archive pages draw their scoreboards after the data loads
 
-  // The game of the page shown: marked in the menu, whose cup links lead to its cups (Breakthrough had none: Allied Assault's)
+  // The game of the page shown: marked in the menu, whose cup links lead to its cups
   window.cbSetGame = (key) => {
     document.querySelectorAll('#site-menu [data-game]').forEach((a) => a.classList.toggle('active', gameActive && a.dataset.game === key));
     const cups = key === 'sh' ? 'sh' : 'aa';

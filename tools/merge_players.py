@@ -53,7 +53,7 @@ def one_player(out, gone, kept):
             nicks.append(n)
     A['nicks'] = nicks
     A['country'] = A['country'] or B['country']
-    A['games'] = [g for g in ('aa', 'sh', 'bt') if g in (A.get('games') or []) + (B.get('games') or [])]
+    A['games'] = [g for g in ('aa', 'sh') if g in (A.get('games') or []) + (B.get('games') or [])]
     clans = {c['cid']: c for c in A['clans']}
     for c in B['clans']:
         if c['cid'] in clans:  # in both: once, from the first to the last time seen
@@ -93,7 +93,7 @@ def one_player(out, gone, kept):
         if re.search(rf'{gone}(?!\d)', text):
             f.write_text(re.sub(rf'{gone}(?!\d)', kept, text), encoding='utf-8')
 
-    for g, name in (('aa', 'index.json'), ('sh', 'index-sh.json'), ('bt', 'index-bt.json')):  # one player fewer
+    for g, name in (('aa', 'index.json'), ('sh', 'index-sh.json')):  # one player fewer
         if g in both and (out / name).exists():
             idx = load(out / name)
             idx['totals']['players'] -= 1

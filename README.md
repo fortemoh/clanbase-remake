@@ -1,8 +1,8 @@
 # ClanBase remake
 
-A remake of ClanBase, the European online league, built on its 2011 layout and polished. This version covers the Medal of Honor games only: *Allied Assault*, *Spearhead* and *Breakthrough*.
+A remake of ClanBase, the European online league, built on its 2011 layout and polished. This version covers the Medal of Honor games only: *Allied Assault* and *Spearhead*.
 
-It has two parts: design mockups with made-up content, and an **archive** of the three games rebuilt from ClanBase pages saved by the Wayback Machine (2002–2013). The archive covers the Europe ladders and the international cups ClanBase ran itself (EuroCup, OpenCup, NationsCup, SummerCup). National ladders, hosted cups, and the 1on1, roundbased, 2on2 deathmatch, capture-the-flag, rapid, sniper-only, rifle-only and custom-map ladders are left out, but the overview's match totals still count their matches. Ladders that aren't realism ones are named Default (MoHAA Objective Default). Spearhead follows the same rules: 11 ladders (its Tug of War, SDR and MPSH ones included) and 56 cups. Allied Assault's 2on2 and 3on3 ladders are merged by request, into one Default and one Realism ladder ([`tools/merge_ladders.py`](tools/merge_ladders.py), run at the end of every export): a clan that was in both has the higher of its two ratings and its combined record, and each match and saved ranking still says which size it was. Breakthrough had a single ladder, Liberation, and no cups. A clan that played more than one game has one page with all of it.
+It has two parts: design mockups with made-up content, and an **archive** of the two games rebuilt from ClanBase pages saved by the Wayback Machine (2002–2013). The archive covers the Europe ladders and the international cups ClanBase ran itself (EuroCup, OpenCup, NationsCup, SummerCup). National ladders, hosted cups, and the 1on1, roundbased, 2on2 deathmatch, capture-the-flag, rapid, sniper-only, rifle-only and custom-map ladders are left out, but the overview's match totals still count their matches. Ladders that aren't realism ones are named Default (MoHAA Objective Default). Spearhead follows the same rules: 11 ladders (its Tug of War, SDR and MPSH ones included) and 56 cups. Allied Assault's 2on2 and 3on3 ladders are merged by request, into one Default and one Realism ladder ([`tools/merge_ladders.py`](tools/merge_ladders.py), run at the end of every export): a clan that was in both has the higher of its two ratings and its combined record, and each match and saved ranking still says which size it was. Breakthrough had a single ladder, Liberation, and no cups. A clan that played more than one game has one page with all of it.
 
 **Live site:** https://mohbase.com (https://fortemoh.github.io/clanbase-remake/ sends you there)
 
@@ -10,7 +10,7 @@ It has two parts: design mockups with made-up content, and an **archive** of the
 
 | Page | File | What it shows |
 | --- | --- | --- |
-| Archive home | [`mockups/archive.html`](mockups/archive.html) (`?game=sh` Spearhead, `?game=bt` Breakthrough) | Totals, matches per year, every ladder and cup of the game, most active clans |
+| Archive home | [`mockups/archive.html`](mockups/archive.html) (`/allied-assault`, `/spearhead`) | Totals, matches per year, every ladder and cup of the game, most active clans |
 | Ladder or cup | [`mockups/archive-ladder.html?id=560`](mockups/archive-ladder.html) | "All clans" (every clan ever saved in the ladder, at its last saved rating, ranked together as if none were hibernating), then each saved ranking (or cup group standings), with each clan's award GIF; every match by year, rules, map pool, most played maps |
 | Clan | [`mockups/archive-clan.html?id=1412415`](mockups/archive-clan.html) | Laid out like ClanBase's own clan pages, with Home, Matches and Awards as separate pages: Home has General and the member list (flag and nick, the leader in bold) in the clan's squads ("1. Management", "2. Members"…); Matches lists the ladders and cups it played in, each opening its matches there; Awards is the "ClanBase Awards" table (rank icon, league, cup, date); a few clans also have their Log |
 | Match | [`mockups/archive-match.html?id=1156049`](mockups/archive-match.html) | Scoreboard, rating points, match rules and ClanBase's result text where the match page was saved, head to head |
@@ -63,7 +63,7 @@ The layout and palette follow the original `cb_black_1024.css`: the black backgr
 
 ## Assets
 
-- Game icons: the transparent ones from [`fortemoh/moh-icons`](https://github.com/fortemoh/moh-icons) (`icons/mohaa-transparent.svg`, `icons/mohaa-spearhead-transparent.svg`, `icons/mohaa-breakthrough-transparent.svg`), in [`mockups/img/`](mockups/img) as `mohaa.svg`, `mohaa-spearhead.svg` and `mohaa-breakthrough.svg`.
+- Game icons: the transparent ones from [`fortemoh/moh-icons`](https://github.com/fortemoh/moh-icons) (`icons/mohaa-transparent.svg`, `icons/mohaa-spearhead-transparent.svg`), in [`mockups/img/`](mockups/img) as `mohaa.svg` and `mohaa-spearhead.svg`.
 - Award icons in [`mockups/img/cb/`](mockups/img/cb): ClanBase's own `smallcup`, `ladder` and `cup` GIFs, saved from the Wayback Machine. As on ClanBase, each clan's icon sits next to its name, and its tooltip lists the clan's awards.
 - Flags: the archive pages use [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis (MIT), in [`mockups/img/flags/`](mockups/img/flags); European regions get the EU flag and ClanBase's "International" the UN flag. The design mockups draw their flags in CSS. Every other graphic is inline SVG.
 
