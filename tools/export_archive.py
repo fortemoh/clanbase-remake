@@ -55,7 +55,9 @@ PLAYER_NICKS = {'hid:2647486': 'pstN',  # also PositioN, kwakboii, FlaasH
 HIDE_OLD_NICKS = {'hid:2400337'}
 # Players whose page goes by another of their nicks, by request; clans still list them as they were there
 PAGE_NICKS = {'hid:2612606': 'Inco^'}  # was (-o-) Ectoplasma #094, only used in (-o-) Pokemon
-NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy', 503584: 'Sixth Sense^'}
+NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy', 503584: 'Sixth Sense^',
+                  301285: 'GODLIKE!'}  # saved as '_______] .: GODLIKE! :. [_______'
+TIDY_NAMES = {301285}  # former names without the bits of decoration, cut-off copies and the clan's own name
 # Accounts merged into one clan by request (the same clan under several ClanBase accounts): their
 # matches, standings, awards and names show on the target's page, links go there, and the old ids
 # open it. Ratings stay as recorded per account and match; a match between merged accounts is dropped.
@@ -1024,6 +1026,11 @@ def main():
                 'src': st['url'], 'archived': st['captured'],
                 'names': [n for n in e.get('names_seen', []) if n != rec['name'] and n not in JUNK_NAMES],
             })
+        if cid in TIDY_NAMES:
+            rec = shards[cid % CLAN_SHARDS][cid]
+            key = lambda n: re.sub(r'[\W_]+', '', n).lower()
+            rec['names'] = [n for n in rec['names'] if len(key(n)) >= 2 and key(n) != key(rec['name'])
+                            and not (n.endswith('...') and any(m != n and m.startswith(n[:-3]) for m in rec['names']))]
         aka = ' | '.join(shards[cid % CLAN_SHARDS][cid]['names'])
         search_clans.append([cid, clan_label(cid), r['tag'], r['country'], len(ms)] + ([aka] if aka else []))
     for acc, target in MERGES.items():  # the old ids open the merged clan
