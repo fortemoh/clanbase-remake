@@ -8,8 +8,9 @@
   const on = (yes) => (yes ? ' class="active"' : '');
   const findClans = page === 'clan' || arch === 'clan' || (arch === 'search' && qs.get('type') !== 'players' && location.hash !== '#players');
   const findPlayers = page === 'player' || arch === 'player' || (arch === 'search' && !findClans);
-  const aaActive = ['ladder', 'match', 'archive'].includes(page) && !findClans && !findPlayers && !['forum', 'thread'].includes(arch);
+  const gameActive = ['ladder', 'match', 'archive'].includes(page) && !findClans && !findPlayers && !['forum', 'thread'].includes(arch);
   const curLadder = arch === 'ladder' ? Number(qs.get('id')) : null;
+  const asked = ['sh', 'bt'].includes(qs.get('game')) ? qs.get('game') : 'aa'; // archive.js calls cbSetGame once it knows better
 
   // The CB emblem, redrawn after the original: a calligraphic gold oval split by a
   // centre stem, with a small "C" inside and a spear-tipped crossbar closing the "B".
@@ -63,13 +64,16 @@
     </defs></svg>`;
 
   // Games: icons from fortemoh/moh-icons.
-  // Allied Assault links into the archive: its busiest ladders, by matches recovered.
+  // Each links into the archive, with its main ladders; n is its number of ladders.
   const games = [
-    { icon: 'img/mohaa.svg', name: 'Allied Assault', n: 8, href: 'archive.html',
+    { key: 'aa', icon: 'img/mohaa.svg', name: 'Allied Assault', n: 8, href: 'archive.html',
       ladders: [[560, 'Objective Default'], [595, 'Objective Realism']] },
-    { icon: 'img/mohaa-spearhead.svg', name: 'Spearhead', n: 0 },
-    { icon: 'img/mohaa-breakthrough.svg', name: 'Breakthrough', n: 0 },
+    { key: 'sh', icon: 'img/mohaa-spearhead.svg', name: 'Spearhead', n: 11, href: 'archive.html?game=sh',
+      ladders: [[766, 'Objective Default'], [902, 'Objective Realism']] },
+    { key: 'bt', icon: 'img/mohaa-breakthrough.svg', name: 'Breakthrough', n: 1, href: 'archive.html?game=bt',
+      ladders: [[1234, 'Liberation']] },
   ];
+  const cupsUrl = (g, t) => `archive.html?${[g !== 'aa' && `game=${g}`, t && `cups=${t}`].filter(Boolean).join('&')}`.replace(/\?$/, '') + '#cups';
   const goSearch = 'onsubmit="location.href=\'archive-search.html?q=\'+encodeURIComponent(this.q.value);return false"';
 
   const top = `
@@ -102,15 +106,14 @@
           <h4>Ladders <small>Medal of Honor</small></h4>
           <div class="games">
             ${games.map((g) => `
-              <a href="${g.href || '#'}"${g.href ? on(aaActive) : ''}>
+              <a href="${g.href}" data-game="${g.key}"${on(gameActive && g.key === asked)}>
                 <img class="gicon" src="${g.icon}" alt="">${g.name}<span class="n">${g.n}</span>
               </a>
               ${g.ladders ? `<div class="sub">${g.ladders.map(([id, l]) =>
-                `<a href="archive-ladder.html?id=${id}"${id === curLadder ? ' class="on"' : ''}>${l}</a>`).join('')}<a href="archive.html#ladders"${arch === 'home' ? ' class="on"' : ''}>All ladders »</a></div>` : ''}`).join('')}
+                `<a href="archive-ladder.html?id=${id}"${id === curLadder ? ' class="on"' : ''}>${l}</a>`).join('')}${g.n > g.ladders.length ? `<a href="${g.href}#ladders"${arch === 'home' && g.key === asked ? ' class="on"' : ''}>All ladders »</a>` : ''}</div>` : ''}`).join('')}
           </div>
-          <h4 style="margin-top:12px">Cups</h4>
-          ${['EuroCup', 'OpenCup', 'NationsCup', 'SummerCup'].map((t) => `<a class="lnk" href="archive.html?cups=${t}#cups">${t}</a>`).join('\n          ')}
-          <a class="lnk" href="archive.html#cups">All cups</a>
+          <h4 style="margin-top:12px">Cups <small id="cups-game"></small></h4>
+          ${['EuroCup', 'OpenCup', 'NationsCup', 'SummerCup', ''].map((t) => `<a class="lnk" data-cups="${t}" href="${cupsUrl('aa', t)}">${t || 'All cups'}</a>`).join('\n          ')}
         </div>
       </section>
     </aside>`;
@@ -118,7 +121,7 @@
   const footer = `
     <footer class="footer">
       <div class="wrap foot-in">
-        <div class="foot-brand">${emblem()}<p>ClanBase — the European online league.<br>Medal of Honor ladders, cups and EuroCup, back online.<br><span class="dim">Fan-made remake mockup.</span></p></div>
+        <div class="foot-brand">${emblem()}<p>An unofficial fan archive of ClanBase's Medal of Honor ladders and cups.<br>Not affiliated with ClanBase or its owners.<br><span class="dim">Want something about you or your work removed? <a href="https://github.com/fortemoh/clanbase-remake/issues/new?title=Removal%20request" target="_blank" rel="noopener">Ask on GitHub</a></span></p></div>
         <div><h5>Compete</h5><a href="archive.html#ladders">Ladders</a><a href="archive.html#cups">Cups</a><a href="archive-search.html">Clans</a><a href="archive-search.html?type=players#players">Players</a></div>
         <div><h5>Community</h5><a href="archive-forum.html">Forums</a><a href="#">Downloads</a><a href="#">Demos</a></div>
       </div>
@@ -143,6 +146,16 @@
   swap('#cb-footer', footer);
   document.querySelectorAll('[data-emblem]').forEach((el) => el.insertAdjacentHTML('beforeend', emblem()));
   window.cbEmblem = emblem; // archive pages draw their scoreboards after the data loads
+
+  // The game of the page shown: marked in the menu, whose cup links lead to its cups (Breakthrough had none: Allied Assault's)
+  window.cbSetGame = (key) => {
+    document.querySelectorAll('#site-menu [data-game]').forEach((a) => a.classList.toggle('active', gameActive && a.dataset.game === key));
+    const cups = key === 'sh' ? 'sh' : 'aa';
+    document.querySelectorAll('#site-menu [data-cups]').forEach((a) => { a.href = cupsUrl(cups, a.dataset.cups); });
+    const label = document.getElementById('cups-game');
+    if (label) label.textContent = games.find((g) => g.key === cups).name;
+  };
+  window.cbSetGame(asked);
 
   document.body.insertAdjacentHTML('beforeend', switcher);
 

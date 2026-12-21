@@ -70,6 +70,8 @@ WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left of
 def nickname(player_id, nick=None):
     """The nick a player is shown under: a fixed one (PLAYER_NICKS) or the given one, without "(wa)"."""
     n = PLAYER_NICKS.get(player_id, nick)
+    if isinstance(n, str) and IP.search(n):  # a clan's game server, listed among its members
+        n = IP.sub('', n).strip() or 'Game server'
     return WA.sub('', n).strip() or n if isinstance(n, str) else n
 
 
@@ -142,6 +144,9 @@ HIBERNATED = {566980}  # Belgian Skilled Veterans
 HIBERNATED_IN = {560: {303097, 339939, 604039},  # Objective Default
                  595: {1404591, 1514078, 787333, 1019608, 7936, 1002715, 959737, 1171732}}  # Objective Realism
 # Clans shown as they were on an earlier saved page (scraper/clan_state.py): name, details, members
+PLAYERS = ROOT / 'data' / 'extra' / 'players.json'  # nick and country of the players on the site before the Spearhead crawl
+CLAN_NAMES = ROOT / 'data' / 'extra' / 'clan-names.json'
+ROSTERS = ROOT / 'data' / 'extra' / 'rosters.json'  # member lists set before the Spearhead crawl: kept as they were
 CLAN_STATES = ROOT / 'data' / 'extra' / 'clan-states.json'
 # ... and members of a combined state (clan_state.py --all) that are the same person as another entry
 SAME_PERSON = {428502: {'karma (wa)', "Syn'gy"}}  # Synergy's earlier memberships in kO; shown once, as Synergy
@@ -184,6 +189,9 @@ REMOVED_MATCHES = {10158953}  # kO's 11-17 loss to mouZe in Objective Default, 2
 # ... with the record without them: (clan, ladder) -> W, L, D. The 99 points kO lost there go back onto its own account's last
 # rating (1.248 -> 1.347); merged with Who Dares Wins, the clan had the higher account's, 1.782 (see RATING_FIXES).
 RECORD_FIXES = {(428502, 560): (157, 21, 14)}
+# Allied Assault ranking pages the Spearhead crawl happened to save as well: not used, so its rankings stay as they were
+SKIPPED_SNAPSHOTS = {(lid, t) for t, lids in {'2012-11-18T12:57:02Z': (560,), '2012-11-18T12:51:43Z': (588,), '2012-11-18T12:54:40Z': (898,),
+                                              '2012-11-18T12:53:07Z': (2248,), '2012-11-18T12:49:06Z': (2249,)}.items() for lid in lids}
 RATING_FIXES = {(161074, 560): 1718,  # 27th Rifle Regiment: its best saved rating (December 2005, rank 3), not its last (1.053)
                 (808074, 560): 1585,  # Machinae Supremacy: the points lost in its last four Objective Default losses given back
                 (428502, 560): 1800}  # Team KnockOut | Area51: raised by request to rank 2, just above MyGspot Gaming (1.799)
@@ -216,6 +224,17 @@ def no_ip(v):
     return None if v and IP.search(v) else v
 
 
+def irc_of(v):
+    """A clan's IRC channel, without anything else typed there: a messenger address, an ICQ number, a server's address."""
+    v = re.sub(r'\s*\b(?:msn|icq|xfire|skype|e-?mail)\b.*', '', no_ip(v) or '', flags=re.I | re.S).strip()
+    return None if not v or re.fullmatch(r'#?\d{6,}', v) else v
+
+
+def squad_of(v):
+    """A squad's name without a game server's address: 'MoH:SH [Public server 1.2.3.4:12203]' -> 'MoH:SH'."""
+    return re.sub(r'\s*[\[(]?\s*(?:public )?(?:server |ip:? ?)?\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\s*[\])]?', '', v, flags=re.I).strip() or None if v and IP.search(v) else v
+
+
 def player_shard(player_id):
     return int(player_id.split(':')[1]) % PLAYER_SHARDS
 
@@ -225,14 +244,28 @@ def wayback(sources, sid):
     return s['url'] if s else None
 
 
+# The three games share one dataset (many clans played more than one of them); every ladder and cup has its game.
+GAME_KEYS = {'MoH: Allied Assault': 'aa', 'MoH: Spearhead': 'sh', 'MoH: Breakthrough': 'bt'}
+GAME_TAGS = {'aa': 'MoHAA', 'sh': 'MoH:SH', 'bt': 'MoH:BT'}
+
+
+def game_of(extra):
+    return GAME_KEYS.get(extra.get('game'), 'aa')
+
+
 def ladder_name(row, extra):
     """Some captures gave the browser's error title instead of the ladder's name."""
     name, short = row['name'] or '', extra.get('short_name')
+    if row['lid'] in LADDER_NAMES:
+        return LADDER_NAMES[row['lid']]
+    if game_of(extra) != 'aa':  # 'MoHAA: SH Objective' and 'SH Objective' -> 'MoH:SH Objective'
+        name = re.sub(r'^(?:MoH(?:AA)?: ?)?SH ', 'MoH:SH ', name, flags=re.I)
+        name = re.sub(r'^MoHAA Breakthrough ', 'MoH:BT ', name)
     year = (row['first_capture'] or '')[:4]
     if name in JUNK_NAMES:
         intro = ((extra.get('rules') or {}).get('chapters') or {}).get('Introduction') or ['']
         m = re.search(r'apply to (MoH:?AA [^,]+?) but', intro[0])
-        return m.group(1).replace('MoH:AA', 'MoHAA') if m else f'MoHAA ladder #{row["lid"]}'
+        return m.group(1).replace('MoH:AA', 'MoHAA') if m else f'{GAME_TAGS[game_of(extra)]} ladder #{row["lid"]}'
     if name.startswith('None - '):
         return f'{short or name[7:]} ({year})' if year else (short or name[7:])
     return name
@@ -302,6 +335,26 @@ CUP_EDITIONS = {
     12135: 'SummerCup 2011',
     12809: 'SummerCup 2012', 12810: 'SummerCup 2012',
     9858: 'Seasonal Ladder Final 2009',
+    # Spearhead's, made in the same batches
+    1290: 'OpenCup Spring 2004', 1291: 'OpenCup Spring 2004', 1533: 'SummerCup 2004',
+    1700: 'EuroCup X 2004', 1982: 'EuroCup XI 2005', 2370: 'EuroCup XII 2005',
+    1623: 'OpenCup Fall 2004', 1641: 'OpenCup Fall 2004',
+    1903: 'OpenCup Spring 2005', 1904: 'OpenCup Spring 2005', 1925: 'OpenCup Spring 2005',
+    2322: 'OpenCup Fall 2005', 2323: 'OpenCup Fall 2005', 2324: 'OpenCup Fall 2005', 2325: 'OpenCup Fall 2005',
+    2526: 'OpenCup Spring 2006', 2527: 'OpenCup Spring 2006', 2528: 'OpenCup Spring 2006', 2529: 'OpenCup Spring 2006',
+    2708: 'OpenCup Fall 2006', 2709: 'OpenCup Fall 2006', 2710: 'OpenCup Fall 2006',
+    2942: 'OpenCup Spring 2007', 2943: 'OpenCup Spring 2007', 2944: 'OpenCup Spring 2007',
+    5160: 'OpenCup Fall 2007', 5161: 'OpenCup Fall 2007', 5162: 'OpenCup Fall 2007',
+    6544: 'OpenCup Spring 2008', 6545: 'OpenCup Spring 2008',
+    7629: 'OpenCup Fall 2008', 7630: 'OpenCup Fall 2008',
+    8713: 'OpenCup Spring 2009', 8714: 'OpenCup Spring 2009', 8715: 'OpenCup Spring 2009',
+    9693: 'OpenCup Fall 2009', 9694: 'OpenCup Fall 2009', 9695: 'OpenCup Fall 2009',
+    10458: 'OpenCup Spring 2010', 10459: 'OpenCup Spring 2010',
+    11250: 'OpenCup Fall 2010', 11251: 'OpenCup Fall 2010',
+    11856: 'OpenCup Spring 2011', 12293: 'OpenCup Fall 2011',
+    1738: 'NationsCup VII 2004', 2064: 'NationsCup VIII 2005', 2271: 'NationsCup IX 2005', 2808: 'NationsCup X 2006',
+    5941: 'NationsCup XI 2007', 8334: 'NationsCup XII 2009', 10217: 'NationsCup XIII 2010',
+    2163: 'SummerCup 2005', 7275: 'SummerCup 2008', 9383: 'SummerCup 2009', 9384: 'SummerCup 2009',
 }
 CUP_MODES = {'Default': 'Objective Default', 'Realism': 'Objective Realism', 'TDM': 'TDM Default', 'TDM Realism': 'TDM Realism'}
 
@@ -310,7 +363,9 @@ def cup_name(row, extra):
     """A cup's name as '<edition> <year> - <mode>': 'EuroCup XVI 2007 - Objective Realism'."""
     raw = f"{extra.get('short_name') or ''} {row['name'] or ''}"
     mode = cup_kind(row, extra)[1]
-    label = CUP_MODES.get(mode) or ('nVision' if re.search('nvision', raw, re.I) else 'CTF')
+    label = CUP_MODES.get(mode) or next((n for k, n in (('nvision', 'nVision'), ('ckr', 'CKR 2.15')) if re.search(k, raw, re.I)), 'CTF')
+    if re.search(r'\bRO\b|rifle', raw, re.I):
+        label += ' Rifle Only'
     size = re.search(r'\b(\d)on\d\b', raw)
     edition = CUP_EDITIONS.get(row['lid'])
     if not edition:  # created after Fall 2012; ClanBase saved nothing but their name
@@ -338,10 +393,10 @@ def cup_kind(row, extra):
         kind = 'OpenCup'  # ClanBase's Spring and Fall cups were its OpenCups
     else:
         kind = 'Other'
-    real = re.search(r'real|\brea\b|\bOR\b', short, re.I)
+    real = re.search(r'real|\brea\b|\bOR\b|MoHSH Obj RO', short, re.I)  # awards call Spearhead's "Obj RO" cups "Obj Real RO"
     if re.search(r'tdm|team ?death', short, re.I):
         mode = 'TDM Realism' if real else 'TDM'
-    elif re.search(r'\bctf\b|nvision', short, re.I):
+    elif re.search(r'\bctf\b|nvision|\bckr\b', short, re.I):
         mode = 'Other'
     else:
         mode = 'Realism' if real else 'Default'
@@ -434,14 +489,19 @@ def pair_snapshots(by_t):
 LEFT_OUT_LADDERS = re.compile(r'1on1|Roundbased|Deathmatch( Realism)? 2on2|Capture the Flag', re.I)
 # also left out by request: #1275 (name never saved), Objective Rapid, the sniper-only, rifle-only and
 # custom-map ladders, and TDM Default/Realism
-LEFT_OUT_LADDER_IDS = {1275, 2276, 2216, 2278, 1550, 9308, 9309, 12583}
+LEFT_OUT_LADDER_IDS = {1275, 2276, 2216, 2278, 1550, 9308, 9309, 12583,
+                       9550}  # Spearhead's 4on4 seasonal ladder: closed without clans or matches
+# ... and Spearhead's and Breakthrough's of the same kinds
+LEFT_OUT_SHBT = re.compile(r'\bRO\b|Rifle|Sniper|Custom Maps|Rapid', re.I)
+LADDER_NAMES = {1426: 'MoH:SH Objective Realism 2on2',  # "2v2-5v5" only at the very end
+                972: 'MoH:SH Objective Realism SDR'}  # "Objective SDR Realism", last listed as just "Objective SDR"
 
 
 def default_name(name):
     """A ladder that isn't a realism one is a default one: 'MoHAA Objective 2on2' -> 'MoHAA Objective Default 2on2'."""
     if re.search(r'Real', name):
         return name
-    return re.sub(r'^(MoH:?AA (?:Objective|Obj\.?|Deathmatch|TDM))\b', r'\1 Default', name)
+    return re.sub(r'^((?:MoH:?AA|MoH:SH) (?:Objective|Obj\.?|Deathmatch|TDM))\b', r'\1 Default', name)
 
 
 def covered(r, e):
@@ -451,11 +511,12 @@ def covered(r, e):
     whose name was never saved. A few 2013 cups have no series name; those with a hosted-style
     short name ("MoH 5on5") are treated as hosted."""
     if r['kind'] == 'ladder':
-        return r['region'] == 'Europe' and not LEFT_OUT_LADDERS.search(r['name'] or '') and r['lid'] not in LEFT_OUT_LADDER_IDS
+        return (r['region'] == 'Europe' and not LEFT_OUT_LADDERS.search(r['name'] or '') and r['lid'] not in LEFT_OUT_LADDER_IDS
+                and not (game_of(e) != 'aa' and LEFT_OUT_SHBT.search(r['name'] or '')))
     short = e.get('short_name') or ''
     hosted = ((r['cup_series'] or '').lower().startswith('hosted') or '(hosted)' in (r['name'] or '').lower()
-              or (r['cup_series'] is None and re.match(r'^MoH\s', short) is not None))
-    return not hosted and r['region'] in (None, 'International')
+              or (r['cup_series'] is None and re.match(r'^(MoH|SH)\s', short) is not None))
+    return not hosted and r['region'] in (None, 'International') and not re.search(r'\bNA\b', short)  # North America's
 
 
 AWARD = re.compile(r'^(?:(Winner)(?: (second|third|fourth) league)?|(Second|Third|Fourth) place|Nr (\d+)) (.+)$')
@@ -471,6 +532,8 @@ def award_parts(title):
     if not m:
         return None, 'Premier', title
     winner, league, place, nr, name = m.groups()
+    if re.match(r'(?:MoHAA: SH|SH|Spearhead) ', name):  # "SH Objective Realism (._e) ladder", as first titled
+        name = re.sub(r'^(?:MoHAA: SH|SH|Spearhead) ', 'MoH:SH ', name).replace('(._e)', '(Europe)')
     if winner:
         return (f'cup{LEAGUES[league]}.gif' if league else 'smallcup.gif'), (league or 'premier').capitalize(), name
     if place:
@@ -494,6 +557,12 @@ def main():
     db = sqlite3.connect(DB)
     db.row_factory = sqlite3.Row
     q = lambda sql, *a: db.execute(sql, a).fetchall()
+    known_players = json.loads(PLAYERS.read_text()) if PLAYERS.exists() else {}
+
+    def player_rows():
+        for r in q('select * from players'):
+            nick, country = known_players.get(r['player_id'], (r['nick'], r['country']))
+            yield {**dict(r), 'nick': nick, 'country': country or r['country']}
 
     # Built next to the live folder and swapped in at the end, so the pages keep working during an export
     # (and keep the previous data if it fails)
@@ -530,6 +599,9 @@ def main():
             if name and name not in JUNK_NAMES:
                 listed[cid][name] += 1
     fixed = dict(NAME_OVERRIDES)
+    # Allied Assault clans keep the names they had before the Spearhead crawl, which also saved older pages of theirs
+    for k, name in (json.loads(CLAN_NAMES.read_text()) if CLAN_NAMES.exists() else {}).items():
+        fixed.setdefault(int(k), name)
     # clans restored to their newest saved page with members (scraper/restore_clans.py) show that page's name
     for k, st in (json.loads(CLAN_STATES.read_text()) if CLAN_STATES.exists() else {}).items():
         if st.get('use_name') and st.get('name') and int(k) not in fixed:
@@ -556,6 +628,8 @@ def main():
     ladders = {}
     for r in q('select * from ladders'):
         e = json.loads(r['extra'] or '{}')
+        if r['lid'] == 1291:  # Spearhead's OpenCup Spring 2004, saved only in clans' match lists
+            r = {**dict(r), 'kind': 'cup', 'name': 'MoH:SH Obj Real Cup Spring 2004', 'region': 'International'}
         ladders[r['lid']] = (r, e, ladder_name(r, e))
     dropped = {lid: v for lid, v in ladders.items() if not covered(v[0], v[1])}
     ladders = {lid: v for lid, v in ladders.items() if lid not in dropped}
@@ -572,19 +646,53 @@ def main():
         if r['kind'] == 'cup':
             award_lid.setdefault(name.lower(), lid)
         else:
-            award_lid.setdefault(f"{re.sub(r'^MoH:?AA ', '', name)} ({r['region']}) ladder".lower(), lid)
+            key = f"{re.sub(r'^(?:MoH:?AA|MoH:SH) ', '', name)} ({r['region']}) ladder".lower()
+            if game_of(e) == 'aa':
+                award_lid.setdefault(key, lid)
+            else:  # 'MoH:SH Objective Realism (Europe) ladder', or later just 'Objective Realism (Europe) ladder'
+                award_lid.setdefault('moh:sh ' + key, lid)
+                if lid == 1426:  # its later names
+                    for size in ('2on2-4on4', '2v2-5v5'):
+                        award_lid['moh:sh ' + key.replace('2on2', size)] = lid
+    # Spearhead cup awards name the edition in several ways ("MoHSH Obj Real OpenCup Spring 09"): found by edition and mode
+    sh_cups = {}
+    for lid, (r, e, name) in ladders.items():
+        if r['kind'] == 'cup' and game_of(e) == 'sh':
+            sh_cups.setdefault(name.lower(), lid)
+
+    def sh_cup(title):
+        if not re.search(r'MoH:? ?SH|Spearhead', title, re.I):
+            return None
+        kind = next((k for k, rx in (('EuroCup', r'euro ?cup|\bEC\b'), ('NationsCup', r'nations? ?cup|\bNC\b'), ('SummerCup', r'summer ?cup'),
+                                     ('OpenCup', r'open ?cup|\bOC\b|cup (?:spring|fall)')) if re.search(rx, title, re.I)), None)
+        when = re.search(r'(spring|fall) (?:20)?(\d\d)\b', title, re.I)
+        number, year = re.search(r'\b([XVI]+)\b', title), re.search(r'20(\d\d)|\b(0\d|1[0-3])$', title)
+        edition = (f'OpenCup {when.group(1)} 20{when.group(2)} - ' if kind == 'OpenCup' and when else f'{kind} {number.group(1)} ' if number and kind != 'OpenCup'
+                   else f"SummerCup 20{year.group(1) or year.group(2)} - " if kind == 'SummerCup' and year else None)
+        if not edition:
+            return None
+        real, rifle = re.search(r'real|\brea\b', title, re.I), re.search(r'\bRO\b|rifle', title, re.I)
+        mode = 'ckr' if re.search('ckr', title, re.I) else ('tdm' if re.search('tdm', title, re.I) else 'objective') + (' realism' if real else ' default') + (' rifle only' if rifle else '')
+        return next((lid for name, lid in sh_cups.items() if name.startswith(edition.lower()) and (name.endswith(mode) or (mode == 'ckr' and 'ckr' in name))), None)
 
     def keep_award(title):
         _, _, name = award_parts(title)
+        if name and name.endswith(' ladder') and (re.match(r'Obj Real(ism)? (RO|Rifle Only)\b', name)  # Spearhead's, though not named so
+                                                  or (re.match('MoH:SH ', name) and (LEFT_OUT_SHBT.search(name) or LEFT_OUT_LADDERS.search(name)))):
+            return False
         region = re.search(r'\(([^)]+)\) ladder$', name or '')
         key = (name or '').lower()
         return not ('(hosted)' in (title or '').lower() or (region and region.group(1) != 'Europe')
                     or key in dropped_cups or re.sub(r'^moh:?aa ', '', key) in dropped_cups)
 
-    def award_row(a):
+    def award_row(a, played):
+        """An award's row; `played`: the ladders and cups the clan was in, which tell the game when the title doesn't."""
         icon, league, name = award_parts(a['title'])
         key = (name or '').lower()
-        lid = award_lid.get(key) or award_lid.get(re.sub(r'^moh:?aa ', '', key))
+        lid = award_lid.get(key) or award_lid.get(re.sub(r'^moh:?aa ', '', key)) or sh_cup(name or '')
+        sh = award_lid.get('moh:sh ' + key)
+        if sh and lid not in played and (sh in played or (played and all(game_lid.get(x) != 'aa' for x in played))):
+            lid, name = sh, f'MoH:SH {name}'
         return [icon, league, name, lid, (a.get('first_seen') or '')[:10]]
 
     def cup_of(icon, titles):
@@ -606,7 +714,7 @@ def main():
     rankings = defaultdict(lambda: defaultdict(list))
     hibernating = defaultdict(dict)  # cid -> lid -> latest hibernation-list row
     for r in q('select * from rankings order by lid, snapshot, rank'):
-        if r['lid'] not in ladders:
+        if r['lid'] not in ladders or (r['lid'], r['snapshot']) in SKIPPED_SNAPSHOTS:
             continue
         rankings[r['lid']][r['snapshot']].append(r)
         if r['tab'] == 'hibernating':
@@ -716,7 +824,7 @@ def main():
         span = sorted(set(my) | {s['t'][:4] for s in snaps})
         region = r['region'] or ('International' if r['kind'] == 'cup' else None)
         index_ladders.append({
-            'id': lid, 'name': name, 'kind': r['kind'], 'region': region,
+            'id': lid, 'name': name, 'game': game_of(e), 'kind': r['kind'], 'region': region,
             'series': r['cup_series'], 'size': r['team_size'],
             'from': span[0] if span else (r['first_capture'] or '')[:4] or None,
             'to': span[-1] if span else (r['last_capture'] or '')[:4] or None,
@@ -735,7 +843,7 @@ def main():
         rules = e.get('rules') or {}
         holder = r['record_holder_cid']
         dump(OUT / 'l' / f'{lid}.json', {
-            'id': lid, 'name': name, 'kind': r['kind'], 'region': region, 'series': r['cup_series'],
+            'id': lid, 'name': name, 'game': game_of(e), 'kind': r['kind'], 'region': region, 'series': r['cup_series'],
             **(dict(zip(('type', 'mode'), cup_kind(r, e))) if r['kind'] == 'cup' else {}),
             'size': r['team_size'], 'platform': r['platform'], 'started': r['started'], 'irc': r['irc'],
             'record': r['rank1_record'],
@@ -762,6 +870,9 @@ def main():
     roster = defaultdict(list)
     for r in q('select * from roster order by last_seen desc, pos, nick collate nocase'):
         roster[r['cid']].append(r)
+    for k, rows in (json.loads(ROSTERS.read_text()) if ROSTERS.exists() else {}).items():
+        rows.sort(key=lambda r: (r['pos'] is not None, r['pos'] or 0, (r['nick'] or '').lower()))
+        roster[int(k)] = sorted(rows, key=lambda r: r['last_seen'] or '', reverse=True)
     clan_ladders = defaultdict(set)
     for r in q('select cid, lid from clan_ladders'):
         if r['lid'] in ladders:
@@ -770,6 +881,8 @@ def main():
     shards = defaultdict(dict)
     search_clans = []
     kept_cids = set()
+    game_lid = {lid: game_of(e) for lid, (r, e, _) in ladders.items()}
+    clan_games = {}  # cid -> {game: matches in it}
     clan_states = json.loads(CLAN_STATES.read_text()) if CLAN_STATES.exists() else {}
     pid_hid = {r['pid']: r['hid'] for r in q('select pid, hid from roster where pid is not null and hid is not null')}
     player_ids = {r[0] for r in q('select player_id from players')}
@@ -782,7 +895,11 @@ def main():
         for acc in accounts:
             for s in clan_extra[acc].get('standings', []):
                 if s['lid'] in ladders:
-                    standings[s['lid']].append(s)
+                    if (s['lid'], s['snapshot']) in SKIPPED_SNAPSHOTS:
+                        s = max((dict(x) for t, rows in rankings[s['lid']].items() for x in rows if x['cid'] == acc and x['tab'] == 'active'),
+                                key=lambda x: x['snapshot'], default=None)
+                    if s:
+                        standings[s['lid']].append(s)
         ladders_out = []
         hib = {}
         for acc in accounts:
@@ -831,6 +948,8 @@ def main():
         if not ms and not ladders_out:
             continue  # only played in left-out ladders and cups
         kept_cids.add(cid)
+        clan_games[cid] = {g: sum(game_lid[m[2]] == g for m in ms) for g in GAME_TAGS
+                           if any(game_lid[m[2]] == g for m in ms) or any(game_lid.get(x[0]) == g for x in ladders_out)}
 
         # Everyone is shown as a member: suspended players join the clan's main squad.
         members = roster.get(cid, []) + [x for a in accounts[1:] for x in roster.get(a, [])]
@@ -843,13 +962,13 @@ def main():
         if not homepage or re.match(r'^(https?://)?(www\.)?clanbase(\.ggl)?\.com/?$', homepage):
             homepage = None
         shards[cid % CLAN_SHARDS][cid] = {
-            'name': clan_label(cid), 'tag': r['tag'], 'country': r['country'], 'irc': no_ip(r['irc']),
+            'name': clan_label(cid), 'games': list(clan_games[cid]), 'tag': r['tag'], 'country': r['country'], 'irc': irc_of(r['irc']),
             'home': no_ip(homepage), 'founded': r['founded'], 'modified': r['last_modified'],
             'profile': bool(r['profile_captured']),
             'names': list(dict.fromkeys(n for a in accounts for n in clan_extra[a].get('names_seen', []) + [clan_rows[a]['name'] or '']
                                         if n not in (clan_label(cid), r['tag']) and n not in JUNK_NAMES)),
             # [icon, league, competition, lid, first seen], as on ClanBase's awards page
-            'awards': [award_row(a) for a in sorted({aw['title']: aw for acc in reversed(accounts)
+            'awards': [award_row(a, {x[0] for x in ladders_out} | {m[2] for m in ms}) for a in sorted({aw['title']: aw for acc in reversed(accounts)
                                                        for aw in clan_extra[acc].get('awards', [])}.values(),
                                                       key=lambda aw: aw.get('first_seen') or '')
                        if keep_award(a['title'])],
@@ -858,7 +977,7 @@ def main():
             #  member since, trustee, on the latest saved page]; the latest page's members come first, in its order
             'roster': [[x['hid'] and f'hid:{x["hid"]}' or (x['pid'] and f'pid:{x["pid"]}'),
                         nickname(x['hid'] and f'hid:{x["hid"]}' or (x['pid'] and f'pid:{x["pid"]}'), x['nick']), x['country'],
-                        x['squad'] or (main[1] if x['status'] == 'suspended' else None), x['leader'], 'member',
+                        squad_of(x['squad']) or (main[1] if x['status'] == 'suspended' else None), x['leader'], 'member',
                         (x['first_seen'] or '')[:10], (x['last_seen'] or '')[:10],
                         x['squad_no'] if x['squad'] else (main[0] if x['status'] == 'suspended' else None),
                         x['member_since'], x['trustee'], int(x['last_seen'] == latest),
@@ -878,9 +997,9 @@ def main():
                 return next((k for k in (hid and f'hid:{hid}', m.get('pid') and f"pid:{m['pid']}") if k and k in player_ids), None)
             rec.update({
                 'tag': st.get('tag') or rec['tag'], 'country': CLAN_COUNTRIES.get(cid) or st.get('country') or rec['country'],
-                'irc': no_ip(st.get('irc')) or rec['irc'], 'home': no_ip(st.get('homepage')) or rec['home'],
+                'irc': irc_of(st.get('irc')) or rec['irc'], 'home': no_ip(st.get('homepage')) or rec['home'],
                 'modified': None if st.get('as_of') else st.get('last_modified') or rec['modified'], 'profile': True,  # none for a list replayed from the log
-                'roster': sorted([[pl_of(m), strip_tag(cid, nickname(pl_of(m), m['nick'])), m.get('country'), re.sub(r'\s*\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?', '', m.get('squad') or '') or None, int(bool(m.get('leader'))),
+                'roster': sorted([[pl_of(m), strip_tag(cid, nickname(pl_of(m), m['nick'])), m.get('country'), squad_of(m.get('squad') or None), int(bool(m.get('leader'))),
                                    'member', st['captured'][:8], st['captured'][:8], m.get('squad_no'), m.get('since'),
                                    int(bool(m.get('trustee'))), 1, m.get('fields') or {}]
                                   for m in st['members'] if m['nick'] not in SAME_PERSON.get(cid, set()) | HIDE_MEMBERS.get(cid, set())],
@@ -904,7 +1023,7 @@ def main():
                 clan['roster'].append([pl, nickname(pl, m['nick']), m.get('country'), None, 0, 'member', day, day, None, None, 0, 0])
         shown = (clan_states.get(str(target)) or {}).get('captured', '')[:8]
         for acc in (a for a, t in MERGES.items() if t == target and shown):  # ... and on its own list, when that is the older one
-            for x in q('select * from roster where cid=? order by pos, nick collate nocase', acc):
+            for x in sorted(roster.get(acc, []), key=lambda x: (x['pos'] is not None, x['pos'] or 0, (x['nick'] or '').lower())):
                 day = (x['last_seen'] or '')[:10]
                 if day and day.replace('-', '') < shown:
                     pl = next((k for k in (x['hid'] and f"hid:{x['hid']}", x['pid'] and f"pid:{x['pid']}") if k and k in player_ids), None)
@@ -973,7 +1092,7 @@ def main():
     forte_members = {}  # player id -> membership, for the players' clan histories
     if forte:
         by_nick, by_id = defaultdict(list), {}
-        for pl in q('select player_id, nick, country, extra from players'):
+        for pl in player_rows():
             by_nick[(pl['nick'] or '').lower()].append(pl)
             by_id[pl['player_id']] = pl
 
@@ -998,7 +1117,7 @@ def main():
                                                   'first': m['joined'] or saved_day, 'last': saved_day}
         names = {v[0]['lid']: v[2] for v in ladders.values()}
         shards[FORTE_CID % CLAN_SHARDS][FORTE_CID] = {
-            'name': forte['name'], 'tag': None, 'country': forte['country'], 'irc': None, 'home': None,
+            'name': forte['name'], 'games': ['aa'], 'tag': None, 'country': forte['country'], 'irc': None, 'home': None,
             'founded': forte['created'].split(' at ')[0], 'modified': forte['modified'], 'profile': True,
             'source': 'ScrimBase', 'names': [],
             'awards': [['smallcup.gif', 'Premier', a['competition'], None, a['date']] for a in forte_wins] +
@@ -1019,6 +1138,7 @@ def main():
         dump(OUT / 'c' / f'{FORTE_CID % CLAN_SHARDS}.json', shards[FORTE_CID % CLAN_SHARDS])
         search_clans.append([FORTE_CID, forte['name'], None, forte['country'], len(forte['matches'])])
         kept_cids.add(FORTE_CID)
+        clan_games[FORTE_CID] = {'aa': len(forte['matches'])}
     search_clans.sort(key=lambda x: -x[4])
     dump(OUT / 'search-clans.json', search_clans)
 
@@ -1035,7 +1155,7 @@ def main():
                 u = 'http://www.clanbase.com/' + u.lstrip('/')
             media.append(u)
         mshards[m['wid'] % MATCH_SHARDS][m['wid']] = {
-            'lid': m['lid'], 'lname': ladders[m['lid']][2] if m['lid'] in ladders else None,
+            'lid': m['lid'], 'lname': ladders[m['lid']][2] if m['lid'] in ladders else None, 'game': game_lid[m['lid']],
             'date': m['date'], 'date_raw': e.get('date_raw'),
             'c1': canon(m['clan1_cid']), 'n1': clan_label(m['clan1_cid'], m['clan1_name']),
             'c2': canon(m['clan2_cid']), 'n2': clan_label(m['clan2_cid'], m['clan2_name']),
@@ -1051,11 +1171,12 @@ def main():
     # --- players
     pshards = defaultdict(dict)
     search_players = []
-    for r in q('select * from players'):
+    game_players = Counter()
+    for r in player_rows():
         e = json.loads(r['extra'] or '{}')
         mem = [{'cid': canon(x['cid']), 'clan': clan_label(x['cid'], x.get('clan_name')),
                 'nick': CLAN_NICKS.get(canon(x['cid']), lambda p, n: n)(r['player_id'], strip_tag(x['cid'], nickname(r['player_id'], x.get('nick')))),
-                'squad': x.get('squad'),
+                'squad': squad_of(x.get('squad')),
                 'cup': shards[canon(x['cid']) % CLAN_SHARDS].get(canon(x['cid']), {}).get('cup'),
                 'first': (x.get('first_seen') or '')[:10], 'last': (x.get('last_seen') or '')[:10]}
                for x in e.get('memberships', []) if canon(x['cid']) in kept_cids and (canon(x['cid']), r['player_id']) not in LEFT_OUT_MEMBERS]
@@ -1078,11 +1199,13 @@ def main():
             mem.append(forte_members[r['player_id']])
         if not mem:
             continue  # only in clans that are left out
+        games = [g for g in GAME_TAGS if any(g in clan_games.get(m['cid'], {}) for m in mem)]
+        game_players.update(games)
         pshards[player_shard(r['player_id'])][r['player_id']] = {
             'nick': shown_nick(r['player_id'], r['nick']), 'country': PLAYER_COUNTRIES.get(r['player_id'], r['country']),
             'nicks': [] if r['player_id'] in PLAYER_NICKS else
                      list(dict.fromkeys(n for n in (nickname(None, x) for x in e.get('nicks', [])) if n and n != nickname(None, r['nick']))),
-            'clans': mem,
+            'games': games, 'clans': mem,
             'src': wayback(sources, r['source_id']),
         }
         search_players.append([r['player_id'], shown_nick(r['player_id'], r['nick']), PLAYER_COUNTRIES.get(r['player_id'], r['country']), len(mem)]
@@ -1151,9 +1274,11 @@ def main():
             clan['log'] = len(entries)
             dump(OUT / 'c' / f'{cid % CLAN_SHARDS}.json', shards[cid % CLAN_SHARDS])
 
-    # --- forum (scraper/build_forum.py): one file per thread, every post on it
-    forum_file = DB.parent / 'forum.json'
-    if forum_file.exists():
+    # --- forums (scraper/build_forum.py): one file per thread, every post on it
+    for game, name in (('aa', 'forum.json'), ('sh', 'forum-sh.json')):
+        forum_file = DB.parent / name
+        if not forum_file.exists():
+            continue
         threads = json.loads(forum_file.read_text())
 
         index = []
@@ -1180,28 +1305,37 @@ def main():
                              int(po['crew']), po['date'], subj, body, po.get('depth', 0)])
             first, last = t['posts'][0], max(t['posts'], key=lambda po: po['date'] or '')
             dump(OUT / 'forum' / f"{t['id']}.json", {
-                'id': t['id'], 'title': title, 'posts': rows,
+                'id': t['id'], 'game': game, 'title': title, 'posts': rows,
                 'newer': threads[n - 1]['id'] if n else None, 'older': threads[n + 1]['id'] if n + 1 < len(threads) else None})
             index.append([t['id'], title, nickname(poster(first['pid'])[0], first['nick']), poster(first['pid'])[0],
                           first['date'], last['date'], len(t['posts']), nickname(poster(last['pid'])[0], last['nick'])])
-        dump(OUT / 'forum-index.json', index)
+        dump(OUT / ('forum-index.json' if game == 'aa' else f'forum-index-{game}.json'), index)
 
-    snaps_total = sum(len(v) for v in snapshots.values())
-    # The overview counts every recovered match, also those of ladders and cups left out of the site
-    every = q('select date, extra from matches')
-    dates = [m['date'] for m in every if m['date']]
-    years = Counter(d[:4] for d in dates)
-    dump(OUT / 'index.json', {
-        'totals': {'ladders': sum(1 for x in index_ladders if x['kind'] == 'ladder'),
-                   'cups': sum(1 for x in index_ladders if x['kind'] == 'cup'),
-                   'clans': len(kept_cids), 'profiles': sum(1 for c in kept_cids if c in clan_rows and clan_rows[c]['profile_captured']),
-                   'matches': len(every), 'match_pages': sum(1 for m in every if m['extra'] and '"detail"' in m['extra']),
-                   'players': len(search_players), 'snapshots': snaps_total,
-                   'first': min(dates)[:10], 'last': max(dates)[:10]},
-        'years': dict(sorted(years.items())),
-        'ladders': index_ladders,
-        'top_clans': search_clans[:12],
-    })
+    # One overview per game: index.json (Allied Assault), index-sh.json, index-bt.json. It counts every recovered
+    # match, also those of ladders and cups left out of the site
+    all_games = {r['lid']: game_of(json.loads(r['extra'] or '{}')) for r in q('select lid, extra from ladders')}
+    every = defaultdict(list)
+    for m in q('select lid, date, extra from matches'):
+        every[all_games.get(m['lid'], 'aa')].append(m)
+    label = {c[0]: c for c in search_clans}
+    for game in GAME_TAGS:
+        mine = [x for x in index_ladders if x['game'] == game]
+        ms = every[game]
+        dates = [m['date'] for m in ms if m['date']]
+        clans = {cid: g[game] for cid, g in clan_games.items() if game in g}
+        dump(OUT / ('index.json' if game == 'aa' else f'index-{game}.json'), {
+            'totals': {'ladders': sum(1 for x in mine if x['kind'] == 'ladder'),
+                       'cups': sum(1 for x in mine if x['kind'] == 'cup'),
+                       'clans': len(clans), 'profiles': sum(1 for c in clans if c in clan_rows and clan_rows[c]['profile_captured']),
+                       'matches': len(ms), 'match_pages': sum(1 for m in ms if m['extra'] and '"detail"' in m['extra']),
+                       'players': game_players[game], 'snapshots': sum(len(snapshots.get(x['id'], [])) for x in mine),
+                       'first': min(dates)[:10] if dates else None, 'last': max(dates)[:10] if dates else None},
+            'years': dict(sorted(Counter(d[:4] for d in dates).items())),
+            'ladders': mine,
+            'top_clans': [label[c][:4] + [n] for c, n in sorted(clans.items(), key=lambda x: -x[1])[:12] if c in label],
+        })
+    # what clan pages need of every ladder and cup, whatever the game: [name, kind, game]
+    dump(OUT / 'ladders.json', {x['id']: [x['name'], x['kind'], x['game']] for x in index_ladders})
 
     old = live.with_name('.data-old')
     if old.exists():
