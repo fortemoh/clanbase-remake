@@ -375,6 +375,19 @@ test('no admin exists while OWNER_DISCORD_ID is not set', async () => {
 });
 
 // ---------- old clans
+test('a member the admin added does not run the clan: an old member can still take it over', async () => {
+  const [admin, a, x] = [await login('11111'), await login('22222'), await login('44444')];
+  await become(a, admin, PSTN);
+  env.DB.sql.exec(`INSERT INTO clans (id, name, join_token, created) VALUES (${ICR}, 'inCredible Gaming', 'made-by-hand', 1);
+    INSERT INTO members (clan_id, user_id, leader, joined) VALUES (${ICR}, ${x.id}, 0, 1)`);
+  const [k] = (await a.ok(`clans?ids=${ICR}`)).clans;
+  assert.deepEqual([k.taken, k.led], [1, 0]);
+  await x.no(403, `clans/${ICR}`, { name: 'Mine now' });
+  await x.no(403, 'clans/take', { id: ICR });
+  await a.ok('clans/take', { id: ICR });
+  assert.deepEqual((await a.ok(`clans/${ICR}`)).members.map((m) => [m.id, m.leader]), [[a.id, 1], [x.id, 0]]);
+});
+
 test('an old member takes over an old clan, with its old rating; others need its link', async () => {
   const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333'), await login('44444')];
   await become(a, admin, PSTN);

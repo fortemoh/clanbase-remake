@@ -50,7 +50,8 @@ export async function standings(c, where, ...args) {
 export async function which(c) { // ?ids=1,2,3: which of these clans are back, and run by someone
   const ids = (c.url.searchParams.get('ids') || '').split(',').filter((x) => /^\d{1,12}$/.test(x)).slice(0, 50).map(Number);
   if (!ids.length) return { clans: [] };
-  return { clans: await c.db.all(`SELECT k.id, k.name, EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id) AS taken, k.removed
+  return { clans: await c.db.all(`SELECT k.id, k.name, EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id) AS taken,
+    EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id AND m.leader = 1) AS led, k.removed
     FROM clans k WHERE k.id IN (${ids.map(() => '?')})`, ...ids) };
 }
 
@@ -146,7 +147,9 @@ export async function take(c) {
 
   const [, joined] = await c.db.batch([
     ['INSERT OR IGNORE INTO clans (id, name, tag, country, join_token, created) VALUES (?, ?, ?, ?, ?, ?)', C.id, C.name, C.tag || null, C.country || null, token(), c.now],
-    [`INSERT INTO members (clan_id, user_id, leader, joined) SELECT ?, ?, 1, ? WHERE NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ?)`, C.id, c.user.id, c.now, C.id],
+    // Members the admin added don't run it, so it can still be taken over
+    [`INSERT INTO members (clan_id, user_id, leader, joined) SELECT ?, ?, 1, ? WHERE NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ? AND leader = 1)
+      ON CONFLICT (clan_id, user_id) DO UPDATE SET leader = 1`, C.id, c.user.id, c.now, C.id],
   ]);
   if (!joined.meta.changes) fail('Someone already runs this clan.', 409);
   await c.db.run(BACK_IN, C.id, c.user.id);
