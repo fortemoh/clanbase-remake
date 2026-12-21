@@ -1,6 +1,7 @@
 // The live league: log in, my account, my clan, a war, and the admin page. Talks to /api/ (backend/).
 // <body data-page="account|team|war|admin"> picks the page; on every page it fills in the header's log in.
 (() => {
+  if (window.cbMoved) return; // partials.js is sending this page to mohbase.com
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const $ = (sel, el = app) => el.querySelector(sel);

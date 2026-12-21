@@ -3,6 +3,7 @@
 // Data comes from data/*.json (written by tools/export_archive.py). Each page sets
 // <body data-archive="home|ladder|clan|match|player|search"> and has <main id="app">.
 (() => {
+  if (window.cbMoved) return; // partials.js is sending this page to mohbase.com
   const view = document.body.dataset.archive;
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);

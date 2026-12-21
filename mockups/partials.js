@@ -4,15 +4,13 @@
 (() => {
   const page = document.body.dataset.page || 'home';
   const arch = document.body.dataset.archive || '';
-  // The GitHub Pages copy has no log in or wars, so it sends visitors on to the live site
-  // (except to the four design mockups, which are only there).
-  if (location.hostname.endsWith('.github.io') && !['ladder', 'clan', 'match', 'player'].includes(page)) {
-    location.replace(`https://clanbase-remake.clanbasemoh.workers.dev/${location.pathname.split('/').pop() || 'index.html'}${location.search}${location.hash}`);
-    return;
-  }
-  // One secure address, so one log in
-  if (location.hostname === 'www.mohbase.com' || (location.hostname === 'mohbase.com' && location.protocol === 'http:')) {
-    location.replace(`https://mohbase.com${location.pathname}${location.search}${location.hash}`);
+  // The site lives at one address, so one log in: the first ones (workers.dev, the GitHub Pages copy) and www lead
+  // there, with everything after the # (invite and join links). Only the four design mockups stay on GitHub.
+  const { hostname, protocol, pathname, search, hash } = location;
+  const mockup = hostname.endsWith('.github.io') && ['ladder', 'clan', 'match', 'player'].includes(page);
+  if ((/\.(github\.io|workers\.dev)$/.test(hostname) && !mockup) || hostname === 'www.mohbase.com' || (hostname === 'mohbase.com' && protocol === 'http:')) {
+    window.cbMoved = true; // the other scripts leave the page, and its links, alone
+    location.replace(`https://mohbase.com/${pathname.split('/').pop() || 'index.html'}${search}${hash}`);
     return;
   }
   const qs = new URLSearchParams(location.search);

@@ -86,6 +86,9 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.href, 301);
     }
+    if (url.hostname.endsWith('.workers.dev') && ['/', '/api/login'].includes(url.pathname)) { // the first address: log in at the new one
+      return Response.redirect(`https://mohbase.com${url.pathname}${url.search}`, 302);
+    }
     if (!url.pathname.startsWith('/api/')) {
       return url.pathname === '/' ? Response.redirect(new URL('/index.html', url).href, 302) : new Response('Not found', { status: 404 });
     }

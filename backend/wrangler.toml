@@ -3,7 +3,7 @@
 name = "clanbase-remake"
 main = "worker.js"
 compatibility_date = "2026-12-01"
-workers_dev = true          # the first address, clanbase-remake.clanbasemoh.workers.dev, keeps working
+workers_dev = true          # the first address, clanbase-remake.clanbasemoh.workers.dev: its pages lead to mohbase.com
 routes = [
   { pattern = "mohbase.com", custom_domain = true },
   { pattern = "www.mohbase.com", custom_domain = true },

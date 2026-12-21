@@ -4,7 +4,7 @@ A remake of ClanBase, the European online league, built on its 2011 layout and p
 
 It has two parts: design mockups with made-up content, and an **archive** of the three games rebuilt from ClanBase pages saved by the Wayback Machine (2002–2013). The archive covers the Europe ladders and the international cups ClanBase ran itself (EuroCup, OpenCup, NationsCup, SummerCup). National ladders, hosted cups, and the 1on1, roundbased, 2on2 deathmatch, capture-the-flag, rapid, sniper-only, rifle-only and custom-map ladders are left out, but the overview's match totals still count their matches. Ladders that aren't realism ones are named Default (MoHAA Objective Default). Spearhead follows the same rules: 11 ladders (its Tug of War, SDR and MPSH ones included) and 56 cups. Allied Assault's 2on2 and 3on3 ladders are merged by request, into one Default and one Realism ladder ([`tools/merge_ladders.py`](tools/merge_ladders.py), run at the end of every export): a clan that was in both has the higher of its two ratings and its combined record, and each match and saved ranking still says which size it was. Breakthrough had a single ladder, Liberation, and no cups. A clan that played more than one game has one page with all of it.
 
-**Live site:** https://clanbase-remake.clanbasemoh.workers.dev (https://fortemoh.github.io/clanbase-remake/ sends you there)
+**Live site:** https://mohbase.com (https://fortemoh.github.io/clanbase-remake/ sends you there)
 
 ## Archive
 
