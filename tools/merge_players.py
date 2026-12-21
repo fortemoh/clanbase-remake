@@ -132,8 +132,9 @@ PLAYER_MERGES = {
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
     # Ubermensch's ClanBase account was MoffenMoller's where it went by YOUSSEF, MoffenMoller or mr (c) l, by request
-    'hid:2154478': ('hid:2729922', [1417238, 1207493, 1379840, 1165349, 1546782, 1747718, 2138637, 1014743, 1598958,
-                                    2079723, 1777562, 1771341, 164499, 1446997]),
+    # (prjkt uk and mindcontrollers by the clan their account was merged into)
+    'hid:2154478': ('hid:2729922', [1417238, 1207493, 1379840, 1165349, 1546782, 1747718, 1053189, 1014743, 1598958,
+                                    2079723, 349361, 1771341, 164499, 1446997]),
 }
 
 

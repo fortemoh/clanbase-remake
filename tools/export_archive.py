@@ -91,7 +91,20 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           873877: 428502,  # Who Dares Wins, which started the day kO hibernated (Mar 2005), into Team KnockOut | Area51
           806868: 537427,  # SCRiNiUM (Dec 2004 to Apr 2005) into luRkisar!
           1196820: 1530886, 1399548: 1530886,  # Sexy Generation Gaming's 2007 and 2008 accounts into the one with the cups
-          1266075: 151004}  # Stormtroopers Of Death's 2006-2007 account (later essence gaming) into the first one
+          1266075: 151004,  # Stormtroopers Of Death's 2006-2007 account (later essence gaming) into the first one
+          # Accounts of one clan with the same name and members in common, by request: into the one with most matches
+          80055: 898393,  # Agony+Realm
+          192471: 1248035,  # No Name Clan
+          1777562: 349361,  # mindcontrollers (2009)
+          1737826: 495920,  # #LethaL.MoH (2009-2010)
+          1470989: 1380922,  # nevermind
+          1224517: 727871,  # .naughtyGirls Clan
+          1537719: 1513629,  # mindcontrollers™
+          2138637: 1053189,  # prjkt uk (2012)
+          1312072: 1591042,  # • Watch The Kill •
+          2089789: 1594983, 1383485: 1594983,  # the fanatic's clan
+          2095974: 2139745,  # TripniX
+          1400299: 226918}  # Comandos (2007)
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
