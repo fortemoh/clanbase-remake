@@ -224,7 +224,7 @@
     if (claimed?.nick === saved('claim')) forget('claim'); // no such player
     const claim = saved('claim');
     let gift = '';
-    let offer = '', sorry = { failed: 'Logging in did not work. Try again.', banned: 'This account is blocked.' }[params.get('login')] || '';
+    let offer = '', sorry = { failed: 'Logging in did not work. Try again.', banned: 'This account is blocked.', again: personal ? '' : 'Discord opened another browser. Press the button once more.' }[params.get('login')] || '';
     if (token) {
       try { offer = `You are invited to join <b>${esc((await api('clans/peek', { token })).name)}</b>.`; } catch (e) { forget('join'); sorry = e.message; }
     }
@@ -249,8 +249,12 @@
     };
     const withdraw = () => click('.withdraw', async (b) => { await api('request/withdraw', { player: b.dataset.id }); await redraw(); });
 
+    // Sent along with the log in, which may end in another browser (backend/account.js)
+    const kind = !me.user && ['invite', 'join', 'claim'].find(saved), link = kind ? `${kind}=${saved(kind)}` : '';
+    document.cookie = `cb-link=${encodeURIComponent(link)}; path=/api; max-age=${link ? 3600 : 0}; secure; samesite=lax`;
+
     if (!me.user) {
-      app.innerHTML = `${title('Log in', gift ? `Welcome back, ${esc(gift)}` : claim ? `${flag(claimed.country)}Are you ${esc(claimed.nick)}?` : 'Log in')}${claim && !gift ? note(`Log in with Discord to ask for this old account. ${clansOf(claimed)}`) : ''}${gift ? note('This link gives you your old ClanBase account. Log in with Discord and it’s yours.') : ''}${offer ? note(offer) : ''}${oops}
+      app.innerHTML = `${title('Log in', gift ? `Welcome back, ${esc(gift)}` : claim ? `${flag(claimed.country)}Are you ${esc(claimed.nick)}?` : 'Log in')}${claim && !gift ? note(`Log in with Discord to ask for this old account. ${clansOf(claimed)}`) : ''}${gift ? note(params.get('login') === 'again' ? 'Almost there: Discord opened another browser. Press the button once more and your old account is yours.' : 'This link gives you your old ClanBase account. Log in with Discord and it’s yours.') : ''}${offer ? note(offer) : ''}${oops}
         <div class="acts" style="margin-top:14px">${loginButton()}</div>
         ${note('We keep your Discord id and username, and never see your e-mail address or password.')}`;
       return;

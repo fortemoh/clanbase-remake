@@ -122,6 +122,27 @@ test('after log in you return to a page of this site only, or first choose your 
   }
 });
 
+test('an invite survives a log in that ends in another browser', async () => {
+  const admin = await login('11111');
+  const link = (await admin.ok('admin/invite', { player: PSTN, nick: 'pstN' })).link.split('#')[1];
+  const start = await call('login', { cookie: `cb-link=${encodeURIComponent(link)}` });
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  assert.ok(!state.includes(link.split('=')[1]), 'Discord does not get to see the code');
+  const other = await call(`callback?code=22222&state=${state}`); // no cookie: another browser
+  assert.equal(other.headers.get('location'), `/account?login=again#${link}`);
+  assert.equal(cookieOf(other, '__Host-cb'), undefined, 'not logged in by an address someone else can make');
+  const same = await call(`callback?code=22222&state=${state}`, { cookie: cookieOf(start, '__Host-cb-login') });
+  assert.ok(cookieOf(same, '__Host-cb'), 'and in the same browser it just works');
+
+  const failed = async (path) => (await call(path)).headers.get('location');
+  assert.equal(await failed(`callback?code=22222&state=${state.slice(0, -3)}AAA`), '/account?login=failed');
+  const plain = new URL((await call('login', { cookie: 'cb-link=javascript:x' })).headers.get('location')).searchParams.get('state');
+  assert.equal(plain.length, 32, 'only links of our own are taken along');
+  assert.equal(await failed(`callback?code=22222&state=${plain}`), '/account?login=failed');
+  clock += 2 * HOUR;
+  assert.equal(await failed(`callback?code=22222&state=${state}`), '/account?login=failed');
+});
+
 test('log in happens at mohbase.com, also when started at the first address', async () => {
   const site = 'https://mohbase.com';
   const moved = await worker.fetch(new Request('https://clanbase-remake.clanbasemoh.workers.dev/api/login?next=/war/5'), env);

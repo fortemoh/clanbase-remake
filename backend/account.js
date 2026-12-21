@@ -1,10 +1,11 @@
 // Logging in with Discord, the player's own account, and getting old player pages back.
-import { DAY, PLAYER_ID, archivePlayer, country, fail, hash, optional, text, token, LADDERS } from './lib.js';
+import { DAY, PLAYER_ID, archivePlayer, country, fail, hash, optional, seal, text, token, unseal, LADDERS } from './lib.js';
 import { drop } from './clans.js';
 import { OPEN, WAR, forViewer } from './wars.js';
 
 export const SESSION = '__Host-cb';
 const STATE = '__Host-cb-login';
+const LINK = /^(?:(?:invite|join)=[\w-]{10,64}|claim=(?:hid|pid):\d{1,12})$/; // what follows the # in a link
 const SESSION_DAYS = 90;
 
 export const readCookie = (req, name) => {
@@ -22,8 +23,12 @@ const redirect = (to, ...cookies) => {
 const discord = (env) => env.DISCORD_URL || 'https://discord.com';
 const back = (next) => (/^\/(?!api\/)(?:[\w-]+(?:\/[\w-]+){0,2}(?:\.html)?)?(\?[\w=&:%.+-]*)?$/.test(next || '') ? next : '/account');
 
+// On a phone the Discord app takes over the log in and comes back in the phone's own browser, which may not be
+// the one the invite was opened in. So the link's code (cookie cb-link, set by the page) travels along in `state`,
+// encrypted as Discord sees it: that browser then gets the link too, and one more press logs in there.
 export async function login(c) {
-  const state = token();
+  const link = decodeURIComponent(readCookie(c.req, 'cb-link') || '');
+  const state = token() + (LINK.test(link) ? await seal(c.env.DISCORD_CLIENT_SECRET, link) : '');
   const to = new URL(`${discord(c.env)}/oauth2/authorize`);
   to.search = new URLSearchParams({
     client_id: c.env.DISCORD_CLIENT_ID, response_type: 'code', scope: 'identify', // id and username, no e-mail
@@ -38,7 +43,10 @@ export async function callback(c) {
   const to = back(decodeURIComponent(next || ''));
   const clear = setCookie(STATE, '', 0);
   if (q.get('error')) return redirect(to, clear); // pressed Cancel at Discord
-  if (!state || state !== q.get('state') || !q.get('code')) return redirect('/account?login=failed', clear);
+  if (!state || state !== q.get('state') || !q.get('code')) {
+    const link = await unseal(c.env.DISCORD_CLIENT_SECRET, (q.get('state') || '').slice(token().length));
+    return redirect(link ? `/account?login=again#${link}` : '/account?login=failed', clear);
+  }
 
   const got = await fetch(`${discord(c.env)}/api/oauth2/token`, {
     method: 'POST',
