@@ -90,7 +90,8 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           1556699: 1561766,  # inCredible (2009) into inCredible Gaming
           873877: 428502,  # Who Dares Wins, which started the day kO hibernated (Mar 2005), into Team KnockOut | Area51
           806868: 537427,  # SCRiNiUM (Dec 2004 to Apr 2005) into luRkisar!
-          1196820: 1530886, 1399548: 1530886}  # Sexy Generation Gaming's 2007 and 2008 accounts into the one with the cups
+          1196820: 1530886, 1399548: 1530886,  # Sexy Generation Gaming's 2007 and 2008 accounts into the one with the cups
+          1266075: 151004}  # Stormtroopers Of Death's 2006-2007 account (later essence gaming) into the first one
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
