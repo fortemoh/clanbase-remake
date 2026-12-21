@@ -109,8 +109,7 @@
                 `<a href="archive-ladder.html?id=${id}"${id === curLadder ? ' class="on"' : ''}>${l}</a>`).join('')}<a href="archive.html#ladders"${arch === 'home' ? ' class="on"' : ''}>All ladders »</a></div>` : ''}`).join('')}
           </div>
           <h4 style="margin-top:12px">Cups</h4>
-          <a class="lnk cup" href="archive-ladder.html?id=12891">EuroCup XXVI <span class="tri">▶</span></a>
-          <a class="lnk cup" href="archive-ladder.html?id=12892">OpenCup Fall 2012 <span class="tri">▶</span></a>
+          ${['EuroCup', 'OpenCup', 'NationsCup', 'SummerCup'].map((t) => `<a class="lnk" href="archive.html?cups=${t}#cups">${t}</a>`).join('\n          ')}
           <a class="lnk" href="archive.html#cups">All cups</a>
         </div>
       </section>

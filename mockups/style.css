@@ -798,3 +798,12 @@ img.flag { display: inline-block; flex: none; width: 16px; height: 12px; object-
 
 /* clan Matches: back to the ladder list */
 p.back{margin:14px 0 -4px;font-size:13px}
+
+/* Cups by type: chips to pick one, mode headings inside */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 10px; }
+.chips a { padding: 5px 12px; border: 1px solid #3a3a40; border-radius: 999px; background: #141416; color: #ddd; font-size: 12.5px; text-decoration: none; }
+.chips a em { font-style: normal; color: var(--muted); font-size: 11px; margin-left: 3px; }
+.chips a:hover { border-color: var(--gold); }
+.chips a.on { background: var(--gold); border-color: var(--gold); color: #111; font-weight: 700; }
+.chips a.on em { color: #333; }
+.mode-h { margin: 14px 0 6px; font-size: 13px; color: var(--amber); }

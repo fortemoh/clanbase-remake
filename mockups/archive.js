@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612201926'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612201953'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -209,6 +209,53 @@
         <p class="more-link"><a href="archive-search.html">Search all ${num(T.clans)} clans »</a></p>
       </section>`;
 
+    // Cups by type (EuroCup, OpenCup, NationsCup, SummerCup), each split by mode, newest first.
+    // archive.html?cups=EuroCup#cups shows one type.
+    const cupsPane = () => {
+      const pane = app.querySelector('[data-pane="cups"]');
+      const cups = idx.ladders.filter((l) => l.kind === 'cup');
+      const TYPES = ['EuroCup', 'OpenCup', 'NationsCup', 'SummerCup', 'Other'];
+      const MODES = [['Default', 'Objective Default'], ['Realism', 'Objective Realism'], ['TDM', 'TDM Default'], ['TDM Realism', 'TDM Realism'], ['Other', 'Other modes']];
+      const typeName = (t) => (t === 'Other' ? 'Other cups' : t);
+      const n = (t) => cups.filter((c) => !t || c.type === t).length;
+      const asked = params.get('cups');
+      let cur = TYPES.includes(asked) ? asked : '';
+      pane.innerHTML = `
+        <nav class="chips" aria-label="Cup type">${['', ...TYPES].filter((t) => n(t)).map((t) =>
+          `<a href="archive.html${t ? `?cups=${t}` : ''}#cups" data-type="${t}">${t ? typeName(t) : 'All cups'} <em>${num(n(t))}</em></a>`).join('')}</nav>
+        <div class="toolbar"><input class="input" type="search" placeholder="Filter cups…" aria-label="Filter cups"><span class="r dim count"></span></div>
+        <div class="list"></div>`;
+      const input = pane.querySelector('input.input');
+      const cols = [{ h: 'Cup' }, { h: 'Year', cls: 'c' }, { h: 'Matches', cls: 'num' }, { h: 'Rankings', cls: 'num', hide: 'xs' }];
+      const row = (l) => [`<img class="i-game" src="img/mohaa.svg" alt="">${ladderA(l.id, l.name)}`,
+        l.year || '<span class="dim">—</span>',
+        l.matches ? num(l.matches) : '<span class="dim">0</span>', l.snaps ? num(l.snaps) : '<span class="dim">0</span>'];
+      const newest = (a, b) => (b.year || '').localeCompare(a.year || '') || b.id - a.id;
+      const draw = () => {
+        pane.querySelectorAll('.chips a').forEach((a) => a.classList.toggle('on', a.dataset.type === cur));
+        const rows = filterRows(cups.filter((c) => !cur || c.type === cur), input.value, (l) => [l.name, l.series, l.year]);
+        pane.querySelector('.count').textContent = plural(rows.length, 'cup');
+        pane.querySelector('.list').innerHTML = TYPES.map((t) => {
+          const inType = rows.filter((c) => c.type === t);
+          if (!inType.length) return '';
+          return `<h3 class="sec-h">${typeName(t)}</h3>${MODES.map(([m, label]) => {
+            const g = inType.filter((c) => c.mode === m).sort(newest);
+            return g.length ? `<h4 class="mode-h">${label} <span class="dim">${num(g.length)}</span></h4>${table(cols, g.map(row), 'compact')}` : '';
+          }).join('')}`;
+        }).join('') || note('No cup matches that.');
+      };
+      pane.querySelector('.chips').addEventListener('click', (ev) => {
+        const a = ev.target.closest('a[data-type]');
+        if (!a) return;
+        ev.preventDefault();
+        cur = a.dataset.type;
+        history.replaceState(null, '', a.getAttribute('href'));
+        draw();
+      });
+      input.addEventListener('input', debounce(draw));
+      draw();
+    };
+
     const listPane = (kind) => {
       const pane = app.querySelector(`[data-pane="${kind === 'ladder' ? 'ladders' : 'cups'}"]`);
       const realism = (l) => (kind === 'ladder' && /Real/.test(l.name) ? 1 : 0); // Default ladders before Realism ones
@@ -239,7 +286,7 @@
       draw();
     };
     listPane('ladder');
-    listPane('cup');
+    cupsPane();
     wireTabs([['ladders'], ['cups'], ['clans']]);
   }
 

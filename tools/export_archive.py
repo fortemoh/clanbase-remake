@@ -230,6 +230,102 @@ MAP_ALIASES = [
 ]
 
 
+# Cups by edition and year. ClanBase created its cups in batches (EuroCup and OpenCup each spring and fall), so a cup
+# without saved matches has the year of the batch its id belongs to; matches, where saved, give the year directly.
+CUP_EDITIONS = {
+    1695: 'EuroCup X 2004', 1696: 'EuroCup X 2004',
+    1944: 'EuroCup XI 2005', 1995: 'EuroCup XI 2005',
+    2369: 'EuroCup XII 2005',
+    2569: 'EuroCup XIII 2006', 2583: 'EuroCup XIII 2006',
+    2838: 'EuroCup XIV 2006', 2839: 'EuroCup XIV 2006',
+    2988: 'EuroCup XV 2007', 2989: 'EuroCup XV 2007',
+    5213: 'EuroCup XVI 2007', 5214: 'EuroCup XVI 2007',
+    6603: 'EuroCup XVII 2008',
+    7693: 'EuroCup XVIII 2008',
+    8708: 'EuroCup XIX 2009',
+    9676: 'EuroCup XX 2009',
+    10437: 'EuroCup XXI 2010',
+    12891: 'EuroCup XXVI 2012',
+    669: 'OpenCup Fall 2002',
+    1286: 'OpenCup Spring 2004',
+    1663: 'OpenCup Fall 2004', 1664: 'OpenCup Fall 2004', 1665: 'OpenCup Fall 2004', 1666: 'OpenCup Fall 2004',
+    1909: 'OpenCup Spring 2005', 1930: 'OpenCup Spring 2005', 1931: 'OpenCup Spring 2005',
+    2297: 'OpenCup Fall 2005', 2298: 'OpenCup Fall 2005', 2299: 'OpenCup Fall 2005', 2300: 'OpenCup Fall 2005',
+    2507: 'OpenCup Spring 2006', 2508: 'OpenCup Spring 2006', 2509: 'OpenCup Spring 2006', 2510: 'OpenCup Spring 2006',
+    2700: 'OpenCup Fall 2006', 2701: 'OpenCup Fall 2006', 2702: 'OpenCup Fall 2006', 2703: 'OpenCup Fall 2006',
+    2918: 'OpenCup Spring 2007', 2919: 'OpenCup Spring 2007', 2920: 'OpenCup Spring 2007', 2921: 'OpenCup Spring 2007',
+    5185: 'OpenCup Fall 2007', 5186: 'OpenCup Fall 2007', 5187: 'OpenCup Fall 2007', 5188: 'OpenCup Fall 2007',
+    6562: 'OpenCup Spring 2008', 6563: 'OpenCup Spring 2008', 6564: 'OpenCup Spring 2008', 6565: 'OpenCup Spring 2008',
+    7694: 'OpenCup Fall 2008', 7695: 'OpenCup Fall 2008', 7696: 'OpenCup Fall 2008',
+    8709: 'OpenCup Spring 2009', 8710: 'OpenCup Spring 2009',
+    9677: 'OpenCup Fall 2009', 9678: 'OpenCup Fall 2009', 9679: 'OpenCup Fall 2009', 9680: 'OpenCup Fall 2009',
+    10438: 'OpenCup Spring 2010', 10439: 'OpenCup Spring 2010', 10440: 'OpenCup Spring 2010',
+    11236: 'OpenCup Fall 2010', 11237: 'OpenCup Fall 2010',
+    11843: 'OpenCup Spring 2011', 11844: 'OpenCup Spring 2011',
+    12277: 'OpenCup Fall 2011', 12278: 'OpenCup Fall 2011', 12279: 'OpenCup Fall 2011',
+    12634: 'OpenCup Spring 2012', 12635: 'OpenCup Spring 2012', 12636: 'OpenCup Spring 2012',
+    12892: 'OpenCup Fall 2012', 12893: 'OpenCup Fall 2012', 12894: 'OpenCup Fall 2012',
+    1728: 'NationsCup VII 2004', 1729: 'NationsCup VII 2004',
+    2056: 'NationsCup VIII 2005', 2057: 'NationsCup VIII 2005',
+    2258: 'NationsCup IX 2005', 2259: 'NationsCup IX 2005',
+    2814: 'NationsCup X 2006', 2815: 'NationsCup X 2006',
+    5939: 'NationsCup XI 2007', 5940: 'NationsCup XI 2007',
+    8333: 'NationsCup XII 2009',
+    10216: 'NationsCup XIII 2010',
+    12524: 'NationsCup XV 2012',
+    2165: 'SummerCup 2005', 2166: 'SummerCup 2005',
+    7253: 'SummerCup 2008', 7254: 'SummerCup 2008',
+    9380: 'SummerCup 2009',
+    10967: 'SummerCup 2010',
+    12135: 'SummerCup 2011',
+    12809: 'SummerCup 2012', 12810: 'SummerCup 2012',
+    9858: 'Seasonal Ladder Final 2009',
+}
+CUP_MODES = {'Default': 'Objective Default', 'Realism': 'Objective Realism', 'TDM': 'TDM Default', 'TDM Realism': 'TDM Realism'}
+
+
+def cup_name(row, extra):
+    """A cup's name as '<edition> <year> - <mode>': 'EuroCup XVI 2007 - Objective Realism'."""
+    raw = f"{extra.get('short_name') or ''} {row['name'] or ''}"
+    mode = cup_kind(row, extra)[1]
+    label = CUP_MODES.get(mode) or ('nVision' if re.search('nvision', raw, re.I) else 'CTF')
+    size = re.search(r'\b(\d)on\d\b', raw)
+    edition = CUP_EDITIONS.get(row['lid'])
+    if not edition:  # created after Fall 2012; ClanBase saved nothing but their name
+        edition = f'Cup 2013 #{row["lid"]}' if row['lid'] > 12894 else None
+    return f"{edition} - {label}{f' {size.group(1)}on{size.group(1)}' if size else ''}" if edition else ladder_name(row, extra)
+
+
+def cup_year(row):
+    m = re.search(r'\b(20\d\d)$', CUP_EDITIONS.get(row['lid'], ''))
+    return m.group(1) if m else ('2013' if row['lid'] > 12894 else None)
+
+
+def cup_kind(row, extra):
+    """A cup's type (EuroCup, OpenCup, NationsCup, SummerCup or Other) and mode (Default, Realism, TDM...)."""
+    series, name = row['cup_series'] or '', row['name'] or ''
+    short = (extra.get('short_name') or '') + ' ' + name
+    if re.search(r'euro', series + ' ' + name, re.I) or re.search(r'\bEC\b', short):
+        kind = 'EuroCup'
+    elif re.search(r'nation', series + ' ' + name, re.I):
+        kind = 'NationsCup'
+    elif re.search(r'summer', series + ' ' + name, re.I):
+        kind = 'SummerCup'
+    elif (re.search(r'open', series + ' ' + name, re.I) or re.search(r'\bOC\b', short)
+          or re.match(r'(?:Spring|Fall) \d{4}$', series) or re.search(r'\bCup (?:Spring|Fall) \d{4}$', name)):
+        kind = 'OpenCup'  # ClanBase's Spring and Fall cups were its OpenCups
+    else:
+        kind = 'Other'
+    real = re.search(r'real|\brea\b|\bOR\b', short, re.I)
+    if re.search(r'tdm|team ?death', short, re.I):
+        mode = 'TDM Realism' if real else 'TDM'
+    elif re.search(r'\bctf\b|nvision', short, re.I):
+        mode = 'Other'
+    else:
+        mode = 'Realism' if real else 'Default'
+    return kind, mode
+
+
 def norm_map(m):
     m = m.strip().lower()
     for pat, name in MAP_ALIASES:
@@ -416,7 +512,7 @@ def main():
     dropped = {lid: v for lid, v in ladders.items() if not covered(v[0], v[1])}
     ladders = {lid: v for lid, v in ladders.items() if lid not in dropped}
     raw_name = {lid: v[2] for lid, v in ladders.items()}  # ClanBase's own name, which awards refer to
-    ladders = {lid: (r, e, default_name(name) if r['kind'] == 'ladder' else name) for lid, (r, e, name) in ladders.items()}
+    ladders = {lid: (r, e, default_name(name) if r['kind'] == 'ladder' else cup_name(r, e)) for lid, (r, e, name) in ladders.items()}
     dropped_cups = {v[0]['name'].lower() for v in dropped.values() if v[0]['kind'] == 'cup'} | {
         f"{re.sub(r'^MoH:?AA ', '', v[0]['name'] or '')} ({v[0]['region']}) ladder".lower()
         for v in dropped.values() if v[0]['kind'] == 'ladder' and v[0]['region'] == 'Europe'}
@@ -568,6 +664,7 @@ def main():
             'from': span[0] if span else (r['first_capture'] or '')[:4] or None,
             'to': span[-1] if span else (r['last_capture'] or '')[:4] or None,
             'matches': len(lm), 'snaps': len(snaps), 'clans': r['clans_total'],
+            **({**dict(zip(('type', 'mode'), cup_kind(r, e))), 'year': cup_year(r)} if r['kind'] == 'cup' else {}),
         })
 
         snap_out = [{'t': sn['t'], 'src': snap_src(sn['rows']), 'rows': [rank_row(x) for x in sn['rows']],
@@ -582,6 +679,7 @@ def main():
         holder = r['record_holder_cid']
         dump(OUT / 'l' / f'{lid}.json', {
             'id': lid, 'name': name, 'kind': r['kind'], 'region': region, 'series': r['cup_series'],
+            **(dict(zip(('type', 'mode'), cup_kind(r, e))) if r['kind'] == 'cup' else {}),
             'size': r['team_size'], 'platform': r['platform'], 'started': r['started'], 'irc': r['irc'],
             'record': r['rank1_record'],
             'holder': {'cid': holder, 'name': clan_label(holder, e.get('record_holder_name'))} if holder else None,

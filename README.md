@@ -67,3 +67,5 @@ The gold, silver and bronze cups next to clan names are ClanBase's award GIFs re
 Member lists don't show ClanBase's trustee asterisks, and nicknames are shown without ClanBase's "(wa)" suffix.
 
 forte's ScrimBase ladders are shown as the ClanBase ladders of the same kind (`SCRIM_LADDERS`): Objective as Objective Default, Objective Realism as Objective Realism, and the 2s & 3s ladders as the 2on2 ones.
+
+Cups are listed by type (EuroCup, OpenCup, NationsCup, SummerCup) and mode, and named by edition, year and mode, e.g. "EuroCup XVI 2007 - Objective Realism" (`CUP_EDITIONS`). Where no matches were saved, the year comes from the batch of cups its id belongs to; the six 2013 cups have only a name.
