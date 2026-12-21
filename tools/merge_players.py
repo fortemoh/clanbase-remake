@@ -33,6 +33,7 @@ PLAYER_MERGES = {
     'pid:5422915': 'hid:2729922',  # [DF] Dutch Fubar (2007), and Forte's mrcl
     'pid:5708866': 'hid:2729922',  # MRCL in wouew (2007)
     'pid:9000162': 'hid:2729922',  # mrcl in eU Gaming
+    'pid:4698795': 'hid:2694596',  # Linkie in sCREW (2006), Finnish like him, by request
     'pid:9000178': 'hid:1274995',  # Rammstein, the British one (pid:4555244 is Hungarian)
     'pid:6031391': 'hid:2551240', 'pid:2599280': 'hid:2551240', 'pid:6011068': 'hid:2551240',  # ZaZu
     'hid:3085060': 'hid:2680556',  # [ rem1x.pk3 ] into remix
