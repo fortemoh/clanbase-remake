@@ -133,6 +133,11 @@ test('each address of the site logs in through itself', async () => {
   }
 });
 
+test('an insecure address goes to the secure one', async () => {
+  const res = await worker.fetch(new Request('http://mohbase.com/api/login?next=/war.html?id=5'), env);
+  assert.deepEqual([res.status, res.headers.get('location')], [301, 'https://mohbase.com/api/login?next=/war.html?id=5']);
+});
+
 test('sessions end at log out and after 90 days', async () => {
   const a = await login('22222'), again = await login('22222');
   await a.ok('logout', {});

@@ -82,6 +82,10 @@ async function readBody(req, url) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.protocol === 'http:' && url.hostname !== 'localhost') { // log in cookies only work over https
+      url.protocol = 'https:';
+      return Response.redirect(url.href, 301);
+    }
     if (!url.pathname.startsWith('/api/')) {
       return url.pathname === '/' ? Response.redirect(new URL('/index.html', url).href, 302) : new Response('Not found', { status: 404 });
     }

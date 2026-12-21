@@ -10,7 +10,8 @@
     location.replace(`https://clanbase-remake.clanbasemoh.workers.dev/${location.pathname.split('/').pop() || 'index.html'}${location.search}${location.hash}`);
     return;
   }
-  if (location.hostname === 'www.mohbase.com') { // one address, so one log in
+  // One secure address, so one log in
+  if (location.hostname === 'www.mohbase.com' || (location.hostname === 'mohbase.com' && location.protocol === 'http:')) {
     location.replace(`https://mohbase.com${location.pathname}${location.search}${location.hash}`);
     return;
   }
