@@ -1,0 +1,47 @@
+// Stand-ins for what Cloudflare gives the worker, so it runs on Node alone: the D1 calls it uses,
+// over node:sqlite, and the static files. Used by dev.mjs and the tests.
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SITE = fileURLToPath(new URL('../mockups/', import.meta.url));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.gif': 'image/gif', '.png': 'image/png', '.jpg': 'image/jpeg' };
+
+export function openDb(file = ':memory:') {
+  const sql = new DatabaseSync(file);
+  sql.exec('PRAGMA foreign_keys = ON');
+  if (!sql.prepare("SELECT 1 FROM sqlite_master WHERE name = 'users'").get()) sql.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+  const exec = (query, args) => {
+    const st = sql.prepare(query);
+    if (!st.columns().length) return { results: [], meta: { changes: Number(st.run(...args).changes) } };
+    const results = st.all(...args).map((r) => ({ ...r }));
+    return { results, meta: { changes: Number(sql.prepare('SELECT changes() AS n').get().n) } };
+  };
+  const statement = (query, args = []) => ({
+    bind: (...a) => statement(query, a),
+    first: async () => exec(query, args).results[0] ?? null,
+    all: async () => exec(query, args),
+    run: async () => exec(query, args),
+    now: () => exec(query, args),
+  });
+  return {
+    sql,
+    prepare: (query) => statement(query),
+    batch: async (list) => {
+      sql.exec('BEGIN');
+      try { const out = list.map((s) => s.now()); sql.exec('COMMIT'); return out; } catch (e) { sql.exec('ROLLBACK'); throw e; }
+    },
+  };
+}
+
+export const assets = {
+  async fetch(req) {
+    const path = normalize(decodeURIComponent(new URL(req.url).pathname));
+    if (path.includes('..') || path.includes('/.')) return new Response('Not found', { status: 404 });
+    try {
+      return new Response(await readFile(join(SITE, path)), { headers: { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'cache-control': 'no-cache' } });
+    } catch { return new Response('Not found', { status: 404 }); }
+  },
+};

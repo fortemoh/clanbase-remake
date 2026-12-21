@@ -1,0 +1,84 @@
+// Shared by the endpoints: errors, input checks, the database and the archive.
+
+export const DAY = 86400;
+export const now = () => Math.floor(Date.now() / 1000);
+
+export class Fail extends Error {
+  constructor(message, status = 400) { super(message); this.status = status; }
+}
+export const fail = (message, status) => { throw new Fail(message, status); };
+
+// ---------- tokens
+const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const token = () => b64(crypto.getRandomValues(new Uint8Array(24)));
+export const hash = async (s) => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)))));
+
+// ---------- input
+// Control characters and the invisible ones that can reverse or hide text
+const HIDDEN = /[\p{Cc}\p{Zl}\p{Zp}​-‏‪-‮⁠-⁩﻿]/gu;
+export const text = (v, label, max, min = 1) => {
+  const s = typeof v === 'string' ? v.replace(HIDDEN, ' ').replace(/\s+/g, ' ').trim() : '';
+  if (s.length < min) fail(s ? `${label} is too short.` : `${label} is missing.`);
+  if (s.length > max) fail(`${label} can have at most ${max} characters.`);
+  return s;
+};
+export const optional = (v, label, max) => (v == null || v === '' ? null : text(v, label, max, 0) || null);
+export const country = (v) => {
+  if (v == null || v === '') return null;
+  if (typeof v !== 'string' || !/^[A-Z][A-Za-z ,]{1,39}$/.test(v)) fail('Unknown country.');
+  return v;
+};
+export const int = (v, label, min, max) => {
+  if (!Number.isInteger(v) || v < min || v > max) fail(`${label} is not right.`);
+  return v;
+};
+
+// ---------- database
+export const db = (env) => {
+  const st = (sql, args) => env.DB.prepare(sql).bind(...args);
+  return {
+    one: (sql, ...args) => st(sql, args).first(),
+    all: async (sql, ...args) => (await st(sql, args).all()).results,
+    run: async (sql, ...args) => (await st(sql, args).run()).meta.changes, // rows changed
+    batch: (list) => env.DB.batch(list.map(([sql, ...args]) => st(sql, args))), // all or nothing
+  };
+};
+
+// ---------- the archive: the same files the pages read (shard sizes as in tools/export_archive.py)
+const data = async (c, path) => {
+  const r = await c.env.ASSETS.fetch(new Request(new URL(`/data/${path}`, c.url)));
+  return r.ok ? r.json() : null;
+};
+export const PLAYER_ID = /^(hid|pid):\d{1,12}$/;
+export const archivePlayer = async (c, id) => {
+  if (!PLAYER_ID.test(id || '')) return null;
+  return (await data(c, `p/${Number(id.slice(4)) % 200}.json`))?.[id] || null;
+};
+export const archiveClan = async (c, id) => {
+  const C = (await data(c, `c/${id % 500}.json`))?.[id];
+  if (!C) return null;
+  return C.merged_into ? archiveClan(c, C.merged_into) : { ...C, id };
+};
+// The rating and record an old clan carries on with: as in the ladder's "All clans" ranking,
+// else (a hibernating clan) as on its own page.
+export const archiveStanding = async (c, id, lid) => {
+  const fresh = { rating: 1000, w: 0, l: 0, d: 0, streak: 0 };
+  if (id >= FIRST_CLAN) return fresh;
+  const r = ((await data(c, `l/${lid}.json`))?.all || []).find((x) => x[1] === id);
+  if (r) return { rating: r[5] ?? 1000, w: r[6] || 0, l: r[7] || 0, d: r[8] || 0, streak: r[9] || 0 };
+  const s = ((await archiveClan(c, id))?.ladders || []).find((x) => x[0] === lid);
+  return s ? { rating: s[4] ?? 1000, w: s[5] || 0, l: s[6] || 0, d: s[7] || 0, streak: 0 } : fresh;
+};
+
+// ---------- the league
+export const FIRST_CLAN = 10000000; // new clans' ids start here, above every archive id
+export const FIRST_WAR = 100000000;
+
+const FIVE = ['The Bridge', 'The Hunt', 'V2 Rocket Facility', 'V2Shelter', 'VSUK-Abbey'];
+// Open ladders, with the team sizes and map lists of their last saved ClanBase rules
+export const LADDERS = {
+  595: { name: 'Objective Realism', min: 4, max: 12, maps: FIVE.slice(0, 3) },
+  560: { name: 'Objective Default', min: 4, max: 12, maps: FIVE },
+  898: { name: 'Objective Realism 2on2', min: 2, max: 2, maps: FIVE },
+};
+export const ladder = (lid) => LADDERS[lid] || fail('This ladder is not open.');

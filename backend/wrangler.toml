@@ -1,0 +1,21 @@
+# Cloudflare settings. No secrets here: DISCORD_CLIENT_SECRET and OWNER_DISCORD_ID are set with
+# "wrangler secret put", and database_id and DISCORD_CLIENT_ID are filled in at the first deploy.
+name = "clanbase-remake"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "../mockups"
+binding = "ASSETS"
+html_handling = "none"      # keep .html in addresses
+
+[[d1_databases]]
+binding = "DB"
+database_name = "clanbase"
+database_id = ""
+
+[vars]
+DISCORD_CLIENT_ID = ""
+
+[triggers]
+crons = ["0 * * * *"]       # every hour: unanswered results become final

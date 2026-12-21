@@ -1,0 +1,467 @@
+// node --test backend/test.mjs
+import { beforeEach, mock, test } from 'node:test';
+import assert from 'node:assert/strict';
+import worker from './worker.js';
+import { points } from './wars.js';
+import { assets, openDb } from './local.mjs';
+
+const SITE = 'https://cb.test';
+const HOUR = 3600, DAY = 86400;
+const PSTN = 'hid:2647486'; // was in inCredible Gaming (1561766) and Insomnia (1207493)
+const BOOMER = 'hid:3047641'; // was in inCredible Gaming
+const ICR = 1561766;
+let env, clock;
+
+// Stands in for Discord: the code is the player's id, or "bad"
+mock.method(globalThis, 'fetch', async (url, init = {}) => {
+  const path = new URL(url).pathname;
+  if (path === '/api/oauth2/token') {
+    const code = init.body.get('code');
+    return code === 'bad' ? new Response('{}', { status: 400 }) : Response.json({ access_token: code });
+  }
+  const id = init.headers.authorization.slice(7);
+  return Response.json({ id, username: `user${id}`, global_name: 'A Real Name' });
+});
+mock.method(Date, 'now', () => clock * 1000);
+mock.method(console, 'error', () => {});
+
+beforeEach(() => {
+  clock = 1800000000;
+  env = { DB: openDb(), ASSETS: assets, OWNER_DISCORD_ID: '11111', DISCORD_CLIENT_ID: 'x', DISCORD_CLIENT_SECRET: 'y' };
+});
+
+const call = (path, { cookie, body, method, origin = SITE } = {}) => worker.fetch(new Request(`${SITE}/api/${path}`, {
+  method: method || (body ? 'POST' : 'GET'), body: body && JSON.stringify(body),
+  headers: { ...(cookie ? { cookie } : {}), ...(body && origin ? { origin } : {}) },
+}), env);
+
+const cookieOf = (res, name) => res.headers.getSetCookie().map((x) => x.split(';')[0]).find((x) => x.startsWith(`${name}=`));
+async function login(id, code = id) {
+  const start = await call('login');
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  const res = await call(`callback?code=${code}&state=${state}`, { cookie: cookieOf(start, '__Host-cb-login') });
+  const cookie = cookieOf(res, '__Host-cb');
+  const go = async (path, body) => {
+    const r = await call(path, { cookie, body });
+    return { status: r.status, ...(await r.json()) };
+  };
+  const ok = async (path, body) => {
+    const r = await go(path, body);
+    assert.equal(r.status, 200, `${path}: ${r.error}`);
+    return r;
+  };
+  const no = async (status, path, body) => {
+    const r = await go(path, body);
+    assert.equal(r.status, status, `${path} should be refused, got ${r.status} ${JSON.stringify(r)}`);
+    return r.error;
+  };
+  return { cookie, res, ok, no, id: cookie ? (await ok('me')).user.id : null };
+}
+const inviteFor = async (admin, player) => (await admin.ok('admin/invite', { player })).link.split('#invite=')[1];
+async function clanOf(leader, name, lid = 595) {
+  const { id } = await leader.ok('clans', { name, tag: 'T', country: 'Belgium' });
+  if (lid) await leader.ok(`clans/${id}/ladder`, { lid, on: true });
+  return id;
+}
+// Two clans on Objective Realism, each with a leader
+async function pair() {
+  const [a, b] = [await login('22222'), await login('33333')];
+  return { a, b, A: await clanOf(a, 'Alpha'), B: await clanOf(b, 'Bravo') };
+}
+const dare = (A, B, more = {}) => ({ lid: 595, clan: A, opponent: B, at: clock + HOUR, size: 6, map: 'The Hunt', note: 'server 1.2.3.4', ...more });
+async function agreed(p) {
+  const { id } = await p.a.ok('wars', dare(p.A, p.B));
+  await p.b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
+  clock += 2 * HOUR;
+  return id;
+}
+const standing = async (who, lid, clan) => (await who.ok(`ladders/${lid}`)).clans.find((x) => x.id === clan);
+
+// ---------- log in
+test('log in stores only the Discord id and username', async () => {
+  const a = await login('22222');
+  const u = env.DB.sql.prepare('SELECT * FROM users').get();
+  assert.equal(u.discord_id, '22222');
+  assert.equal(u.nick, 'user22222');
+  assert.ok(!JSON.stringify(u).includes('Real Name'));
+  assert.match(a.res.headers.getSetCookie().join(), /HttpOnly; Secure; SameSite=Lax/);
+  assert.ok(!JSON.stringify(env.DB.sql.prepare('SELECT * FROM sessions').all()).includes(a.cookie.split('=')[1]), 'the session token itself is not stored');
+  await login('22222');
+  assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM users').get().n, 1);
+});
+
+test('log in asks Discord for identify only and refuses a wrong state or code', async () => {
+  const start = await call('login?next=/war.html?id=5');
+  assert.equal(new URL(start.headers.get('location')).searchParams.get('scope'), 'identify');
+  const forged = await call('callback?code=22222&state=other', { cookie: cookieOf(start, '__Host-cb-login') });
+  assert.match(forged.headers.get('location'), /login=failed/);
+  assert.equal(cookieOf(forged, '__Host-cb'), undefined);
+  assert.match((await call('callback?code=22222&state=x')).headers.get('location'), /login=failed/);
+  assert.equal((await login('1', 'bad')).cookie, undefined);
+});
+
+test('after log in you return to a page of this site only', async () => {
+  for (const [next, want] of [['/war.html?id=5', '/war.html?id=5'], ['https://evil.test/', '/account.html'], ['//evil.test/a.html', '/account.html']]) {
+    const start = await call(`login?next=${encodeURIComponent(next)}`);
+    const state = new URL(start.headers.get('location')).searchParams.get('state');
+    const res = await call(`callback?code=22222&state=${state}`, { cookie: cookieOf(start, '__Host-cb-login') });
+    assert.equal(res.headers.get('location'), want);
+  }
+});
+
+test('sessions end at log out and after 90 days', async () => {
+  const a = await login('22222'), again = await login('22222');
+  await a.ok('logout', {});
+  assert.equal((await a.ok('me')).user, null);
+  assert.ok((await again.ok('me')).user);
+  clock += 91 * DAY;
+  assert.equal((await again.ok('me')).user, null);
+});
+
+test('changes need a log in and must come from the site itself', async () => {
+  const a = await login('22222');
+  assert.equal((await call('clans', { body: { name: 'Alpha' } })).status, 401);
+  for (const origin of [null, 'https://evil.test']) {
+    assert.equal((await call('clans', { cookie: a.cookie, body: { name: 'Alpha' }, origin })).status, 403);
+  }
+  assert.equal((await call('clans', { cookie: a.cookie, method: 'DELETE' })).status, 405);
+});
+
+// ---------- old accounts
+test('an invite link gives an old player page back, once', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+  const token = await inviteFor(admin, PSTN);
+  assert.equal((await a.ok('invite/peek', { token })).nick, 'pstN');
+  await a.ok('invite', { token });
+  const me = await a.ok('me');
+  assert.deepEqual(me.players, [PSTN]);
+  assert.equal(me.user.nick, 'pstN');
+  await b.no(404, 'invite', { token });
+  await admin.no(409, 'admin/invite', { player: PSTN });
+  assert.equal((await b.ok(`player?id=${PSTN}`)).user.nick, 'pstN');
+});
+
+test('a chosen nick is kept, and one person can hold several old pages', async () => {
+  const [admin, a] = [await login('11111'), await login('22222')];
+  await a.ok('me', { nick: 'Mine', country: 'Belgium' });
+  await a.ok('invite', { token: await inviteFor(admin, PSTN) });
+  await a.ok('invite', { token: await inviteFor(admin, BOOMER) });
+  const me = await a.ok('me');
+  assert.equal(me.user.nick, 'Mine');
+  assert.equal(me.players.length, 2);
+});
+
+test('invite links expire, are replaced by a newer one, and only the admin makes them', async () => {
+  const [admin, a] = [await login('11111'), await login('22222')];
+  await a.no(403, 'admin/invite', { player: PSTN });
+  await a.no(403, 'admin');
+  await admin.no(404, 'admin/invite', { player: 'hid:1' });
+  await admin.no(404, 'admin/invite', { player: '../x' });
+  const first = await inviteFor(admin, PSTN), second = await inviteFor(admin, PSTN);
+  await a.no(404, 'invite', { token: first });
+  clock += 31 * DAY;
+  await a.no(404, 'invite', { token: second });
+});
+
+test('no admin exists while OWNER_DISCORD_ID is not set', async () => {
+  delete env.OWNER_DISCORD_ID;
+  await (await login('11111')).no(403, 'admin');
+});
+
+// ---------- old clans
+test('an old member takes over an old clan, with its old rating; others need its link', async () => {
+  const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333'), await login('44444')];
+  await a.ok('invite', { token: await inviteFor(admin, PSTN) });
+  await b.ok('invite', { token: await inviteFor(admin, BOOMER) });
+  await x.no(403, 'clans/take', { id: ICR });
+  assert.equal((await a.ok('clans/take', { id: 1556699 })).id, ICR, 'a merged account leads to the clan it was merged into');
+  await b.no(409, 'clans/take', { id: ICR });
+  await b.no(403, `clans/${ICR}/ladder`, { lid: 560, on: true });
+
+  await a.ok(`clans/${ICR}/ladder`, { lid: 560, on: true });
+  const L = await (await assets.fetch(new Request(`${SITE}/data/l/560.json`))).json();
+  const old = L.all.find((r) => r[1] === ICR);
+  const s = await standing(a, 560, ICR);
+  assert.ok(old, 'the archive ranks this clan');
+  assert.deepEqual([s.rating, s.w, s.l, s.d], old.slice(5, 9));
+  await a.no(400, `clans/${ICR}`, { name: 'Other name' });
+
+  const link = (await a.ok(`clans/${ICR}`)).clan.join;
+  assert.equal((await b.ok(`clans/${ICR}`)).clan.join, undefined, 'only leaders see the join link');
+  await b.ok('clans/join', { token: link });
+  assert.equal((await b.ok(`clans/${ICR}`)).role, 'member');
+});
+
+test('a clan everyone left can be taken over again', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+  await a.ok('invite', { token: await inviteFor(admin, PSTN) });
+  await b.ok('invite', { token: await inviteFor(admin, BOOMER) });
+  await a.ok('clans/take', { id: ICR });
+  await a.ok(`clans/${ICR}/leave`, {});
+  await b.ok('clans/take', { id: ICR });
+  assert.equal((await b.ok(`clans/${ICR}`)).role, 'leader');
+});
+
+// ---------- new clans
+test('a new clan starts at 1.000 and its creator leads it', async () => {
+  const a = await login('22222');
+  const id = await clanOf(a, 'Alpha');
+  assert.ok(id >= 10000000);
+  assert.equal((await standing(a, 595, id)).rating, 1000);
+  assert.equal((await a.ok(`clans/${id}`)).role, 'leader');
+  await a.no(409, 'clans', { name: 'ALPHA' });
+  await a.no(400, 'clans', { name: ' ' });
+  await a.no(400, 'clans', { name: 'x'.repeat(41) });
+  await a.no(400, `clans/${id}/ladder`, { lid: 559, on: true });
+});
+
+test('one player can run five new clans, not more', async () => {
+  const a = await login('22222');
+  for (let i = 0; i < 5; i += 1) await clanOf(a, `Clan ${i}`, 0);
+  await a.no(400, 'clans', { name: 'Clan 6' });
+});
+
+test('nobody plays for two clans in the same ladder', async () => {
+  const { a, b, A, B } = await pair();
+  const link = async (who, id) => (await who.ok(`clans/${id}`)).clan.join;
+  assert.match(await a.no(409, 'clans/join', { token: await link(b, B) }), /already play Objective Realism for Alpha/);
+  const C = await clanOf(b, 'Charlie', 560);
+  await a.ok('clans/join', { token: await link(b, C) }); // another ladder is fine
+  assert.match(await a.no(409, `clans/${A}/ladder`, { lid: 560, on: true }), /already plays Objective Default for Charlie/);
+});
+
+test('only leaders manage a clan', async () => {
+  const { a, A, b, B } = await pair();
+  const x = await login('44444');
+  await x.ok('clans/join', { token: (await a.ok(`clans/${A}`)).clan.join });
+  for (const [path, body] of [['member', { user: a.id, do: 'remove' }], ['link', {}], ['ladder', { lid: 595, on: false }], ['', { name: 'New' }]]) {
+    await x.no(403, `clans/${A}${path && `/${path}`}`, body);
+    await b.no(403, `clans/${A}${path && `/${path}`}`, body);
+  }
+  await x.no(403, 'wars', dare(A, B));
+  await a.no(400, `clans/${A}/member`, { user: a.id, do: 'member' }); // the last leader
+  await a.ok(`clans/${A}/member`, { user: x.id, do: 'leader' });
+  await x.ok('wars', dare(A, B));
+  const before = (await a.ok(`clans/${A}`)).clan.join;
+  await a.ok(`clans/${A}/link`, {});
+  await b.no(404, 'clans/join', { token: before });
+});
+
+test('when the last leader goes, the longest-standing member takes over; an empty clan stops playing', async () => {
+  const { a, b, A, B } = await pair();
+  const x = await login('44444');
+  const { id } = await b.ok('wars', dare(B, A));
+  await x.ok('clans/join', { token: (await a.ok(`clans/${A}`)).clan.join });
+  await a.ok(`clans/${A}/leave`, {});
+  assert.equal((await x.ok(`clans/${A}`)).role, 'leader');
+  assert.equal((await b.ok(`wars/${id}`)).war.state, 'challenge');
+  await x.ok(`clans/${A}/leave`, {});
+  assert.equal((await b.ok(`wars/${id}`)).war.state, 'cancelled');
+  await b.no(400, 'wars', dare(B, A));
+});
+
+// ---------- arranging wars
+test('challenge, second map, accept', async () => {
+  const { a, b, A, B } = await pair();
+  const { id } = await a.ok('wars', dare(A, B));
+  assert.ok(id >= 100000000);
+  await a.no(409, `wars/${id}/answer`, { map: 'The Bridge' }); // not theirs to accept
+  await b.no(400, `wars/${id}/answer`, {}); // needs a map
+  await b.no(400, `wars/${id}/answer`, { map: 'The Hunt' }); // the challenger's map
+  await b.no(400, `wars/${id}/answer`, { map: 'VSUK-Abbey' }); // not on this ladder
+  await b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
+  const w = (await a.ok(`wars/${id}`)).war;
+  assert.deepEqual([w.state, w.map1, w.map2, w.turn], ['accepted', 'The Hunt', 'The Bridge', null]);
+});
+
+test('suggesting another time passes the turn back and forth', async () => {
+  const { a, b, A, B } = await pair();
+  const { id } = await a.ok('wars', dare(A, B));
+  await b.ok(`wars/${id}/answer`, { map: 'The Bridge', at: clock + 5 * HOUR });
+  await b.no(409, `wars/${id}/answer`, {});
+  await a.ok(`wars/${id}/answer`, { at: clock + 6 * HOUR });
+  clock += 7 * HOUR;
+  assert.match(await b.no(409, `wars/${id}/answer`, {}), /passed/);
+  await b.ok(`wars/${id}/answer`, { at: clock + HOUR });
+  await a.ok(`wars/${id}/answer`, {});
+  assert.equal((await a.ok(`wars/${id}`)).war.state, 'accepted');
+});
+
+test('challenges are checked', async () => {
+  const { a, A, B } = await pair();
+  for (const bad of [{ at: clock - 1 }, { at: clock + 61 * DAY }, { at: 'soon' }, { size: 3 }, { size: 13 }, { map: 'V2Shelter' }, { map: null }, { opponent: A }, { opponent: 5 }, { lid: 560 }, { lid: 1 }, { note: 'x'.repeat(301) }]) {
+    await a.no(400, 'wars', dare(A, B, bad));
+  }
+  await a.ok('wars', dare(A, B));
+  await a.no(409, 'wars', dare(A, B)); // one at a time
+});
+
+test('decline, withdraw, and calling off needs both clans', async () => {
+  const { a, b, A, B } = await pair();
+  let { id } = await a.ok('wars', dare(A, B));
+  await b.ok(`wars/${id}/cancel`, {});
+  assert.equal((await a.ok(`wars/${id}`)).war.state, 'declined');
+  ({ id } = await a.ok('wars', dare(A, B)));
+  await a.ok(`wars/${id}/cancel`, {});
+  assert.equal((await a.ok(`wars/${id}`)).war.state, 'cancelled');
+  ({ id } = await a.ok('wars', dare(A, B)));
+  await b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
+  await a.no(400, `clans/${A}/ladder`, { lid: 595, on: false }); // can't slip out of a war
+  await a.ok(`wars/${id}/cancel`, {});
+  assert.equal((await a.ok(`wars/${id}`)).war.state, 'accepted');
+  await b.ok(`wars/${id}/cancel`, {});
+  assert.equal((await a.ok(`wars/${id}`)).war.state, 'cancelled');
+});
+
+test('notes, usernames and open challenges stay between the two clans', async () => {
+  const p = await pair();
+  const x = await login('44444');
+  const { id } = await p.a.ok('wars', dare(p.A, p.B));
+  await x.no(404, `wars/${id}`);
+  assert.equal((await x.ok(`clans/${p.A}`)).wars.length, 0);
+  assert.equal((await p.b.ok(`wars/${id}`)).war.note, 'server 1.2.3.4');
+  assert.equal((await p.b.ok(`wars/${id}`)).contacts, undefined, 'no usernames before the war is agreed');
+  await p.b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
+  assert.equal((await p.a.ok(`wars/${id}`)).contacts.length, 2);
+  for (const path of [`wars/${id}`, `clans/${p.A}`, 'ladders/595', `player?id=${PSTN}`]) {
+    const seen = JSON.stringify(await x.ok(path));
+    assert.ok(!seen.includes('1.2.3.4'), path);
+    assert.ok(!seen.includes('discord'), path);
+  }
+  await x.no(403, `wars/${id}/cancel`, {});
+});
+
+// ---------- results
+test('one clan reports, the other confirms, both ratings move', async () => {
+  const p = await pair();
+  const { id } = await p.a.ok('wars', dare(p.A, p.B));
+  await p.b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
+  await p.a.no(409, `wars/${id}/report`, { rounds: [9, 5, 8, 6] }); // not played yet
+  clock += 2 * HOUR;
+  for (const rounds of [[9, 5, 8], [9, 5, 0, 0], [9, 5, -1, 6], [9, 5, 1.5, 6], [31, 0, 1, 1], '9']) await p.a.no(400, `wars/${id}/report`, { rounds });
+  await p.a.ok(`wars/${id}/report`, { rounds: [9, 5, 8, 6] });
+  const at = (await p.a.ok(`wars/${id}`)).war.reported_at;
+  await p.a.no(409, `wars/${id}/confirm`, { reported_at: at }); // not by themselves
+  await p.b.ok(`wars/${id}/confirm`, { reported_at: at });
+  await p.b.no(409, `wars/${id}/confirm`, { reported_at: at }); // not twice
+  await p.b.no(409, `wars/${id}/report`, { rounds: [0, 14, 0, 14] });
+  const [A, B] = [await standing(p.a, 595, p.A), await standing(p.a, 595, p.B)];
+  assert.deepEqual([A.rating, A.w, A.l, A.streak], [1050, 1, 0, 1]);
+  assert.deepEqual([B.rating, B.w, B.l, B.streak], [950, 0, 1, -1]);
+});
+
+test('a result changed just before it is confirmed is not confirmed', async () => {
+  const p = await pair();
+  const id = await agreed(p);
+  await p.a.ok(`wars/${id}/report`, { rounds: [9, 5, 8, 6] });
+  const seen = (await p.b.ok(`wars/${id}`)).war.reported_at;
+  clock += 5;
+  await p.a.ok(`wars/${id}/report`, { rounds: [14, 0, 14, 0] });
+  await p.b.no(409, `wars/${id}/confirm`, { reported_at: seen });
+});
+
+test('without an answer a result counts after 48 hours', async () => {
+  const p = await pair();
+  const id = await agreed(p);
+  await p.b.ok(`wars/${id}/report`, { rounds: [7, 7, 7, 7] });
+  clock += 47 * HOUR;
+  await worker.scheduled({}, env);
+  assert.equal((await p.a.ok(`wars/${id}`)).war.state, 'reported');
+  clock += HOUR;
+  await worker.scheduled({}, env);
+  const w = (await p.a.ok(`wars/${id}`)).war;
+  assert.deepEqual([w.state, w.result, w.points], ['final', 0, 0]);
+  assert.equal((await standing(p.a, 595, p.A)).d, 1);
+});
+
+test('a no-show can be reported after 15 minutes and moves 10 points', async () => {
+  const p = await pair();
+  const { id } = await p.a.ok('wars', dare(p.A, p.B));
+  await p.b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
+  clock += HOUR + 60;
+  await p.b.no(409, `wars/${id}/report`, { noshow: true });
+  clock += 15 * 60;
+  await p.b.ok(`wars/${id}/report`, { noshow: true });
+  await p.a.ok(`wars/${id}/confirm`, { reported_at: clock });
+  assert.equal((await standing(p.a, 595, p.B)).rating, 1010);
+  assert.equal((await standing(p.a, 595, p.A)).rating, 990);
+});
+
+test('a dispute waits for the admin, who can correct the result later too', async () => {
+  const p = await pair();
+  const admin = await login('11111');
+  const id = await agreed(p);
+  await p.a.ok(`wars/${id}/report`, { rounds: [14, 0, 14, 0] });
+  await p.b.no(400, `wars/${id}/dispute`, { reported_at: clock, text: '' });
+  await p.b.ok(`wars/${id}/dispute`, { reported_at: clock, text: 'We won this' });
+  clock += 3 * DAY;
+  await worker.scheduled({}, env);
+  assert.equal((await p.a.ok(`wars/${id}`)).war.state, 'disputed');
+  await p.b.no(403, 'admin/war', { id, rounds: [0, 14, 0, 14] });
+  assert.equal((await admin.ok('admin')).disputes[0].dispute, 'We won this');
+  await admin.ok('admin/war', { id, rounds: [0, 14, 0, 14] });
+  assert.equal((await standing(p.a, 595, p.B)).rating, 1050);
+
+  const next = await agreed(p); // 950 against 1050
+  await p.a.ok(`wars/${next}/report`, { rounds: [8, 6, 8, 6] });
+  await p.b.ok(`wars/${next}/confirm`, { reported_at: clock });
+  assert.equal((await standing(p.a, 595, p.A)).rating, 950 + 64);
+  await admin.ok('admin/war', { id, rounds: [14, 0, 14, 0] }); // the first one was right after all
+  const A = await standing(p.a, 595, p.A);
+  assert.deepEqual([A.rating, A.w, A.l, A.streak], [1050 + 64, 2, 0, 2]);
+  await admin.ok('admin/war', { id, cancel: true });
+  assert.equal((await standing(p.a, 595, p.A)).w, 1);
+});
+
+test('wars nobody follows up on are called off', async () => {
+  const p = await pair();
+  const id = await agreed(p);
+  clock += 15 * DAY;
+  await worker.scheduled({}, env);
+  assert.equal((await p.a.ok(`wars/${id}`)).war.state, 'cancelled');
+});
+
+test('rating points', () => {
+  assert.equal(points(1000, 1000, 1, 0), 50);
+  assert.equal(points(1000, 1000, 0, 0), 0);
+  assert.equal(points(1400, 1000, 1, 0), 9);
+  assert.equal(points(1400, 1000, 2, 0), -91);
+  assert.equal(points(1400, 1000, 0, 0), -41);
+  assert.equal(points(1400, 1000, 2, 1), -10);
+});
+
+// ---------- the admin, and leaving
+test('the admin closes and reopens clans, and blocks players', async () => {
+  const p = await pair();
+  const admin = await login('11111');
+  const { id } = await p.a.ok('wars', dare(p.A, p.B));
+  await p.b.no(403, 'admin/clan', { id: p.A, do: 'close' });
+  await admin.ok('admin/clan', { id: p.A, do: 'close' });
+  await p.a.no(404, `clans/${p.A}`);
+  assert.equal((await p.b.ok(`wars/${id}`)).war.state, 'cancelled');
+  assert.equal(await standing(p.b, 595, p.A), undefined);
+  await admin.ok('admin/clan', { id: p.A, do: 'open' });
+  assert.equal((await admin.ok(`clans/${p.A}`)).role, 'leader');
+  await admin.no(400, 'admin/user', { id: admin.id, banned: true });
+  await admin.ok('admin/user', { id: p.b.id, banned: true });
+  assert.equal((await p.b.ok('me')).user, null);
+  assert.match((await login('33333')).res.headers.get('location'), /login=banned/);
+});
+
+test('deleting an account removes everything about the person, not the war results', async () => {
+  const p = await pair();
+  const admin = await login('11111');
+  await p.a.ok('invite', { token: await inviteFor(admin, PSTN) });
+  const id = await agreed(p);
+  await p.a.ok(`wars/${id}/report`, { rounds: [9, 5, 8, 6] });
+  await p.b.ok(`wars/${id}/confirm`, { reported_at: clock });
+  await p.a.ok('me/delete', {});
+  assert.equal((await p.a.ok('me')).user, null);
+  for (const t of ['users', 'sessions', 'claims', 'members', 'clans', 'wars']) {
+    const rows = JSON.stringify(env.DB.sql.prepare(`SELECT * FROM ${t}`).all());
+    assert.ok(!rows.includes('22222') && !rows.includes(PSTN), t);
+  }
+  assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM members WHERE user_id = ?').get(p.a.id).n, 0);
+  assert.equal((await p.b.ok(`wars/${id}`)).war.state, 'final');
+  await inviteFor(admin, PSTN); // free to be given out again
+});

@@ -1,0 +1,43 @@
+/* The live league's pages (account, team, war, admin): forms and buttons on top of style.css */
+button.btn, button.btn-ghost { font: 700 11.5px/1.2 var(--font); }
+button.btn-xs { font-size: 10.5px; }
+button:disabled { opacity: .5; cursor: default; }
+.btn-ghost.danger { color: var(--loss); }
+.btn-ghost.danger:hover { border-color: var(--loss); }
+
+.form { display: grid; gap: 10px; max-width: 460px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.form[hidden] { display: none; }
+#made > .form { margin-bottom: 12px; }
+.form label { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 11.5px; color: #cfcfd4; }
+.form label.top { align-items: start; }
+.form label.top > span { padding-top: 6px; }
+.form .input { padding: 7px 10px; font-size: 12px; color-scheme: dark; }
+.form textarea.input { min-height: 62px; resize: vertical; }
+.form h4 { margin: 0; font-size: 12.5px; color: #fff; }
+.form p { font-size: 11.5px; color: var(--muted); }
+.form + .form, .form + .acts, .kv + .form, .kv + .acts { margin-top: 12px; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sec-h + .acts { margin-top: 0; }
+.arch-note + .acts, .tbl-wrap + .acts, .roster + .acts { margin-top: 10px; }
+.msg { margin: 8px 0 0; font-size: 11.5px; color: var(--loss); }
+.msg.good { color: var(--win); }
+
+.rounds { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; align-items: center; gap: 8px 10px; font-size: 12px; }
+.rounds .h { font-size: 10.5px; color: var(--muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rounds .input { text-align: center; }
+
+.link-row { display: flex; gap: 8px; margin-top: 10px; }
+.link-row .input { flex: 1; min-width: 0; color: var(--muted); }
+.roster .people li { padding: 8px 16px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; }
+.people .acts { margin-left: auto; flex-wrap: nowrap; }
+.me-dot { display: inline-block; min-width: 17px; padding: 1px 5px; border-radius: 999px; background: var(--gold); color: #1d1400; font-size: 10px; text-align: center; }
+.now { color: var(--gold); font-weight: bold; }
+.sb-status.wait { background: rgba(255, 204, 0, .12); box-shadow: inset 0 0 0 1px rgba(255, 204, 0, .4); color: var(--gold); }
+.found { margin: 8px 0 0; }
+
+@media (max-width: 600px) {
+  .form label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .people .acts { flex-wrap: wrap; justify-content: flex-end; }
+}
+.sb-center > .sb-status:first-child { margin-top: 0; }
+.two-col > section > .kv { margin: 0; }

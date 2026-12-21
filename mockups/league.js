@@ -1,0 +1,404 @@
+// The live league: log in, my account, my clan, a war, and the admin page. Talks to /api/ (backend/).
+// <body data-page="account|team|war|admin"> picks the page; every page also gets the header's log in.
+(() => {
+  const app = document.getElementById('app');
+  const params = new URLSearchParams(location.search);
+  const $ = (sel, el = app) => el.querySelector(sel);
+  const $$ = (sel, el = app) => [...el.querySelectorAll(sel)];
+
+  // ---------- helpers
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const api = async (path, body) => {
+    const r = await fetch(`/api/${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.');
+    return j;
+  };
+  const archive = async (path) => { const r = await fetch(`data/${path}`); return r.ok ? r.json() : null; };
+  const oldPlayer = async (id) => ((await archive(`p/${Number(id.slice(4)) % 200}.json`)) || {})[id] || { nick: id, clans: [] };
+  const rating = (n) => Number(n).toLocaleString('de-DE');
+  const when = (t) => new Date(t * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const wld = (s) => `<span class="rec"><span class="w">${s.w}</span>–<span class="l">${s.l}</span>–${s.d}</span>`;
+
+  // The archive's country names, with their flag in img/flags
+  const COUNTRIES = Object.fromEntries('Albania al,Austria at,Belarus by,Belgium be,Bosnia Herzegovina ba,Brazil br,Bulgaria bg,Canada ca,Croatia hr,Cyprus cy,Czech Republic cz,Denmark dk,Egypt eg,Estonia ee,Europe eu,Finland fi,France fr,Germany de,Greece gr,Hungary hu,Iceland is,International un,Ireland ie,Israel il,Italy it,Latvia lv,Lithuania lt,Luxembourg lu,Macedonia mk,Malta mt,Moldova md,Morocco ma,Netherlands nl,Norway no,Poland pl,Portugal pt,Romania ro,Russian Federation ru,Serbia rs,Slovak Republic sk,Slovenia si,Spain es,Sweden se,Switzerland ch,Tunisia tn,Turkey tr,USA us,Ukraine ua,United Kingdom gb'.split(',').map((x) => [x.slice(0, -3), x.slice(-2)]));
+  const flag = (c) => (COUNTRIES[c] ? `<img class="f flag" src="img/flags/${COUNTRIES[c]}.svg" alt="" title="${esc(c)}">` : '');
+  const countrySelect = (cur) => `<select class="input" name="country"><option value="">Not shown</option>${[...new Set([...Object.keys(COUNTRIES), ...(cur ? [cur] : [])])].map((c) => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
+
+  const teamA = (id, name) => `<a href="team.html?id=${id}">${esc(name)}</a>`;
+  const table = (heads, rows) => `<div class="tbl-wrap"><table class="tbl compact"><thead><tr>${heads.map(([h, cls = '']) => `<th class="${cls}">${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${heads[i][1] || ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const field = (label, input, cls = '') => `<label class="${cls}"><span>${label}</span>${input}</label>`;
+  const title = (crumb, h, sub = [], actions = '') => {
+    document.title = `ClanBase — ${crumb}`;
+    return `<nav class="crumbs"><a href="index.html">Home</a> › <span>${esc(crumb)}</span></nav>
+      <div class="pagetitle"><div><h1>${h}</h1><div class="pt-sub">${sub.filter(Boolean).map((s) => `<span>${s}</span>`).join('')}</div></div>${actions ? `<div class="pt-actions">${actions}</div>` : ''}</div>`;
+  };
+  const h3 = (t) => `<h3 class="sec-h">${t}</h3>`;
+  const note = (t) => `<p class="arch-note">${t}</p>`;
+
+  // Runs a button's or form's work once, and shows what went wrong under it
+  const run = async (el, work) => {
+    const box = el.closest('form, .acts, .link-row') || el;
+    const buttons = [...box.querySelectorAll('button'), ...(el.matches('button') ? [el] : [])];
+    if (box.nextElementSibling?.matches('.msg')) box.nextElementSibling.remove();
+    buttons.forEach((b) => { b.disabled = true; });
+    try { await work(); } catch (e) {
+      if (box.nextElementSibling?.matches('.msg')) box.nextElementSibling.remove();
+      box.insertAdjacentHTML('afterend', `<p class="msg" role="alert">${esc(e.message)}</p>`);
+    }
+    buttons.forEach((b) => { b.disabled = false; });
+  };
+  const click = (sel, work) => $$(sel).forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); run(el, () => work(el)); }));
+  const submit = (sel, work) => $$(sel).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); run(f, () => work(Object.fromEntries(new FormData(f)), f)); }));
+  const copy = (sel) => click(sel, async (b) => {
+    await navigator.clipboard.writeText(b.closest('.link-row').querySelector('input').value);
+    b.textContent = 'Copied';
+  });
+  const linkRow = (link, extra = '') => `<div class="link-row"><input class="input" readonly value="${esc(link)}" aria-label="Link"><button class="btn-ghost copy">Copy</button>${extra}</div>`;
+
+  // ---------- log in
+  const loginUrl = () => `/api/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+  const loginButton = () => `<a class="btn" href="${esc(loginUrl())}">Log in with Discord</a>`;
+
+  // What a war is waiting for, seen by someone leading `mine` (clan ids); second: whether it's them
+  const waiting = (w, mine) => {
+    const lead = mine.includes(w.c1) ? w.c1 : mine.includes(w.c2) ? w.c2 : null;
+    const other = lead === w.c1 ? w.n2 : w.n1;
+    const played = w.at * 1000 <= Date.now();
+    if (w.state === 'challenge') return w.turn === lead ? ['Answer the challenge', true] : [`Waiting for ${w.turn === w.c1 ? w.n1 : w.n2}`, false];
+    if (w.state === 'accepted') {
+      if (lead && w.cancel_by && w.cancel_by !== lead) return [`${other} wants to call it off`, true];
+      return played ? (lead ? ['Enter the result', true] : ['Waiting for the result', false]) : ['Agreed', false];
+    }
+    if (w.state === 'reported') return lead && w.reported_by !== lead ? ['Confirm the result', true] : [`Waiting for ${w.reported_by === w.c1 ? w.n2 : w.n1}`, false];
+    if (w.state === 'disputed') return ['With the admin', false];
+    if (w.state === 'final') return ['Final', false];
+    return [w.state === 'declined' ? 'Declined' : 'Called off', false];
+  };
+  const score = (w) => (w.noshow ? (w.result === 1 ? '1–0' : '0–1') : w.a1 == null ? '' : `${w.a1 + w.a2}–${w.b1 + w.b2}`);
+  const warTable = (wars, ladders, mine) => table([['Date'], ['War'], ['Ladder', 'hide-sm'], ['', 'c'], ['']], wars.map((w) => {
+    const [text, me] = waiting(w, mine);
+    return [`<span class="dim">${when(w.at)}</span>`, `<a href="war.html?id=${w.id}">${esc(w.n1)} – ${esc(w.n2)}</a>`, esc(ladders[w.lid]?.name || ''),
+      score(w), `<span class="${me ? 'now' : 'dim'}">${esc(text)}</span>`];
+  }));
+
+  function header(me) {
+    const box = document.querySelector('.mast-actions');
+    if (!box) return;
+    if (!me.user) { box.innerHTML = `<a class="btn" href="${esc(loginUrl())}">Log in</a>`; return; }
+    const lead = me.clans.filter((k) => k.leader).map((k) => k.id);
+    const n = me.wars.filter((w) => waiting(w, lead)[1]).length;
+    box.innerHTML = `${me.user.owner ? '<a class="btn-ghost" href="admin.html">Admin</a>' : ''}<a class="btn-ghost" href="account.html">${esc(me.user.nick)}${n ? ` <span class="me-dot" title="Wars waiting for you">${n}</span>` : ''}</a>`;
+  }
+
+  // ---------- my account
+  // Links carry their token after the #; it is kept for this tab while you log in.
+  function pendingLink() {
+    const m = location.hash.match(/^#(invite|join)=([\w-]+)$/);
+    if (m) { sessionStorage.setItem('cb-link', `${m[1]}=${m[2]}`); history.replaceState(null, '', location.pathname + location.search); }
+    const [kind, token] = (sessionStorage.getItem('cb-link') || '').split('=');
+    return token ? { kind, token } : null;
+  }
+
+  async function accountPage(me) {
+    const link = pendingLink();
+    let offer = '';
+    if (link) {
+      try {
+        const got = await api(link.kind === 'invite' ? 'invite/peek' : 'clans/peek', { token: link.token });
+        offer = link.kind === 'invite' ? `This link gives you <b>${esc(got.nick)}</b>’s old ClanBase account.` : `You are invited to join <b>${esc(got.name)}</b>.`;
+      } catch (e) { sessionStorage.removeItem('cb-link'); app.dataset.sorry = e.message; }
+    }
+    const sorry = app.dataset.sorry || { failed: 'Logging in did not work. Try again.', banned: 'This account is blocked.' }[params.get('login')];
+    delete app.dataset.sorry;
+
+    if (!me.user) {
+      app.innerHTML = `${title('Log in', 'Log in')}
+        ${offer ? `<p class="arch-note">${offer}</p>` : ''}
+        ${sorry ? `<p class="msg" role="alert">${esc(sorry)}</p>` : ''}
+        <div class="acts" style="margin-top:14px">${loginButton()}</div>
+        ${note('We keep your Discord id and username, and never see your e-mail address or password.')}`;
+      return;
+    }
+
+    const old = await Promise.all(me.players.map(async (id) => ({ id, ...(await oldPlayer(id)) })));
+    const cids = [...new Set(old.flatMap((p) => p.clans.map((c) => c.cid)))].filter((id) => !me.clans.some((k) => k.id === id));
+    const back = new Map((cids.length ? (await api(`clans?ids=${cids.slice(0, 50)}`)).clans : []).map((k) => [k.id, k]));
+    const lead = me.clans.filter((k) => k.leader).map((k) => k.id);
+    const redraw = async () => { const m = await api('me'); header(m); await accountPage(m); };
+
+    app.innerHTML = `${title('My account', `${flag(me.user.country)}${esc(me.user.nick)}`, [`Discord: ${esc(me.user.discord)}`], '<button class="btn-ghost" id="logout">Log out</button>')}
+      ${sorry ? `<p class="msg" role="alert">${esc(sorry)}</p>` : ''}
+      ${offer ? `<div class="form" style="margin-top:14px"><p style="color:var(--text)">${offer}</p><div class="acts"><button class="btn" id="accept">Accept</button><button class="btn-ghost" id="ignore">No thanks</button></div></div>` : ''}
+      ${me.wars.length ? h3('Wars') + warTable(me.wars, me.ladders, lead) : ''}
+      ${h3('Clans')}
+      ${me.clans.length ? table([['Clan'], ['', 'num']], me.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${teamA(k.id, k.name)}</span>`, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span>`])) : note('You are not in a clan yet. Start one, or ask a clan for its join link.')}
+      <div class="acts"><button class="btn-ghost" id="new">Start a clan</button></div>
+      <form class="form" id="new-form" style="margin-top:10px" hidden>
+        ${field('Name', '<input class="input" name="name" maxlength="40" required>')}
+        ${field('Tag', '<input class="input" name="tag" maxlength="12">')}
+        ${field('Country', countrySelect(me.user.country))}
+        <div class="acts"><button class="btn">Start the clan</button></div>
+      </form>
+      ${old.length ? h3('Old accounts') + table([['Player'], ['Old clans']], old.map((p) => [
+        `${flag(p.country)}<a href="archive-player.html?id=${p.id}">${esc(p.nick)}</a>`,
+        p.clans.map((c) => {
+          const mine = me.clans.some((k) => k.id === c.cid);
+          const k = back.get(c.cid);
+          return `<div class="acts" style="padding:3px 0"><a href="archive-clan.html?id=${c.cid}">${esc(c.clan)}</a>${mine ? '' : k?.removed ? '' : k?.taken ? '<span class="dim">is back</span>' : `<button class="btn-ghost btn-xs take" data-id="${c.cid}" data-name="${esc(c.clan)}">Take over</button>`}</div>`;
+        }).join('')])) : ''}
+      ${h3('Settings')}
+      <form class="form" id="me-form">
+        ${field('Nick', `<input class="input" name="nick" maxlength="32" required value="${esc(me.user.nick)}">`)}
+        ${field('Country', countrySelect(me.user.country))}
+        <div class="acts"><button class="btn">Save</button><button type="button" class="btn-ghost danger" id="delete">Delete my account</button></div>
+      </form>`;
+
+    click('#logout', async () => { await api('logout', {}); location.href = 'index.html'; });
+    click('#ignore', async () => { sessionStorage.removeItem('cb-link'); await redraw(); });
+    click('#accept', async () => {
+      const got = await api(link.kind === 'invite' ? 'invite' : 'clans/join', { token: link.token });
+      sessionStorage.removeItem('cb-link');
+      if (got.id) location.href = `team.html?id=${got.id}`; else await redraw();
+    });
+    click('#new', async () => { const f = $('#new-form'); f.hidden = !f.hidden; if (!f.hidden) f.name.focus(); });
+    submit('#new-form', async (v) => { location.href = `team.html?id=${(await api('clans', v)).id}`; });
+    click('.take', async (b) => {
+      if (confirm(`Take over ${b.dataset.name}? You become its leader.`)) location.href = `team.html?id=${(await api('clans/take', { id: Number(b.dataset.id) })).id}`;
+    });
+    submit('#me-form', async (v) => { await api('me', v); await redraw(); });
+    click('#delete', async () => {
+      if (!confirm('Delete your account? Your log in, old accounts and clan memberships are removed for good.')) return;
+      await api('me/delete', {});
+      location.href = 'index.html';
+    });
+  }
+
+  // ---------- a clan
+  async function teamPage(me) {
+    const id = Number(params.get('id'));
+    const T = await api(`clans/${id}`);
+    const k = T.clan, lead = T.role === 'leader';
+    const redraw = async () => teamPage(await api('me'));
+    const standing = new Map(T.ladders.map((s) => [s.lid, s]));
+    const lids = Object.keys(T.open).map(Number).sort((a, b) => T.open[a].name.localeCompare(T.open[b].name));
+    const playing = lids.filter((l) => standing.get(l)?.active);
+    const shown = lids.filter((l) => lead || standing.has(l));
+    const many = T.members.length > 1;
+    const leaders = T.members.filter((m) => m.leader).length;
+
+    app.innerHTML = `${title(k.name, `${flag(k.country)}${esc(k.name)}`, [k.tag && `Tag: ${esc(k.tag)}`, k.old && `<a href="archive-clan.html?id=${id}">Clan page in the archive</a>`],
+      lead && playing.length ? '<button class="btn" id="dare">Challenge a clan</button>' : '')}
+      <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
+      ${h3('Ladders')}
+      ${shown.length ? table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(lead ? [['', 'num']] : [])], shown.map((l) => {
+        const s = standing.get(l);
+        return [`<a href="archive-ladder.html?id=${l}">${esc(T.open[l].name)}</a>`, s ? `<span class="rating">${rating(s.rating)}</span>` : '', s ? wld(s) : '',
+          ...(lead ? [`<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
+      })) : note('Not on any ladder.')}
+      ${T.wars.length ? h3('Wars') + warTable(T.wars, T.open, lead ? [id] : []) : ''}
+      ${h3('Members')}
+      ${T.members.length ? `<div class="roster" style="grid-template-columns:1fr"><ul class="people">${T.members.map((m) => {
+        const nick = m.player ? `<a href="archive-player.html?id=${m.player}">${esc(m.nick)}</a>` : esc(m.nick);
+        return `<li><span class="r-name">${flag(m.country)}${m.leader ? `<b title="Leader">${nick}</b>` : nick}</span>${lead && many ? `<span class="acts">
+          ${m.leader && leaders < 2 ? '' : `<button class="btn-ghost btn-xs member" data-user="${m.id}" data-do="${m.leader ? 'member' : 'leader'}">${m.leader ? 'Make member' : 'Make leader'}</button>`}
+          ${m.id === T.me ? '' : `<button class="btn-ghost btn-xs danger member" data-user="${m.id}" data-do="remove" data-nick="${esc(m.nick)}">Remove</button>`}</span>` : ''}</li>`;
+      }).join('')}</ul></div>` : note('Nobody runs this clan right now.')}
+      ${lead ? note('Send this link to players who should join:') + linkRow(`${location.origin}${location.pathname.replace(/team\.html$/, 'account.html')}#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>') : ''}
+      ${lead && !k.old ? `${h3('Clan details')}<form class="form" id="clan-form">
+        ${field('Name', `<input class="input" name="name" maxlength="40" required value="${esc(k.name)}">`)}
+        ${field('Tag', `<input class="input" name="tag" maxlength="12" value="${esc(k.tag)}">`)}
+        ${field('Country', countrySelect(k.country))}
+        <div class="acts"><button class="btn">Save</button></div></form>` : ''}
+      ${T.role ? '<div class="acts" style="margin-top:24px"><button class="btn-ghost danger" id="leave">Leave the clan</button></div>' : ''}`;
+
+    copy('.copy');
+    click('.ladder', async (b) => { await api(`clans/${id}/ladder`, { lid: Number(b.dataset.lid), on: !!b.dataset.on }); await redraw(); });
+    click('.member', async (b) => {
+      if (b.dataset.do === 'remove' && !confirm(`Remove ${b.dataset.nick} from the clan?`)) return;
+      await api(`clans/${id}/member`, { user: Number(b.dataset.user), do: b.dataset.do });
+      await redraw();
+    });
+    click('#renew', async () => { if (confirm('Make a new link? The old one stops working.')) { await api(`clans/${id}/link`, {}); await redraw(); } });
+    submit('#clan-form', async (v) => { await api(`clans/${id}`, v); await redraw(); });
+    click('#leave', async () => { if (confirm(`Leave ${k.name}?`)) { await api(`clans/${id}/leave`, {}); location.href = 'account.html'; } });
+    click('#dare', async () => {
+      const f = $('#dare-form');
+      f.hidden = !f.hidden;
+      if (!f.hidden && !f.innerHTML) await dareForm(f, id, T.open, playing);
+    });
+    header(me);
+  }
+
+  // Local date and time for <input type="datetime-local">, and back to unix seconds
+  const localInput = (t) => { const d = new Date(t * 1000); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+  const readInput = (v) => Math.floor(new Date(v).getTime() / 1000);
+  const nextEvening = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(20, 0, 0, 0); return d / 1000; };
+  const timeField = (t = nextEvening()) => field('Your time', `<input class="input" type="datetime-local" name="at" required value="${localInput(t)}">`);
+  const mapField = (label, maps, not) => field(label, `<select class="input" name="map" required><option value="">Pick a map</option>${maps.filter((m) => m !== not).map((m) => `<option>${esc(m)}</option>`).join('')}</select>`);
+
+  async function dareForm(f, id, ladders, playing) {
+    const draw = async (lid) => {
+      const L = ladders[lid];
+      const rivals = (await api(`ladders/${lid}`)).clans.filter((s) => s.active && s.id !== id);
+      const sizes = Array.from({ length: L.max - L.min + 1 }, (_, i) => L.min + i);
+      f.innerHTML = `
+        ${field('Ladder', `<select class="input" name="lid">${playing.map((l) => `<option value="${l}"${l === lid ? ' selected' : ''}>${esc(ladders[l].name)}</option>`).join('')}</select>`)}
+        ${rivals.length ? `
+        ${field('Opponent', `<select class="input" name="opponent" required><option value="">Pick a clan</option>${rivals.map((s) => `<option value="${s.id}">${esc(s.name)} (${rating(s.rating)})</option>`).join('')}</select>`)}
+        ${timeField()}
+        ${sizes.length > 1 ? field('Team size', `<select class="input" name="size">${sizes.map((n) => `<option value="${n}"${n === 6 ? ' selected' : ''}>${n}on${n}</option>`).join('')}</select>`) : `<input type="hidden" name="size" value="${sizes[0]}">`}
+        ${mapField('Your map', L.maps)}
+        ${field('Note', '<textarea class="input" name="note" maxlength="300" placeholder="Server, weapon limits…"></textarea>', 'top')}
+        <div class="acts"><button class="btn">Send the challenge</button></div>` : '<p>No other clan is playing on this ladder yet.</p>'}`;
+      f.lid.addEventListener('change', () => draw(Number(f.lid.value)));
+    };
+    await draw(playing[0]);
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      run(f, async () => {
+        const v = Object.fromEntries(new FormData(f));
+        const w = await api('wars', { clan: id, lid: Number(v.lid), opponent: Number(v.opponent), at: readInput(v.at), size: Number(v.size), map: v.map, note: v.note });
+        location.href = `war.html?id=${w.id}`;
+      });
+    });
+  }
+
+  // ---------- a war
+  async function warPage(me) {
+    const id = Number(params.get('id'));
+    const W = await api(`wars/${id}`);
+    const w = W.war, L = W.ladder, mine = W.lead;
+    const redraw = async () => { const m = await api('me'); header(m); await warPage(m); };
+    const played = w.at * 1000 <= Date.now();
+    const done = w.state === 'final';
+    const has = done || w.state === 'reported' || w.state === 'disputed';
+    const other = mine === w.c1 ? w.n2 : w.n1;
+    const [text] = waiting(w, mine ? [mine] : []);
+    const pts = (p) => (p == null || !done ? '' : `<span class="delta ${p >= 0 ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${Math.abs(p)}</span> pts`);
+    const side = (cid, name, c, p, away) => `<div class="sb-team${away ? ' away' : ''}"><div><div class="sb-name">${flag(c)}${teamA(cid, name)}</div><div class="sb-meta">${pts(p)}</div></div></div>`;
+    const status = done ? (w.noshow ? 'No-show' : w.result ? `${w.result === 1 ? w.n1 : w.n2} won` : 'Draw') : text;
+    const sc = has ? (w.noshow ? [w.result === 1 ? 1 : 0, w.result === 2 ? 1 : 0] : [w.a1 + w.a2, w.b1 + w.b2]) : ['', ''];
+
+    const rounds = () => `<div class="rounds"><span></span><span class="h" title="${esc(w.n1)}">${esc(w.n1)}</span><span class="h" title="${esc(w.n2)}">${esc(w.n2)}</span>
+      ${[[w.map1, 'a1', 'b1'], [w.map2, 'a2', 'b2']].map(([m, a, b]) => `<span>${esc(m)}</span>${[a, b].map((n) => `<input class="input" type="number" name="${n}" min="0" max="30" required value="${w[n] ?? ''}" aria-label="${esc(m)}, rounds of ${esc(n[0] === 'a' ? w.n1 : w.n2)}">`).join('')}`).join('')}</div>`;
+    const readRounds = (v) => ['a1', 'b1', 'a2', 'b2'].map((n) => Number(v[n]));
+
+    const box = [];
+    if (mine && w.state === 'challenge' && w.turn === mine) {
+      const pick = w.map2 ? '' : mapField('Your map', L.maps, w.map1);
+      box.push(`<form class="form" id="answer"><h4>Answer the challenge</h4>${pick}
+        <div class="acts">${played ? '' : '<button class="btn">Accept</button>'}<button type="button" class="btn-ghost" id="other-time">Suggest another time</button><button type="button" class="btn-ghost danger off" data-ask="Decline this challenge?">Decline</button></div>
+        ${played ? '<p>The suggested time has passed.</p>' : ''}
+        <div id="time" hidden>${timeField(played ? undefined : w.at)}<div class="acts" style="margin-top:10px"><button type="button" class="btn" id="suggest">Suggest this time</button></div></div></form>`);
+    } else if (mine && w.state === 'challenge') {
+      box.push('<div class="acts"><button class="btn-ghost danger off" data-ask="Withdraw this challenge?">Withdraw</button></div>');
+    }
+    if (mine && (w.state === 'accepted' || (w.state === 'reported' && w.reported_by === mine)) && played) {
+      box.push(`<form class="form" id="report"><h4>${w.state === 'reported' ? 'Change the result' : 'Enter the result'}</h4>${rounds()}
+        <div class="acts"><button class="btn">Send</button><button type="button" class="btn-ghost" id="noshow">${esc(other)} didn’t show up</button></div>
+        <p>${esc(other)} can confirm or dispute it. Without an answer it counts after 48 hours.</p></form>`);
+    }
+    if (mine && w.state === 'accepted') {
+      box.push(w.cancel_by === mine ? note(`You asked to call this war off. It stays on until ${esc(other)} agrees.`)
+        : `<div class="acts">${w.cancel_by ? `<span>${esc(other)} wants to call this war off.</span>` : ''}<button class="btn-ghost danger off" data-ask="Call this war off?">${w.cancel_by ? 'Agree' : 'Call it off'}</button></div>`);
+    }
+    if (mine && w.state === 'reported' && w.reported_by !== mine) {
+      box.push(`<div class="form"><h4>${esc(other)} entered this result. Is it right?</h4><div class="acts"><button class="btn" id="confirm">Confirm</button><button class="btn-ghost danger" id="wrong">Dispute</button></div></div>
+        <form class="form" id="dispute" hidden>${field('What went wrong', '<textarea class="input" name="text" maxlength="500" required></textarea>', 'top')}<div class="acts"><button class="btn">Send to the admin</button></div></form>`);
+    }
+    if (W.owner && has) {
+      box.push(`<form class="form" id="settle"><h4>Admin: set the result</h4>${rounds()}
+        <div class="acts"><button class="btn">Make it final</button><button type="button" class="btn-ghost ns" data-n="2">${esc(w.n1)} didn’t show up</button><button type="button" class="btn-ghost ns" data-n="1">${esc(w.n2)} didn’t show up</button><button type="button" class="btn-ghost danger" id="void">Cancel the war</button></div></form>`);
+    }
+
+    const contacts = (cid) => (W.contacts || []).filter((x) => x.clan_id === cid).map((x) => esc(x.discord)).join(', ');
+    const kv = [['Ladder', `<a href="archive-ladder.html?id=${w.lid}">${esc(L.name)}</a>`], ['Date', when(w.at)], ['Team size', `${w.size}on${w.size}`],
+      ['Maps', has && !w.noshow ? `${esc(w.map1)} ${w.a1}–${w.b1}, ${esc(w.map2)} ${w.a2}–${w.b2}` : esc([w.map1, w.map2].filter(Boolean).join(', '))],
+      ['Note', w.note && esc(w.note)], ['Dispute', w.dispute && esc(w.dispute)],
+      [`Discord`, W.contacts && `${esc(w.n1)}: ${contacts(w.c1)}<br>${esc(w.n2)}: ${contacts(w.c2)}`]];
+    app.innerHTML = `${title(`${w.n1} – ${w.n2}`, `${esc(w.n1)} <span class="dim" style="font-size:16px">vs</span> ${esc(w.n2)}`, [esc(L.name), when(w.at)])}
+      <section class="scoreboard" style="margin-top:14px">
+        <span data-emblem style="display:contents">${window.cbEmblem ? window.cbEmblem() : ''}</span>
+        ${side(w.c1, w.n1, w.f1, w.points, false)}
+        <div class="sb-center">
+          ${has ? `<div class="sb-score"><span class="${w.result === 1 ? 'win' : ''}">${sc[0]}</span><span class="dash">–</span><span class="${w.result === 2 ? 'win' : ''}">${sc[1]}</span></div>` : ''}
+          <div class="sb-status${done ? '' : ' wait'}">${esc(status)}</div>
+        </div>
+        ${side(w.c2, w.n2, w.f2, w.points == null ? null : -w.points, true)}
+      </section>
+      <div class="two-col" style="margin-top:16px">
+        <section><dl class="kv">${kv.filter(([, v]) => v).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section>
+        <section id="box">${box.join('')}</section>
+      </div>`;
+
+    const go = async (path, body) => { await api(path, body); await redraw(); };
+    submit('#answer', (v) => go(`wars/${id}/answer`, { map: v.map }));
+    click('#other-time', async () => { $('#time').hidden = false; });
+    click('#suggest', () => { const f = $('#answer'); return go(`wars/${id}/answer`, { map: f.map?.value, at: readInput(f.at.value) }); });
+    click('.off', async (b) => { if (confirm(b.dataset.ask)) await go(`wars/${id}/cancel`, {}); });
+    submit('#report', (v) => go(`wars/${id}/report`, { rounds: readRounds(v) }));
+    click('#noshow', async () => { if (confirm(`Report that ${other} didn’t show up?`)) await go(`wars/${id}/report`, { noshow: true }); });
+    click('#confirm', () => go(`wars/${id}/confirm`, { reported_at: w.reported_at }));
+    click('#wrong', async () => { const f = $('#dispute'); f.hidden = !f.hidden; });
+    submit('#dispute', (v) => go(`wars/${id}/dispute`, { text: v.text, reported_at: w.reported_at }));
+    submit('#settle', (v) => go('admin/war', { id, rounds: readRounds(v) }));
+    click('.ns', async (b) => { if (confirm(`${b.textContent}: make this final?`)) await go('admin/war', { id, noshow: Number(b.dataset.n) }); });
+    click('#void', async () => { if (confirm('Cancel this war? It no longer counts.')) await go('admin/war', { id, cancel: true }); });
+    header(me);
+  }
+
+  // ---------- admin
+  async function adminPage(me) {
+    if (!me.user?.owner) { app.innerHTML = `${title('Admin', 'Admin')}${note('Only the admin can open this page.')}`; return; }
+    const [A, players] = await Promise.all([api('admin'), archive('search-players.json')]);
+    const nick = new Map(players.map((p) => [p[0], p]));
+    const oldA = (id) => { const p = nick.get(id); return `${flag(p?.[2])}<a href="archive-player.html?id=${id}">${esc(p?.[1] || id)}</a>`; };
+    const user = new Map(A.users.map((u) => [u.id, u]));
+    const redraw = () => adminPage(me);
+    app.innerHTML = `${title('Admin', 'Admin')}
+      ${A.disputes.length ? h3('Disputes') + warTable(A.disputes, me.ladders, []) : ''}
+      ${h3('Give an old account back')}
+      <div class="toolbar" style="margin-top:0"><input class="input wide" id="find" type="search" placeholder="Old nickname…" aria-label="Find an old player"></div>
+      <div id="made"></div><div id="found"></div>
+      ${A.invites.length ? h3('Open links') + table([['Player'], ['Works until'], ['', 'num']], A.invites.map((i) => [oldA(i.player_id), `<span class="dim">${when(i.expires)}</span>`, `<button class="btn-ghost btn-xs danger uninvite" data-id="${i.player_id}">Withdraw</button>`])) : ''}
+      ${A.claims.length ? h3('Accounts given back') + table([['Old account'], ['Now'], ['', 'num']], A.claims.map((x) => [oldA(x.player_id), esc(user.get(x.user_id)?.nick), `<button class="btn-ghost btn-xs danger unclaim" data-id="${x.player_id}">Take back</button>`])) : ''}
+      ${A.clans.length ? h3('Clans') + table([['Clan'], ['Members', 'num'], ['', 'num']], A.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${k.removed ? `<span class="dim">${esc(k.name)}</span>` : teamA(k.id, k.name)}</span>`, k.members,
+        `<button class="btn-ghost btn-xs${k.removed ? '' : ' danger'} clan" data-id="${k.id}" data-do="${k.removed ? 'open' : 'close'}" data-name="${esc(k.name)}">${k.removed ? 'Open again' : 'Close'}</button>`])) : ''}
+      ${h3('Players')}
+      ${table([['Player'], ['Discord'], ['', 'num']], A.users.map((u) => [`${flag(u.country)}${esc(u.nick)}`, `<span class="dim">${esc(u.discord)}</span>`,
+        u.id === me.user.id ? '' : `<button class="btn-ghost btn-xs${u.banned ? '' : ' danger'} user" data-id="${u.id}" data-ban="${u.banned ? '' : 1}" data-name="${esc(u.nick)}">${u.banned ? 'Unblock' : 'Block'}</button>`]))}`;
+
+    const taken = new Set(A.claims.map((x) => x.player_id));
+    const invite = () => click('.invite', async (b) => {
+      const got = await api('admin/invite', { player: b.dataset.id });
+      $('#made').innerHTML = `<div class="form" style="max-width:none"><p>Send this to <b style="color:#fff">${esc(got.nick)}</b>. It works once, for 30 days, and is only shown now.</p>${linkRow(got.link)}</div>`;
+      copy('#made .copy');
+    });
+    $('#find').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      const hits = q.length < 2 ? [] : players.filter((p) => `${p[1]} ${p[4] || ''}`.toLowerCase().includes(q))
+        .sort((a, b) => (b[1].toLowerCase() === q) - (a[1].toLowerCase() === q) || b[3] - a[3]).slice(0, 20);
+      $('#found').innerHTML = hits.length ? table([['Player'], ['Clans', 'num'], ['', 'num']], hits.map((p) => [oldA(p[0]), p[3],
+        taken.has(p[0]) ? '<span class="dim">Given back</span>' : `<button class="btn-ghost btn-xs invite" data-id="${p[0]}">Make a link</button>`])) : q.length < 2 ? '' : note('No old player has this nickname.');
+      invite();
+    });
+    click('.uninvite', async (b) => { await api('admin/uninvite', { player: b.dataset.id }); await redraw(); });
+    click('.unclaim', async (b) => { if (confirm('Take this old account back?')) { await api('admin/unclaim', { player: b.dataset.id }); await redraw(); } });
+    click('.clan', async (b) => { if (b.dataset.do === 'open' || confirm(`Close ${b.dataset.name}? Its members and open wars are removed.`)) { await api('admin/clan', { id: Number(b.dataset.id), do: b.dataset.do }); await redraw(); } });
+    click('.user', async (b) => { if (!b.dataset.ban || confirm(`Block ${b.dataset.name}? They leave their clans and can’t log in.`)) { await api('admin/user', { id: Number(b.dataset.id), banned: !!b.dataset.ban }); await redraw(); } });
+  }
+
+  // ---------- start
+  // A link pasted into a tab that already shows this page only changes the part after the #
+  if (document.body.dataset.page === 'account') addEventListener('hashchange', () => location.reload());
+  const pages = { account: accountPage, team: teamPage, war: warPage, admin: adminPage };
+  api('me').then(async (me) => {
+    header(me);
+    const page = pages[document.body.dataset.page];
+    if (page) await page(me);
+  }).catch((e) => {
+    if (pages[document.body.dataset.page]) app.innerHTML = `${title('Not found', 'Not found')}${note(esc(e.message))}`;
+  });
+})();

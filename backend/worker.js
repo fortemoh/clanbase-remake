@@ -1,0 +1,104 @@
+// The ClanBase remake's backend: one Cloudflare Worker with one D1 (SQLite) database.
+// The site's files are served straight from mockups/; this answers everything under /api/.
+import * as account from './account.js';
+import * as clans from './clans.js';
+import * as wars from './wars.js';
+import * as admin from './admin.js';
+import { Fail, db, fail, hash, now } from './lib.js';
+
+// [method, path, who may call it, handler]. ":id" matches a number, passed to the handler.
+const ROUTES = [
+  ['GET', '/api/login', 'any', account.login],
+  ['GET', '/api/callback', 'any', account.callback],
+  ['POST', '/api/logout', 'user', account.logout],
+  ['GET', '/api/me', 'any', account.me],
+  ['POST', '/api/me', 'user', account.update],
+  ['POST', '/api/me/delete', 'user', account.remove],
+  ['POST', '/api/invite', 'user', account.acceptInvite],
+  ['POST', '/api/invite/peek', 'any', account.peekInvite],
+  ['GET', '/api/player', 'any', account.player],
+
+  ['GET', '/api/clans', 'any', clans.which],
+  ['POST', '/api/clans', 'user', clans.create],
+  ['POST', '/api/clans/take', 'user', clans.take],
+  ['POST', '/api/clans/join', 'user', clans.join],
+  ['POST', '/api/clans/peek', 'any', clans.peek],
+  ['GET', '/api/clans/:id', 'any', clans.show],
+  ['POST', '/api/clans/:id', 'user', clans.update],
+  ['POST', '/api/clans/:id/leave', 'user', clans.leave],
+  ['POST', '/api/clans/:id/member', 'user', clans.member],
+  ['POST', '/api/clans/:id/link', 'user', clans.renewLink],
+  ['POST', '/api/clans/:id/ladder', 'user', clans.ladder],
+  ['GET', '/api/ladders/:id', 'any', clans.ranking],
+
+  ['POST', '/api/wars', 'user', wars.challenge],
+  ['GET', '/api/wars/:id', 'any', wars.show],
+  ['POST', '/api/wars/:id/answer', 'user', wars.answer],
+  ['POST', '/api/wars/:id/cancel', 'user', wars.cancel],
+  ['POST', '/api/wars/:id/report', 'user', wars.report],
+  ['POST', '/api/wars/:id/confirm', 'user', wars.confirm],
+  ['POST', '/api/wars/:id/dispute', 'user', wars.dispute],
+
+  ['GET', '/api/admin', 'owner', admin.overview],
+  ['POST', '/api/admin/invite', 'owner', admin.invite],
+  ['POST', '/api/admin/uninvite', 'owner', admin.uninvite],
+  ['POST', '/api/admin/unclaim', 'owner', admin.unclaim],
+  ['POST', '/api/admin/clan', 'owner', admin.clan],
+  ['POST', '/api/admin/user', 'owner', admin.user],
+  ['POST', '/api/admin/war', 'owner', admin.war],
+].map(([method, path, who, run]) => ({ method, who, run, path: new RegExp(`^${path.replace(':id', '(\\d{1,12})')}$`) }));
+
+export const isOwner = (env, user) => !!user && !!env.OWNER_DISCORD_ID && user.discord_id === env.OWNER_DISCORD_ID;
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+});
+
+async function readBody(req, url) {
+  // Only our own pages may change anything: browsers always send Origin with a POST.
+  if (req.headers.get('origin') !== url.origin) fail('This request did not come from the site.', 403);
+  const raw = await req.text();
+  if (raw.length > 5000) fail('That is too much text.', 413);
+  try {
+    const body = JSON.parse(raw || '{}');
+    if (body && typeof body === 'object' && !Array.isArray(body)) return body;
+  } catch { /* falls through */ }
+  return fail('Unreadable request.');
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (!url.pathname.startsWith('/api/')) {
+      return url.pathname === '/' ? Response.redirect(new URL('/index.html', url).href, 302) : new Response('Not found', { status: 404 });
+    }
+    try {
+      const here = ROUTES.filter((r) => r.path.test(url.pathname));
+      const route = here.find((r) => r.method === req.method);
+      if (!route) fail(here.length ? 'Not allowed.' : 'Not found.', here.length ? 405 : 404);
+
+      const c = { env, req, url, db: db(env), now: now(), user: null, session: null };
+      const cookie = account.readCookie(req, account.SESSION);
+      if (cookie) {
+        c.session = await hash(cookie);
+        c.user = await c.db.one('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ? AND u.banned = 0', c.session, c.now);
+      }
+      c.owner = isOwner(env, c.user);
+      if (route.who !== 'any' && !c.user) fail('Log in first.', 401);
+      if (route.who === 'owner' && !c.owner) fail('Only the admin can do this.', 403);
+      c.body = req.method === 'POST' ? await readBody(req, url) : {};
+
+      const out = await route.run(c, ...route.path.exec(url.pathname).slice(1).map(Number));
+      return out instanceof Response ? out : json(out ?? { ok: true });
+    } catch (e) {
+      if (e instanceof Fail) return json({ error: e.message }, e.status);
+      console.error(e);
+      return json({ error: 'Something went wrong. Try again.' }, 500);
+    }
+  },
+
+  // Every hour: results nobody answered become final, dead challenges and old sessions go.
+  async scheduled(event, env) {
+    await wars.tidy({ env, db: db(env), now: now() });
+  },
+};

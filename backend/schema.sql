@@ -1,0 +1,104 @@
+-- The league's own data. ClanBase's archive (mockups/data) stays read-only: a returning clan keeps
+-- its archive id, a new one gets an id from 10,000,000 up, a new war one from 100,000,000 up.
+-- Times are unix seconds.
+
+CREATE TABLE users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  discord_id TEXT NOT NULL UNIQUE,
+  discord_name TEXT NOT NULL,          -- shown only to the leaders of a clan you have a war with
+  nick TEXT NOT NULL,
+  country TEXT,
+  banned INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL
+);
+
+-- Only hashes of session and invite tokens are kept, so a leaked database can't log anyone in.
+CREATE TABLE sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires INTEGER NOT NULL
+);
+
+-- Open one-time links that give an old player page back; deleted when used.
+CREATE TABLE invites (
+  token_hash TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL UNIQUE,      -- hid:<n> or pid:<n>
+  expires INTEGER NOT NULL
+);
+
+-- Old player pages given back.
+CREATE TABLE claims (
+  player_id TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created INTEGER NOT NULL
+);
+CREATE INDEX claims_user ON claims(user_id);
+
+CREATE TABLE clans (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  tag TEXT,
+  country TEXT,
+  join_token TEXT NOT NULL UNIQUE,     -- the join link leaders share; they can renew it
+  removed INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL
+);
+
+CREATE TABLE members (
+  clan_id INTEGER NOT NULL REFERENCES clans(id),
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  leader INTEGER NOT NULL DEFAULT 0,
+  joined INTEGER NOT NULL,
+  PRIMARY KEY (clan_id, user_id)
+);
+CREATE INDEX members_user ON members(user_id);
+
+-- What a clan started a ladder with: its last archived rating and record, or 1000 and nothing.
+-- Where it stands now is this plus its final wars, so correcting a war corrects the ranking.
+CREATE TABLE standings (
+  clan_id INTEGER NOT NULL REFERENCES clans(id),
+  lid INTEGER NOT NULL,
+  rating INTEGER NOT NULL,
+  w INTEGER NOT NULL DEFAULT 0,
+  l INTEGER NOT NULL DEFAULT 0,
+  d INTEGER NOT NULL DEFAULT 0,
+  streak INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,   -- 0: left the ladder, can't be challenged
+  PRIMARY KEY (clan_id, lid)
+);
+
+-- challenge -> accepted -> reported -> final, or disputed -> final; else declined or cancelled.
+CREATE TABLE wars (
+  id INTEGER PRIMARY KEY,
+  lid INTEGER NOT NULL,
+  c1 INTEGER NOT NULL REFERENCES clans(id),   -- the challenger
+  c2 INTEGER NOT NULL REFERENCES clans(id),
+  at INTEGER NOT NULL,
+  size INTEGER NOT NULL,
+  map1 TEXT NOT NULL,                  -- c1's pick
+  map2 TEXT,                           -- c2's pick
+  note TEXT,
+  state TEXT NOT NULL,
+  turn INTEGER,                        -- in a challenge: the clan that has to answer
+  cancel_by INTEGER,                   -- the clan that asked to call an accepted war off
+  reported_by INTEGER,
+  reported_at INTEGER,
+  a1 INTEGER, b1 INTEGER,              -- rounds on map1: c1, c2
+  a2 INTEGER, b2 INTEGER,              -- rounds on map2: c1, c2
+  result INTEGER,                      -- 1: c1 won, 2: c2 won, 0: draw
+  noshow INTEGER NOT NULL DEFAULT 0,
+  points INTEGER,                      -- c1's rating change; c2's is the opposite
+  dispute TEXT,
+  settled INTEGER,
+  created INTEGER NOT NULL
+);
+CREATE INDEX wars_ladder ON wars(lid, state);
+CREATE INDEX wars_c1 ON wars(c1);
+CREATE INDEX wars_c2 ON wars(c2);
+CREATE INDEX wars_state ON wars(state);
+
+-- Final wars from each clan's side.
+CREATE VIEW results AS
+  SELECT id, lid, settled, c1 AS clan, points, result = 1 AS w, result = 2 AS l FROM wars WHERE state = 'final'
+  UNION ALL
+  SELECT id, lid, settled, c2, -points, result = 2, result = 1 FROM wars WHERE state = 'final';
