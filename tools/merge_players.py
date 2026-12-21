@@ -24,6 +24,7 @@ PLAYER_MERGES = {
     'pid:3024852': 'hid:1351673', 'pid:1483975': 'hid:1351673',  # ironphoenix
     'hid:3014732': 'hid:2914420',  # #aKa.SnideR (2008) into SnideR
     'pid:6031391': 'hid:2551240', 'pid:2599280': 'hid:2551240', 'pid:6011068': 'hid:2551240',  # ZaZu
+    'hid:3085060': 'hid:2680556',  # [ rem1x.pk3 ] into remix
 }
 
 
