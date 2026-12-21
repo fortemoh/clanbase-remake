@@ -892,6 +892,13 @@ def main():
                 pl = next((k for k in (m.get('hid') and f"hid:{m['hid']}", m.get('pid') and f"pid:{m['pid']}") if k and k in player_ids), None)
                 day = clan_states[str(acc)]['captured'][:8]
                 clan['roster'].append([pl, nickname(pl, m['nick']), m.get('country'), None, 0, 'member', day, day, None, None, 0, 0])
+        shown = (clan_states.get(str(target)) or {}).get('captured', '')[:8]
+        for acc in (a for a, t in MERGES.items() if t == target and shown):  # ... and on its own list, when that is the older one
+            for x in q('select * from roster where cid=? order by pos, nick collate nocase', acc):
+                day = (x['last_seen'] or '')[:10]
+                if day and day.replace('-', '') < shown:
+                    pl = next((k for k in (x['hid'] and f"hid:{x['hid']}", x['pid'] and f"pid:{x['pid']}") if k and k in player_ids), None)
+                    clan['roster'].append([pl, nickname(pl, x['nick']), x['country'], None, 0, 'member', day, day, None, None, 0, 0])
         seen, kept = set(), []
         for row in sorted(clan['roster'], key=lambda row: -row[11]):  # everyone once; the current list wins
             keys = {k for k in (row[0], 'nick:' + (row[1] or '').strip().lower()) if k}
