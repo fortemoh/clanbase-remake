@@ -10,6 +10,10 @@
     location.replace(`https://clanbase-remake.clanbasemoh.workers.dev/${location.pathname.split('/').pop() || 'index.html'}${location.search}${location.hash}`);
     return;
   }
+  if (location.hostname === 'www.mohbase.com') { // one address, so one log in
+    location.replace(`https://mohbase.com${location.pathname}${location.search}${location.hash}`);
+    return;
+  }
   const qs = new URLSearchParams(location.search);
   const on = (yes) => (yes ? ' class="active"' : '');
   const findClans = page === 'clan' || arch === 'clan' || (arch === 'search' && qs.get('type') !== 'players' && location.hash !== '#players');

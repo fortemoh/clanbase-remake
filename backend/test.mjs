@@ -120,6 +120,19 @@ test('after log in you return to a page of this site only, or first choose your 
   }
 });
 
+test('each address of the site logs in through itself', async () => {
+  for (const site of ['https://mohbase.com', 'https://clanbase-remake.clanbasemoh.workers.dev']) {
+    const start = await worker.fetch(new Request(`${site}/api/login?next=/war.html?id=5`), env);
+    const to = new URL(start.headers.get('location'));
+    assert.equal(to.searchParams.get('redirect_uri'), `${site}/api/callback`);
+    const res = await worker.fetch(new Request(`${site}/api/callback?code=22222&state=${to.searchParams.get('state')}`, { headers: { cookie: cookieOf(start, '__Host-cb-login') } }), env);
+    const cookie = cookieOf(res, '__Host-cb');
+    const post = (origin) => worker.fetch(new Request(`${site}/api/logout`, { method: 'POST', body: '{}', headers: { cookie, origin } }), env);
+    assert.equal((await post('https://evil.test')).status, 403);
+    assert.equal((await post(site)).status, 200);
+  }
+});
+
 test('sessions end at log out and after 90 days', async () => {
   const a = await login('22222'), again = await login('22222');
   await a.ok('logout', {});
