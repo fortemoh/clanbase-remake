@@ -1,6 +1,7 @@
 // The ClanBase remake's backend: one Cloudflare Worker with one D1 (SQLite) database.
 // The site's files are served straight from mockups/; this answers everything under /api/.
 import { pageFor, shortAddress } from './pages.js';
+import { isPreviewer, preview } from './preview.js';
 import * as account from './account.js';
 import * as clans from './clans.js';
 import * as wars from './wars.js';
@@ -95,7 +96,11 @@ export default {
     if (page) {
       const short = shortAddress(url), file = url.pathname === '/' ? '' : pageFor(url.pathname);
       if (short) return Response.redirect(new URL(short, url).href, 302);
-      return file == null ? new Response('Not found', { status: 404 }) : env.ASSETS.fetch(new Request(new URL(`/${file}`, url), req));
+      if (file == null) return new Response('Not found', { status: 404 });
+      const at = new URL(`/${file}`, url);
+      if (!isPreviewer(req)) return env.ASSETS.fetch(new Request(at, req));
+      const res = await env.ASSETS.fetch(new Request(at)); // the whole page, also if they have it already
+      return new Response(await preview(env, url, await res.text()), { status: res.status, headers: { 'content-type': 'text/html; charset=utf-8' } });
     }
     try {
       const here = ROUTES.filter((r) => r.path.test(url.pathname));

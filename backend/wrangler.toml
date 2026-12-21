@@ -13,7 +13,7 @@ routes = [
 directory = "../mockups"
 binding = "ASSETS"
 html_handling = "auto-trailing-slash"  # /account shows account.html; /account.html leads to /account
-run_worker_first = ["/", "/archive", "/archive.html", "/archive-*", "/team", "/team.html", "/war", "/war.html"]  # older addresses: pages.js
+run_worker_first = ["/", "/account", "/archive", "/archive.html", "/archive-*", "/team", "/team.html", "/war", "/war.html"]  # older addresses: pages.js; / and /account for preview.js
 
 [[d1_databases]]
 binding = "DB"

@@ -773,6 +773,47 @@ test('notes, usernames and open challenges stay between the two clans', async ()
   await x.no(403, `wars/${id}/cancel`, {});
 });
 
+// ---------- links shared on Discord
+const DISCORD = 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)';
+const shared = async (path, agent = DISCORD, headers = {}) => {
+  const html = await (await worker.fetch(new Request(SITE + path, { headers: { 'user-agent': agent, ...headers } }), env)).text();
+  const tag = (k) => html.match(new RegExp(`<meta property="og:${k}" content="([^"]*)">`))?.[1];
+  return { html, title: tag('title'), about: tag('description'), image: tag('image') };
+};
+test('a shared link shows what the page is about', async () => {
+  const p = await pair();
+  const player = await shared('/player/2612606');
+  assert.equal(player.title, 'Inco^');
+  assert.match(player.about, /^France · \d+ clans\nClans: /);
+  assert.equal(player.image, `${SITE}/img/clanbase.png`);
+  assert.equal((await assets.fetch(new Request(player.image))).headers.get('content-type'), 'image/png');
+  assert.equal((await shared('/player/3014732')).title, 'SnideR', 'a page that moved');
+  assert.match((await shared('/clan/9000001')).about, /Winner MoHAA Cup 2021/);
+  assert.match((await shared('/ladder/595')).about, /open now.*\n1\. .+ \(1\.000\)/);
+  assert.match((await shared(`/team/${p.A}`)).about, /Belgium · 1 player\nObjective Realism: 1\.000/);
+  assert.equal((await shared('/match/1291005')).title, 'FF 10–30 The Dalay Lamas Clan');
+  assert.match((await shared('/')).title, /ClanBase/);
+  assert.match((await shared('/account')).title, /Log in/);
+  for (const path of ['/player/999', '/clan/3', '/team/3', '/war/3', '/thread/x', '/ladder/3', '/match/3']) assert.equal((await shared(path)).title, (await shared('/')).title, path);
+});
+test('a shared link shows nothing that is not for everyone, and a browser gets the page as it is', async () => {
+  const p = await pair();
+  const { id } = await p.a.ok('wars', dare(p.A, p.B));
+  assert.equal((await shared(`/war/${id}`, DISCORD, { cookie: p.a.cookie })).title, (await shared('/')).title);
+  await p.b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
+  const war = await shared(`/war/${id}`);
+  assert.match(war.title, / vs /);
+  for (const path of [`/war/${id}`, `/team/${p.A}`, '/ladder/595']) {
+    const { html } = await shared(path);
+    assert.ok(!html.includes('1.2.3.4') && !html.includes('user1'), path);
+  }
+  const evil = await clanOf(await login('55555'), '"><script>alert(1)</script>$&');
+  const { html, title } = await shared(`/team/${evil}`);
+  assert.ok(!html.includes('<script>alert'));
+  assert.equal(title, '&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;$&amp;');
+  assert.equal((await shared('/player/2612606', 'Mozilla/5.0 Firefox/150.0')).title, undefined);
+});
+
 // ---------- results
 test('one clan reports, the other confirms, both ratings move', async () => {
   const p = await pair();

@@ -59,26 +59,26 @@ export const db = (env) => {
 };
 
 // ---------- the archive: the same files the pages read (shard sizes as in tools/export_archive.py)
-const data = async (c, path, dir = '/data/') => {
+export const archiveData = async (c, path, dir = '/data/') => {
   const r = await c.env.ASSETS.fetch(new Request(new URL(dir + path, c.url || 'https://assets.local')));
   return r.ok ? r.json() : null;
 };
 export const PLAYER_ID = /^(hid|pid):\d{1,12}$/;
 export const archivePlayer = async (c, id) => {
   if (!PLAYER_ID.test(id || '')) return null;
-  const P = (await data(c, `p/${Number(id.slice(4)) % 200}.json`))?.[id];
+  const P = (await archiveData(c, `p/${Number(id.slice(4)) % 200}.json`))?.[id];
   if (!P) return null;
   return P.moved ? archivePlayer(c, P.moved) : { ...P, id }; // moved: the page turned out to be another player's
 };
 export const archiveClan = async (c, id) => {
-  const C = (await data(c, `c/${id % 500}.json`))?.[id];
+  const C = (await archiveData(c, `c/${id % 500}.json`))?.[id];
   if (!C) return null;
   return C.merged_into ? archiveClan(c, C.merged_into) : { ...C, id };
 };
 // The rating and record an old clan carries on with in a ladder: as in its "All clans" ranking, else as on
 // the clan's own page (a hibernating clan). Null for a ladder the clan never played.
 export const archiveStanding = async (c, C, lid) => {
-  const r = (await data(c, 'old-standings.json', '/'))?.[lid]?.[C.id];
+  const r = (await archiveData(c, 'old-standings.json', '/'))?.[lid]?.[C.id];
   const s = (C.ladders || []).find((x) => x[0] === lid);
   const played = (C.matches || []).filter((m) => m[2] === lid); // [match, date, ladder, ..., 7: w, l or d]
   if (!r && !s && !played.length) return null;

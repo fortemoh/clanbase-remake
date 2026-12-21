@@ -9,6 +9,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `clans.js` | Registering, taking over old clans, inviting, asking to join, kicking, killing a clan, ladders, rankings |
 | `wars.js` | Challenges, results, disputes, rating points |
 | `admin.js` | Approving old accounts, personal links, disputes, closing clans, blocking players |
+| `preview.js` | What a shared link shows on Discord: for apps that ask for a preview, the page gets a title, a few words and a picture |
 | `lib.js` | Input checks, database and archive access, the open ladders |
 | `schema.sql` | The tables |
 | `extract.mjs` | Writes `mockups/old-nicks.json` (the other nicknames people can find their old account by) and `mockups/old-standings.json` (the archived ratings on the open ladders). Run it after every new export of `mockups/data`; a test fails if they're out of date |
