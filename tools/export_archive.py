@@ -719,8 +719,9 @@ def main():
             squad = (None, None)
         else:  # into the clan's own playing squad, after its members
             squad = next(((r[3], r[8]) for r in current if r[11] and r[3] and 'moh' in r[3].lower()), (None, None))
-        current += [[EXTRA_MEMBER_PLAYERS.get(m['nick']) or (f"pid:{m['pid']}" if f"pid:{m['pid']}" in player_ids else None),
-                     nickname(None, m['nick']), m.get('country'), squad[0], 0, 'member', m['first'], m['last'], squad[1], None,
+        link = lambda m: (EXTRA_MEMBER_PLAYERS.get(m['nick']) or next((k for k in (m.get('hid') and f"hid:{m['hid']}", m.get('pid') and f"pid:{m['pid']}")
+                                                                        if k and k in player_ids), None))
+        current += [[link(m), nickname(link(m), m['nick']), m.get('country'), squad[0], 0, 'member', m['first'], m['last'], squad[1], None,
                      int(m['trustee']), 1, {}] for m in added]
         clan['roster'] = sorted(current, key=lambda row: row[1].lower()) if int(cid) in EXTRA_ONE_LIST else current
     for cid, leader in LEADERS.items():
