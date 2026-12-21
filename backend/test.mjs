@@ -368,7 +368,7 @@ test('an old clan is on the ladders it played as soon as someone takes it over',
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await become(a, admin, EMPEROR);
   await a.ok('clans/take', { id: MQ });
-  assert.deepEqual(await on(a, MQ), { 560: 1, 595: 1, 898: 1 });
+  assert.deepEqual(await on(a, MQ), { 560: 1, 588: 1, 595: 1, 898: 1 });
   for (const [lid, want] of Object.entries(oldStandings())) {
     const s = await standing(a, lid, MQ);
     assert.deepEqual([s.rating, s.w, s.l, s.d, s.streak], want[MQ]);
@@ -398,12 +398,12 @@ test('a ladder its leader left stays off, also after the clan changes hands; one
   await a.ok('clans/take', { id: ICR });
   await a.ok(`clans/${ICR}/ladder`, { lid: 595, on: false });
   await a.ok(`clans/${ICR}/leave`, {});
-  assert.deepEqual(await on(a, ICR), { 560: 0, 595: 0, 898: 0 }, 'nobody runs it');
+  assert.deepEqual(await on(a, ICR), { 560: 0, 588: 0, 595: 0, 898: 0 }, 'nobody runs it');
   await b.ok('clans/take', { id: ICR });
-  assert.deepEqual(await on(b, ICR), { 560: 1, 595: 0, 898: 1 });
+  assert.deepEqual(await on(b, ICR), { 560: 1, 588: 1, 595: 0, 898: 1 });
   await b.ok(`clans/${ICR}/kill`, {});
   await b.ok('clans/take', { id: ICR });
-  assert.deepEqual(await on(b, ICR), { 560: 1, 595: 0, 898: 1 });
+  assert.deepEqual(await on(b, ICR), { 560: 1, 588: 1, 595: 0, 898: 1 });
   await b.ok(`clans/${ICR}/ladder`, { lid: 595, on: true });
   assert.equal((await standing(b, 595, ICR)).rating, oldStandings()[595][ICR][0]);
 });
@@ -414,7 +414,7 @@ test('someone back in two old clans plays a ladder for the first; the other stay
   await a.ok('clans/take', { id: MQ });
   await a.ok(`clans/${MQ}/ladder`, { lid: 898, on: false });
   await a.ok('clans/take', { id: ICR }); // taking it over is not blocked
-  assert.deepEqual(await on(a, ICR), { 560: 0, 595: 0, 898: 1 });
+  assert.deepEqual(await on(a, ICR), { 560: 0, 588: 0, 595: 0, 898: 1 });
   const { busy } = await a.ok(`clans/${ICR}`);
   assert.deepEqual(busy.filter((x) => x.lid === 560).map((x) => [x.nick, x.name]), [['user22222', '-move Quickly!-']]);
   assert.match(await a.no(409, `clans/${ICR}/ladder`, { lid: 560, on: true }), /already plays Objective Default for -move Quickly!-/);

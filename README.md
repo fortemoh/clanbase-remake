@@ -38,7 +38,7 @@ The archive has gaps: rankings show the top 40, many clans have no saved profile
 
 ## The live league
 
-Players log in with Discord, take back their old account (the admin approves it) or create a new one, run old and new clans, and play wars on three Allied Assault ladders. Returning clans carry on with their archived rating and record. The backend is in [`backend/`](backend), its pages are `account.html`, `team.html`, `war.html` and `admin.html`, and the ladder, clan and player pages show what is live next to the archive.
+Players log in with Discord, take back their old account (the admin approves it) or create a new one, run old and new clans, and play wars on four Allied Assault ladders. Returning clans carry on with their archived rating and record. The backend is in [`backend/`](backend), its pages are `account.html`, `team.html`, `war.html` and `admin.html`, and the ladder, clan and player pages show what is live next to the archive.
 
 ## Mockups
 

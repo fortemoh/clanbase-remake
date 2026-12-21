@@ -82,6 +82,7 @@ const FIVE = ['The Bridge', 'The Hunt', 'V2 Rocket Facility', 'V2Shelter', 'VSUK
 export const LADDERS = {
   595: { name: 'Objective Realism', min: 4, max: 12, maps: FIVE.slice(0, 3) },
   560: { name: 'Objective Default', min: 4, max: 12, maps: FIVE },
+  588: { name: 'Objective Default 2on2', min: 2, max: 2, maps: FIVE }, // no rules page was saved: the maps of Objective Default
   898: { name: 'Objective Realism 2on2', min: 2, max: 2, maps: FIVE },
 };
 export const ladder = (lid) => LADDERS[lid] || fail('This ladder is not open.');
