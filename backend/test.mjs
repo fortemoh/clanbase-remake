@@ -225,6 +225,14 @@ test('a personal link gives an old account at log in, without choosing or approv
   await admin.no(409, 'admin/invite', { player: PSTN, nick: 'pstN' });
 });
 
+test('which old players are back, and as whom', async () => {
+  const [admin, a] = [await login('11111'), await login('22222', { fresh: true })];
+  await become(a, admin, PSTN);
+  assert.deepEqual((await admin.ok(`claims?ids=${PSTN},${BOOMER},nonsense`)).claims, [{ player_id: PSTN, id: a.id, nick: 'pstN' }]);
+  assert.deepEqual((await admin.ok('claims')).claims, []);
+  assert.equal((await call(`claims?ids=${PSTN}`)).status, 401);
+});
+
 test('personal links expire, can be withdrawn, and add to an account that exists', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333', { fresh: true })];
   const link = async (player, nick) => (await admin.ok('admin/invite', { player, nick })).link.split('#invite=')[1];
@@ -330,8 +338,34 @@ test('an old member takes over an old clan, with its old rating; others need its
 
   const link = (await a.ok(`clans/${ICR}`)).clan.join;
   assert.equal((await b.ok(`clans/${ICR}`)).clan.join, undefined, 'only leaders see the join link');
-  await b.ok('clans/join', { token: link });
-  assert.equal((await b.ok(`clans/${ICR}`)).role, 'member');
+  await x.ok('clans/join', { token: link });
+  assert.equal((await x.ok(`clans/${ICR}`)).role, 'member');
+});
+
+test('old members are members: they walk back in, until they leave or are kicked', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+  await become(a, admin, PSTN);
+  await become(b, admin, BOOMER);
+  await a.ok('clans/take', { id: ICR });
+  const C = JSON.parse(await (await assets.fetch(new Request(`${SITE}/data/c/${ICR % 500}.json`))).text())[ICR];
+  const other = C.roster.map((r) => r[0]).find((id) => id && ![PSTN, BOOMER].includes(id));
+  assert.deepEqual((await b.ok(`clans/${ICR}`)).former, []);
+
+  assert.equal((await b.ok(`clans/${ICR}/ask`, {})).joined, true, 'no leader has to agree');
+  assert.deepEqual((await a.ok(`clans/${ICR}`)).members.find((m) => m.id === b.id).players, [BOOMER]);
+  await a.ok(`clans/${ICR}/member`, { user: b.id, do: 'remove' });
+  assert.deepEqual((await b.ok(`clans/${ICR}`)).former, [BOOMER], 'kicked: off the list');
+  assert.equal((await b.ok(`clans/${ICR}/ask`, {})).joined, false, 'and has to ask now');
+  await a.ok(`clans/${ICR}/invite`, { user: b.id });
+  assert.deepEqual((await b.ok(`clans/${ICR}`)).former, [], 'back on it');
+
+  await b.no(403, `clans/${ICR}/member`, { player: other, do: 'remove' });
+  await a.no(400, `clans/${ICR}/member`, { player: 'hid:1', do: 'remove' });
+  await a.no(400, `clans/${ICR}/member`, { player: other, do: 'leader' });
+  await a.ok(`clans/${ICR}/member`, { player: other, do: 'remove' }); // someone who isn't on the site
+  assert.deepEqual((await a.ok(`clans/${ICR}`)).former, [other]);
+  await b.ok('me/delete', {});
+  assert.deepEqual((await a.ok(`clans/${ICR}`)).former, [other], 'deleting an account is not leaving the clan');
 });
 
 test('a clan everyone left can be taken over again', async () => {

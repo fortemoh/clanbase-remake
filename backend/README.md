@@ -35,7 +35,7 @@ Logging in with Discord creates no account. You choose the old player you were a
 
 ## How it treats the archive
 
-`mockups/data/` is only read. A returning clan keeps its archive id and starts each ladder with its last archived rating and record; new clans get ids from 10,000,000 and start at 1.000, new wars ids from 100,000,000. A ranking is always the starting rating plus the clan's final wars, so correcting a war corrects the ranking.
+`mockups/data/` is only read. An old clan's archived members count as its members: they are listed with the others and can join again without asking, until they leave or are kicked (table `former`). A returning clan keeps its archive id and starts each ladder with its last archived rating and record; new clans get ids from 10,000,000 and start at 1.000, new wars ids from 100,000,000. A ranking is always the starting rating plus the clan's final wars, so correcting a war corrects the ranking.
 
 Ratings are Elo on ClanBase's scale (K = 100, as in `tools/export_archive.py`); a no-show moves 10 points, as on ClanBase.
 

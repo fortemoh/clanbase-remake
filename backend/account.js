@@ -102,7 +102,7 @@ export async function update(c) {
 // Leaves every clan (the longest-standing member takes over where needed), then deletes everything
 // about this person. Wars belong to clans, so they stay.
 export async function remove(c) {
-  for (const m of await c.db.all('SELECT clan_id FROM members WHERE user_id = ?', c.user.id)) await drop(c, m.clan_id, c.user.id);
+  for (const m of await c.db.all('SELECT clan_id FROM members WHERE user_id = ?', c.user.id)) await drop(c, m.clan_id, c.user.id, true);
   await c.db.batch([
     ['DELETE FROM sessions WHERE user_id = ?', c.user.id],
     ['DELETE FROM claims WHERE user_id = ?', c.user.id],
@@ -174,6 +174,13 @@ export async function player(c) {
     user: { nick: u.nick, country: u.country },
     clans: await c.db.all('SELECT k.id, k.name, k.country, m.leader FROM members m JOIN clans k ON k.id = m.clan_id WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', u.id),
   };
+}
+
+// ?ids=hid:1,pid:2: which of these old players are back, and as whom
+export async function claims(c) {
+  const ids = (c.url.searchParams.get('ids') || '').split(',').filter((x) => PLAYER_ID.test(x)).slice(0, 90);
+  if (!ids.length) return { claims: [] };
+  return { claims: await c.db.all(`SELECT x.player_id, u.id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0 AND x.player_id IN (${ids.map(() => '?')})`, ...ids) };
 }
 
 // Players with an account, by nick: for a leader who wants to invite one

@@ -66,6 +66,14 @@ CREATE TABLE members (
 );
 CREATE INDEX members_user ON members(user_id);
 
+-- An old clan's archived members are its members, until they leave or are kicked: then they are listed
+-- here, by player id (or "nick:<nick>" for one without a page).
+CREATE TABLE former (
+  clan_id INTEGER NOT NULL REFERENCES clans(id),
+  player TEXT NOT NULL,
+  PRIMARY KEY (clan_id, player)
+);
+
 -- A clan inviting a player (asked = 0) or a player asking to join (asked = 1), until the other side answers.
 CREATE TABLE invitations (
   clan_id INTEGER NOT NULL REFERENCES clans(id),
