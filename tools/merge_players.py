@@ -23,6 +23,10 @@ PLAYER_MERGES = {
     'pid:1707244': 'pid:3026323',  # kavlevpuppelarn
     'pid:3024852': 'hid:1351673', 'pid:1483975': 'hid:1351673',  # ironphoenix
     'hid:3014732': 'hid:2914420',  # #aKa.SnideR (2008) into SnideR
+    # eU Gaming's members known by their nick only (its log), by request: into their page from European Unit
+    'pid:9000157': 'hid:1495430',  # OrSLA
+    'pid:9000159': 'hid:1011719',  # TiTaN
+    'pid:9000178': 'hid:1274995',  # Rammstein, the British one (pid:4555244 is Hungarian)
     'pid:6031391': 'hid:2551240', 'pid:2599280': 'hid:2551240', 'pid:6011068': 'hid:2551240',  # ZaZu
     'hid:3085060': 'hid:2680556',  # [ rem1x.pk3 ] into remix
 }
@@ -84,6 +88,8 @@ def one_player(out, gone, kept):
             roster = C.get('roster') or []
             for r in roster:
                 r[0] = kept if r[0] == gone else r[0]
+                if r[0] == kept and not r[2]:
+                    r[2] = A['country']  # a list without flags (a clan's log) gets the kept page's
             mine = [r for r in roster if r[0] == kept]
             if not mine:
                 continue
