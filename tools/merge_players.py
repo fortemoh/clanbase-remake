@@ -50,6 +50,8 @@ PLAYER_MERGES = {
     'pid:9000180': 'hid:1626935', 'pid:2449034': 'hid:1626935',  # Thompson (UK), also in Reloaded (2003)
     'pid:9000189': 'pid:2754647',  # Woima (Finland)
     'pid:9000172': 'pid:3753196',  # RaCheEnGeL!, also in Reloaded (2004)
+    'pid:9000179': 'hid:2104143', 'pid:2926297': 'hid:2104143',  # Sleepy (zoOky), also in Demolition Recon Squad (2004) with MasterM
+    'pid:9000187': 'hid:2181583',  # uK.Synergy: Synergy
     'pid:9000178': 'hid:1274995',  # Rammstein, the British one (pid:4555244 is Hungarian)
     'pid:6031391': 'hid:2551240', 'pid:2599280': 'hid:2551240', 'pid:6011068': 'hid:2551240',  # ZaZu
     'hid:3085060': 'hid:2680556',  # [ rem1x.pk3 ] into remix
