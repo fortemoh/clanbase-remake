@@ -76,7 +76,7 @@ def tidy_names(names, name, tag):
         if len(key(n)) >= 2 and key(n) not in seen:
             out.append(n)
             seen.add(key(n))
-    return [n for n in out if not (n.endswith('...') and any(m != n and m.startswith(n.rstrip('.').rstrip()) for m in out + [name]))]
+    return [n for n in out if not (n.endswith('...') and any(m != n and key(m).startswith(key(n)) for m in out + [name]))]
 # Accounts merged into one clan by request (the same clan under several ClanBase accounts): their
 # matches, standings, awards and names show on the target's page, links go there, and the old ids
 # open it. Ratings stay as recorded per account and match; a match between merged accounts is dropped.
@@ -89,7 +89,8 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           1023118: 1207493, 245828: 1207493,  # Insomnia's two older accounts into the one with a member list
           1556699: 1561766,  # inCredible (2009) into inCredible Gaming
           873877: 428502,  # Who Dares Wins, which started the day kO hibernated (Mar 2005), into Team KnockOut | Area51
-          806868: 537427}  # SCRiNiUM (Dec 2004 to Apr 2005) into luRkisar!
+          806868: 537427,  # SCRiNiUM (Dec 2004 to Apr 2005) into luRkisar!
+          1196820: 1530886, 1399548: 1530886}  # Sexy Generation Gaming's 2007 and 2008 accounts into the one with the cups
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
