@@ -94,8 +94,7 @@ CREATE TABLE standings (
   l INTEGER NOT NULL DEFAULT 0,
   d INTEGER NOT NULL DEFAULT 0,
   streak INTEGER NOT NULL DEFAULT 0,
-  active INTEGER NOT NULL DEFAULT 1,   -- 1: plays; 0: a leader pressed Leave; 2: off for another reason (nobody runs
-                                       -- the clan, or its leader plays this ladder for another clan)
+  active INTEGER NOT NULL DEFAULT 1,   -- 1: plays; 0: a leader pressed Leave; 2: off because nobody runs the clan
   PRIMARY KEY (clan_id, lid)
 );
 

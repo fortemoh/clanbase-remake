@@ -457,18 +457,13 @@ test('a ladder its leader left stays off, also after the clan changes hands; one
   assert.equal((await standing(b, 595, ICR)).rating, oldStandings()[595][ICR][0]);
 });
 
-test('someone back in two old clans plays a ladder for the first; the other stays off it and says why', async () => {
+test('someone back in two old clans has both on their ladders', async () => {
   const [admin, a] = [await login('11111'), await login('22222')];
   await become(a, admin, EMPEROR);
   await a.ok('clans/take', { id: MQ });
-  await a.ok(`clans/${MQ}/ladder`, { lid: 898, on: false });
-  await a.ok('clans/take', { id: ICR }); // taking it over is not blocked
-  assert.deepEqual(await on(a, ICR), { 560: 0, 588: 0, 595: 0, 898: 1 });
-  const { busy } = await a.ok(`clans/${ICR}`);
-  assert.deepEqual(busy.filter((x) => x.lid === 560).map((x) => [x.nick, x.name]), [['user22222', '-move Quickly!-']]);
-  assert.match(await a.no(409, `clans/${ICR}/ladder`, { lid: 560, on: true }), /already plays Objective Default for -move Quickly!-/);
-  await a.ok(`clans/${MQ}/ladder`, { lid: 560, on: false });
-  await a.ok(`clans/${ICR}/ladder`, { lid: 560, on: true });
+  await a.ok('clans/take', { id: ICR });
+  const [first, second] = [await on(a, MQ), await on(a, ICR)];
+  assert.deepEqual([first[560], second[560], second[595]], [1, 1, 1]);
 });
 
 test('2on2 and 3on3 are one ladder', async () => {
@@ -538,13 +533,22 @@ test('one player can run five new clans, not more', async () => {
   await a.no(400, 'clans', { name: 'Clan 6' });
 });
 
-test('nobody plays for two clans in the same ladder', async () => {
+test('a player can be in two clans on the same ladder, and lead both sides of a war', async () => {
   const { a, b, A, B } = await pair();
-  const link = async (who, id) => (await who.ok(`clans/${id}`)).clan.join;
-  assert.match(await a.no(409, 'clans/join', { token: await link(b, B) }), /already play Objective Realism for Alpha/);
-  const C = await clanOf(b, 'Charlie', 560);
-  await a.ok('clans/join', { token: await link(b, C) }); // another ladder is fine
-  assert.match(await a.no(409, `clans/${A}/ladder`, { lid: 560, on: true }), /already plays Objective Default for Charlie/);
+  await a.ok('clans/join', { token: (await b.ok(`clans/${B}`)).clan.join });
+  await b.ok(`clans/${B}/member`, { user: a.id, do: 'leader' });
+  assert.deepEqual((await a.ok('me')).clans.map((k) => [k.id, k.leader, k.lids]), [[A, 1, [595]], [B, 1, [595]]]);
+
+  const { id } = await a.ok('wars', dare(A, B));
+  assert.equal((await a.ok(`wars/${id}`)).lead, B, 'it is up to Bravo');
+  await a.ok(`wars/${id}/answer`, { map: 'The Bridge' });
+  clock += 2 * HOUR;
+  assert.equal((await a.ok(`wars/${id}`)).lead, A);
+  await a.ok(`wars/${id}/report`, { rounds: [10, 4, 9, 5] });
+  const { war, lead } = await a.ok(`wars/${id}`);
+  assert.deepEqual([war.reported_by, lead], [A, B]);
+  await a.ok(`wars/${id}/confirm`, { reported_at: war.reported_at });
+  assert.equal((await a.ok(`wars/${id}`)).war.state, 'final');
 });
 
 test('only leaders manage a clan', async () => {
@@ -609,9 +613,8 @@ test('a player asks to join, and a leader accepts or refuses', async () => {
   assert.equal((await a.ok(`clans/${A}/invite`, { user: x.id })).joined, true);
   await a.ok(`clans/${A}/uninvite`, { user: y.id });
   assert.deepEqual([(await x.ok(`clans/${A}`)).role, (await y.ok(`clans/${A}`)).role, (await y.ok(`clans/${A}`)).mine], ['member', null, null]);
-  // still nobody in two clans on one ladder, whoever says yes
-  await b.ok(`clans/${A}/ask`, {});
-  assert.match(await a.no(409, `clans/${A}/invite`, { user: b.id }), /user33333 already plays Objective Realism for Bravo/);
+  await b.ok(`clans/${A}/ask`, {}); // leading another clan on this ladder is fine
+  assert.equal((await a.ok(`clans/${A}/invite`, { user: b.id })).joined, true);
 });
 
 test('kicked and leaving players are out, and can be invited again', async () => {

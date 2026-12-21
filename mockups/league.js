@@ -71,7 +71,9 @@
 
   // What a war is waiting for, seen by someone leading `mine` (clan ids); second: whether it's them
   const waiting = (w, mine) => {
-    const lead = mine.includes(w.c1) ? w.c1 : mine.includes(w.c2) ? w.c2 : null;
+    // Leading both, you see it as the clan whose move it is
+    const move = w.state === 'challenge' ? w.turn : [w.c1, w.c2].find((k) => k !== (w.state === 'reported' ? w.reported_by : w.cancel_by));
+    const lead = mine.includes(move) ? move : [w.c1, w.c2].find((k) => mine.includes(k)) || null;
     const other = lead === w.c1 ? w.n2 : w.n1;
     const played = w.at * 1000 <= Date.now();
     if (w.state === 'challenge') return w.turn === lead ? ['Answer the challenge', true] : [`Waiting for ${w.turn === w.c1 ? w.n1 : w.n2}`, false];
@@ -408,10 +410,9 @@
       <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
       ${shown.length || alive ? h3('Ladders') : ''}
       ${shown.length ? table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(lead ? [['', 'num']] : [])], shown.map((l) => {
-        const s = standing.get(l), busy = !s?.active && T.busy.find((x) => x.lid === l); // nobody plays a ladder for two clans
+        const s = standing.get(l);
         return [`<a href="${cbUrl.ladder(l)}">${esc(T.open[l].name)}</a>`, s ? `<span class="rating">${rating(s.rating)}</span>` : '', s ? wld(s) : '',
-          ...(lead ? [busy ? `<span class="dim">${esc(busy.nick)} plays this for ${teamA(busy.id, busy.name)}</span>`
-            : `<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
+          ...(lead ? [`<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
       })) : alive ? note('Not on any ladder.') : ''}
       ${T.wars.length ? h3('Wars') + warTable(T.wars, T.open, lead ? [id] : []) : ''}
       ${k.killed ? '' : h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}
@@ -472,7 +473,7 @@
     const dare = async (pick) => {
       const f = $('#dare-form');
       f.hidden = pick ? false : !f.hidden;
-      if (!f.hidden && !f.innerHTML) await dareForm(f, id, T.open, playing, pick);
+      if (!f.hidden && !f.innerHTML) await dareForm(f, id, T.open, playing, me.clans, pick);
     };
     click('#dare', () => dare());
     if (lead && playing.length && params.get('dare')) await dare({ opponent: Number(params.get('dare')), lid: Number(params.get('ladder')) }); // from the other clan's page
@@ -485,13 +486,15 @@
   const timeField = (t = nextEvening()) => field('Your time', `<input class="input" type="datetime-local" name="at" required value="${localInput(t)}">`);
   const mapField = (label, maps, not) => field(label, `<select class="input" name="map" required><option value="">Pick a map</option>${maps.filter((m) => m !== not).map((m) => `<option>${esc(m)}</option>`).join('')}</select>`);
 
-  async function dareForm(f, id, ladders, playing, pick = {}) {
+  async function dareForm(f, id, ladders, playing, clans, pick = {}) {
     const draw = async (lid) => {
+      const yours = clans.filter((k) => k.leader && k.lids.includes(lid));
       const L = ladders[lid];
       const rivals = (await api(`ladders/${lid}`)).clans.filter((s) => s.active && s.id !== id);
       const sizes = Array.from({ length: L.max - L.min + 1 }, (_, i) => L.min + i);
       f.innerHTML = `
         ${field('Ladder', `<select class="input" name="lid">${playing.map((l) => `<option value="${l}"${l === lid ? ' selected' : ''}>${esc(ladders[l].name)}</option>`).join('')}</select>`)}
+        ${yours.length > 1 ? field('Your clan', `<select class="input" name="yours">${yours.map((k) => `<option value="${k.id}"${k.id === id ? ' selected' : ''}>${esc(k.name)}</option>`).join('')}</select>`) : ''}
         ${rivals.length ? `
         ${field('Opponent', `<select class="input" name="opponent" required><option value="">Pick a clan</option>${rivals.map((s) => `<option value="${s.id}"${s.id === pick.opponent ? ' selected' : ''}>${esc(s.name)} (${rating(s.rating)})</option>`).join('')}</select>`)}
         <p>Only clans that someone runs again are listed. The others can’t answer a challenge.</p>
@@ -501,6 +504,7 @@
         ${field('Note', '<textarea class="input" name="note" maxlength="300" placeholder="Server, weapon limits…"></textarea>', 'top')}
         <div class="acts"><button class="btn">Send the challenge</button></div>` : '<p>No other clan on this ladder is back yet, so there is nobody to challenge.</p>'}`;
       f.lid.addEventListener('change', () => draw(Number(f.lid.value)));
+      f.yours?.addEventListener('change', () => { location.href = `${cbUrl.team(f.yours.value)}?dare=${f.opponent?.value || 0}&ladder=${lid}`; }); // that clan's own form
     };
     await draw(playing.includes(pick.lid) ? pick.lid : playing[0]);
     f.addEventListener('submit', (e) => {

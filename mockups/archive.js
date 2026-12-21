@@ -8,7 +8,7 @@
   const app = document.getElementById('app');
   const { cbUrl, cbParams: params } = window; // partials.js
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612211518'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '20261221152120'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -328,12 +328,13 @@
     const cup = L.kind === 'cup';
     const me = await window.cbMe;
     if (me?.ladders?.[id]) addLive(L, await live(`ladders/${id}`));
-    // The clan you lead on this ladder can challenge the others that play; nobody leads two on one ladder
-    const own = L.now && me.clans?.find((c) => c.leader && L.now.has(c.id));
-    L.dare = own && ((cid) => {
-      if (cid === own.id || !L.now.has(cid)) return '';
-      const w = me.wars.find((x) => x.lid === id && [x.c1, x.c2].includes(cid) && [x.c1, x.c2].includes(own.id) && ['challenge', 'accepted'].includes(x.state));
-      return w ? `<a class="btn-ghost btn-xs" href="${matchUrl(w.id)}">${w.state === 'accepted' ? 'War planned' : 'Challenged'}</a>` : `<a class="btn btn-xs" href="${cbUrl.team(own.id)}?dare=${cid}&ladder=${id}">Challenge</a>`;
+    // A clan you lead on this ladder can challenge the others that play; with several, the form lets you pick
+    const own = L.now ? (me.clans || []).filter((c) => c.leader && L.now.has(c.id)) : [];
+    L.dare = own.length && ((cid) => {
+      if (!L.now.has(cid) || own.some((k) => k.id === cid)) return '';
+      const war = (k) => me.wars.find((x) => x.lid === id && [x.c1, x.c2].includes(cid) && [x.c1, x.c2].includes(k.id) && ['challenge', 'accepted'].includes(x.state));
+      const free = own.find((k) => !war(k)), w = war(own[0]);
+      return free ? `<a class="btn btn-xs" href="${cbUrl.team(free.id)}?dare=${cid}&ladder=${id}">Challenge</a>` : `<a class="btn-ghost btn-xs" href="${matchUrl(w.id)}">${w.state === 'accepted' ? 'War planned' : 'Challenged'}</a>`;
     });
     const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ['rules', 'Rules']];
     const rec = (L.record || '').match(/^(\d+)\s*(.*)$/);

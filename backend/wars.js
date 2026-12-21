@@ -45,11 +45,14 @@ export function readResult(rounds, showed) {
 
 // ---------- who is asking
 const find = async (c, id) => (await c.db.one(`${WAR} WHERE w.id = ?`, id)) || fail('War not found.', 404);
-// The clan (its id) the player leads in this war; leading both can't happen, nobody plays for two clans in a ladder
-const side = async (c, w) => {
-  for (const clan of [w.c1, w.c2]) if ((await role(c, clan))?.leader) return clan;
-  return fail('Only a leader of one of the two clans can do this.', 403);
+// The clan (its id) the player leads in this war. Someone who leads both acts for the one whose move it is.
+const move = (w) => (w.state === 'challenge' ? w.turn : [w.c1, w.c2].find((k) => k !== (w.state === 'reported' ? w.reported_by : w.cancel_by)));
+const leads = async (c, w) => {
+  const mine = [];
+  for (const clan of [w.c1, w.c2]) if ((await role(c, clan))?.leader) mine.push(clan);
+  return mine.includes(move(w)) ? move(w) : mine[0] || null;
 };
+const side = async (c, w) => (await leads(c, w)) || fail('Only a leader of one of the two clans can do this.', 403);
 const must = (ok, message) => { if (!ok) fail(message, 409); };
 const changed = (n) => must(n, 'This war has just changed. Look again.');
 
@@ -58,7 +61,7 @@ export async function show(c, id) {
   const [m1, m2] = [await role(c, w.c1), await role(c, w.c2)];
   const inside = !!m1 || !!m2 || c.owner;
   if (!inside && ['challenge', 'declined', 'cancelled'].includes(w.state)) fail('War not found.', 404);
-  const out = { war: forViewer(w, inside), ladder: ladder(w.lid), lead: m1?.leader ? w.c1 : m2?.leader ? w.c2 : null, owner: c.owner };
+  const out = { war: forViewer(w, inside), ladder: ladder(w.lid), lead: await leads(c, w), owner: c.owner };
   if (['accepted', 'reported', 'disputed'].includes(w.state) && (out.lead || c.owner)) { // so the leaders can reach each other
     out.contacts = await c.db.all('SELECT m.clan_id, u.nick, u.discord_name AS discord FROM members m JOIN users u ON u.id = m.user_id WHERE m.leader = 1 AND m.clan_id IN (?, ?) ORDER BY u.nick', w.c1, w.c2);
   }
