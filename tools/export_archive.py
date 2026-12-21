@@ -188,6 +188,7 @@ def shown_nick(player_id, nick):
 LEFT_OUT_MEMBERS = {(1682407, 'hid:2647486')}  # pstN in Team Gold . Sports
 # ... and players' countries set by request, wherever they are listed (some clans' own pages gave joke flags)
 PLAYER_COUNTRIES = {pl: 'Belgium' for pl in ('hid:2206564', 'pid:5460912', 'pid:5708977', 'pid:4321402')}  # Gr1m-
+PLAYER_COUNTRIES['hid:3014732'] = 'Spain'  # SnideR, listed as Dutch in his 2008 clans
 # ... and clans' countries set by request
 CLAN_COUNTRIES = {428502: 'United Kingdom'}  # Team KnockOut | Area51 (ClanBase: Europe)
 # ... and ladder ratings set by request: (clan, ladder) -> rating

@@ -22,6 +22,7 @@ PLAYER_MERGES = {
     'pid:4084903': 'pid:4159146', 'pid:1878464': 'pid:4159146',  # Zahn
     'pid:1707244': 'pid:3026323',  # kavlevpuppelarn
     'pid:3024852': 'hid:1351673', 'pid:1483975': 'hid:1351673',  # ironphoenix
+    'hid:3014732': 'hid:2914420',  # #aKa.SnideR (2008) into SnideR
 }
 
 
