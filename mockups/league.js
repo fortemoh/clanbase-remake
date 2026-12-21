@@ -230,7 +230,12 @@
     const back = new Map((cids.length ? (await api(`clans?ids=${cids.slice(0, 50)}`)).clans : []).map((k) => [k.id, k]));
     const lead = me.clans.filter((k) => k.leader).map((k) => k.id);
 
-    app.innerHTML = `${title('My account', `${flag(me.user.country)}${esc(me.user.nick)}`, [`Discord: ${esc(me.user.discord)}`], '<button class="btn-ghost" id="logout">Log out</button>')}
+    app.innerHTML = `${title('My account', `${flag(me.user.country)}${esc(me.user.nick)}`, [`Discord: ${esc(me.user.discord)}`], '<button class="btn-ghost" id="rename">Change nick</button><button class="btn-ghost" id="logout">Log out</button>')}
+      <form class="form" id="me-form" style="margin-top:14px" hidden>
+        ${field('Nick', `<input class="input" name="nick" maxlength="32" required value="${esc(me.user.nick)}">`)}
+        ${field('Country', countrySelect(me.user.country))}
+        <div class="acts"><button class="btn">Save</button></div>
+      </form>
       ${oops}
       ${offer ? `<div class="form" style="margin-top:14px"><p style="color:var(--text)">${offer}</p><div class="acts"><button class="btn" id="accept">Join</button><button class="btn-ghost" id="ignore">No thanks</button></div></div>` : ''}
       ${me.invitations.length ? h3('Invitations') + table([['Clan'], ['', 'num']], me.invitations.map((i) => [`<span class="clan-cell">${flag(i.country)}${teamA(i.id, i.name)}</span>`,
@@ -257,12 +262,7 @@
       ${waiting.length ? `<div${old.length ? ' style="margin-top:10px"' : ''}>${table([['Player'], ['Old clans'], ['', 'num']], waiting.map(waitRow), 'roomy')}</div>` : ''}
       <div class="acts" style="margin-top:10px"><button class="btn-ghost" id="more">Add an old account</button></div>
       <div id="old" style="margin-top:10px" hidden></div>
-      ${h3('Settings')}
-      <form class="form" id="me-form">
-        ${field('Nick', `<input class="input" name="nick" maxlength="32" required value="${esc(me.user.nick)}">`)}
-        ${field('Country', countrySelect(me.user.country))}
-        <div class="acts"><button class="btn">Save</button><button type="button" class="btn-ghost danger" id="delete">Delete my account</button></div>
-      </form>`;
+      <div class="acts" style="margin-top:30px"><button class="btn-ghost danger" id="delete">Delete my account</button></div>`;
 
     logout(); withdraw();
     click('.answer-clan', async (b) => { await api(`clans/${b.dataset.id}/${b.dataset.do}`, {}); await redraw(); });
@@ -274,6 +274,7 @@
       if (confirm(`Take over ${b.dataset.name}? You become its leader.`)) location.href = `team.html?id=${(await api('clans/take', { id: Number(b.dataset.id) })).id}`;
     });
     click('#more', async () => { const box = $('#old'); box.hidden = !box.hidden; if (!box.hidden) { oldPicker(box, redraw); $('input', box).focus(); } });
+    click('#rename', async () => { const f = $('#me-form'); f.hidden = !f.hidden; if (!f.hidden) f.nick.select(); });
     submit('#me-form', async (v) => { await api('me', v); await redraw(); });
     click('#delete', async () => {
       if (!confirm('Delete your account? Your log in, old accounts and clan memberships are removed for good.')) return;
@@ -517,11 +518,15 @@
         `<button class="btn-ghost btn-xs${k.removed ? '' : ' danger'} clan" data-id="${k.id}" data-do="${k.removed ? 'open' : 'close'}" data-name="${esc(k.name)}">${k.removed ? 'Open again' : 'Close'}</button>`])) : ''}
       ${h3('Players')}
       ${table([['Player'], ['Discord'], ['', 'num']], A.users.map((u) => [u.ready ? `${flag(u.country)}${esc(u.nick)}` : '<span class="dim">Still choosing</span>', `<span class="dim">${esc(u.discord)}</span>`,
-        u.id === me.user.id ? '' : `<button class="btn-ghost btn-xs${u.banned ? '' : ' danger'} user" data-id="${u.id}" data-ban="${u.banned ? '' : 1}" data-name="${esc(u.discord)}">${u.banned ? 'Unblock' : 'Block'}</button>`]))}`;
+        u.id === me.user.id ? '' : `${u.ready ? `<button class="btn-ghost btn-xs nick" data-id="${u.id}" data-nick="${esc(u.nick)}">Change nick</button> ` : ''}<button class="btn-ghost btn-xs${u.banned ? '' : ' danger'} user" data-id="${u.id}" data-ban="${u.banned ? '' : 1}" data-name="${esc(u.discord)}">${u.banned ? 'Unblock' : 'Block'}</button>`]))}`;
 
     click('.answer', async (b) => {
       await api('admin/request', { player: b.dataset.id, user: Number(b.dataset.user), approve: !!b.dataset.ok });
       await redraw();
+    });
+    click('.nick', async (b) => {
+      const nick = prompt('New nick', b.dataset.nick);
+      if (nick != null && nick.trim() !== b.dataset.nick) { await api('admin/user', { id: Number(b.dataset.id), nick }); await redraw(); }
     });
     click('.unclaim', async (b) => { if (confirm('Take this old account back?')) { await api('admin/unclaim', { player: b.dataset.id }); await redraw(); } });
     click('.clan', async (b) => { if (b.dataset.do === 'open' || confirm(`Close ${b.dataset.name}? Its members and open wars are removed.`)) { await api('admin/clan', { id: Number(b.dataset.id), do: b.dataset.do }); await redraw(); } });

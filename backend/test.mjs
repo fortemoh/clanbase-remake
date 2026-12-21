@@ -203,6 +203,20 @@ test('an old page that moved to another player leads to that player', async () =
   await b.no(409, 'request', { player: 'pid:7' }); // the same person's page, already given back
 });
 
+test('players change their nick, the admin can too, and nobody takes a nick in use', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+  await a.ok('me', { nick: 'BrianDJ', country: 'Netherlands' });
+  assert.equal((await a.ok('me')).user.nick, 'BrianDJ');
+  await a.ok('me', { nick: 'BRIANDJ', country: 'Netherlands' }); // one's own, written another way
+  assert.match(await b.no(409, 'me', { nick: 'briandj' }), /already uses/);
+  assert.match(await (await login('44444', { fresh: true })).no(409, 'account', { nick: 'BrianDJ' }), /already uses/);
+  await b.no(400, 'me', { nick: '  ' });
+  await b.no(403, 'admin/user', { id: a.id, nick: 'Silly' });
+  await admin.no(409, 'admin/user', { id: b.id, nick: 'BrianDJ' });
+  await admin.ok('admin/user', { id: b.id, nick: 'Raven' });
+  assert.equal((await b.ok('me')).user.nick, 'Raven');
+});
+
 test('a player with an account can add more old accounts, and keeps their nick', async () => {
   const [admin, a] = [await login('11111'), await login('22222')];
   await a.ok('me', { nick: 'Mine', country: 'Belgium' });

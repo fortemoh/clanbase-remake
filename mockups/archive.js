@@ -824,7 +824,7 @@
         <div class="stat"><span>Nicknames</span><b>${P.nicks.length + 1}</b></div>
       </div>
       <div class="two-col">
-        <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(P.nick)], ['Also known as', P.nicks.length && esc(P.nicks.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`], ['Plays now for', now]])}</section>
+        <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(P.nick)], ['Also known as', P.nicks.length && esc(P.nicks.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`], ['Nickname now', back?.user && back.user.nick !== P.nick && esc(back.user.nick)], ['Plays now for', now]])}</section>
       </div>
       <h3 class="sec-h">Clan history</h3>
       ${table([{ h: 'Clan' }, { h: 'Nick' }],

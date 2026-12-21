@@ -88,8 +88,15 @@ export async function me(c) {
   };
 }
 
+// A nick nobody else with an account uses, so people can't pass for each other
+export const freeNick = async (c, nick, id) => {
+  const n = text(nick, 'The nick', 32);
+  if (await c.db.one('SELECT 1 FROM users WHERE lower(nick) = lower(?) AND ready = 1 AND id <> ?', n, id)) fail('Someone already uses this nick.', 409);
+  return n;
+};
+
 export async function update(c) {
-  await c.db.run('UPDATE users SET nick = ?, country = ? WHERE id = ?', text(c.body.nick, 'Your nick', 32), country(c.body.country), c.user.id);
+  await c.db.run('UPDATE users SET nick = ?, country = ? WHERE id = ?', await freeNick(c, c.body.nick, c.user.id), country(c.body.country), c.user.id);
 }
 
 // Leaves every clan (the longest-standing member takes over where needed), then deletes everything
@@ -108,7 +115,7 @@ export async function remove(c) {
 
 // ---------- who you are: an old player, once the admin approves it, or a new one
 export async function create(c) {
-  const done = await c.db.run('UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', text(c.body.nick, 'Your nick', 32), country(c.body.country), c.user.id);
+  const done = await c.db.run('UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', await freeNick(c, c.body.nick, c.user.id), country(c.body.country), c.user.id);
   if (!done) fail('You already have an account.', 409);
 }
 

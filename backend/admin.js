@@ -1,6 +1,6 @@
 // The admin (OWNER_DISCORD_ID): who is which old player, disputes, and closing clans or players.
 import { FIRST_CLAN, PLAYER_ID, fail, int } from './lib.js';
-import { give } from './account.js';
+import { freeNick, give } from './account.js';
 import { drop } from './clans.js';
 import { WAR, readResult, settle } from './wars.js';
 
@@ -67,8 +67,13 @@ export async function clan(c) {
   } else fail('Unknown action.');
 }
 
+// Renames a player, blocks one or lets one back in
 export async function user(c) {
   const id = int(c.body.id, 'The player', 1, 1e12);
+  if (c.body.nick != null) {
+    if (!await c.db.run('UPDATE users SET nick = ? WHERE id = ? AND ready = 1', await freeNick(c, c.body.nick, id), id)) fail('Player not found.', 404);
+    return;
+  }
   if (id === c.user.id) fail('You can’t block yourself.');
   if (c.body.banned) {
     for (const m of await c.db.all('SELECT clan_id FROM members WHERE user_id = ?', id)) await drop(c, m.clan_id, id);
