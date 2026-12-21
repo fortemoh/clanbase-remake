@@ -1263,7 +1263,7 @@ def main():
         def linked(html):
             def a(m):
                 pl, _ = poster(int(m.group(1)))
-                return f'<a href="archive-player.html?id={pl}">{nickname(pl, m.group(2))}</a>' if pl else m.group(2)
+                return f'<a href="archive-player?id={pl}">{nickname(pl, m.group(2))}</a>' if pl else m.group(2)
             return re.sub(r'<a data-pid="(\d+)">(.*?)</a>', a, html)
         merged_logs = defaultdict(list)  # merged accounts' logs join the clan they were merged into
         for cid, entries in json.loads(logs_file.read_text()).items():

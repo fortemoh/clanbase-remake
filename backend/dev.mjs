@@ -32,7 +32,7 @@ http.createServer(async (q, s) => {
   const url = new URL(req.url);
   let res;
   if (url.pathname.startsWith('/pretend-discord/')) res = await pretendDiscord(req, url);
-  else if (url.pathname.startsWith('/api/') || ['/', '/index.html'].includes(url.pathname)) res = await worker.fetch(req, env);
+  else if (url.pathname.startsWith('/api/') || url.pathname === '/') res = await worker.fetch(req, env);
   else res = await assets.fetch(req);
   const headers = Object.fromEntries(res.headers);
   const cookies = res.headers.getSetCookie();

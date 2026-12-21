@@ -1,6 +1,7 @@
 // node --test backend/test.mjs
 import { beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import worker from './worker.js';
 import { points } from './wars.js';
 import { archiveClan, archiveStanding } from './lib.js';
@@ -100,7 +101,7 @@ test('log in stores only the Discord id and username', async () => {
 });
 
 test('log in asks Discord for identify only and refuses a wrong state or code', async () => {
-  const start = await call('login?next=/war.html?id=5');
+  const start = await call('login?next=/war?id=5');
   assert.equal(new URL(start.headers.get('location')).searchParams.get('scope'), 'identify');
   const forged = await call('callback?code=22222&state=other', { cookie: cookieOf(start, '__Host-cb-login') });
   assert.match(forged.headers.get('location'), /login=failed/);
@@ -111,9 +112,9 @@ test('log in asks Discord for identify only and refuses a wrong state or code', 
 
 test('after log in you return to a page of this site only, or first choose your player', async () => {
   const fresh = await login('22222', { fresh: true });
-  assert.equal(fresh.res.headers.get('location'), '/account.html');
+  assert.equal(fresh.res.headers.get('location'), '/account');
   await fresh.ok('account', { nick: 'Someone' });
-  for (const [next, want] of [['/war.html?id=5', '/war.html?id=5'], ['/archive-player.html?id=hid%3A5', '/archive-player.html?id=hid%3A5'], ['https://evil.test/', '/account.html'], ['//evil.test/a.html', '/account.html']]) {
+  for (const [next, want] of [['/war?id=5', '/war?id=5'], ['/archive-player?id=hid%3A5', '/archive-player?id=hid%3A5'], ['https://evil.test/', '/account'], ['//evil.test/a.html', '/account']]) {
     const start = await call(`login?next=${encodeURIComponent(next)}`);
     const state = new URL(start.headers.get('location')).searchParams.get('state');
     const res = await call(`callback?code=22222&state=${state}`, { cookie: cookieOf(start, '__Host-cb-login') });
@@ -123,8 +124,8 @@ test('after log in you return to a page of this site only, or first choose your 
 
 test('log in happens at mohbase.com, also when started at the first address', async () => {
   const site = 'https://mohbase.com';
-  const moved = await worker.fetch(new Request('https://clanbase-remake.clanbasemoh.workers.dev/api/login?next=/war.html?id=5'), env);
-  assert.equal(moved.headers.get('location'), `${site}/api/login?next=/war.html?id=5`);
+  const moved = await worker.fetch(new Request('https://clanbase-remake.clanbasemoh.workers.dev/api/login?next=/war?id=5'), env);
+  assert.equal(moved.headers.get('location'), `${site}/api/login?next=/war?id=5`);
   const start = await worker.fetch(new Request(moved.headers.get('location')), env);
   const to = new URL(start.headers.get('location'));
   assert.equal(to.searchParams.get('redirect_uri'), `${site}/api/callback`);
@@ -136,16 +137,22 @@ test('log in happens at mohbase.com, also when started at the first address', as
 });
 
 test('an insecure address goes to the secure one', async () => {
-  const res = await worker.fetch(new Request('http://mohbase.com/api/login?next=/war.html?id=5'), env);
-  assert.deepEqual([res.status, res.headers.get('location')], [301, 'https://mohbase.com/api/login?next=/war.html?id=5']);
+  const res = await worker.fetch(new Request('http://mohbase.com/api/login?next=/war?id=5'), env);
+  assert.deepEqual([res.status, res.headers.get('location')], [301, 'https://mohbase.com/api/login?next=/war?id=5']);
 });
 
-test('the front page is just the address', async () => {
-  const old = await worker.fetch(new Request('https://mohbase.com/index.html'), env);
-  assert.deepEqual([old.status, old.headers.get('location')], [302, 'https://mohbase.com/']);
+test('pages go without .html, and the old addresses lead on', async () => {
   const front = await worker.fetch(new Request('https://mohbase.com/'), env);
-  assert.equal(front.status, 200);
   assert.match(await front.text(), /data-page="home"/);
+  assert.equal((await worker.fetch(new Request('https://mohbase.com/nothing'), env)).status, 404);
+  const old = await assets.fetch(new Request('https://mohbase.com/archive-clan.html?id=5'));
+  assert.equal(old.headers.get('location'), '/archive-clan?id=5');
+  // Every link in the pages and scripts leads to a page that is there
+  const dir = new URL('../mockups/', import.meta.url), files = readdirSync(dir), mockups = ['ladder.html', 'clan.html', 'match.html', 'player.html'];
+  for (const f of files.filter((x) => /\.(js|html)$/.test(x) && !mockups.includes(x))) {
+    const text = readFileSync(new URL(f, dir), 'utf8');
+    for (const [, to] of text.matchAll(/(?:href="|href = [`']|replace\([`'])([a-z-]+(?:\.html)?)[?#"'`]/g)) assert.ok(files.includes(`${to}.html`), `${f}: ${to}`);
+  }
 });
 
 test('sessions end at log out and after 90 days', async () => {

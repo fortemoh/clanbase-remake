@@ -20,7 +20,7 @@ const redirect = (to, ...cookies) => {
 
 // DISCORD_URL is only set by the local server (dev.mjs), which stands in for Discord.
 const discord = (env) => env.DISCORD_URL || 'https://discord.com';
-const back = (next) => (/^\/(?:[a-z-]+\.html)?(\?[\w=&:%.+-]*)?$/.test(next || '') ? next : '/account.html');
+const back = (next) => (/^\/(?:[a-z-]+(?:\.html)?)?(\?[\w=&:%.+-]*)?$/.test(next || '') ? next : '/account');
 
 export async function login(c) {
   const state = token();
@@ -38,7 +38,7 @@ export async function callback(c) {
   const to = back(decodeURIComponent(next || ''));
   const clear = setCookie(STATE, '', 0);
   if (q.get('error')) return redirect(to, clear); // pressed Cancel at Discord
-  if (!state || state !== q.get('state') || !q.get('code')) return redirect('/account.html?login=failed', clear);
+  if (!state || state !== q.get('state') || !q.get('code')) return redirect('/account?login=failed', clear);
 
   const got = await fetch(`${discord(c.env)}/api/oauth2/token`, {
     method: 'POST',
@@ -48,18 +48,18 @@ export async function callback(c) {
   const access = got.ok ? (await got.json()).access_token : null;
   const who = access ? await fetch(`${discord(c.env)}/api/users/@me`, { headers: { authorization: `Bearer ${access}` } }) : null;
   const d = who && who.ok ? await who.json() : null;
-  if (!d || !/^\d{5,25}$/.test(d.id || '')) return redirect('/account.html?login=failed', clear);
+  if (!d || !/^\d{5,25}$/.test(d.id || '')) return redirect('/account?login=failed', clear);
 
   // Only the id and username are kept; Discord's token is dropped here. This is not an account yet:
   // that takes choosing an old player or creating a new one.
   const name = String(d.username || 'player').slice(0, 32);
   const user = await c.db.one(`INSERT INTO users (discord_id, discord_name, nick, created) VALUES (?, ?, ?, ?)
     ON CONFLICT (discord_id) DO UPDATE SET discord_name = excluded.discord_name RETURNING id, ready, banned`, d.id, name, name, c.now);
-  if (user.banned) return redirect('/account.html?login=banned', clear);
+  if (user.banned) return redirect('/account?login=banned', clear);
   const session = token();
   await c.db.run('INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)', await hash(session), user.id, c.now + SESSION_DAYS * DAY);
   // Whoever still has to say who they are goes there first, wherever they logged in
-  return redirect(user.ready ? to : '/account.html', clear, setCookie(SESSION, session, SESSION_DAYS * DAY));
+  return redirect(user.ready ? to : '/account', clear, setCookie(SESSION, session, SESSION_DAYS * DAY));
 }
 
 export async function logout(c) {

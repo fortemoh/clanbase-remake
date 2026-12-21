@@ -38,7 +38,11 @@ export function openDb(file = ':memory:') {
 
 export const assets = {
   async fetch(req) {
-    const path = normalize(decodeURIComponent(new URL(req.url).pathname));
+    const url = new URL(req.url);
+    let path = normalize(decodeURIComponent(url.pathname));
+    // Pages go without .html, as in wrangler.toml
+    if (path.endsWith('.html')) return new Response(null, { status: 307, headers: { location: path.replace(/(index)?\.html$/, '') + url.search } });
+    if (path === '/') path = '/index.html'; else if (!extname(path)) path += '.html';
     if (path.includes('..') || path.includes('/.')) return new Response('Not found', { status: 404 });
     try {
       return new Response(await readFile(join(SITE, path)), { headers: { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'cache-control': 'no-cache' } });

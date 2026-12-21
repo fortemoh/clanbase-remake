@@ -12,8 +12,8 @@ routes = [
 [assets]
 directory = "../mockups"
 binding = "ASSETS"
-html_handling = "none"      # keep .html in addresses
-run_worker_first = ["/index.html"]  # the front page is just "/"
+html_handling = "auto-trailing-slash"  # /archive shows archive.html; /archive.html leads to /archive
+run_worker_first = ["/"]    # so the first address and http lead to https://mohbase.com
 
 [[d1_databases]]
 binding = "DB"

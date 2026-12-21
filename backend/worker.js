@@ -91,9 +91,7 @@ export default {
       return Response.redirect(`https://mohbase.com${url.pathname}${url.search}`, 302);
     }
     if (!url.pathname.startsWith('/api/')) {
-      // The front page is just the address, without index.html
-      if (url.pathname === '/index.html') return Response.redirect(new URL(`/${url.search}`, url).href, 302);
-      return url.pathname === '/' ? env.ASSETS.fetch(new Request(new URL('/index.html', url), req)) : new Response('Not found', { status: 404 });
+      return url.pathname === '/' ? env.ASSETS.fetch(req) : new Response('Not found', { status: 404 });
     }
     try {
       const here = ROUTES.filter((r) => r.path.test(url.pathname));

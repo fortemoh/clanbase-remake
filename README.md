@@ -49,13 +49,13 @@ Players log in with Discord, take back their old account (the admin approves it)
 | Match | [`mockups/match.html`](mockups/match.html) | Match report: scoreboard with rating change, maps with rounds and sides, lineups, screenshots, demos, comments, head to head |
 | Player | [`mockups/player.html`](mockups/player.html) | Player profile: general info, awards, clan history, recent matches, matches per month, friends |
 
-The pages share their header, menu and footer through [`mockups/partials.js`](mockups/partials.js), so open them through a local web server rather than straight from disk:
+The pages share their header, menu and footer through [`mockups/partials.js`](mockups/partials.js), and their addresses go without `.html`, so open them through the local server (Node 24 or newer) rather than straight from disk:
 
 ```bash
-python3 -m http.server 8766 --directory mockups
+node backend/dev.mjs
 ```
 
-Then go to http://localhost:8766. That shows the archive only; for the whole site with log in, see [`backend/README.md`](backend/README.md).
+Then go to http://localhost:8790. More about it in [`backend/README.md`](backend/README.md).
 
 ## What comes from the 2011 site
 

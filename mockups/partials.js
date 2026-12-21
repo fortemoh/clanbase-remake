@@ -10,7 +10,7 @@
   const mockup = hostname.endsWith('.github.io') && ['ladder', 'clan', 'match', 'player'].includes(page);
   if ((/\.(github\.io|workers\.dev)$/.test(hostname) && !mockup) || hostname === 'www.mohbase.com' || (hostname === 'mohbase.com' && protocol === 'http:')) {
     window.cbMoved = true; // the other scripts leave the page, and its links, alone
-    location.replace(`https://mohbase.com/${pathname.split('/').pop().replace(/^index\.html$/, '')}${search}${hash}`);
+    location.replace(`https://mohbase.com/${pathname.split('/').pop().replace(/\.html$/, '').replace(/^index$/, '')}${search}${hash}`);
     return;
   }
   const qs = new URLSearchParams(location.search);
@@ -75,15 +75,15 @@
   // Games: icons from fortemoh/moh-icons.
   // Each links into the archive, with its main ladders; n is its number of ladders.
   const games = [
-    { key: 'aa', icon: 'img/mohaa.svg', name: 'Allied Assault', n: 6, href: 'archive.html',
+    { key: 'aa', icon: 'img/mohaa.svg', name: 'Allied Assault', n: 6, href: 'archive',
       ladders: [[560, 'Objective Default'], [595, 'Objective Realism']] },
-    { key: 'sh', icon: 'img/mohaa-spearhead.svg', name: 'Spearhead', n: 11, href: 'archive.html?game=sh',
+    { key: 'sh', icon: 'img/mohaa-spearhead.svg', name: 'Spearhead', n: 11, href: 'archive?game=sh',
       ladders: [[766, 'Objective Default'], [902, 'Objective Realism']] },
-    { key: 'bt', icon: 'img/mohaa-breakthrough.svg', name: 'Breakthrough', n: 1, href: 'archive.html?game=bt',
+    { key: 'bt', icon: 'img/mohaa-breakthrough.svg', name: 'Breakthrough', n: 1, href: 'archive?game=bt',
       ladders: [[1234, 'Liberation']] },
   ];
-  const cupsUrl = (g, t) => `archive.html?${[g !== 'aa' && `game=${g}`, t && `cups=${t}`].filter(Boolean).join('&')}`.replace(/\?$/, '') + '#cups';
-  const goSearch = 'onsubmit="location.href=\'archive-search.html?q=\'+encodeURIComponent(this.q.value);return false"';
+  const cupsUrl = (g, t) => `archive?${[g !== 'aa' && `game=${g}`, t && `cups=${t}`].filter(Boolean).join('&')}`.replace(/\?$/, '') + '#cups';
+  const goSearch = 'onsubmit="location.href=\'archive-search?q=\'+encodeURIComponent(this.q.value);return false"';
 
   const top = `
     <header class="wrap masthead">
@@ -92,7 +92,7 @@
         <input type="search" name="q" placeholder="Search clans and players…" aria-label="Search">
         <button class="btn" type="submit" style="border-radius:999px">Search</button>
       </form>
-      <div class="mast-actions"><a class="btn" href="account.html">Log in</a></div>
+      <div class="mast-actions"><a class="btn" href="account">Log in</a></div>
     </header>
     <div class="wrap"><div class="mast-line"></div></div>`;
 
@@ -102,9 +102,9 @@
         <h3 class="panel-h">Menu</h3>
         <nav class="panel-b menu">
           <h4>Info</h4>
-          <a href="./"${on(page === 'home')}>News</a><a href="archive-forum.html"${on(arch === 'forum' || arch === 'thread')}>Forums</a>
+          <a href="./"${on(page === 'home')}>News</a><a href="archive-forum"${on(arch === 'forum' || arch === 'thread')}>Forums</a>
           <h4>Find</h4>
-          <a href="archive-search.html#clans"${on(findClans)}>Clans</a><a href="archive-search.html?type=players#players"${on(findPlayers)}>Players</a>
+          <a href="archive-search#clans"${on(findClans)}>Clans</a><a href="archive-search?type=players#players"${on(findPlayers)}>Players</a>
         </nav>
       </section>
 
@@ -118,7 +118,7 @@
                 <img class="gicon" src="${g.icon}" alt="">${g.name}<span class="n">${g.n}</span>
               </a>
               ${g.ladders ? `<div class="sub">${g.ladders.map(([id, l]) =>
-                `<a href="archive-ladder.html?id=${id}"${id === curLadder ? ' class="on"' : ''}>${l}</a>`).join('')}${g.n > g.ladders.length ? `<a href="${g.href}#ladders"${arch === 'home' && g.key === asked ? ' class="on"' : ''}>All ladders »</a>` : ''}</div>` : ''}`).join('')}
+                `<a href="archive-ladder?id=${id}"${id === curLadder ? ' class="on"' : ''}>${l}</a>`).join('')}${g.n > g.ladders.length ? `<a href="${g.href}#ladders"${arch === 'home' && g.key === asked ? ' class="on"' : ''}>All ladders »</a>` : ''}</div>` : ''}`).join('')}
           </div>
           <h4 style="margin-top:12px">Cups <small id="cups-game"></small></h4>
           ${['EuroCup', 'OpenCup', 'NationsCup', 'SummerCup', ''].map((t) => `<a class="lnk" data-cups="${t}" href="${cupsUrl('aa', t)}">${t || 'All cups'}</a>`).join('\n          ')}
@@ -130,8 +130,8 @@
     <footer class="footer">
       <div class="wrap foot-in">
         <div class="foot-brand">${emblem()}<p>An unofficial fan archive of ClanBase's Medal of Honor ladders and cups.<br>Not affiliated with ClanBase or its owners.<br><span class="dim">Want something about you or your work removed? <a href="https://github.com/fortemoh/clanbase-remake/issues/new?title=Removal%20request" target="_blank" rel="noopener">Ask on GitHub</a></span></p></div>
-        <div><h5>Compete</h5><a href="archive.html#ladders">Ladders</a><a href="archive.html#cups">Cups</a><a href="archive-search.html">Clans</a><a href="archive-search.html?type=players#players">Players</a></div>
-        <div><h5>Community</h5><a href="archive-forum.html">Forums</a></div>
+        <div><h5>Compete</h5><a href="archive#ladders">Ladders</a><a href="archive#cups">Cups</a><a href="archive-search">Clans</a><a href="archive-search?type=players#players">Players</a></div>
+        <div><h5>Community</h5><a href="archive-forum">Forums</a></div>
       </div>
     </footer>`;
 
