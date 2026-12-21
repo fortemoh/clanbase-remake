@@ -128,14 +128,18 @@ def merge(out=DATA):
         return
     merged = {keep: merge_ladder(out, keep, *x) for keep, x in LADDER_MERGES.items()}
 
+    rating = {keep: {r[1]: r[5] for r in L['all']} for keep, L in merged.items()}
     for f in (out / 'c').glob('*.json'):  # clans: their standings, matches and awards
         shard, changed = load(f), False
-        for C in shard.values():
+        for cid, C in shard.items():
             rows = {}
             for s in C.get('ladders') or []:
                 keep, name = (into[s[0]][:2] if s[0] in into else (s[0], LADDER_MERGES[s[0]][0] if s[0] in LADDER_MERGES else s[1]))
                 s2 = [keep, name, *s[2:]]
-                rows[keep] = merge_standing(rows[keep], s2, name) if keep in rows and keep in LADDER_MERGES else s2
+                if keep in rows and keep in LADDER_MERGES:
+                    s2 = merge_standing(rows[keep], s2, name)
+                    s2[4] = rating[keep].get(int(cid), s2[4])  # as in the ranking: "—" where ClanBase hid the higher one
+                rows[keep] = s2
                 changed |= s2 != s
             if changed and rows:
                 C['ladders'] = list(rows.values())
