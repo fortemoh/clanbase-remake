@@ -8,7 +8,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612211321'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612211352'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -811,6 +811,7 @@
     if (!/^(hid|pid):\d+$/.test(id)) return fail('Player');
     const [P, back] = await Promise.all([playerShard(id), live(`player?id=${id}`)]);
     if (!P) return fail('Player');
+    if (P.moved) { location.replace(`archive-player.html?id=${P.moved}`); return; } // merged into another page
     const now = back?.user ? back.clans.map((k) => `${flag(k.country)}<a href="${teamUrl(k.id)}">${esc(k.name)}</a>`).join(', ') : '';
     setGame((P.games || [])[0]);
     document.title = `ClanBase — ${P.nick}`;
