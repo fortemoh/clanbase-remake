@@ -190,6 +190,10 @@ test('an old player is yours once the admin approves, with its nick and country'
   const me = await a.ok('me');
   assert.deepEqual([me.user.ready, me.user.nick, me.user.country, me.players, me.requests], [true, 'pstN', 'Canada', [PSTN], []]);
   assert.equal((await b.ok(`player?id=${PSTN}`)).user.nick, 'pstN');
+  await a.ok('me', { nick: 'pstN again', country: '' });
+  assert.equal((await b.ok(`player?id=${PSTN}`)).user.nick, 'pstN again', 'the old page goes by the nick used today');
+  assert.deepEqual((await b.ok('nicks')).nicks, [[PSTN, 'pstN again']]);
+  await a.ok('me', { nick: 'pstN', country: 'Canada' });
 
   // the other one who asked is refused, and still has to choose
   const other = await b.ok('me');

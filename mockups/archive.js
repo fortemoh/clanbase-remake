@@ -814,32 +814,36 @@
     if (P.moved) { location.replace(`archive-player.html?id=${P.moved}`); return; } // merged into another page
     const now = back?.user ? back.clans.map((k) => `${flag(k.country)}<a href="${teamUrl(k.id)}">${esc(k.name)}</a>`).join(', ') : '';
     setGame((P.games || [])[0]);
-    document.title = `ClanBase — ${P.nick}`;
+    const nick = back?.user?.nick || P.nick; // whoever has the account back can rename it
+    const aka = [P.nick, ...P.nicks].filter((n) => n !== nick);
+    document.title = `ClanBase — ${nick}`;
     const firsts = P.clans.map((c) => c.first).filter(Boolean).sort();
     const lasts = P.clans.map((c) => c.last).filter(Boolean).sort();
-    // Nobody's yet: the admin can invite them, anyone else can say it's them
-    const me = back && !back.user ? await window.cbMe : null;
+    // Theirs: they can rename it. Nobody's yet: the admin can invite them, anyone else can say it's them
+    const viewer = back && await window.cbMe, me = back?.user ? null : viewer;
+    const mine = back?.user && viewer?.players?.includes(id);
     const invite = me?.user?.owner;
     const asked = me?.requests?.find((q) => q.player_id === id);
     const claim = !me || invite ? '' : asked ? (asked.refused ? '' : '<span class="now">Waiting for the admin</span>') : `<a class="btn" href="account.html#claim=${id}">This is me</a>`;
     app.innerHTML = `${frame({
-      actions: invite ? '<button class="btn" id="invite">Create invite</button>' : claim,
-      crumbs: `${crumbsBase} › <a href="archive-search.html?type=players">Players</a> › <span>${esc(P.nick)}</span>`,
-      title: `<h1>${esc(P.nick)}</h1>`,
+      actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : invite ? '<button class="btn" id="invite">Create invite</button>' : claim,
+      crumbs: `${crumbsBase} › <a href="archive-search.html?type=players">Players</a> › <span>${esc(nick)}</span>`,
+      title: `<h1>${esc(nick)}</h1>`,
       sub: [P.country && `${flag(P.country)}${esc(P.country)}`, gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${num(id.slice(4))}` : 'Membership record'],
     })}
       <div class="stats">
         <div class="stat gold"><span>Clans</span><b>${P.clans.length}</b></div>
         <div class="stat"><span>First seen</span><b>${firsts.length ? day(firsts[0]) : '—'}</b></div>
         <div class="stat"><span>Last seen</span><b>${lasts.length ? day(lasts[lasts.length - 1]) : '—'}</b></div>
-        <div class="stat"><span>Nicknames</span><b>${P.nicks.length + 1}</b></div>
+        <div class="stat"><span>Nicknames</span><b>${aka.length + 1}</b></div>
       </div>
       <div class="two-col">
-        <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(P.nick)], ['Also known as', P.nicks.length && esc(P.nicks.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`], ['Nickname now', back?.user && back.user.nick !== P.nick && esc(back.user.nick)], ['Plays now for', now]])}</section>
+        <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(nick)], ['Also known as', aka.length && esc(aka.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`], ['Plays now for', now]])}</section>
       </div>
       <h3 class="sec-h">Clan history</h3>
       ${table([{ h: 'Clan' }, { h: 'Nick' }],
         P.clans.map((c) => [`${clanA(c.cid, c.clan)}${c.cup ? cupGif(c.cup.icon, c.cup.title) : ''}`, esc(c.nick || '—')]))}`;
+    app.querySelector('#rename')?.addEventListener('click', (e) => window.cbRename(e.target, viewer.user));
     app.querySelector('#invite')?.addEventListener('click', (e) => window.cbInvite(e.target, id, P.nick, (html) => {
       app.querySelector('.made')?.remove();
       app.querySelector('.pagetitle').insertAdjacentHTML('afterend', `<div class="form made" style="max-width:none;margin-top:14px">${html}</div>`);
@@ -864,7 +868,9 @@
       <section data-pane="players"><div class="list"><p class="dim">Loading…</p></div></section>`;
     if (!location.hash) history.replaceState(null, '', `#${type}`);
     const input = app.querySelector('.toolbar .input');
-    const [clans, players] = await Promise.all([get('search-clans.json'), get('search-players.json')]);
+    const [clans, saved, renamed] = await Promise.all([get('search-clans.json'), get('search-players.json'), live('nicks')]);
+    const now = new Map(renamed?.nicks); // players who are back go by the nick they use today, and are still found by the old one
+    const players = saved.map((r) => (now.has(r[0]) && now.get(r[0]) !== r[1] ? [r[0], now.get(r[0]), r[2], r[3], [r[1], r[4]].filter(Boolean).join(' | ')] : r));
     let cur = type;
     const draw = () => {
       const q = input.value;

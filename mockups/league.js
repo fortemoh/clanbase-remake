@@ -187,6 +187,12 @@
     $$('.copy', box).forEach((b) => b.addEventListener('click', () => run(b, async () => { await navigator.clipboard.writeText(got.link); b.textContent = 'Copied'; })));
   });
   window.cbInvite = createInvite; // for the old player pages, archive.js
+  window.cbRename = (button, user) => run(button, async () => {
+    const nick = prompt('New nick', user.nick);
+    if (nick == null || nick.trim() === user.nick) return;
+    await api('me', { nick, country: user.country || '' });
+    location.reload();
+  });
   const inviteForOld = (box, taken) => oldPicker(box, { placeholder: 'Find an old player…', button: 'Create invite', status: (id) => (taken.has(id) ? '<span class="dim">Given back</span>' : ''), pick(hits, id, p, nick, back, button) {
     createInvite(button, id, nick, (html) => {
       hits.innerHTML = `<div class="form" style="max-width:none">${html}</div>`;

@@ -183,6 +183,11 @@ export async function claims(c) {
   return { claims: await c.db.all(`SELECT x.player_id, u.id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0 AND x.player_id IN (${ids.map(() => '?')})`, ...ids) };
 }
 
+// The nick each old player who is back uses today, for the search page
+export async function nicks(c) {
+  return { nicks: (await c.db.all('SELECT x.player_id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0')).map((r) => [r.player_id, r.nick]) };
+}
+
 // Players with an account, by nick: for a leader who wants to invite one
 export async function search(c) {
   const q = (c.url.searchParams.get('q') || '').trim().slice(0, 32);
