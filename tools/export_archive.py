@@ -27,6 +27,8 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from merge_ladders import merge as merge_ladders
+
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / 'data' / 'clanbase-mohaa' / 'clanbase-mohaa.sqlite'
 OUT = ROOT / 'mockups' / 'data'
@@ -1346,6 +1348,7 @@ def main():
     OUT = live
     if old.exists():
         shutil.rmtree(old)
+    merge_ladders(OUT)  # Allied Assault's 2on2 and 3on3 ladders are one, by request
 
     # Version every script, stylesheet and data link, so browsers fetch the new files after a push
     # instead of the copies they cached (GitHub Pages lets browsers keep files for 10 minutes)

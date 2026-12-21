@@ -7,7 +7,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612211105'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612211319'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -181,6 +181,7 @@
     { h: 'Date' }, { h: 'Home', cls: 'num' }, { h: 'Score', cls: 'c' }, { h: 'Away' },
     { h: 'Maps', hide: 'sm' }, { h: 'Report', cls: 'c', hide: 'sm' },
   ];
+  const sizeOf = (m) => (m[11] ? `<span class="dim">${m[11]}</span> · ` : ''); // in a ladder with 2on2 and 3on3 matches
   const matchCells = (m) => {
     const r1 = won(m[8], 'clan1');
     const cls = (r) => (r === 'w' ? 'winner' : r === 'l' ? 'loser' : '');
@@ -190,7 +191,7 @@
       clanA(m[2], m[3], cls(r1)),
       `<a class="score" href="${matchUrl(m[0])}">${m[6] == null && m[0] >= NEW_WAR ? 'vs' : `${esc(m[6])}–${esc(m[7])}`}</a>${/noshow/.test(m[8]) ? ' <span class="dim">(no-show)</span>' : ''}`,
       clanA(m[4], m[5], cls(r2)),
-      `<span class="maps">${esc(m[9])}</span>`,
+      `<span class="maps">${sizeOf(m)}${esc(m[9])}</span>`,
       m[10] ? `<a href="${matchUrl(m[0])}" title="${m[0] >= NEW_WAR ? 'War page' : 'Match page archived'}">✓</a>` : '<span class="dim">—</span>',
     ];
   };
@@ -322,6 +323,7 @@
     const id = Number(params.get('id'));
     let L;
     try { L = await get(`l/${id}.json`); } catch { return fail('Ladder'); }
+    if (L.merged_into) { location.replace(`archive-ladder.html?id=${L.merged_into}${location.hash}`); return; } // tools/merge_ladders.py
     setGame(L.game);
     document.title = `ClanBase — ${L.name}`;
     const cup = L.kind === 'cup';
@@ -384,7 +386,7 @@
       const date = new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' ');
       const done = w.state === 'final';
       const [s1, s2] = !done ? [null, null] : w.noshow ? [w.result === 1 ? 1 : 0, w.result === 2 ? 1 : 0] : [w.a1 + w.a2, w.b1 + w.b2];
-      return [w.id, date, w.c1, w.n1, w.c2, w.n2, s1, s2, done ? `${['draw', 'clan1', 'clan2'][w.result]}${w.noshow ? ' (noshow)' : ''}` : '', `${w.map1} / ${w.map2}`, 1];
+      return [w.id, date, w.c1, w.n1, w.c2, w.n2, s1, s2, done ? `${['draw', 'clan1', 'clan2'][w.result]}${w.noshow ? ' (noshow)' : ''}` : '', `${w.map1} / ${w.map2}`, 1, L.snaps.some((s) => s.size) ? `${w.size}on${w.size}` : null];
     });
     L.match_total += L.live.length;
   }
@@ -397,7 +399,7 @@
     const snaps = L.snaps.slice().reverse();
     el.innerHTML = `
       <div class="toolbar">
-        <select class="input sel" aria-label="Snapshot">${L.all && L.all.length ? '<option value="all">All clans</option>' : ''}${L.now?.size ? `<option value="now">Playing now (${L.now.size})</option>` : ''}${snaps.map((s, i) => `<option value="${i}">${day(s.t)}</option>`).join('')}</select>
+        <select class="input sel" aria-label="Snapshot">${L.all && L.all.length ? '<option value="all">All clans</option>' : ''}${L.now?.size ? `<option value="now">Playing now (${L.now.size})</option>` : ''}${snaps.map((s, i) => `<option value="${i}">${day(s.t)}${s.size ? ` · ${s.size}` : ''}</option>`).join('')}</select>
         <input class="input" type="search" placeholder="Find a clan…" aria-label="Find a clan">
       </div><div class="list"></div>`;
     const sel = el.querySelector('select');
@@ -610,7 +612,7 @@
       const matchRows = (list) => list.map((m) => [
         `<span class="dim">${day(m[1])}</span>`, clanA(m[3], m[4]),
         `${gi(lgame(m[2]))}${m[2] ? ladderA(m[2], lname.get(m[2])) : esc(m[10] || '')}`,
-        `<span class="maps">${esc(m[8])}</span>`,
+        `<span class="maps">${sizeOf(m)}${esc(m[8])}</span>`,
         m[0] ? `<a class="score" href="archive-match.html?id=${m[0]}">${esc(m[5])}–${esc(m[6])}</a>` : `<span class="score">${esc(m[5])}–${esc(m[6])}</span>`, resLabel[m[7]],
         pts(m[9]),
       ]);
@@ -759,7 +761,7 @@
         <section>
           <h3 class="sec-h">Details</h3>
           ${kv([
-            ['Ladder', ladderA(M.lid, M.lname)], ['Played', day(when, true)], ['Team size', D && D.size && esc(D.size)],
+            ['Ladder', ladderA(M.lid, M.lname)], ['Played', day(when, true)], ['Team size', (D && D.size && esc(D.size)) || M.size],
             ['Maps', M.maps && esc(M.maps)],
             ...rules.map(([k, v]) => [esc(k), esc(v)]),
             ['Rating points', (M.p1 != null || M.p2 != null) && `${esc(M.n1)} ${delta(M.p1) || '—'} · ${esc(M.n2)} ${delta(M.p2) || '—'}`],

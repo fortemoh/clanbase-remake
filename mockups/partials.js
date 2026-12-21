@@ -77,7 +77,7 @@
   // Games: icons from fortemoh/moh-icons.
   // Each links into the archive, with its main ladders; n is its number of ladders.
   const games = [
-    { key: 'aa', icon: 'img/mohaa.svg', name: 'Allied Assault', n: 8, href: 'archive.html',
+    { key: 'aa', icon: 'img/mohaa.svg', name: 'Allied Assault', n: 6, href: 'archive.html',
       ladders: [[560, 'Objective Default'], [595, 'Objective Realism']] },
     { key: 'sh', icon: 'img/mohaa-spearhead.svg', name: 'Spearhead', n: 11, href: 'archive.html?game=sh',
       ladders: [[766, 'Objective Default'], [902, 'Objective Realism']] },

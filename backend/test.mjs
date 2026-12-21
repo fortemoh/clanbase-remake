@@ -422,6 +422,18 @@ test('someone back in two old clans plays a ladder for the first; the other stay
   await a.ok(`clans/${ICR}/ladder`, { lid: 560, on: true });
 });
 
+test('2on2 and 3on3 are one ladder', async () => {
+  const { a, b, A, B } = await pair();
+  for (const [who, clan] of [[a, A], [b, B]]) await who.ok(`clans/${clan}/ladder`, { lid: 898, on: true });
+  await a.no(400, 'wars', dare(A, B, { lid: 898, size: 4 }));
+  await a.no(400, `clans/${A}/ladder`, { lid: 2248, on: true }); // the old 3on3 ladder's own id
+  const { id } = await a.ok('wars', dare(A, B, { lid: 898, size: 3 }));
+  assert.equal((await b.ok(`wars/${id}`)).ladder.name, 'Objective Realism 2on2 & 3on3');
+  // The Knights were in both: the higher rating, 1462 in 3on3, and both records together
+  const s = await archiveStanding({ env, url: new URL(SITE) }, await archiveClan({ env, url: new URL(SITE) }, 1771341), 898);
+  assert.deepEqual([s.rating, s.w, s.l, s.d], [1462, 185 + 83, 19 + 11, 12 + 2]);
+});
+
 test('old members are members: they walk back in, until they leave or are kicked', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await become(a, admin, PSTN);
