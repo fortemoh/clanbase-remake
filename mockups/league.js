@@ -390,14 +390,12 @@
     const gone = new Set([...T.former, ...T.members.flatMap((m) => m.players)]);
     const old = (C?.roster || []).filter((p) => p[11] && !gone.has(key(p)));
     const back = new Map();
-    const ids = lead ? old.map((p) => p[0]).filter(Boolean) : [];
+    const ids = lead || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
     for (let i = 0; i < ids.length; i += 90) (await api(`claims?ids=${ids.slice(i, i + 90)}`)).claims.forEach((x) => back.set(x.player_id, x));
-    const pending = new Set(T.invitations.map((m) => m.id));
     const oldRow = (p) => {
       const now = back.get(p[0]);
       const name = `${flag(p[2])}${p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1])}`;
-      return row(`${name}${now ? `<span class="dim">${now.nick === p[1] ? 'has an account' : `now ${esc(now.nick)}`}</span>` : ''}`, [
-        now && !pending.has(now.id) ? `<button class="btn btn-xs invite" data-user="${now.id}">Invite</button>` : '',
+      return row(`${name}${now && now.nick !== p[1] ? `<span class="dim">now ${esc(now.nick)}</span>` : ''}`, [ // with an account they can join by themselves
         !now && p[0] && me.user?.owner ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Create invite</button>` : '',
         lead ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''));
     };
