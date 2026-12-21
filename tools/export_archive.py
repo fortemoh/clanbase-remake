@@ -181,6 +181,8 @@ REMOVED_MATCHES = {10158953}  # kO's 11-17 loss to mouZe in Objective Default, 2
 RECORD_FIXES = {(428502, 560): (157, 21, 14)}
 RATING_FIXES = {(808074, 560): 1585,  # Machinae Supremacy: the points lost in its last four Objective Default losses given back
                 (428502, 560): 1800}  # Team KnockOut | Area51: raised by request to rank 2, just above MyGspot Gaming (1.799)
+# ... and clans ranked by the best rating any of their accounts ever had in a ladder, not the last one, by request
+BEST_RATINGS = {754091}  # The pers0wnages Clan
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
 # ... and clan tags taken off members' nicks by request (member list and player clan history)
 TAG_STRIP = {428502: re.compile(r'^ko\.\s*|\s*\.ko$', re.I)}
@@ -594,6 +596,12 @@ def main():
         if r['tab'] == 'hibernating':
             hibernating[r['cid']][r['lid']] = r
     snapshots = {lid: pair_snapshots(by_t) for lid, by_t in rankings.items()}
+    for target in BEST_RATINGS:
+        accounts = [target] + [a for a, t in MERGES.items() if t == target]
+        for lid, by_t in rankings.items():
+            best = max((x['rating'] for rows in by_t.values() for x in rows if x['cid'] in accounts and x['rating'] is not None), default=None)
+            if best is not None:
+                RATING_FIXES[(target, lid)] = best
     merged_elo = {}
     for target in set(MERGES.values()):
         accounts = [target] + [a for a, t in MERGES.items() if t == target]

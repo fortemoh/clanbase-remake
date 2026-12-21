@@ -74,4 +74,4 @@ Cup match pages carry the full match report, lineups, player of the match and co
 
 A clan with a cup shows its best one, and only that, in every ranking, on its page and in its players' clan histories (`cup_badge`), rather than the award ClanBase showed on the day a ranking was saved.
 
-A few things are set by request rather than taken from ClanBase: ratings (`RATING_FIXES`: Machinae Supremacy, Team KnockOut | Area51), a removed match (`REMOVED_MATCHES`), clans hibernating in one ladder (`HIBERNATED_IN`), clan leaders (`LEADERS`) and a clan's country (`CLAN_COUNTRIES`). Member lists are sorted A to Z.
+A few things are set by request rather than taken from ClanBase: ratings (`RATING_FIXES`: Machinae Supremacy, Team KnockOut | Area51; `BEST_RATINGS`: The pers0wnages Clan is ranked by its best saved rating in each ladder instead of its last), a removed match (`REMOVED_MATCHES`), clans hibernating in one ladder (`HIBERNATED_IN`), clan leaders (`LEADERS`) and a clan's country (`CLAN_COUNTRIES`). Member lists are sorted A to Z.
