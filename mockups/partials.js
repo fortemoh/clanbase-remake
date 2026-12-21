@@ -10,7 +10,7 @@
   const mockup = hostname.endsWith('.github.io') && ['ladder', 'clan', 'match', 'player'].includes(page);
   if ((/\.(github\.io|workers\.dev)$/.test(hostname) && !mockup) || hostname === 'www.mohbase.com' || (hostname === 'mohbase.com' && protocol === 'http:')) {
     window.cbMoved = true; // the other scripts leave the page, and its links, alone
-    location.replace(`https://mohbase.com/${pathname.split('/').pop() || 'index.html'}${search}${hash}`);
+    location.replace(`https://mohbase.com/${pathname.split('/').pop().replace(/^index\.html$/, '')}${search}${hash}`);
     return;
   }
   const qs = new URLSearchParams(location.search);
@@ -87,7 +87,7 @@
 
   const top = `
     <header class="wrap masthead">
-      <a class="logo" href="index.html" aria-label="ClanBase home">${emblem()}${wordmark()}</a>
+      <a class="logo" href="./" aria-label="ClanBase home">${emblem()}${wordmark()}</a>
       <form class="search" ${goSearch}>
         <input type="search" name="q" placeholder="Search clans and players…" aria-label="Search">
         <button class="btn" type="submit" style="border-radius:999px">Search</button>
@@ -102,7 +102,7 @@
         <h3 class="panel-h">Menu</h3>
         <nav class="panel-b menu">
           <h4>Info</h4>
-          <a href="index.html"${on(page === 'home')}>News</a><a href="archive-forum.html"${on(arch === 'forum' || arch === 'thread')}>Forums</a>
+          <a href="./"${on(page === 'home')}>News</a><a href="archive-forum.html"${on(arch === 'forum' || arch === 'thread')}>Forums</a>
           <h4>Find</h4>
           <a href="archive-search.html#clans"${on(findClans)}>Clans</a><a href="archive-search.html?type=players#players"${on(findPlayers)}>Players</a>
         </nav>

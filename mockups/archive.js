@@ -214,7 +214,7 @@
     document.title = `ClanBase — ${G.name} archive`;
 
     app.innerHTML = `${frame({
-      crumbs: `<a href="index.html">Home</a> › <span>${G.name} archive</span>`,
+      crumbs: `<a href="./">Home</a> › <span>${G.name} archive</span>`,
       title: `<h1>${icon}${G.name} archive</h1>`,
       sub: [`ClanBase ${span[0] ? (span[0] === span[span.length - 1] ? span[0] : `${span[0]}–${span[span.length - 1]}`) : ''}`],
       tabs: tabsNav(tabs),

@@ -39,7 +39,7 @@
   const field = (label, input, cls = '') => `<label class="${cls}"><span>${label}</span>${input}</label>`;
   const title = (crumb, h, sub = [], actions = '') => {
     document.title = `ClanBase — ${crumb}`;
-    return `<nav class="crumbs"><a href="index.html">Home</a> › <span>${esc(crumb)}</span></nav>
+    return `<nav class="crumbs"><a href="./">Home</a> › <span>${esc(crumb)}</span></nav>
       <div class="pagetitle"><div><h1>${h}</h1><div class="pt-sub">${sub.filter(Boolean).map((s) => `<span>${s}</span>`).join('')}</div></div>${actions ? `<div class="pt-actions">${actions}</div>` : ''}</div>`;
   };
   const h3 = (t) => `<h3 class="sec-h">${t}</h3>`;
@@ -241,7 +241,7 @@
     }
     const oops = sorry ? `<p class="msg" role="alert">${esc(sorry)}</p>` : '';
     const redraw = async () => { const m = await api('me'); header(m); await accountPage(m); };
-    const logout = () => click('#logout', async () => { await api('logout', {}); location.href = 'index.html'; });
+    const logout = () => click('#logout', async () => { await api('logout', {}); location.href = './'; });
     const askClaimed = (box) => { // came from an old player's page: that one is picked already
       if (claim) askForm($('.hits', box), claim, claimed, () => { forget('claim'); $('.hits', box).innerHTML = ''; }, redraw);
     };
@@ -346,7 +346,7 @@
     click('#delete', async () => {
       if (!confirm('Delete your account? Your log in, old accounts and clan memberships are removed for good.')) return;
       await api('me/delete', {});
-      location.href = 'index.html';
+      location.href = './';
     });
   }
 

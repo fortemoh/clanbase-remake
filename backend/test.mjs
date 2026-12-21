@@ -140,6 +140,14 @@ test('an insecure address goes to the secure one', async () => {
   assert.deepEqual([res.status, res.headers.get('location')], [301, 'https://mohbase.com/api/login?next=/war.html?id=5']);
 });
 
+test('the front page is just the address', async () => {
+  const old = await worker.fetch(new Request('https://mohbase.com/index.html'), env);
+  assert.deepEqual([old.status, old.headers.get('location')], [302, 'https://mohbase.com/']);
+  const front = await worker.fetch(new Request('https://mohbase.com/'), env);
+  assert.equal(front.status, 200);
+  assert.match(await front.text(), /data-page="home"/);
+});
+
 test('sessions end at log out and after 90 days', async () => {
   const a = await login('22222'), again = await login('22222');
   await a.ok('logout', {});
