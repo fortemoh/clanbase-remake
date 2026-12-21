@@ -35,6 +35,10 @@ CLAN_SHARDS, MATCH_SHARDS, PLAYER_SHARDS = 500, 1000, 200
 # forte comes from ScrimBase (scraper/import_forte.py), which ran MOHAA ladders after ClanBase;
 # it gets an id far above ClanBase's own clan ids (the highest is about 2.7 million)
 FORTE = ROOT / 'data' / 'extra' / 'forte.json'
+# ... whose ladders are shown as the ClanBase ladders of the same kind: (ladder id, award title)
+SCRIM_LADDERS = {'Objective': (560, 'Objective (Europe) ladder'), 'Objective Realism': (595, 'Objective Realism (Europe) ladder'),
+                 'Objective 2s & 3s': (588, 'Objective 2on2 (Europe) ladder'),
+                 'Objective Realism 2s & 3s': (898, 'Objective Realism 2on2 (Europe) ladder')}
 FORTE_CID = 9000001
 RECENT = 50
 JUNK_NAMES = {'Non-Existent Domain', 'www.clanbase.com', 'clanbase.ggl.com'}
@@ -143,6 +147,22 @@ EXTRA_MEMBERS = ROOT / 'data' / 'extra' / 'extra-members.json'
 EXTRA_ONE_LIST = {1236971}  # MyGspot Gaming: shown as one list; elsewhere they join the clan's playing squad
 EXTRA_MEMBER_PLAYERS = {'RelaX': 'hid:1956380',  # same Dutch player, also in phased.nl (the clan's earlier name)
                         'Supervision': 'pid:2024748'}  # same Dutch player, also in Gspot ß&ß
+def machinae_nick(player_id, nick):
+    """Machinae Supremacy's members by the nick in their <...>: ".machinae.hK <Zahn>" -> ".machinae.Zahn"."""
+    if player_id == 'hid:2647486':
+        return '.machinae.pstN'
+    m = re.match(r'^(\.machinae\.)[^<]*<\s*([^>]+?)\s*>\s*$', nick or '')
+    return m.group(1) + m.group(2) if m else (nick or '').rstrip('> ').strip() or nick
+
+
+# ... and members' nicks shown another way in one clan, by request
+CLAN_NICKS = {808074: machinae_nick}
+
+
+def shown_nick(player_id, nick):
+    """A player's own nick: as nickname(), and a Machinae-style nick as in that clan's list."""
+    n = nickname(player_id, nick)
+    return machinae_nick(None, n) if isinstance(n, str) and n.startswith('.machinae.') else n
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
 # ... and clan tags taken off members' nicks by request (member list and player clan history)
 TAG_STRIP = {428502: re.compile(r'^ko\.\s*|\s*\.ko$', re.I)}
@@ -340,12 +360,12 @@ def main():
     sources = {r['id']: {'t': r['timestamp'], 'url': r['url']} for r in q('select * from sources')}
 
     forte = json.loads(FORTE.read_text()) if FORTE.exists() else None
-    forte_standing = {st['lid']: st for st in (forte or {}).get('standings', []) if st.get('lid')}
+    forte_standing = {SCRIM_LADDERS[st['ladder']][0]: st for st in (forte or {}).get('standings', []) if st['ladder'] in SCRIM_LADDERS}
     place = {'First': 1, 'Second': 2, 'Third': 3}
     forte_wins = [a for a in (forte or {}).get('achievements', []) if a['title'] == 'Winner']
     forte_awards = [(place[a['title'].split()[0]], a) for a in (forte or {}).get('achievements', []) if a['title'].split()[0] in place]
     forte_tip = [f"Winner {a['competition']}" for a in forte_wins] + \
-                [f"Nr {n} {a['competition']} (ScrimBase) ladder" for n, a in forte_awards]
+                [f"Nr {n} {SCRIM_LADDERS[a['competition']][1]}" for n, a in forte_awards if a['competition'] in SCRIM_LADDERS]
     # a cup win shows the gold cup, as on ClanBase; otherwise its best ladder placing
     forte_cup = (('smallcup.gif' if forte_wins else f'ladder{min(n for n, _ in forte_awards)}.gif'), '\n'.join(forte_tip)) \
         if forte_tip else (None, None)
@@ -727,13 +747,17 @@ def main():
     for cid, leader in LEADERS.items():
         for row in shards[cid % CLAN_SHARDS].get(cid, {}).get('roster', []):
             row[4] = int(row[0] == leader)
+    for cid, rename in CLAN_NICKS.items():
+        for row in shards[cid % CLAN_SHARDS].get(cid, {}).get('roster', []):
+            row[1] = rename(row[0], row[1])
     for n, d in shards.items():
         dump(OUT / 'c' / f'{n}.json', d)
     forte_members = {}  # player id -> membership, for the players' clan histories
     if forte:
-        by_nick = defaultdict(list)
+        by_nick, by_id = defaultdict(list), {}
         for pl in q('select player_id, nick, country, extra from players'):
             by_nick[(pl['nick'] or '').lower()].append(pl)
+            by_id[pl['player_id']] = pl
 
         def player_for(nick):
             """The ClanBase player with this nick (the one in most clans when several share it)."""
@@ -744,7 +768,7 @@ def main():
         saved_day = f'{saved[:4]}-{saved[4:6]}-{saved[6:8]}'
         roster_rows = []
         for m in forte['members']:  # one list, no squads; the leader in bold, the officer marked *
-            pl = player_for(m.get('clanbase_nick') or m['nick'])  # e.g. mrcl played on ClanBase as MoffenMoller
+            pl = by_id.get(m.get('clanbase_id')) or player_for(m.get('clanbase_nick') or m['nick'])  # e.g. mrcl played on ClanBase as MoffenMoller
             since = m.get('since') or ('-'.join(reversed(m['joined'].split('-'))) if m['joined'] else None)
             roster_rows.append([pl['player_id'] if pl else None, m['nick'], m.get('country') or (pl['country'] if pl else None),
                                 None, int(m['role'] == 'Team Leader'), 'member', m['joined'] or saved_day, saved_day,
@@ -760,16 +784,17 @@ def main():
             'founded': forte['created'].split(' at ')[0], 'modified': forte['modified'], 'profile': True,
             'source': 'ScrimBase', 'names': [],
             'awards': [['smallcup.gif', 'Premier', a['competition'], None, a['date']] for a in forte_wins] +
-                      [[f'ladder{n}.gif', 'Premier', f"{a['competition']} (ScrimBase) ladder",
-                        {'Objective': 560, 'Objective Realism': 595}.get(a['competition']), a['date']] for n, a in forte_awards],
+                      [[f'ladder{n}.gif', 'Premier', SCRIM_LADDERS[a['competition']][1], SCRIM_LADDERS[a['competition']][0], a['date']]
+                       for n, a in forte_awards if a['competition'] in SCRIM_LADDERS],
             'manual': forte.get('manual_note'),
             'ladders': [[lid, names.get(lid, f'Ladder #{lid}'), st['rank'], st['rank'], st['rating'], None, None, None,
                          1, saved_day, saved_day, None] for lid, st in forte_standing.items() if lid in ladders],
             'roster': roster_rows,
             'cup': {'icon': forte_cup[0], 'title': forte_cup[1]} if forte_cup[0] else None,
-            # ScrimBase matches: no ClanBase match page or ladder id; the ladder is named in the last field
-            'matches': [[None, m['date'], None, None, m['opponent'], *(m['score'] or ['–', '–']),
-                         {'win': 'w', 'loss': 'l', 'draw': 'd'}[m['result']], '', m.get('points'), f"ScrimBase {m['ladder']}"]
+            # ScrimBase matches, under the ClanBase ladder of the same kind (no match page)
+            'matches': [[None, m['date'], SCRIM_LADDERS.get(m['ladder'], (None,))[0], None, m['opponent'], *(m['score'] or ['–', '–']),
+                         {'win': 'w', 'loss': 'l', 'draw': 'd'}[m['result']], '', m.get('points'),
+                         None if m['ladder'] in SCRIM_LADDERS else f"ScrimBase {m['ladder']}"]
                         for m in forte['matches']],
             'src': forte['url'], 'archived': forte['saved'],
         }
@@ -811,7 +836,8 @@ def main():
     for r in q('select * from players'):
         e = json.loads(r['extra'] or '{}')
         mem = [{'cid': canon(x['cid']), 'clan': clan_label(x['cid'], x.get('clan_name')),
-                'nick': strip_tag(x['cid'], nickname(r['player_id'], x.get('nick'))), 'squad': x.get('squad'),
+                'nick': CLAN_NICKS.get(canon(x['cid']), lambda p, n: n)(r['player_id'], strip_tag(x['cid'], nickname(r['player_id'], x.get('nick')))),
+                'squad': x.get('squad'),
                 'cup': shards[canon(x['cid']) % CLAN_SHARDS].get(canon(x['cid']), {}).get('cup'),
                 'first': (x.get('first_seen') or '')[:10], 'last': (x.get('last_seen') or '')[:10]}
                for x in e.get('memberships', []) if canon(x['cid']) in kept_cids]
@@ -820,13 +846,13 @@ def main():
         if not mem:
             continue  # only in clans that are left out
         pshards[player_shard(r['player_id'])][r['player_id']] = {
-            'nick': nickname(r['player_id'], r['nick']), 'country': r['country'],
+            'nick': shown_nick(r['player_id'], r['nick']), 'country': r['country'],
             'nicks': [] if r['player_id'] in PLAYER_NICKS else
                      list(dict.fromkeys(n for n in (nickname(None, x) for x in e.get('nicks', [])) if n and n != nickname(None, r['nick']))),
             'clans': mem,
             'src': wayback(sources, r['source_id']),
         }
-        search_players.append([r['player_id'], nickname(r['player_id'], r['nick']), r['country'], len(mem)]
+        search_players.append([r['player_id'], shown_nick(r['player_id'], r['nick']), r['country'], len(mem)]
                               + ([' | '.join(e.get('nicks', []))] if r['player_id'] in PLAYER_NICKS and r['player_id'] not in HIDE_OLD_NICKS else []))
     for n, d in pshards.items():
         dump(OUT / 'p' / f'{n}.json', d)
