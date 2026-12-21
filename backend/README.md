@@ -13,7 +13,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `schema.sql` | The tables |
 | `extract.mjs` | Writes `mockups/old-nicks.json` (the other nicknames people can find their old account by) and `mockups/old-standings.json` (the archived ratings on the open ladders). Run it after every new export of `mockups/data`; a test fails if they're out of date |
 
-The pages are `account.html`, `team.html`, `war.html` and `admin.html` in `mockups/`, drawn by `mockups/league.js`. On the site every page goes without `.html` (`/account`); old addresses with it lead on.
+The pages are `account.html`, `team.html`, `war.html` and `admin.html` in `mockups/`, drawn by `mockups/league.js`. Every page has a short address, such as `/player/2647486`, `/clan/503584/matches` or `/ladder/560`: `pages.js` says which file it shows and leads the older ones (`/archive-player.html?id=…`) there; in the pages, `cbUrl` and `cbParams` (`mockups/partials.js`) make and read them.
 
 ## On your own computer
 

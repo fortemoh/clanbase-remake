@@ -20,7 +20,7 @@ const redirect = (to, ...cookies) => {
 
 // DISCORD_URL is only set by the local server (dev.mjs), which stands in for Discord.
 const discord = (env) => env.DISCORD_URL || 'https://discord.com';
-const back = (next) => (/^\/(?:[a-z-]+(?:\.html)?)?(\?[\w=&:%.+-]*)?$/.test(next || '') ? next : '/account');
+const back = (next) => (/^\/(?!api\/)(?:[\w-]+(?:\/[\w-]+){0,2}(?:\.html)?)?(\?[\w=&:%.+-]*)?$/.test(next || '') ? next : '/account');
 
 export async function login(c) {
   const state = token();

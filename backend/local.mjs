@@ -36,6 +36,10 @@ export function openDb(file = ':memory:') {
   };
 }
 
+// What the worker answers before the files, as run_worker_first in wrangler.toml
+export const workerFirst = (path) => path === '/' || path.startsWith('/api/') || /^\/(archive(-.*)?|team|war)(\.html)?$/.test(path);
+
+const IGNORED = readFileSync(join(SITE, '.assetsignore'), 'utf8').split('\n').filter((l) => l && !l.startsWith('#')); // not on the live site
 export const assets = {
   async fetch(req) {
     const url = new URL(req.url);
@@ -44,6 +48,7 @@ export const assets = {
     if (path.endsWith('.html')) return new Response(null, { status: 307, headers: { location: path.replace(/(index)?\.html$/, '') + url.search } });
     if (path === '/') path = '/index.html'; else if (!extname(path)) path += '.html';
     if (path.includes('..') || path.includes('/.')) return new Response('Not found', { status: 404 });
+    if (IGNORED.includes(path.slice(1))) return new Response('Not found', { status: 404 });
     try {
       return new Response(await readFile(join(SITE, path)), { headers: { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'cache-control': 'no-cache' } });
     } catch { return new Response('Not found', { status: 404 }); }

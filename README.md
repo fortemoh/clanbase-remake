@@ -49,7 +49,7 @@ Players log in with Discord, take back their old account (the admin approves it)
 | Match | [`mockups/match.html`](mockups/match.html) | Match report: scoreboard with rating change, maps with rounds and sides, lineups, screenshots, demos, comments, head to head |
 | Player | [`mockups/player.html`](mockups/player.html) | Player profile: general info, awards, clan history, recent matches, matches per month, friends |
 
-The pages share their header, menu and footer through [`mockups/partials.js`](mockups/partials.js), and their addresses go without `.html`, so open them through the local server (Node 24 or newer) rather than straight from disk:
+The pages share their header, menu and footer through [`mockups/partials.js`](mockups/partials.js), and use short addresses (`/player/2647486`, `/clan/503584`, `/ladder/560`; see [`backend/pages.js`](backend/pages.js)), so open them through the local server (Node 24 or newer) rather than straight from disk:
 
 ```bash
 node backend/dev.mjs

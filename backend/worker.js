@@ -1,5 +1,6 @@
 // The ClanBase remake's backend: one Cloudflare Worker with one D1 (SQLite) database.
 // The site's files are served straight from mockups/; this answers everything under /api/.
+import { pageFor, shortAddress } from './pages.js';
 import * as account from './account.js';
 import * as clans from './clans.js';
 import * as wars from './wars.js';
@@ -87,11 +88,14 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.href, 301);
     }
-    if (url.hostname.endsWith('.workers.dev') && ['/', '/api/login'].includes(url.pathname)) { // the first address: log in at the new one
+    const page = !url.pathname.startsWith('/api/');
+    if (/^www\.|\.workers\.dev$/.test(url.hostname) && (page || url.pathname === '/api/login')) { // the site lives at one address, so one log in
       return Response.redirect(`https://mohbase.com${url.pathname}${url.search}`, 302);
     }
-    if (!url.pathname.startsWith('/api/')) {
-      return url.pathname === '/' ? env.ASSETS.fetch(req) : new Response('Not found', { status: 404 });
+    if (page) {
+      const short = shortAddress(url), file = url.pathname === '/' ? '' : pageFor(url.pathname);
+      if (short) return Response.redirect(new URL(short, url).href, 302);
+      return file == null ? new Response('Not found', { status: 404 }) : env.ASSETS.fetch(new Request(new URL(`/${file}`, url), req));
     }
     try {
       const here = ROUTES.filter((r) => r.path.test(url.pathname));

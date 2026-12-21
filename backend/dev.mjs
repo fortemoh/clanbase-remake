@@ -3,7 +3,7 @@
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import worker from './worker.js';
-import { assets, openDb } from './local.mjs';
+import { assets, openDb, workerFirst } from './local.mjs';
 
 const PORT = Number(process.env.PORT) || 8790;
 const PLAYERS = [['100001', 'admin'], ['100002', 'player2'], ['100003', 'player3'], ['100004', 'player4']];
@@ -32,8 +32,10 @@ http.createServer(async (q, s) => {
   const url = new URL(req.url);
   let res;
   if (url.pathname.startsWith('/pretend-discord/')) res = await pretendDiscord(req, url);
-  else if (url.pathname.startsWith('/api/') || url.pathname === '/') res = await worker.fetch(req, env);
-  else res = await assets.fetch(req);
+  else {
+    res = workerFirst(url.pathname) ? null : await assets.fetch(req);
+    if (!res || res.status === 404) res = await worker.fetch(req, env);
+  }
   const headers = Object.fromEntries(res.headers);
   const cookies = res.headers.getSetCookie();
   if (cookies.length) headers['set-cookie'] = cookies;

@@ -12,8 +12,8 @@ routes = [
 [assets]
 directory = "../mockups"
 binding = "ASSETS"
-html_handling = "auto-trailing-slash"  # /archive shows archive.html; /archive.html leads to /archive
-run_worker_first = ["/"]    # so the first address and http lead to https://mohbase.com
+html_handling = "auto-trailing-slash"  # /account shows account.html; /account.html leads to /account
+run_worker_first = ["/", "/archive", "/archive.html", "/archive-*", "/team", "/team.html", "/war", "/war.html"]  # older addresses: pages.js
 
 [[d1_databases]]
 binding = "DB"
