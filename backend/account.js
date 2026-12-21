@@ -54,11 +54,12 @@ export async function callback(c) {
   // that takes choosing an old player or creating a new one.
   const name = String(d.username || 'player').slice(0, 32);
   const user = await c.db.one(`INSERT INTO users (discord_id, discord_name, nick, created) VALUES (?, ?, ?, ?)
-    ON CONFLICT (discord_id) DO UPDATE SET discord_name = excluded.discord_name RETURNING id, banned`, d.id, name, name, c.now);
+    ON CONFLICT (discord_id) DO UPDATE SET discord_name = excluded.discord_name RETURNING id, ready, banned`, d.id, name, name, c.now);
   if (user.banned) return redirect('/account.html?login=banned', clear);
   const session = token();
   await c.db.run('INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)', await hash(session), user.id, c.now + SESSION_DAYS * DAY);
-  return redirect(to, clear, setCookie(SESSION, session, SESSION_DAYS * DAY));
+  // Whoever still has to say who they are goes there first, wherever they logged in
+  return redirect(user.ready ? to : '/account.html', clear, setCookie(SESSION, session, SESSION_DAYS * DAY));
 }
 
 export async function logout(c) {

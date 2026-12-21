@@ -94,7 +94,10 @@
     const box = document.querySelector('.mast-actions');
     if (!box) return;
     box.classList.add('on');
-    document.querySelectorAll('[data-guest]').forEach((el) => { el.hidden = !!me.user; }); // only for visitors who aren't logged in
+    document.querySelectorAll('[data-guest]').forEach((el) => { // the front page's log in button
+      el.hidden = !!me.user?.ready;
+      if (me.user) el.textContent = me.requests.some((q) => !q.refused) ? 'See your request' : 'Choose your player';
+    });
     if (!me.user) { box.innerHTML = `<a class="btn" href="${esc(loginUrl())}">Log in</a>`; return; }
     const dot = (n, title) => (n ? ` <span class="me-dot" title="${title}">${n}</span>` : '');
     const admin = me.user.owner ? `<a class="btn-ghost" href="admin.html">Admin${dot(me.user.todo, 'Waiting for you')}</a>` : '';

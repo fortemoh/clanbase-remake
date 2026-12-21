@@ -108,7 +108,10 @@ test('log in asks Discord for identify only and refuses a wrong state or code', 
   assert.equal((await login('1', { code: 'bad' })).cookie, undefined);
 });
 
-test('after log in you return to a page of this site only', async () => {
+test('after log in you return to a page of this site only, or first choose your player', async () => {
+  const fresh = await login('22222', { fresh: true });
+  assert.equal(fresh.res.headers.get('location'), '/account.html');
+  await fresh.ok('account', { nick: 'Someone' });
   for (const [next, want] of [['/war.html?id=5', '/war.html?id=5'], ['/archive-player.html?id=hid%3A5', '/archive-player.html?id=hid%3A5'], ['https://evil.test/', '/account.html'], ['//evil.test/a.html', '/account.html']]) {
     const start = await call(`login?next=${encodeURIComponent(next)}`);
     const state = new URL(start.headers.get('location')).searchParams.get('state');
