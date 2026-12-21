@@ -4,7 +4,7 @@
 To merge two more: add a line to PLAYER_MERGES and run this. tools/export_archive.py calls merge() at the
 end of every export; players merged already are skipped, so running it again changes nothing.
 
-The kept page gets the other's nicknames, clans and games. Member lists, forum posts and clan logs link to
+MEMBERSHIP_MOVES moves some clans of one page to another instead. The kept page gets the other's nicknames, clans and games. Member lists, forum posts and clan logs link to
 it, a clan lists the person once, and the other page becomes {"moved": id}, which the pages and the backend
 follow. If someone holds the other page on the live site, move their row in the claims table too.
 """
@@ -36,6 +36,12 @@ PLAYER_MERGES = {
     'pid:9000178': 'hid:1274995',  # Rammstein, the British one (pid:4555244 is Hungarian)
     'pid:6031391': 'hid:2551240', 'pid:2599280': 'hid:2551240', 'pid:6011068': 'hid:2551240',  # ZaZu
     'hid:3085060': 'hid:2680556',  # [ rem1x.pk3 ] into remix
+}
+# Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
+MEMBERSHIP_MOVES = {
+    # Ubermensch's ClanBase account was MoffenMoller's where it went by YOUSSEF, MoffenMoller or mr (c) l, by request
+    'hid:2154478': ('hid:2729922', [1417238, 1207493, 1379840, 1165349, 1546782, 1747718, 2138637, 1014743, 1598958,
+                                    2079723, 1777562, 1771341, 164499, 1446997]),
 }
 
 
@@ -118,9 +124,73 @@ def one_player(out, gone, kept):
     return True
 
 
+def move_clans(out, src, dst, cids):
+    """Moves these clans from page src to page dst: its member lists and their logs then link the person there."""
+    pages = {f: load(f) for f in {shard(out, src), shard(out, dst)}}
+    S, T = pages[shard(out, src)][src], pages[shard(out, dst)][dst]
+    moving = [c for c in S['clans'] if c['cid'] in cids]
+    if not moving:
+        return False
+    games_of = {}
+    for c in S['clans'] + T['clans']:
+        f = out / 'c' / f'{c["cid"] % 500}.json'
+        games_of[c['cid']] = (load(f).get(str(c['cid'])) or {}).get('games') or []
+    before = {id(P): set(P['games']) for P in (S, T)}
+    S['clans'] = [c for c in S['clans'] if c['cid'] not in cids]
+    mine = {c['cid']: c for c in T['clans']}
+    for c in moving:
+        if c['cid'] in mine:  # in both: once, from the first to the last time seen
+            m = mine[c['cid']]
+            m['first'] = min(filter(None, (m['first'], c['first'])), default=None)
+            m['last'] = max(filter(None, (m['last'], c['last'])), default=None)
+        else:
+            T['clans'].append(c)
+    names = {n.lower() for n in [T['nick'], *T['nicks']]}
+    T['nicks'] += [n for n in dict.fromkeys(c['nick'] for c in moving) if n and n.lower() not in names]
+    left = {c['nick'] for c in S['clans']} | {S['nick']}
+    S['nicks'] = [n for n in S['nicks'] if n not in {c['nick'] for c in moving} or n in left]
+    more = {}
+    for P, sign in ((S, -1), (T, 1)):
+        P['games'] = [g for g in ('aa', 'sh') if any(g in games_of.get(c['cid'], []) for c in P['clans'])]
+        for g in set(P['games']) ^ before[id(P)]:
+            more[g] = more.get(g, 0) + (1 if g in P['games'] else -1)
+    for f, page in pages.items():
+        dump(f, page)
+
+    rows = load(out / 'search-players.json')
+    for row in rows:
+        if row[0] in (src, dst):
+            row[3] = len((S if row[0] == src else T)['clans'])
+    rows.sort(key=lambda x: (-x[3], (x[1] or '').lower()))
+    dump(out / 'search-players.json', rows)
+    for cid in cids:  # the member list: the person once, under their page's nick if listed so
+        f = out / 'c' / f'{cid % 500}.json'
+        clans = load(f)
+        C = clans.get(str(cid))
+        if not C or 'roster' not in C:
+            continue
+        for row in C['roster']:
+            row[0] = dst if row[0] == src else row[0]
+        his = sorted((row for row in C['roster'] if row[0] == dst), key=lambda row: (-row[11], row[1].lower() != T['nick'].lower()))
+        C['roster'] = [row for row in C['roster'] if row[0] != dst or row is his[0]]
+        dump(f, clans)
+        log = out / 'log' / f'{cid}.json'
+        if log.exists() and re.search(rf'{src}(?!\d)', log.read_text(encoding='utf-8')):
+            log.write_text(re.sub(rf'{src}(?!\d)', dst, log.read_text(encoding='utf-8')), encoding='utf-8')
+    for g, name in (('aa', 'index.json'), ('sh', 'index-sh.json')):
+        if more.get(g) and (out / name).exists():
+            idx = load(out / name)
+            idx['totals']['players'] += more[g]
+            dump(out / name, idx)
+    print(f"{len(moving)} clans of {src} moved to {dst}: {', '.join(c['clan'] for c in moving)}")
+    return True
+
+
 def merge(out=DATA):
     for gone, kept in PLAYER_MERGES.items():
         one_player(out, gone, kept)
+    for src, (dst, cids) in MEMBERSHIP_MOVES.items():
+        move_clans(out, src, dst, cids)
 
 
 if __name__ == '__main__':
