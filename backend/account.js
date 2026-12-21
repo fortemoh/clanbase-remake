@@ -138,16 +138,30 @@ export async function withdraw(c) {
 
 // Makes an old player page someone's. Their first one also becomes their account: its nick and
 // country. Anyone else who asked for the same page is refused.
-export async function give(c, id, who) {
+export async function give(c, id, who, nick) {
   const P = await archivePlayer(c, id);
   if (!P || await c.db.one('SELECT 1 FROM claims WHERE player_id = ?', id)) fail('This old account already belongs to someone.', 409);
   await c.db.batch([
     ['INSERT INTO claims (player_id, user_id, created) VALUES (?, ?, ?)', id, who, c.now],
     ['DELETE FROM requests WHERE player_id = ? AND user_id = ?', id, who],
     ['UPDATE requests SET refused = 1 WHERE player_id = ?', id],
+    ['DELETE FROM invites WHERE player_id = ?', id],
     ['UPDATE users SET created = ? WHERE ready = 0 AND id IN (SELECT user_id FROM requests WHERE player_id = ?)', c.now, id],
-    ['UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', String(P.nick || 'player').slice(0, 32), P.country || null, who],
+    ['UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', String(nick || P.nick || 'player').slice(0, 32), P.country || null, who],
   ]);
+}
+
+// A personal link from the admin: no choosing and no approval
+const openInvite = async (c) => (await c.db.one('SELECT * FROM invites WHERE token_hash = ? AND expires > ?', await hash(c.body.token || ''), c.now))
+  || fail('This link was already used or has expired. Ask for a new one.', 404);
+export async function peekInvite(c) {
+  return { nick: (await openInvite(c)).nick };
+}
+export async function useInvite(c) {
+  const i = await openInvite(c);
+  const taken = await c.db.one('SELECT 1 FROM users WHERE lower(nick) = lower(?) AND ready = 1 AND id <> ?', i.nick, c.user.id);
+  await give(c, i.player_id, c.user.id, taken ? null : i.nick);
+  return { player: i.player_id };
 }
 
 // Who an old player page belongs to now

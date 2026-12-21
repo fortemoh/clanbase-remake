@@ -13,7 +13,7 @@ CREATE TABLE users (
   created INTEGER NOT NULL             -- or when they last had to choose again; see tidy() in wars.js
 );
 
--- Only hashes of session tokens are kept, so a leaked database can't log anyone in.
+-- Only hashes of session and invite tokens are kept, so a leaked database can't log anyone in.
 CREATE TABLE sessions (
   token_hash TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -30,6 +30,14 @@ CREATE TABLE requests (
   PRIMARY KEY (player_id, user_id)
 );
 CREATE INDEX requests_user ON requests(user_id);
+
+-- The admin's personal links: whoever opens one and logs in gets that old player page. Deleted when used.
+CREATE TABLE invites (
+  token_hash TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL UNIQUE,
+  nick TEXT NOT NULL,                  -- what they will be called
+  expires INTEGER NOT NULL
+);
 
 -- Old player pages given back.
 CREATE TABLE claims (

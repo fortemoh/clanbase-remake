@@ -8,7 +8,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `account.js` | Discord log in, sessions, choosing an old player or creating an account |
 | `clans.js` | Registering, taking over old clans, inviting, asking to join, kicking, killing a clan, ladders, rankings |
 | `wars.js` | Challenges, results, disputes, rating points |
-| `admin.js` | Approving old accounts, disputes, closing clans, blocking players |
+| `admin.js` | Approving old accounts, personal links, disputes, closing clans, blocking players |
 | `lib.js` | Input checks, database and archive access, the open ladders |
 | `schema.sql` | The tables |
 | `nicks.mjs` | Writes `mockups/old-nicks.json`, the other nicknames people can find their old account by. Run it after every new export of `mockups/data`; a test fails if it's out of date |
@@ -31,7 +31,7 @@ node --test backend/test.mjs
 
 ## Who you are
 
-Logging in with Discord creates no account. You choose the old player you were and the admin approves it, or you create a new account. More old accounts can be added later, each approved by the admin. Someone who logs in and never chooses is forgotten after a week.
+Logging in with Discord creates no account. You choose the old player you were and the admin approves it, or you create a new account. The admin can also make a personal link for an old player: whoever opens it and logs in gets that account at once, without choosing or approval. It works once, for 30 days. More old accounts can be added later, each approved by the admin. Someone who logs in and never chooses is forgotten after a week.
 
 ## How it treats the archive
 

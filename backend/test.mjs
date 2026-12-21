@@ -203,6 +203,46 @@ test('an old page that moved to another player leads to that player', async () =
   await b.no(409, 'request', { player: 'pid:7' }); // the same person's page, already given back
 });
 
+test('a personal link gives an old account at log in, without choosing or approval, once', async () => {
+  const admin = await login('11111');
+  const [a, b] = [await login('22222', { fresh: true }), await login('33333', { fresh: true })];
+  const link = async (body) => (await admin.ok('admin/invite', body)).link.split('#invite=')[1];
+  await a.no(403, 'admin/invite', { player: PSTN, nick: 'pstN' });
+  await admin.no(404, 'admin/invite', { player: 'hid:1', nick: 'x' });
+  await admin.no(400, 'admin/invite', { player: PSTN, nick: ' ' });
+  const old = await link({ player: PSTN, nick: 'pstN' }), token = await link({ player: PSTN, nick: 'PositioN' });
+  assert.ok(!JSON.stringify(env.DB.sql.prepare('SELECT * FROM invites').all()).includes(token), 'only its hash is stored');
+  assert.ok(!JSON.stringify(await admin.ok('admin')).includes(token));
+  await a.no(404, 'invite', { token: old }); // replaced by the newer one
+  assert.equal((await (await call('invite/peek', { body: { token } })).json()).nick, 'PositioN');
+  assert.equal((await call('invite', { body: { token } })).status, 401);
+  await b.ok('request', { player: PSTN });
+  await a.ok('invite', { token });
+  const me = await a.ok('me');
+  assert.deepEqual([me.user.ready, me.user.nick, me.user.country, me.players], [true, 'PositioN', 'Canada', [PSTN]]);
+  await b.no(404, 'invite', { token });
+  assert.equal((await b.ok('me')).requests[0].refused, 1);
+  await admin.no(409, 'admin/invite', { player: PSTN, nick: 'pstN' });
+});
+
+test('personal links expire, can be withdrawn, and add to an account that exists', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333', { fresh: true })];
+  const link = async (player, nick) => (await admin.ok('admin/invite', { player, nick })).link.split('#invite=')[1];
+  const gone = await link(PSTN, 'pstN');
+  await admin.ok('admin/uninvite', { player: PSTN });
+  await a.no(404, 'invite', { token: gone });
+  await a.ok('invite', { token: await link(PSTN, 'pstN') });
+  assert.deepEqual([(await a.ok('me')).user.nick, (await a.ok('me')).players], ['user22222', [PSTN]], 'keeps their own nick');
+  const token = await link(BOOMER, 'boomeR');
+  await a.ok('me', { nick: 'BOOMER' }); // taken in the meantime: they get the old page's own nick
+  await b.ok('invite', { token });
+  assert.equal((await b.ok('me')).user.nick, '(-o-) Ninjask #291');
+  await admin.ok('admin/unclaim', { player: BOOMER });
+  const late = await link(BOOMER, 'bmz');
+  clock += 31 * DAY;
+  await b.no(404, 'invite', { token: late });
+});
+
 test('players change their nick, the admin can too, and nobody takes a nick in use', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await a.ok('me', { nick: 'BrianDJ', country: 'Netherlands' });

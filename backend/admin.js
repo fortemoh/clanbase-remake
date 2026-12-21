@@ -1,18 +1,19 @@
 // The admin (OWNER_DISCORD_ID): who is which old player, disputes, and closing clans or players.
-import { FIRST_CLAN, PLAYER_ID, fail, int } from './lib.js';
+import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, fail, hash, int, text, token } from './lib.js';
 import { freeNick, give } from './account.js';
 import { drop } from './clans.js';
 import { WAR, readResult, settle } from './wars.js';
 
 export async function overview(c) {
-  const [disputes, requests, claims, clans, users] = await Promise.all([
+  const [disputes, requests, invites, claims, clans, users] = await Promise.all([
     c.db.all(`${WAR} WHERE w.state = 'disputed' ORDER BY w.at`),
     c.db.all('SELECT r.player_id, r.user_id, r.note, u.discord_name AS discord, u.nick, u.ready FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 ORDER BY r.created'),
+    c.db.all('SELECT player_id, nick, expires FROM invites WHERE expires > ? ORDER BY expires DESC', c.now),
     c.db.all('SELECT player_id, user_id FROM claims ORDER BY created DESC'),
     c.db.all('SELECT k.id, k.name, k.country, k.removed, (SELECT count(*) FROM members m WHERE m.clan_id = k.id) AS members FROM clans k ORDER BY k.created DESC'),
     c.db.all('SELECT id, nick, country, discord_name AS discord, ready, banned FROM users ORDER BY created DESC'),
   ]);
-  return { disputes, requests, claims, clans, users };
+  return { disputes, requests, invites, claims, clans, users };
 }
 
 const playerId = (c) => (PLAYER_ID.test(c.body.player || '') ? c.body.player : fail('Player not found.', 404));
@@ -29,6 +30,19 @@ export async function request(c) {
     ]);
   }
 }
+
+// A personal link that gives an old account to whoever logs in with it: once, within 30 days.
+// A new link for the same player replaces the last one. The token itself is only shown now.
+const INVITE_DAYS = 30;
+export async function invite(c) {
+  const { id } = (await archivePlayer(c, c.body.player)) || fail('Player not found.', 404);
+  if (await c.db.one('SELECT 1 FROM claims WHERE player_id = ?', id)) fail('This old account already belongs to someone.', 409);
+  const nick = await freeNick(c, c.body.nick, 0);
+  const t = token();
+  await c.db.run('INSERT OR REPLACE INTO invites (token_hash, player_id, nick, expires) VALUES (?, ?, ?, ?)', await hash(t), id, nick, c.now + INVITE_DAYS * DAY);
+  return { nick, link: `${c.url.origin}/account.html#invite=${t}` }; // after the #, so it never reaches a server log
+}
+export async function uninvite(c) { await c.db.run('DELETE FROM invites WHERE player_id = ?', playerId(c)); }
 
 // Takes an old account back. Someone left with no old account and no clan chooses again.
 export async function unclaim(c) {

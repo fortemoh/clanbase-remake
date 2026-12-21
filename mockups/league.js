@@ -136,9 +136,10 @@
     return `<span class="dim">${esc(names.slice(0, 4).join(', '))}${names.length > 4 ? ` and ${names.length - 4} more` : ''}</span>`;
   };
 
-  // A search for old players; picking one asks the admin for that account
-  function oldPicker(box, done) {
-    box.innerHTML = '<div class="toolbar" style="margin:0 0 10px"><input class="input wide" type="search" placeholder="Your old nickname…" aria-label="Your old nickname"></div><div class="hits"></div>';
+  // A search for old players. `pick` draws what comes after choosing one: (box, id, player, nick, back);
+  // `status` can say why a player can't be chosen.
+  function oldPicker(box, { placeholder, button, pick, status = () => '' }) {
+    box.innerHTML = `<div class="toolbar" style="margin:0 0 10px"><input class="input wide" type="search" placeholder="${placeholder}" aria-label="${placeholder}"></div><div class="hits"></div>`;
     const input = $('input', box), hits = $('.hits', box);
     let turn = 0;
     const draw = async () => {
@@ -152,37 +153,72 @@
       const players = await Promise.all(rows.map((p) => oldPlayer(p[0])));
       if (now !== turn) return; // typed on
       hits.innerHTML = rows.length ? table([['Player'], ['Old clans'], ['', 'num']], rows.map((p, i) => [`${oldA(p[0], players[i])}${other(p) ? `<br><span class="dim">also ${esc(other(p))}</span>` : ''}`, clansOf(players[i]),
-        `<button class="btn-ghost btn-xs pick" data-i="${i}">This is me</button>`]), 'roomy') + (found.length > rows.length ? note(`${found.length - rows.length} more. Type more of the nickname to find yours.`) : '')
+        status(p[0]) || `<button class="btn-ghost btn-xs pick" data-i="${i}">${button}</button>`]), 'roomy') + (found.length > rows.length ? note(`${found.length - rows.length} more. Type more of the nickname to find yours.`) : '')
         : note('No old player has this nickname. Try another one you used.');
-      $$('.pick', hits).forEach((b) => b.addEventListener('click', () => ask(rows[b.dataset.i][0], players[b.dataset.i])));
-    };
-    const ask = (id, p) => {
-      hits.innerHTML = `<form class="form"><h4>${flag(p.country)}${esc(p.nick)}</h4>${clansOf(p)}
-        ${field('Note', '<textarea class="input" name="note" maxlength="300" placeholder="Anything that helps the admin recognise you"></textarea>', 'top')}
-        <div class="acts"><button class="btn">Ask for this account</button><button type="button" class="btn-ghost back">Back</button></div></form>`;
-      $('.back', hits).addEventListener('click', draw);
-      $('form', hits).addEventListener('submit', (e) => {
-        e.preventDefault();
-        run(e.target, async () => { await api('request', { player: id, note: e.target.note.value }); await done(); });
-      });
+      $$('.pick', hits).forEach((b) => b.addEventListener('click', () => { const p = rows[b.dataset.i]; pick(hits, p[0], players[b.dataset.i], other(p) || p[1], draw); }));
     };
     let t;
     input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(draw, 200); });
   }
 
+  // For players: ask the admin for the account
+  const askForOld = (box, done) => oldPicker(box, { placeholder: 'Your old nickname…', button: 'This is me', pick(hits, id, p, nick, back) {
+    hits.innerHTML = `<form class="form"><h4>${flag(p.country)}${esc(p.nick)}</h4>${clansOf(p)}
+      ${field('Note', '<textarea class="input" name="note" maxlength="300" placeholder="Anything that helps the admin recognise you"></textarea>', 'top')}
+      <div class="acts"><button class="btn">Ask for this account</button><button type="button" class="btn-ghost back">Back</button></div></form>`;
+    $('.back', hits).addEventListener('click', back);
+    $('form', hits).addEventListener('submit', (e) => {
+      e.preventDefault();
+      run(e.target, async () => { await api('request', { player: id, note: e.target.note.value }); await done(); });
+    });
+  } });
+
+  // For the admin: make a personal link to the account
+  const linkForOld = (box, taken) => oldPicker(box, { placeholder: 'Find an old player…', button: 'Make a link', status: (id) => (taken.has(id) ? '<span class="dim">Given back</span>' : ''), pick(hits, id, p, nick, back) {
+    hits.innerHTML = `<form class="form"><h4>${flag(p.country)}${esc(p.nick)}</h4>${clansOf(p)}
+      ${field('Nick', `<input class="input" name="nick" maxlength="32" required value="${esc(nick)}">`)}
+      <div class="acts"><button class="btn">Make the link</button><button type="button" class="btn-ghost back">Back</button></div></form>`;
+    $('.back', hits).addEventListener('click', back);
+    $('form', hits).addEventListener('submit', (e) => {
+      e.preventDefault();
+      run(e.target, async () => {
+        const got = await api('admin/invite', { player: id, nick: e.target.nick.value });
+        hits.innerHTML = `<div class="form" style="max-width:none"><p>Send this to <b style="color:#fff">${esc(got.nick)}</b>. Whoever opens it and logs in gets this account, so send it to nobody else. It works once, for 30 days, and is only shown now.</p>${linkRow(got.link)}</div>`;
+        copy('.hits .copy');
+      });
+    });
+  } });
+
   // ---------- my account
-  // A clan's join link carries its token after the #; it is kept for this tab while you log in.
-  function joinLink() {
-    const m = location.hash.match(/^#join=([\w-]+)$/);
-    if (m) { sessionStorage.setItem('cb-join', m[1]); history.replaceState(null, '', location.pathname + location.search); }
-    return sessionStorage.getItem('cb-join');
+  // A clan's join link and the admin's personal links carry their token after the #; it is kept in
+  // this browser while you log in.
+  const saved = (kind) => localStorage.getItem(`cb-${kind}`);
+  const forget = (kind) => localStorage.removeItem(`cb-${kind}`);
+  function readLink() {
+    const m = location.hash.match(/^#(join|invite)=([\w-]+)$/);
+    if (m) { localStorage.setItem(`cb-${m[1]}`, m[2]); history.replaceState(null, '', location.pathname + location.search); }
   }
 
   async function accountPage(me) {
-    const token = joinLink();
+    readLink();
+    const token = saved('join'), personal = saved('invite');
+    let gift = '';
     let offer = '', sorry = { failed: 'Logging in did not work. Try again.', banned: 'This account is blocked.' }[params.get('login')] || '';
     if (token) {
-      try { offer = `You are invited to join <b>${esc((await api('clans/peek', { token })).name)}</b>.`; } catch (e) { sessionStorage.removeItem('cb-join'); sorry = e.message; }
+      try { offer = `You are invited to join <b>${esc((await api('clans/peek', { token })).name)}</b>.`; } catch (e) { forget('join'); sorry = e.message; }
+    }
+    if (personal) {
+      try {
+        gift = (await api('invite/peek', { token: personal })).nick;
+        if (me.user && !me.user.ready) { // nothing to choose: it's theirs
+          await api('invite', { token: personal });
+          forget('invite');
+          const m = await api('me');
+          header(m);
+          await accountPage(m);
+          return;
+        }
+      } catch (e) { forget('invite'); gift = ''; sorry = e.message; }
     }
     const oops = sorry ? `<p class="msg" role="alert">${esc(sorry)}</p>` : '';
     const redraw = async () => { const m = await api('me'); header(m); await accountPage(m); };
@@ -190,7 +226,7 @@
     const withdraw = () => click('.withdraw', async (b) => { await api('request/withdraw', { player: b.dataset.id }); await redraw(); });
 
     if (!me.user) {
-      app.innerHTML = `${title('Log in', 'Log in')}${offer ? note(offer) : ''}${oops}
+      app.innerHTML = `${title('Log in', gift ? `Welcome back, ${esc(gift)}` : 'Log in')}${gift ? note('This link gives you your old ClanBase account. Log in with Discord and it’s yours.') : ''}${offer ? note(offer) : ''}${oops}
         <div class="acts" style="margin-top:14px">${loginButton()}</div>
         ${note('We keep your Discord id and username, and never see your e-mail address or password.')}`;
       return;
@@ -215,7 +251,7 @@
         </form>`}`;
       logout(); withdraw();
       if (waiting.length) return;
-      oldPicker($('#old'), redraw);
+      askForOld($('#old'), redraw);
       submit('#create', async (v) => {
         const same = (await archive('search-players.json')).some((p) => p[1].toLowerCase() === v.nick.trim().toLowerCase());
         if (same && !confirm(`There is an old player called ${v.nick.trim()}. If that is you, press Cancel and choose it above. Create a new account anyway?`)) return;
@@ -237,6 +273,7 @@
         <div class="acts"><button class="btn">Save</button></div>
       </form>
       ${oops}
+      ${gift ? `<div class="form" style="margin-top:14px"><p style="color:var(--text)">This link gives <b>${esc(gift)}</b>’s old account to whoever uses it. Add it to yours?</p><div class="acts"><button class="btn" id="use-gift">Add it to ${esc(me.user.nick)}</button><button class="btn-ghost" id="no-gift">No thanks</button></div></div>` : ''}
       ${offer ? `<div class="form" style="margin-top:14px"><p style="color:var(--text)">${offer}</p><div class="acts"><button class="btn" id="accept">Join</button><button class="btn-ghost" id="ignore">No thanks</button></div></div>` : ''}
       ${me.invitations.length ? h3('Invitations') + table([['Clan'], ['', 'num']], me.invitations.map((i) => [`<span class="clan-cell">${flag(i.country)}${teamA(i.id, i.name)}</span>`,
         `<span class="acts" style="justify-content:flex-end">${i.asked ? `<span class="dim">You asked to join</span><button class="btn-ghost btn-xs answer-clan" data-id="${i.id}" data-do="unask">Withdraw</button>`
@@ -266,14 +303,16 @@
 
     logout(); withdraw();
     click('.answer-clan', async (b) => { await api(`clans/${b.dataset.id}/${b.dataset.do}`, {}); await redraw(); });
-    click('#ignore', async () => { sessionStorage.removeItem('cb-join'); await redraw(); });
-    click('#accept', async () => { const k = await api('clans/join', { token }); sessionStorage.removeItem('cb-join'); location.href = `team.html?id=${k.id}`; });
+    click('#use-gift', async () => { await api('invite', { token: personal }); forget('invite'); await redraw(); });
+    click('#no-gift', async () => { forget('invite'); await redraw(); });
+    click('#ignore', async () => { forget('join'); await redraw(); });
+    click('#accept', async () => { const k = await api('clans/join', { token }); forget('join'); location.href = `team.html?id=${k.id}`; });
     click('#new', async () => { const f = $('#new-form'); f.hidden = !f.hidden; if (!f.hidden) f.name.focus(); });
     submit('#new-form', async (v) => { location.href = `team.html?id=${(await api('clans', v)).id}`; });
     click('.take', async (b) => {
       if (confirm(`Take over ${b.dataset.name}? You become its leader.`)) location.href = `team.html?id=${(await api('clans/take', { id: Number(b.dataset.id) })).id}`;
     });
-    click('#more', async () => { const box = $('#old'); box.hidden = !box.hidden; if (!box.hidden) { oldPicker(box, redraw); $('input', box).focus(); } });
+    click('#more', async () => { const box = $('#old'); box.hidden = !box.hidden; if (!box.hidden) { askForOld(box, redraw); $('input', box).focus(); } });
     click('#rename', async () => { const f = $('#me-form'); f.hidden = !f.hidden; if (!f.hidden) f.nick.select(); });
     submit('#me-form', async (v) => { await api('me', v); await redraw(); });
     click('#delete', async () => {
@@ -503,7 +542,7 @@
   async function adminPage(me) {
     if (!me.user?.owner) { app.innerHTML = `${title('Admin', 'Admin')}${note('Only the admin can open this page.')}`; return; }
     const A = await api('admin');
-    const ids = [...new Set([...A.requests, ...A.claims].map((x) => x.player_id))];
+    const ids = [...new Set([...A.requests, ...A.invites, ...A.claims].map((x) => x.player_id))];
     const old = new Map(await Promise.all(ids.map(async (id) => [id, await oldPlayer(id)])));
     const user = new Map(A.users.map((u) => [u.id, u]));
     const redraw = async () => { const m = await api('me'); header(m); await adminPage(m); };
@@ -512,6 +551,10 @@
       ${A.requests.length ? table([['Old account'], ['Asked by'], ['', 'num']], A.requests.map((q) => [`${oldA(q.player_id, old.get(q.player_id))}<br>${clansOf(old.get(q.player_id))}`,
         `<b>${esc(q.discord)}</b>${q.ready ? ` <span class="dim">(${esc(q.nick)})</span>` : ''}${q.note ? `<br>${esc(q.note)}` : ''}`,
         `<span class="acts" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-xs answer" data-id="${q.player_id}" data-user="${q.user_id}" data-ok="1">Approve</button><button class="btn-ghost btn-xs danger answer" data-id="${q.player_id}" data-user="${q.user_id}" data-ok="">Refuse</button></span>`]), 'roomy') : note('Nobody is asking for an old account.')}
+      ${h3('Invite an old player')}
+      <div id="link"></div>
+      ${A.invites.length ? `<div style="margin-top:10px">${table([['Open links'], ['Works until', 'hide-sm'], ['', 'num']], A.invites.map((i) => [`${oldA(i.player_id, old.get(i.player_id))}${i.nick !== old.get(i.player_id).nick ? ` <span class="dim">as ${esc(i.nick)}</span>` : ''}`,
+        `<span class="dim">${when(i.expires)}</span>`, `<button class="btn-ghost btn-xs danger uninvite" data-id="${i.player_id}">Withdraw</button>`]))}</div>` : ''}
       ${A.disputes.length ? h3('Disputes') + warTable(A.disputes, me.ladders, []) : ''}
       ${A.claims.length ? h3('Accounts given back') + table([['Old account'], ['Now'], ['', 'num']], A.claims.map((x) => [oldA(x.player_id, old.get(x.player_id)), `${esc(user.get(x.user_id)?.nick)} <span class="dim">(${esc(user.get(x.user_id)?.discord)})</span>`, `<button class="btn-ghost btn-xs danger unclaim" data-id="${x.player_id}">Take back</button>`])) : ''}
       ${A.clans.length ? h3('Clans') + table([['Clan'], ['Members', 'num'], ['', 'num']], A.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${k.removed ? `<span class="dim">${esc(k.name)}</span>` : teamA(k.id, k.name)}</span>`, k.members,
@@ -524,6 +567,8 @@
       await api('admin/request', { player: b.dataset.id, user: Number(b.dataset.user), approve: !!b.dataset.ok });
       await redraw();
     });
+    linkForOld($('#link'), new Set(A.claims.map((x) => x.player_id)));
+    click('.uninvite', async (b) => { await api('admin/uninvite', { player: b.dataset.id }); await redraw(); });
     click('.nick', async (b) => {
       const nick = prompt('New nick', b.dataset.nick);
       if (nick != null && nick.trim() !== b.dataset.nick) { await api('admin/user', { id: Number(b.dataset.id), nick }); await redraw(); }

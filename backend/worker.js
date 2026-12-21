@@ -18,6 +18,8 @@ const ROUTES = [
   ['POST', '/api/account', 'login', account.create],
   ['POST', '/api/request', 'login', account.request],
   ['POST', '/api/request/withdraw', 'login', account.withdraw],
+  ['POST', '/api/invite', 'login', account.useInvite],
+  ['POST', '/api/invite/peek', 'any', account.peekInvite],
   ['GET', '/api/player', 'any', account.player],
   ['GET', '/api/players', 'user', account.search],
 
@@ -50,6 +52,8 @@ const ROUTES = [
 
   ['GET', '/api/admin', 'owner', admin.overview],
   ['POST', '/api/admin/request', 'owner', admin.request],
+  ['POST', '/api/admin/invite', 'owner', admin.invite],
+  ['POST', '/api/admin/uninvite', 'owner', admin.uninvite],
   ['POST', '/api/admin/unclaim', 'owner', admin.unclaim],
   ['POST', '/api/admin/clan', 'owner', admin.clan],
   ['POST', '/api/admin/user', 'owner', admin.user],
