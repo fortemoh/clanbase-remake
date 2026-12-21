@@ -60,6 +60,7 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           400341: 1236971, 1706742: 1236971, 1953342: 1236971, 2167329: 1236971,
           642965: 754091, 353604: 754091,  # The pers0wnages Clan : EU and the Portuguese account into The pers0wnages Clan
           1023118: 1207493, 245828: 1207493,  # Insomnia's two older accounts into the one with a member list
+          1556699: 1561766,  # inCredible (2009) into inCredible Gaming
           873877: 428502}  # Who Dares Wins, which started the day kO hibernated (Mar 2005), into Team KnockOut | Area51
 
 
@@ -171,6 +172,8 @@ def shown_nick(player_id, nick):
     """A player's own nick: as nickname(), and a Machinae-style nick as in that clan's list."""
     n = nickname(player_id, nick)
     return machinae_nick(None, n) if isinstance(n, str) and n.startswith('.machinae.') else n
+# ... and players taken out of a clan by request: off its member list and out of their own clan history
+LEFT_OUT_MEMBERS = {(1682407, 'hid:2647486')}  # pstN in Team Gold . Sports
 # ... and players' countries set by request, wherever they are listed (some clans' own pages gave joke flags)
 PLAYER_COUNTRIES = {pl: 'Belgium' for pl in ('hid:2206564', 'pid:5460912', 'pid:5708977', 'pid:4321402')}  # Gr1m-
 # ... and clans' countries set by request
@@ -917,6 +920,9 @@ def main():
     for cid, leader in LEADERS.items():
         for row in shards[cid % CLAN_SHARDS].get(cid, {}).get('roster', []):
             row[4] = int(leader in (row[0], row[1]))
+    for cid, pl in LEFT_OUT_MEMBERS:
+        clan = shards[cid % CLAN_SHARDS].get(cid) or {}
+        clan['roster'] = [row for row in clan.get('roster', []) if row[0] != pl]
     for d in shards.values():  # players' countries set by request, on every clan's list
         for clan in d.values():
             for row in clan.get('roster', []) if isinstance(clan, dict) else []:
@@ -1035,7 +1041,17 @@ def main():
                 'squad': x.get('squad'),
                 'cup': shards[canon(x['cid']) % CLAN_SHARDS].get(canon(x['cid']), {}).get('cup'),
                 'first': (x.get('first_seen') or '')[:10], 'last': (x.get('last_seen') or '')[:10]}
-               for x in e.get('memberships', []) if canon(x['cid']) in kept_cids]
+               for x in e.get('memberships', []) if canon(x['cid']) in kept_cids and (canon(x['cid']), r['player_id']) not in LEFT_OUT_MEMBERS]
+        once = {}  # a clan once, over all its accounts and memberships: the newest nick, the whole time span
+        for m in mem:
+            o = once.get(m['cid'])
+            if o is None:
+                once[m['cid']] = m
+            else:
+                new, prev = (m, o) if m['last'] > o['last'] else (o, m)
+                firsts = [d for d in (m['first'], o['first']) if d]
+                once[m['cid']] = {**new, 'first': min(firsts) if firsts else ''}
+        mem = list(once.values())
         if r['player_id'] in forte_members:
             mem.append(forte_members[r['player_id']])
         if not mem:
