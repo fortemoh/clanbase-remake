@@ -31,7 +31,7 @@ node --test backend/test.mjs
 
 ## Who you are
 
-Logging in with Discord creates no account. You choose the old player you were and the admin approves it, or you create a new account. The admin can also make a personal link for an old player: whoever opens it and logs in gets that account at once, without choosing or approval. It works once, for 30 days. More old accounts can be added later, each approved by the admin. Someone who logs in and never chooses is forgotten after a week.
+Logging in with Discord creates no account. You choose the old player you were and the admin approves it, or you create a new account. The admin can also make a personal link for an old player, with one click on their page: whoever opens it and logs in gets that account at once, without choosing or approval. It works once, for 30 days. More old accounts can be added later, each approved by the admin. Someone who logs in and never chooses is forgotten after a week.
 
 ## After a new export of the archive
 

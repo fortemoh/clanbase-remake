@@ -817,7 +817,9 @@
     document.title = `ClanBase — ${P.nick}`;
     const firsts = P.clans.map((c) => c.first).filter(Boolean).sort();
     const lasts = P.clans.map((c) => c.last).filter(Boolean).sort();
+    const invite = back && !back.user && (await window.cbMe)?.user?.owner; // nobody's yet: the admin can invite them
     app.innerHTML = `${frame({
+      actions: invite ? '<button class="btn" id="invite">Create invite</button>' : '',
       crumbs: `${crumbsBase} › <a href="archive-search.html?type=players">Players</a> › <span>${esc(P.nick)}</span>`,
       title: `<h1>${esc(P.nick)}</h1>`,
       sub: [P.country && `${flag(P.country)}${esc(P.country)}`, gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${num(id.slice(4))}` : 'Membership record'],
@@ -834,6 +836,11 @@
       <h3 class="sec-h">Clan history</h3>
       ${table([{ h: 'Clan' }, { h: 'Nick' }],
         P.clans.map((c) => [`${clanA(c.cid, c.clan)}${c.cup ? cupGif(c.cup.icon, c.cup.title) : ''}`, esc(c.nick || '—')]))}`;
+    app.querySelector('#invite')?.addEventListener('click', (e) => window.cbInvite(e.target, id, P.nick, (html) => {
+      app.querySelector('.made')?.remove();
+      app.querySelector('.pagetitle').insertAdjacentHTML('afterend', `<div class="form made" style="max-width:none;margin-top:14px">${html}</div>`);
+      return app.querySelector('.made');
+    }));
   }
 
   // ---------- search

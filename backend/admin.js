@@ -32,12 +32,15 @@ export async function request(c) {
 }
 
 // A personal link that gives an old account to whoever logs in with it: once, within 30 days.
-// A new link for the same player replaces the last one. The token itself is only shown now.
+// A new link for the same player replaces the last one, which has to be asked for (`replace`): that one may
+// have been sent already. The token itself is only shown now.
 const INVITE_DAYS = 30;
 export async function invite(c) {
   const { id } = (await archivePlayer(c, c.body.player)) || fail('Player not found.', 404);
   if (await c.db.one('SELECT 1 FROM claims WHERE player_id = ?', id)) fail('This old account already belongs to someone.', 409);
-  const nick = await freeNick(c, c.body.nick, 0);
+  const nick = text(c.body.nick, 'The nick', 32); // if someone has it by then, they get the old page's own nick
+  const open = await c.db.one('SELECT nick FROM invites WHERE player_id = ? AND expires > ?', id, c.now);
+  if (open && !c.body.replace) return { open: open.nick };
   const t = token();
   await c.db.run('INSERT OR REPLACE INTO invites (token_hash, player_id, nick, expires) VALUES (?, ?, ?, ?)', await hash(t), id, nick, c.now + INVITE_DAYS * DAY);
   return { nick, link: `${c.url.origin}/account.html#invite=${t}` }; // after the #, so it never reaches a server log

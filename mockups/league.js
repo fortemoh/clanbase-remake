@@ -137,7 +137,7 @@
     return `<span class="dim">${esc(names.slice(0, 4).join(', '))}${names.length > 4 ? ` and ${names.length - 4} more` : ''}</span>`;
   };
 
-  // A search for old players. `pick` draws what comes after choosing one: (box, id, player, nick, back);
+  // A search for old players. `pick` draws what comes after choosing one: (box, id, player, nick, back, button);
   // `status` can say why a player can't be chosen.
   function oldPicker(box, { placeholder, button, pick, status = () => '' }) {
     box.innerHTML = `<div class="toolbar" style="margin:0 0 10px"><input class="input wide" type="search" placeholder="${placeholder}" aria-label="${placeholder}"></div><div class="hits"></div>`;
@@ -156,7 +156,7 @@
       hits.innerHTML = rows.length ? table([['Player'], ['Old clans'], ['', 'num']], rows.map((p, i) => [`${oldA(p[0], players[i])}${other(p) ? `<br><span class="dim">also ${esc(other(p))}</span>` : ''}`, clansOf(players[i]),
         status(p[0]) || `<button class="btn-ghost btn-xs pick" data-i="${i}">${button}</button>`]), 'roomy') + (found.length > rows.length ? note(`${found.length - rows.length} more. Type more of the nickname to find yours.`) : '')
         : note('No old player has this nickname. Try another one you used.');
-      $$('.pick', hits).forEach((b) => b.addEventListener('click', () => { const p = rows[b.dataset.i]; pick(hits, p[0], players[b.dataset.i], other(p) || p[1], draw); }));
+      $$('.pick', hits).forEach((b) => b.addEventListener('click', () => { const p = rows[b.dataset.i]; pick(hits, p[0], players[b.dataset.i], other(p) || p[1], draw, b); }));
     };
     let t;
     input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(draw, 200); });
@@ -174,19 +174,22 @@
     });
   } });
 
-  // For the admin: make a personal link to the account
-  const linkForOld = (box, taken) => oldPicker(box, { placeholder: 'Find an old player…', button: 'Make a link', status: (id) => (taken.has(id) ? '<span class="dim">Given back</span>' : ''), pick(hits, id, p, nick, back) {
-    hits.innerHTML = `<form class="form"><h4>${flag(p.country)}${esc(p.nick)}</h4>${clansOf(p)}
-      ${field('Nick', `<input class="input" name="nick" maxlength="32" required value="${esc(nick)}">`)}
-      <div class="acts"><button class="btn">Make the link</button><button type="button" class="btn-ghost back">Back</button></div></form>`;
-    $('.back', hits).addEventListener('click', back);
-    $('form', hits).addEventListener('submit', (e) => {
-      e.preventDefault();
-      run(e.target, async () => {
-        const got = await api('admin/invite', { player: id, nick: e.target.nick.value });
-        hits.innerHTML = `<div class="form" style="max-width:none"><p>Send this to <b style="color:#fff">${esc(got.nick)}</b>. Whoever opens it and logs in gets this account, so send it to nobody else. It works once, for 30 days, and is only shown now.</p>${linkRow(got.link)}</div>`;
-        copy('.hits .copy');
-      });
+  // For the admin: a personal link to an old account in one click, copied right away. `show` puts it on the page.
+  const createInvite = (button, player, nick, show) => run(button, async () => {
+    let got = await api('admin/invite', { player, nick: nick.slice(0, 32) });
+    if (got.open) {
+      if (!confirm(`${got.open} already has a link that hasn’t been used yet. Make a new one? The old one stops working.`)) return;
+      got = await api('admin/invite', { player, nick: nick.slice(0, 32), replace: true });
+    }
+    const copied = await navigator.clipboard.writeText(got.link).then(() => true, () => false);
+    const box = show(`<p>${copied ? '<span class="now">Copied.</span> ' : ''}Send it only to <b style="color:#fff">${esc(got.nick)}</b>: whoever opens it and logs in gets this account. It works once, for 30 days, and is only shown now.</p>${linkRow(got.link)}`);
+    $$('.copy', box).forEach((b) => b.addEventListener('click', () => run(b, async () => { await navigator.clipboard.writeText(got.link); b.textContent = 'Copied'; })));
+  });
+  window.cbInvite = createInvite; // for the old player pages, archive.js
+  const inviteForOld = (box, taken) => oldPicker(box, { placeholder: 'Find an old player…', button: 'Create invite', status: (id) => (taken.has(id) ? '<span class="dim">Given back</span>' : ''), pick(hits, id, p, nick, back, button) {
+    createInvite(button, id, nick, (html) => {
+      hits.innerHTML = `<div class="form" style="max-width:none">${html}</div>`;
+      return hits;
     });
   } });
 
@@ -374,7 +377,7 @@
       const name = `${flag(p[2])}${p[0] ? `<a href="archive-player.html?id=${p[0]}">${esc(p[1])}</a>` : esc(p[1])}`;
       return row(`${name}${now ? `<span class="dim">${now.nick === p[1] ? 'has an account' : `now ${esc(now.nick)}`}</span>` : ''}`, [
         now && !pending.has(now.id) ? `<button class="btn btn-xs invite" data-user="${now.id}">Invite</button>` : '',
-        !now && p[0] && me.user?.owner ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Make a link</button>` : '',
+        !now && p[0] && me.user?.owner ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Create invite</button>` : '',
         lead ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''));
     };
     // Leaders first, then everyone A to Z; signs before a nick don't count
@@ -418,13 +421,12 @@
     };
     wireOpen(app);
     click('.old-kick', async (b) => { if (confirm(`Kick ${b.dataset.nick} from the clan?`)) await go('member', { player: b.dataset.player, do: 'remove' }); });
-    click('.old-link', async (b) => { // the admin's personal link, shown under the player
-      const got = await api('admin/invite', { player: b.dataset.id, nick: b.dataset.nick.slice(0, 32) });
+    $$('.old-link').forEach((b) => b.addEventListener('click', () => createInvite(b, b.dataset.id, b.dataset.nick, (html) => {
       const li = b.closest('li');
       b.remove();
-      li.insertAdjacentHTML('afterend', `<li class="made"><span class="dim">Send this only to ${esc(got.nick)}. It works once, for 30 days.</span>${linkRow(got.link)}</li>`);
-      copy('.made .copy');
-    });
+      li.insertAdjacentHTML('afterend', `<li class="made">${html}</li>`);
+      return li.nextElementSibling;
+    })));
     let t, turn = 0;
     $('#add')?.addEventListener('input', (e) => {
       clearTimeout(t);
@@ -604,7 +606,7 @@
       await api('admin/request', { player: b.dataset.id, user: Number(b.dataset.user), approve: !!b.dataset.ok });
       await redraw();
     });
-    linkForOld($('#link'), new Set(A.claims.map((x) => x.player_id)));
+    inviteForOld($('#link'), new Set(A.claims.map((x) => x.player_id)));
     click('.uninvite', async (b) => { await api('admin/uninvite', { player: b.dataset.id }); await redraw(); });
     click('.nick', async (b) => {
       const nick = prompt('New nick', b.dataset.nick);

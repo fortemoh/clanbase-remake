@@ -226,11 +226,13 @@ test('an old page that moved to another player leads to that player', async () =
 test('a personal link gives an old account at log in, without choosing or approval, once', async () => {
   const admin = await login('11111');
   const [a, b] = [await login('22222', { fresh: true }), await login('33333', { fresh: true })];
-  const link = async (body) => (await admin.ok('admin/invite', body)).link.split('#invite=')[1];
+  const link = async (body) => (await admin.ok('admin/invite', { ...body, replace: true })).link.split('#invite=')[1];
   await a.no(403, 'admin/invite', { player: PSTN, nick: 'pstN' });
   await admin.no(404, 'admin/invite', { player: 'hid:1', nick: 'x' });
   await admin.no(400, 'admin/invite', { player: PSTN, nick: ' ' });
-  const old = await link({ player: PSTN, nick: 'pstN' }), token = await link({ player: PSTN, nick: 'PositioN' });
+  const old = await link({ player: PSTN, nick: 'pstN' });
+  assert.deepEqual(await admin.ok('admin/invite', { player: PSTN, nick: 'pstN' }), { status: 200, open: 'pstN' }, 'a sent link is not replaced by accident');
+  const token = await link({ player: PSTN, nick: 'PositioN' });
   assert.ok(!JSON.stringify(env.DB.sql.prepare('SELECT * FROM invites').all()).includes(token), 'only its hash is stored');
   assert.ok(!JSON.stringify(await admin.ok('admin')).includes(token));
   await a.no(404, 'invite', { token: old }); // replaced by the newer one
