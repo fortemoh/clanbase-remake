@@ -163,6 +163,10 @@ def shown_nick(player_id, nick):
     """A player's own nick: as nickname(), and a Machinae-style nick as in that clan's list."""
     n = nickname(player_id, nick)
     return machinae_nick(None, n) if isinstance(n, str) and n.startswith('.machinae.') else n
+# ... and players' countries set by request, wherever they are listed (some clans' own pages gave joke flags)
+PLAYER_COUNTRIES = {pl: 'Belgium' for pl in ('hid:2206564', 'pid:5460912', 'pid:5708977', 'pid:4321402')}  # Gr1m-
+# ... and ladder ratings set by request: (clan, ladder) -> rating
+RATING_FIXES = {(808074, 560): 1585}  # Machinae Supremacy: the points lost in its last four Objective Default losses given back
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
 # ... and clan tags taken off members' nicks by request (member list and player clan history)
 TAG_STRIP = {428502: re.compile(r'^ko\.\s*|\s*\.ko$', re.I)}
@@ -533,6 +537,9 @@ def main():
             rows.append((st['rating'], [None, FORTE_CID, forte['name'], None, forte['country'], st['rating'],
                                         None, None, None, None, None, None, None, None, *forte_cup,
                                         f"{forte['standings_saved'][:4]}-{forte['standings_saved'][4:6]}-{forte['standings_saved'][6:8]}"]))
+        for (cid, fl), rating in RATING_FIXES.items():  # ratings set by request
+            if fl == lid:
+                rows = [((rating if r[1] == cid else k), (r[:5] + [rating] + r[6:] if r[1] == cid else r)) for k, r in rows]
         rows.sort(key=lambda v: (-v[0], v[1][16] or ''))
         return [r for _, r in rows]
 
@@ -639,6 +646,8 @@ def main():
             if lid in merged_elo.get(cid, {}):  # merged clan: replayed rating, combined record
                 st = merged_elo[cid][lid]
                 last = dict(last, rating=st['rating'], wins=st['w'], losses=st['l'], draws=st['d'])
+            if (cid, lid) in RATING_FIXES:
+                last = dict(last, rating=RATING_FIXES[(cid, lid)])
             ladders_out.append([lid, name, best, last.get('rank'), last.get('rating'), last.get('wins'),
                                 last.get('losses'), last.get('draws'), len(ss),
                                 (ss[0]['snapshot'][:10] if ss else None), (last.get('snapshot') or '')[:10] or None,
@@ -747,6 +756,11 @@ def main():
     for cid, leader in LEADERS.items():
         for row in shards[cid % CLAN_SHARDS].get(cid, {}).get('roster', []):
             row[4] = int(row[0] == leader)
+    for d in shards.values():  # players' countries set by request, on every clan's list
+        for clan in d.values():
+            for row in clan.get('roster', []) if isinstance(clan, dict) else []:
+                if row[0] in PLAYER_COUNTRIES:
+                    row[2] = PLAYER_COUNTRIES[row[0]]
     for cid, rename in CLAN_NICKS.items():
         for row in shards[cid % CLAN_SHARDS].get(cid, {}).get('roster', []):
             row[1] = rename(row[0], row[1])
@@ -846,13 +860,13 @@ def main():
         if not mem:
             continue  # only in clans that are left out
         pshards[player_shard(r['player_id'])][r['player_id']] = {
-            'nick': shown_nick(r['player_id'], r['nick']), 'country': r['country'],
+            'nick': shown_nick(r['player_id'], r['nick']), 'country': PLAYER_COUNTRIES.get(r['player_id'], r['country']),
             'nicks': [] if r['player_id'] in PLAYER_NICKS else
                      list(dict.fromkeys(n for n in (nickname(None, x) for x in e.get('nicks', [])) if n and n != nickname(None, r['nick']))),
             'clans': mem,
             'src': wayback(sources, r['source_id']),
         }
-        search_players.append([r['player_id'], shown_nick(r['player_id'], r['nick']), r['country'], len(mem)]
+        search_players.append([r['player_id'], shown_nick(r['player_id'], r['nick']), PLAYER_COUNTRIES.get(r['player_id'], r['country']), len(mem)]
                               + ([' | '.join(e.get('nicks', []))] if r['player_id'] in PLAYER_NICKS and r['player_id'] not in HIDE_OLD_NICKS else []))
     for n, d in pshards.items():
         dump(OUT / 'p' / f'{n}.json', d)
