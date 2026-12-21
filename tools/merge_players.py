@@ -27,6 +27,12 @@ PLAYER_MERGES = {
     'pid:9000157': 'hid:1495430',  # OrSLA
     'pid:9000159': 'hid:1011719',  # TiTaN
     'pid:2373202': 'hid:1011719', 'pid:2710853': 'hid:1011719',  # TiTaN in #reality (2004) and #|R->| Reloaded ™ (2004-2005), by request
+    # MoffenMoller, also mrcl and MRCL, by request: into the page with both nicks (piet friet)
+    'pid:1737676': 'hid:2729922', 'pid:2708533': 'hid:2729922',  # #|R->| Reloaded ™ (2003, 2004-2005)
+    'pid:4875703': 'hid:2729922', 'pid:5135379': 'hid:2729922',  # MyGspot Gaming (2006)
+    'pid:5422915': 'hid:2729922',  # [DF] Dutch Fubar (2007), and Forte's mrcl
+    'pid:5708866': 'hid:2729922',  # MRCL in wouew (2007)
+    'pid:9000162': 'hid:2729922',  # mrcl in eU Gaming
     'pid:9000178': 'hid:1274995',  # Rammstein, the British one (pid:4555244 is Hungarian)
     'pid:6031391': 'hid:2551240', 'pid:2599280': 'hid:2551240', 'pid:6011068': 'hid:2551240',  # ZaZu
     'hid:3085060': 'hid:2680556',  # [ rem1x.pk3 ] into remix
