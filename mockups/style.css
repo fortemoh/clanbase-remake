@@ -201,16 +201,23 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 
 /* ---------- Hero slider ---------- */
 
-/* ---------- News ---------- */
-.news-item { padding: 0 2px; margin-bottom: 20px; }
-.news-item h3 { font-size: 15.5px; line-height: 1.3; }
-.news-item h3 a { color: var(--orange); }
-.news-item h3 a:hover { color: #ffb15e; }
+/* ---------- News: the launch post, then ClanBase's own news by year ---------- */
+.launch { position: relative; isolation: isolate; overflow: hidden; padding: 26px 30px 28px; border: 1px solid rgba(255, 204, 0, .35); border-radius: 14px; background: radial-gradient(80% 130% at 100% 0, rgba(255, 204, 0, .2), transparent 62%), var(--panel); }
+.launch .emblem { position: absolute; z-index: -1; right: -70px; top: 50%; width: 460px; transform: translateY(-50%) rotate(-9deg); opacity: .13; }
+.launch h1 { font-size: 25px; line-height: 1.2; color: var(--gold); letter-spacing: -.01em; }
+.launch small { display: block; margin: 5px 0 14px; font-size: 11px; color: var(--muted); }
+.launch p { max-width: 66ch; margin-top: 10px; font-size: 13px; line-height: 1.6; color: #e2e2e6; }
+.launch .btn { margin-top: 18px; padding: 9px 18px; font-size: 12.5px; }
+.news { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 6px 24px 20px; }
+.news section { display: grid; grid-template-columns: 74px minmax(0, 1fr); padding-top: 18px; }
+.news h2 { font: 700 19px/1.15 var(--display); color: var(--amber); }
+.news li + li { margin-top: 16px; }
+.news h3 { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; line-height: 1.35; color: #fff; }
+.news h3 img { flex: none; width: 17px; height: 17px; }
+.news p { margin: 3px 0 0 25px; color: #cfcfd5; line-height: 1.5; }
+.launch p, .news p { text-wrap: pretty; }
+.news small { display: block; margin: 2px 0 0 25px; font-size: 10.5px; color: var(--muted); }
 .byline { margin: 3px 0 8px; font-size: 10.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.news-item p { color: #dadade; }
-.launch { padding: 22px 26px; margin-bottom: 8px; border: 1px solid rgba(255, 204, 0, .35); border-radius: 12px; background: radial-gradient(90% 120% at 100% 0, rgba(255, 204, 0, .14), transparent 60%), var(--panel); }
-.launch h1 { font-size: 22px; line-height: 1.25; color: #ffb347; }
-.launch p + p { margin-top: 10px; }
 
 /* ---------- Right column widgets ---------- */
 .radio-now { display: flex; gap: 10px; align-items: center; }
@@ -565,7 +572,6 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .sb-name { font-size: 15px; }
   .sb-score { font-size: 40px; }
   .kv { grid-template-columns: 108px 1fr; }
-  .news-item p { text-align: left; }
 }
 
 @media (max-width: 480px) {
@@ -575,6 +581,14 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .stat b { font-size: 18px; }
   .demos li { grid-template-columns: 1fr auto; }
   .demos li > .dim:nth-child(2) { display: none; }
+}
+
+@media (max-width: 600px) {
+  .launch { padding: 20px 18px 22px; }
+  .launch h1 { font-size: 21px; }
+  .launch .emblem { display: none; }
+  .news { padding: 2px 16px 18px; }
+  .news section { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 
 /* ---------- Archive pages (real data from the Wayback Machine) ---------- */

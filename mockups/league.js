@@ -94,6 +94,7 @@
     const box = document.querySelector('.mast-actions');
     if (!box) return;
     box.classList.add('on');
+    document.querySelectorAll('[data-guest]').forEach((el) => { el.hidden = !!me.user; }); // only for visitors who aren't logged in
     if (!me.user) { box.innerHTML = `<a class="btn" href="${esc(loginUrl())}">Log in</a>`; return; }
     const dot = (n, title) => (n ? ` <span class="me-dot" title="${title}">${n}</span>` : '');
     const admin = me.user.owner ? `<a class="btn-ghost" href="admin.html">Admin${dot(me.user.todo, 'Waiting for you')}</a>` : '';
