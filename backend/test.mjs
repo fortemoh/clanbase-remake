@@ -780,6 +780,19 @@ const shared = async (path, agent = DISCORD, headers = {}) => {
   const tag = (k) => html.match(new RegExp(`<meta property="og:${k}" content="([^"]*)">`))?.[1];
   return { html, title: tag('title'), about: tag('description'), image: tag('image') };
 };
+test("a clan's preview counts its old members, as its page does", async () => {
+  const [admin, a, x] = [await login('11111'), await login('22222'), await login('44444')];
+  await become(a, admin, PSTN);
+  await a.ok('clans/take', { id: ICR });
+  const listed = (await archiveClan({ env, url: new URL(SITE) }, ICR)).roster.filter((r) => r[11]);
+  const members = async () => Number((await shared(`/team/${ICR}`)).about.match(/(\d+) members/)[1]);
+  assert.equal(await members(), listed.length, 'someone back counts once');
+  await x.ok('clans/join', { token: (await a.ok(`clans/${ICR}`)).clan.join });
+  assert.equal(await members(), listed.length + 1);
+  await a.ok(`clans/${ICR}/member`, { player: listed.find((r) => r[0] !== PSTN)[0], do: 'remove' });
+  assert.equal(await members(), listed.length, 'and someone kicked no longer');
+});
+
 test('a shared link shows what the page is about', async () => {
   const p = await pair();
   const player = await shared('/player/2612606');
@@ -790,7 +803,7 @@ test('a shared link shows what the page is about', async () => {
   assert.equal((await shared('/player/3014732')).title, 'SnideR', 'a page that moved');
   assert.match((await shared('/clan/9000001')).about, /Winner MoHAA Cup 2021/);
   assert.match((await shared('/ladder/595')).about, /open now.*\n1\. .+ \(1\.000\)/);
-  assert.match((await shared(`/team/${p.A}`)).about, /Belgium · 1 player\nObjective Realism: 1\.000/);
+  assert.match((await shared(`/team/${p.A}`)).about, /Belgium · 1 member\nObjective Realism: 1\.000/);
   assert.equal((await shared('/match/1291005')).title, 'FF 10–30 The Dalay Lamas Clan');
   assert.match((await shared('/')).title, /ClanBase/);
   assert.match((await shared('/account')).title, /Log in/);

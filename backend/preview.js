@@ -48,9 +48,12 @@ const PAGES = {
     ]];
   },
   async team(c, id) {
-    const { clan, members, ladders } = await clans.show(c, Number(id));
+    const { clan, members, former, ladders } = await clans.show(c, Number(id));
+    // An old clan's archived members count too, back on the site or not, as on its page (league.js)
+    const gone = new Set([...former, ...members.flatMap((m) => m.players)]);
+    const old = clan.old ? ((await archiveClan(c, clan.id))?.roster || []).filter((p) => p[11] && !gone.has(p[0] || `nick:${p[1]}`)) : [];
     return [clan.name, [
-      dots(clan.country, count(members.length, 'player')),
+      dots(clan.country, count(members.length + old.length, 'member')),
       ...ladders.filter((s) => s.active && LADDERS[s.lid]).map((s) => `${LADDERS[s.lid].name}: ${s.rating.toLocaleString('de-DE')}`),
     ]];
   },
