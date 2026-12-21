@@ -25,6 +25,7 @@ FIRST = 9000001
 # isn't known.
 MEMBERS = {
     633569: [('pid:3491955', 'daNny (>)', 'United Kingdom', True)],  # our little farm, by request
+    151004: [('hid:2041916', 'illusioN', 'Portugal', True)],  # Stormtroopers Of Death, by request: its leader
 }  # also e.g. 806868: [('pid:4144602', 'OrSLA', 'Sweden'), (None, 'dimy', 'Greece')]
 
 
@@ -59,10 +60,12 @@ def add_members(out):
                 player = page['moved']
             if any(r[0] == player if player else r[1] == nick for r in roster):
                 continue
-            if lead:  # the clan's one leader
+            squad = (None, None)
+            if lead:  # the clan's one leader, in the squad the last one was in
+                squad = next(((r[3], r[8]) for r in roster if r[4] and r[11]), squad)
                 for r in roster:
                     r[4] = 0
-            roster.append([player, nick, country, None, int(bool(lead)), 'member', None, None, None, None, 0, 1, {}])
+            roster.append([player, nick, country, squad[0], int(bool(lead)), 'member', None, None, squad[1], None, 0, 1, {}])
             if not page:
                 continue  # gets one in add()
             page['clans'].append({'cid': cid, 'clan': C['name'], 'nick': nick, 'squad': None, 'cup': C.get('cup'), 'first': '', 'last': ''})
