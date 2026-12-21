@@ -57,7 +57,25 @@ HIDE_OLD_NICKS = {'hid:2400337'}
 PAGE_NICKS = {'hid:2612606': 'Inco^'}  # was (-o-) Ectoplasma #094, only used in (-o-) Pokemon
 NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy', 503584: 'Sixth Sense^',
                   301285: 'GODLIKE!'}  # saved as '_______] .: GODLIKE! :. [_______'
-TIDY_NAMES = {301285}  # former names without the bits of decoration, cut-off copies and the clan's own name
+
+
+def tidy_names(names, name, tag):
+    """A clan's former names as shown: text read in the wrong encoding put right ('â„¢' -> '™'), and without bits of
+    decoration ('?', '(>)', a lone letter), the clan's own name or tag written another way, and cut-off copies of a
+    name that is there in full."""
+    def fix(n):
+        cut = n.endswith('...') and re.search('[ÂÃâ]', n)  # cut off in the middle of a letter: that letter goes
+        try:
+            return n[:-3].encode('cp1252').decode('utf-8', 'ignore') + '...' if cut else n.encode('cp1252').decode('utf-8')
+        except UnicodeError:
+            return n
+    key = lambda n: re.sub(r'[\W_]+', '', n or '').lower()
+    out, seen = [], {key(name), key(tag)}
+    for n in (fix(n).strip() for n in names):
+        if len(key(n)) >= 2 and key(n) not in seen:
+            out.append(n)
+            seen.add(key(n))
+    return [n for n in out if not (n.endswith('...') and any(m != n and m.startswith(n.rstrip('.').rstrip()) for m in out + [name]))]
 # Accounts merged into one clan by request (the same clan under several ClanBase accounts): their
 # matches, standings, awards and names show on the target's page, links go there, and the old ids
 # open it. Ratings stay as recorded per account and match; a match between merged accounts is dropped.
@@ -1026,11 +1044,8 @@ def main():
                 'src': st['url'], 'archived': st['captured'],
                 'names': [n for n in e.get('names_seen', []) if n != rec['name'] and n not in JUNK_NAMES],
             })
-        if cid in TIDY_NAMES:
-            rec = shards[cid % CLAN_SHARDS][cid]
-            key = lambda n: re.sub(r'[\W_]+', '', n).lower()
-            rec['names'] = [n for n in rec['names'] if len(key(n)) >= 2 and key(n) != key(rec['name'])
-                            and not (n.endswith('...') and any(m != n and m.startswith(n[:-3]) for m in rec['names']))]
+        rec = shards[cid % CLAN_SHARDS][cid]
+        rec['names'] = tidy_names(rec['names'], rec['name'], rec['tag'])
         aka = ' | '.join(shards[cid % CLAN_SHARDS][cid]['names'])
         search_clans.append([cid, clan_label(cid), r['tag'], r['country'], len(ms)] + ([aka] if aka else []))
     for acc, target in MERGES.items():  # the old ids open the merged clan
