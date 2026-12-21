@@ -4,6 +4,12 @@
 (() => {
   const page = document.body.dataset.page || 'home';
   const arch = document.body.dataset.archive || '';
+  // The GitHub Pages copy has no log in or wars, so it sends visitors on to the live site
+  // (except to the four design mockups, which are only there).
+  if (location.hostname.endsWith('.github.io') && !['ladder', 'clan', 'match', 'player'].includes(page)) {
+    location.replace(`https://clanbase-remake.clanbasemoh.workers.dev/${location.pathname.split('/').pop() || 'index.html'}${location.search}${location.hash}`);
+    return;
+  }
   const qs = new URLSearchParams(location.search);
   const on = (yes) => (yes ? ' class="active"' : '');
   const findClans = page === 'clan' || arch === 'clan' || (arch === 'search' && qs.get('type') !== 'players' && location.hash !== '#players');
