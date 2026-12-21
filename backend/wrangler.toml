@@ -15,7 +15,7 @@ database_name = "clanbase"
 database_id = "aac7aaff-0828-4b62-973a-df55076d7a17"  # an id, not a secret
 
 [vars]
-DISCORD_CLIENT_ID = ""
+DISCORD_CLIENT_ID = "1584595135784550555"  # public: it is in every log in link
 
 [triggers]
 crons = ["0 * * * *"]       # every hour: unanswered results become final
