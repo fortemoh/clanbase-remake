@@ -328,7 +328,15 @@
     setGame(L.game);
     document.title = `ClanBase — ${L.name}`;
     const cup = L.kind === 'cup';
-    if ((await window.cbMe)?.ladders?.[id]) addLive(L, await live(`ladders/${id}`));
+    const me = await window.cbMe;
+    if (me?.ladders?.[id]) addLive(L, await live(`ladders/${id}`));
+    // The clan you lead on this ladder can challenge the others that play; nobody leads two on one ladder
+    const own = L.now && me.clans?.find((c) => c.leader && L.now.has(c.id));
+    L.dare = own && ((cid) => {
+      if (cid === own.id || !L.now.has(cid)) return '';
+      const w = me.wars.find((x) => x.lid === id && [x.c1, x.c2].includes(cid) && [x.c1, x.c2].includes(own.id) && ['challenge', 'accepted'].includes(x.state));
+      return w ? `<a class="btn-ghost btn-xs" href="${matchUrl(w.id)}">${w.state === 'accepted' ? 'War planned' : 'Challenged'}</a>` : `<a class="btn btn-xs" href="team.html?id=${own.id}&dare=${cid}&ladder=${id}">Challenge</a>`;
+    });
     const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ['rules', 'Rules']];
     const rec = (L.record || '').match(/^(\d+)\s*(.*)$/);
 
@@ -431,7 +439,7 @@
           { h: 'Streak', cls: 'c', hide: 'xs' },
         ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
           `<span class="rank-cell"><span class="rank-n">${pos}</span></span>`,
-          `<span class="clan-cell">${flag(r[4])}${clanA(r[1], r[2])}${cupGif(r[14], r[15])}</span>`,
+          `<span class="clan-cell">${flag(r[4])}${clanA(r[1], r[2])}${cupGif(r[14], r[15])}${L.dare ? L.dare(r[1]) : ''}</span>`,
           `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
           streak(r[9]),
         ] })), { per: 50, cls: 'compact' });
