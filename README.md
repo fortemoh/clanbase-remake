@@ -32,6 +32,10 @@ Forum posts keep their text, with e-mail addresses, IP addresses, chat accounts 
 
 The archive has gaps: rankings show the top 40, many clans have no saved profile, about 7% of matches have their own page, and ClanBase match pages never listed who played, so players are not linked to matches. Game-server IP addresses are left out.
 
+## The live league
+
+Players log in with Discord, take back their old account (the admin approves it) or create a new one, run old and new clans, and play wars on three Allied Assault ladders. Returning clans carry on with their archived rating and record. The backend is in [`backend/`](backend), its pages are `account.html`, `team.html`, `war.html` and `admin.html`, and the ladder, clan and player pages show what is live next to the archive.
+
 ## Mockups
 
 | Page | File | What it shows |
@@ -48,7 +52,7 @@ The pages share their header, menu and footer through [`mockups/partials.js`](mo
 python3 -m http.server 8766 --directory mockups
 ```
 
-Then go to http://localhost:8766. A switcher in the bottom-right corner moves between the pages.
+Then go to http://localhost:8766. That shows the archive only; for the whole site with log in, see [`backend/README.md`](backend/README.md).
 
 ## What comes from the 2011 site
 

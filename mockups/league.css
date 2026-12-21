@@ -1,4 +1,5 @@
 /* The live league's pages (account, team, war, admin): forms and buttons on top of style.css */
+.mast-actions:not(.on) { visibility: hidden; } /* until league.js knows whether you're logged in */
 button.btn, button.btn-ghost { font: 700 11.5px/1.2 var(--font); }
 button.btn-xs { font-size: 10.5px; }
 button:disabled { opacity: .5; cursor: default; }

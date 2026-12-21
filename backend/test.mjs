@@ -109,7 +109,7 @@ test('log in asks Discord for identify only and refuses a wrong state or code', 
 });
 
 test('after log in you return to a page of this site only', async () => {
-  for (const [next, want] of [['/war.html?id=5', '/war.html?id=5'], ['https://evil.test/', '/account.html'], ['//evil.test/a.html', '/account.html']]) {
+  for (const [next, want] of [['/war.html?id=5', '/war.html?id=5'], ['/archive-player.html?id=hid%3A5', '/archive-player.html?id=hid%3A5'], ['https://evil.test/', '/account.html'], ['//evil.test/a.html', '/account.html']]) {
     const start = await call(`login?next=${encodeURIComponent(next)}`);
     const state = new URL(start.headers.get('location')).searchParams.get('state');
     const res = await call(`callback?code=22222&state=${state}`, { cookie: cookieOf(start, '__Host-cb-login') });

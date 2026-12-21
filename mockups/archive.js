@@ -62,7 +62,12 @@
     lu: 'lu', mn: 'mn', tn: 'tn', to: 'to', vn: 'vn'
   };
   const flag = (c) => (c && FLAGS[c] ? `<img class="f flag" src="img/flags/${FLAGS[c]}.svg" alt="" title="${esc(c)}">` : '');
-  const clanA = (cid, name, cls = '') => (cid ? `<a${cls ? ` class="${cls}"` : ''}${String(name || '').length > 28 ? ` title="${esc(name)}"` : ''} href="archive-clan.html?id=${cid}">${esc(name)}</a>` : esc(name));
+  // The live league (backend/): what it knows about a page, or null where it isn't running
+  const live = (path) => fetch(`/api/${path}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const NEW_CLAN = 10000000, NEW_WAR = 100000000; // ids of clans and wars made there start here
+  const teamUrl = (cid) => `team.html?id=${cid}`;
+  const matchUrl = (wid) => (wid >= NEW_WAR ? `war.html?id=${wid}` : `archive-match.html?id=${wid}`);
+  const clanA = (cid, name, cls = '') => (cid ? `<a${cls ? ` class="${cls}"` : ''}${String(name || '').length > 28 ? ` title="${esc(name)}"` : ''} href="${cid >= NEW_CLAN ? teamUrl(cid) : `archive-clan.html?id=${cid}`}">${esc(name)}</a>` : esc(name));
   const ladderA = (lid, name) => `<a href="archive-ladder.html?id=${lid}">${esc(name || `Ladder #${lid}`)}</a>`;
   // The award GIF ClanBase drew next to a clan's name; hovering it lists the clan's awards.
   // ClanBase's award GIFs; the gold, silver and bronze cups are redrawn as SVG so they stay sharp
@@ -183,10 +188,10 @@
     return [
       `<span class="dim">${day(m[1])}</span>`,
       clanA(m[2], m[3], cls(r1)),
-      `<a class="score" href="archive-match.html?id=${m[0]}">${esc(m[6])}–${esc(m[7])}</a>${/noshow/.test(m[8]) ? ' <span class="dim">(no-show)</span>' : ''}`,
+      `<a class="score" href="${matchUrl(m[0])}">${m[6] == null && m[0] >= NEW_WAR ? 'vs' : `${esc(m[6])}–${esc(m[7])}`}</a>${/noshow/.test(m[8]) ? ' <span class="dim">(no-show)</span>' : ''}`,
       clanA(m[4], m[5], cls(r2)),
       `<span class="maps">${esc(m[9])}</span>`,
-      m[10] ? `<a href="archive-match.html?id=${m[0]}" title="Match page archived">✓</a>` : '<span class="dim">—</span>',
+      m[10] ? `<a href="${matchUrl(m[0])}" title="${m[0] >= NEW_WAR ? 'War page' : 'Match page archived'}">✓</a>` : '<span class="dim">—</span>',
     ];
   };
 
@@ -321,6 +326,7 @@
     setGame(L.game);
     document.title = `ClanBase — ${L.name}`;
     const cup = L.kind === 'cup';
+    if ((await window.cbMe)?.ladders?.[id]) addLive(L, await live(`ladders/${id}`));
     const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ['rules', 'Rules']];
     const rec = (L.record || '').match(/^(\d+)\s*(.*)$/);
 
@@ -359,6 +365,28 @@
     wireTabs(defs, (cur) => {
       if (cur === 'matches' && !matchesDrawn) { matchesDrawn = true; matchesPane(L, app.querySelector('#matches')); }
     });
+  }
+
+  // Puts the live league into an open ladder: clans that are back or new take their place in "All
+  // clans" by their rating now, and their wars are listed under this year's matches.
+  function addLive(L, R) {
+    if (!R) return;
+    const old = new Map(L.all.map((r) => [r[1], r]));
+    R.clans.forEach((c) => {
+      const o = old.get(c.id) || [];
+      const row = [null, c.id, c.name, c.tag, c.country, c.rating, c.w, c.l, c.d, c.streak, null, null, null, null, o[14], o[15]];
+      L.all = L.all.filter((r) => r[1] !== c.id);
+      const at = L.all.findIndex((r) => r[5] != null && r[5] < c.rating);
+      L.all.splice(at < 0 ? L.all.length : at, 0, row);
+    });
+    L.live = R.wars.map((w) => {
+      const t = new Date(w.at * 1000);
+      const date = new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' ');
+      const done = w.state === 'final';
+      const [s1, s2] = !done ? [null, null] : w.noshow ? [w.result === 1 ? 1 : 0, w.result === 2 ? 1 : 0] : [w.a1 + w.a2, w.b1 + w.b2];
+      return [w.id, date, w.c1, w.n1, w.c2, w.n2, s1, s2, done ? `${['draw', 'clan1', 'clan2'][w.result]}${w.noshow ? ' (noshow)' : ''}` : '', `${w.map1} / ${w.map2}`, 1];
+    });
+    L.match_total += L.live.length;
   }
 
   function rankingPane(L, el) {
@@ -465,9 +493,10 @@
   }
 
   function matchesPane(L, el) {
-    const years = Object.keys(L.match_years).reverse();
+    const now = L.live || [];
+    const years = [...new Set([...now.map((m) => m[1].slice(0, 4)), ...Object.keys(L.match_years).reverse()])];
     if (!L.match_total) { el.innerHTML = note('No matches from this one turned up in the saved clan pages.'); return; }
-    if (L.match_total > Object.values(L.match_years).reduce((a, b) => a + b, 0)) years.push('undated');
+    if (L.match_total - now.length > Object.values(L.match_years).reduce((a, b) => a + b, 0)) years.push('undated');
     el.innerHTML = `
       <div class="toolbar">
         <span class="seg years">${years.map((y, i) => `<a href="#matches" data-y="${y}"${i === 0 ? ' class="on"' : ''}>${y === 'undated' ? 'No date' : y}</a>`).join('')}</span>
@@ -483,7 +512,7 @@
     };
     const load = async (y) => {
       el.querySelectorAll('[data-y]').forEach((a) => a.classList.toggle('on', a.dataset.y === y));
-      rows = await get(`lm/${L.id}-${y}.json`);
+      rows = now.filter((m) => m[1].startsWith(y)).concat(y === 'undated' || L.match_years[y] ? await get(`lm/${L.id}-${y}.json`) : []);
       draw();
     };
     el.querySelectorAll('[data-y]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); load(a.dataset.y); }));
@@ -517,6 +546,7 @@
   async function clanPage() {
     const id = Number(params.get('id'));
     const view = ['matches', 'awards', 'log'].includes(params.get('view')) ? params.get('view') : 'home';
+    if (id >= NEW_CLAN) { location.replace(teamUrl(id)); return; } // registered here, so never on ClanBase
     const [C, all] = await Promise.all([clanShard(id), get('ladders.json')]); // all: lid -> [name, kind, game]
     if (!C) return fail('Clan');
     if (C.merged_into) { // an account merged into another clan: open that clan
@@ -524,6 +554,9 @@
       return;
     }
     setGame((C.games || [])[0]);
+    const [me, back] = await Promise.all([window.cbMe, live(`clans?ids=${id}`)]);
+    const lead = me?.clans?.some((k) => k.id === id && k.leader);
+    const now = back?.clans.some((k) => k.taken && !k.removed) ? `<a class="btn${lead ? '' : '-ghost'}" href="${teamUrl(id)}">${lead ? 'Manage clan' : 'Clan now'}</a>` : '';
     const lname = new Map(Object.entries(all).map(([lid, l]) => [Number(lid), l[0]]));
     const lgame = (lid) => (all[lid] || [])[2];
     const ms = C.matches; // [wid, date, lid, opp, oppName, myScore, oppScore, res, maps]
@@ -534,6 +567,7 @@
       crumbs: `${crumbsBase} › <a href="archive-search.html">Clans</a> › ${view === 'home' ? `<span>${esc(C.name)}</span>` : `<a href="archive-clan.html?id=${id}">${esc(C.name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
       title: `<h1>${esc(heading)}${C.cup ? cupGif(C.cup.icon, C.cup.title) : ''}</h1>`,
       sub: [C.country && `${flag(C.country)}${esc(C.country)}`, gameList(C.games), C.source && `From ${esc(C.source)}`],
+      actions: now,
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
 
@@ -772,8 +806,9 @@
   async function playerPage() {
     const id = params.get('id') || '';
     if (!/^(hid|pid):\d+$/.test(id)) return fail('Player');
-    const P = await playerShard(id);
+    const [P, back] = await Promise.all([playerShard(id), live(`player?id=${id}`)]);
     if (!P) return fail('Player');
+    const now = back?.user ? back.clans.map((k) => `${flag(k.country)}<a href="${teamUrl(k.id)}">${esc(k.name)}</a>`).join(', ') : '';
     setGame((P.games || [])[0]);
     document.title = `ClanBase — ${P.nick}`;
     const firsts = P.clans.map((c) => c.first).filter(Boolean).sort();
@@ -790,7 +825,7 @@
         <div class="stat"><span>Nicknames</span><b>${P.nicks.length + 1}</b></div>
       </div>
       <div class="two-col">
-        <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(P.nick)], ['Also known as', P.nicks.length && esc(P.nicks.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`]])}</section>
+        <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(P.nick)], ['Also known as', P.nicks.length && esc(P.nicks.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`], ['Plays now for', now]])}</section>
       </div>
       <h3 class="sec-h">Clan history</h3>
       ${table([{ h: 'Clan' }, { h: 'Nick' }],

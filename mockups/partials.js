@@ -83,7 +83,7 @@
         <input type="search" name="q" placeholder="Search clans and players…" aria-label="Search">
         <button class="btn" type="submit" style="border-radius:999px">Search</button>
       </form>
-      <div class="mast-actions"><a class="btn-ghost" href="#">Log in</a><a class="btn join-btn" href="#">Join ClanBase</a></div>
+      <div class="mast-actions"><a class="btn" href="account.html">Log in</a></div>
     </header>
     <div class="wrap"><div class="mast-line"></div></div>`;
 
@@ -93,10 +93,9 @@
         <h3 class="panel-h">Menu</h3>
         <nav class="panel-b menu">
           <h4>Info</h4>
-          <a href="index.html"${on(page === 'home')}>News</a><a href="archive-forum.html"${on(arch === 'forum' || arch === 'thread')}>Forums</a><a href="#">Downloads</a>
+          <a href="index.html"${on(page === 'home')}>News</a><a href="archive-forum.html"${on(arch === 'forum' || arch === 'thread')}>Forums</a>
           <h4>Find</h4>
           <a href="archive-search.html#clans"${on(findClans)}>Clans</a><a href="archive-search.html?type=players#players"${on(findPlayers)}>Players</a>
-          <a href="#">Demos</a>
         </nav>
       </section>
 
@@ -123,21 +122,9 @@
       <div class="wrap foot-in">
         <div class="foot-brand">${emblem()}<p>An unofficial fan archive of ClanBase's Medal of Honor ladders and cups.<br>Not affiliated with ClanBase or its owners.<br><span class="dim">Want something about you or your work removed? <a href="https://github.com/fortemoh/clanbase-remake/issues/new?title=Removal%20request" target="_blank" rel="noopener">Ask on GitHub</a></span></p></div>
         <div><h5>Compete</h5><a href="archive.html#ladders">Ladders</a><a href="archive.html#cups">Cups</a><a href="archive-search.html">Clans</a><a href="archive-search.html?type=players#players">Players</a></div>
-        <div><h5>Community</h5><a href="archive-forum.html">Forums</a><a href="#">Downloads</a><a href="#">Demos</a></div>
+        <div><h5>Community</h5><a href="archive-forum.html">Forums</a></div>
       </div>
-      <div class="wrap foot-legal"><span>All times CET · 1,284 clans online</span><span><a href="#" style="display:inline">Privacy</a> · <a href="#" style="display:inline">Terms</a></span></div>
     </footer>`;
-
-  const switcher = `
-    <nav class="mock-switch" aria-label="Mockup pages">
-      <span>Mockup</span>
-      <a href="index.html"${page === 'home' ? ' class="on"' : ''}>Home</a>
-      <a href="ladder.html"${page === 'ladder' ? ' class="on"' : ''}>Ladder</a>
-      <a href="clan.html"${page === 'clan' ? ' class="on"' : ''}>Clan</a>
-      <a href="match.html"${page === 'match' ? ' class="on"' : ''}>Match</a>
-      <a href="player.html"${page === 'player' ? ' class="on"' : ''}>Player</a>
-      <a href="archive.html"${page === 'archive' ? ' class="on"' : ''}>Archive</a>
-    </nav>`;
 
   const swap = (sel, html) => { const el = document.querySelector(sel); if (el) el.outerHTML = html; };
   document.body.insertAdjacentHTML('afterbegin', defs);
@@ -156,8 +143,6 @@
     if (label) label.textContent = games.find((g) => g.key === cups).name;
   };
   window.cbSetGame(asked);
-
-  document.body.insertAdjacentHTML('beforeend', switcher);
 
   // Tables list their low-priority columns (1-based) in data-hide-sm / data-hide-xs.
   document.querySelectorAll('table[data-hide-sm], table[data-hide-xs]').forEach((t) => {

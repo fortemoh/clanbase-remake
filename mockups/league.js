@@ -1,5 +1,5 @@
 // The live league: log in, my account, my clan, a war, and the admin page. Talks to /api/ (backend/).
-// <body data-page="account|team|war|admin"> picks the page; every page also gets the header's log in.
+// <body data-page="account|team|war|admin"> picks the page; on every page it fills in the header's log in.
 (() => {
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
@@ -90,6 +90,7 @@
   function header(me) {
     const box = document.querySelector('.mast-actions');
     if (!box) return;
+    box.classList.add('on');
     if (!me.user) { box.innerHTML = `<a class="btn" href="${esc(loginUrl())}">Log in</a>`; return; }
     const dot = (n, title) => (n ? ` <span class="me-dot" title="${title}">${n}</span>` : '');
     const admin = me.user.owner ? `<a class="btn-ghost" href="admin.html">Admin${dot(me.user.todo, 'Waiting for you')}</a>` : '';
@@ -265,7 +266,7 @@
     const many = T.members.length > 1;
     const leaders = T.members.filter((m) => m.leader).length;
 
-    app.innerHTML = `${title(k.name, `${flag(k.country)}${esc(k.name)}`, [k.tag && `Tag: ${esc(k.tag)}`, k.old && `<a href="archive-clan.html?id=${id}">Clan page in the archive</a>`],
+    app.innerHTML = `${title(k.name, `${flag(k.country)}${esc(k.name)}`, [k.tag && `Tag: ${esc(k.tag)}`, k.old && `<a href="archive-clan.html?id=${id}">History</a>`],
       lead && playing.length ? '<button class="btn" id="dare">Challenge a clan</button>' : '')}
       <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
       ${h3('Ladders')}
@@ -460,11 +461,14 @@
   // A link pasted into a tab that already shows this page only changes the part after the #
   if (document.body.dataset.page === 'account') addEventListener('hashchange', () => location.reload());
   const pages = { account: accountPage, team: teamPage, war: warPage, admin: adminPage };
-  api('me').then(async (me) => {
+  const start = api('me');
+  window.cbMe = start.catch(() => null); // for archive.js; null where the backend isn't running
+  start.then(async (me) => {
     header(me);
     const page = pages[document.body.dataset.page];
     if (page) await page(me);
   }).catch((e) => {
+    document.querySelector('.mast-actions')?.classList.add('on');
     if (pages[document.body.dataset.page]) app.innerHTML = `${title('Not found', 'Not found')}${note(esc(e.message))}`;
   });
 })();

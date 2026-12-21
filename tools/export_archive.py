@@ -1352,7 +1352,7 @@ def main():
     version = datetime.now().strftime('%Y%m%d%H%M')
     for page in OUT.parent.glob('*.html'):
         html = page.read_text()
-        new = re.sub(r'(href="style\.css|src="partials\.js|src="archive\.js)(\?v=\w+)?"', rf'\1?v={version}"', html)
+        new = re.sub(r'(href="style\.css|href="league\.css|src="partials\.js|src="league\.js|src="archive\.js)(\?v=\w+)?"', rf'\1?v={version}"', html)
         if new != html:
             page.write_text(new)
     js = OUT.parent / 'archive.js'

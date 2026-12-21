@@ -20,7 +20,7 @@ const redirect = (to, ...cookies) => {
 
 // DISCORD_URL is only set by the local server (dev.mjs), which stands in for Discord.
 const discord = (env) => env.DISCORD_URL || 'https://discord.com';
-const back = (next) => (/^\/[a-z-]+\.html(\?[\w=&-]*)?$/.test(next || '') ? next : '/account.html');
+const back = (next) => (/^\/[a-z-]+\.html(\?[\w=&:%.+-]*)?$/.test(next || '') ? next : '/account.html');
 
 export async function login(c) {
   const state = token();
@@ -67,7 +67,7 @@ export async function logout(c) {
 }
 
 export async function me(c) {
-  if (!c.user) return { user: null };
+  if (!c.user) return { user: null, ladders: LADDERS };
   const u = c.user;
   const [requests, players, clans, wars, todo] = await Promise.all([
     c.db.all('SELECT player_id, refused FROM requests WHERE user_id = ? ORDER BY created', u.id),

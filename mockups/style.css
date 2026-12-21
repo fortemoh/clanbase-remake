@@ -412,6 +412,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .seg { display: inline-flex; border: 1px solid #3a3a40; border-radius: 7px; overflow: hidden; }
 .seg a { padding: 4px 10px; font-size: 11px; color: var(--muted); background: #18181b; }
 .seg a + a { border-left: 1px solid #3a3a40; }
+.seg.years { flex-wrap: wrap; }
 .seg a.on { color: #1d1400; background: var(--gold); font-weight: bold; }
 .pager { display: flex; justify-content: center; gap: 4px; margin: 12px 0 0; }
 .pager a, .pager span { min-width: 28px; padding: 4px 8px; text-align: center; border-radius: 6px; border: 1px solid #333338; background: #18181b; font-size: 11px; }
@@ -456,20 +457,6 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .foot-brand { display: flex; gap: 14px; align-items: flex-start; color: var(--muted); font-size: 11.5px; }
 .foot-brand .emblem { width: 76px; flex: none; }
 .foot-brand p a { display: inline; padding: 0; font-size: inherit; }
-.foot-legal { display: flex; justify-content: space-between; padding: 12px 18px; border-top: 1px solid #19191c; font-size: 10.5px; color: var(--dim); }
-
-/* ---------- Mockup switcher (not part of the design) ---------- */
-.mock-switch {
-  position: fixed; right: 16px; bottom: 16px; z-index: 50;
-  display: flex; align-items: center; gap: 2px; padding: 4px;
-  background: rgba(22, 22, 25, .92); backdrop-filter: blur(8px);
-  border: 1px solid #3a3a40; border-radius: 999px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .6);
-  font-size: 11px;
-}
-.mock-switch span { padding: 0 8px 0 10px; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
-.mock-switch a { padding: 5px 12px; border-radius: 999px; color: #ddd; }
-.mock-switch a.on { background: var(--gold); color: #1d1400; font-weight: bold; }
 
 .i-swords {
   display: inline-block; width: 13px; height: 13px; flex: none; background: currentColor;
@@ -612,7 +599,6 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 @media (max-width: 600px) {
   .wrap { padding: 0 12px; }
   .masthead { padding: 8px 12px; gap: 10px; }
-  .join-btn { display: none; }
   .pagetitle { padding: 10px 14px; }
   .pagetitle h1 { font-size: 21px; }
   .pagetitle h1 .t-icon { width: 26px; height: 26px; }
@@ -632,9 +618,6 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .sb-score { font-size: 40px; }
   .kv { grid-template-columns: 108px 1fr; }
   .news-item p { text-align: left; }
-  .mock-switch { left: 8px; right: 8px; bottom: 8px; justify-content: center; }
-  .mock-switch span { display: none; }
-  .mock-switch a { padding: 5px 9px; }
 }
 
 @media (max-width: 480px) {
@@ -644,7 +627,6 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .stat b { font-size: 18px; }
   .demos li { grid-template-columns: 1fr auto; }
   .demos li > .dim:nth-child(2) { display: none; }
-  .foot-legal { flex-direction: column; gap: 4px; }
 }
 
 /* ---------- Archive pages (real data from the Wayback Machine) ---------- */
