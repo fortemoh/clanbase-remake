@@ -53,6 +53,8 @@ PLAYER_NICKS = {'hid:2647486': 'pstN',  # also PositioN, kwakboii, FlaasH
                 'hid:2181583': 'Synergy'}  # kO's svrN; the clan log shows that membership also named Synergy
 # ... whose other nicks are not searchable either (some read like a real name)
 HIDE_OLD_NICKS = {'hid:2400337'}
+# Players whose page goes by another of their nicks, by request; clans still list them as they were there
+PAGE_NICKS = {'hid:2612606': 'Inco^'}  # was (-o-) Ectoplasma #094, only used in (-o-) Pokemon
 NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy', 503584: 'Sixth Sense^'}
 # Accounts merged into one clan by request (the same clan under several ClanBase accounts): their
 # matches, standings, awards and names show on the target's page, links go there, and the old ids
@@ -180,7 +182,7 @@ CLAN_NICKS = {808074: machinae_nick,
 
 def shown_nick(player_id, nick):
     """A player's own nick: as nickname(), and a Machinae-style nick as in that clan's list."""
-    n = nickname(player_id, nick)
+    n = PAGE_NICKS.get(player_id) or nickname(player_id, nick)
     return machinae_nick(None, n) if isinstance(n, str) and n.startswith('.machinae.') else n
 # ... and players taken out of a clan by request: off its member list and out of their own clan history
 LEFT_OUT_MEMBERS = {(1682407, 'hid:2647486')}  # pstN in Team Gold . Sports
@@ -1211,12 +1213,14 @@ def main():
         pshards[player_shard(r['player_id'])][r['player_id']] = {
             'nick': shown_nick(r['player_id'], r['nick']), 'country': PLAYER_COUNTRIES.get(r['player_id'], r['country']),
             'nicks': [] if r['player_id'] in PLAYER_NICKS else
-                     list(dict.fromkeys(n for n in (nickname(None, x) for x in e.get('nicks', [])) if n and n != nickname(None, r['nick']))),
+                     list(dict.fromkeys(n for n in (nickname(None, x) for x in [*([r['nick']] if r['player_id'] in PAGE_NICKS else []), *e.get('nicks', [])])
+                                        if n and n != PAGE_NICKS.get(r['player_id'], nickname(None, r['nick'])))),
             'games': games, 'clans': mem,
             'src': wayback(sources, r['source_id']),
         }
         search_players.append([r['player_id'], shown_nick(r['player_id'], r['nick']), PLAYER_COUNTRIES.get(r['player_id'], r['country']), len(mem)]
-                              + ([' | '.join(e.get('nicks', []))] if r['player_id'] in PLAYER_NICKS and r['player_id'] not in HIDE_OLD_NICKS else []))
+                              + ([' | '.join(e.get('nicks', []))] if r['player_id'] in PLAYER_NICKS and r['player_id'] not in HIDE_OLD_NICKS else
+                                 [' | '.join(pshards[player_shard(r['player_id'])][r['player_id']]['nicks'])] if r['player_id'] in PAGE_NICKS else []))
     for n, d in pshards.items():
         dump(OUT / 'p' / f'{n}.json', d)
     search_players.sort(key=lambda x: (-x[3], (x[1] or '').lower()))
