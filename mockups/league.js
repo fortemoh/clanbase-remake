@@ -199,13 +199,17 @@
   // an old player's page the player; it is kept in this browser while you log in.
   const saved = (kind) => localStorage.getItem(`cb-${kind}`);
   const forget = (kind) => localStorage.removeItem(`cb-${kind}`);
-  function readLink() {
+  // It stays in the address until you're logged in: chat apps open links in a browser of their own, and
+  // "Open in browser" there only takes the address along.
+  function readLink(me) {
     const m = location.hash.match(/^#(join|invite)=([\w-]+)$/) || location.hash.match(/^#(claim)=((?:hid|pid):\d+)$/);
-    if (m) { localStorage.setItem(`cb-${m[1]}`, m[2]); history.replaceState(null, '', location.pathname + location.search); }
+    if (!m) return;
+    localStorage.setItem(`cb-${m[1]}`, m[2]);
+    if (me.user) history.replaceState(null, '', location.pathname + location.search);
   }
 
   async function accountPage(me) {
-    readLink();
+    readLink(me);
     const token = saved('join'), personal = saved('invite');
     if (me.players?.includes(saved('claim')) || me.requests?.some((q) => q.player_id === saved('claim'))) forget('claim'); // theirs, or asked for already
     const claimed = saved('claim') && await oldPlayer(saved('claim'));
