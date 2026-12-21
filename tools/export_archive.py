@@ -139,7 +139,7 @@ def replay_merged(target, accounts, by_clan, rankings, ladders):
 HIBERNATED = {566980}  # Belgian Skilled Veterans
 # ... and clans hibernating in one ladder only: ladder -> clans
 HIBERNATED_IN = {560: {303097, 339939, 604039},  # Objective Default
-                 595: {1404591, 1514078, 787333, 1019608}}  # Objective Realism
+                 595: {1404591, 1514078, 787333, 1019608, 7936}}  # Objective Realism
 # Clans shown as they were on an earlier saved page (scraper/clan_state.py): name, details, members
 CLAN_STATES = ROOT / 'data' / 'extra' / 'clan-states.json'
 # ... and members of a combined state (clan_state.py --all) that are the same person as another entry
