@@ -58,6 +58,8 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           # MyGspot Gaming: the clan ClanBase killed on 9 Oct 2006 (400341), and the later accounts, into the one
           # that carried on that day (inCredible Gaming, 1561766, once also MyGspot, stays apart)
           400341: 1236971, 1706742: 1236971, 1953342: 1236971, 2167329: 1236971,
+          642965: 754091, 353604: 754091,  # The pers0wnages Clan : EU and the Portuguese account into The pers0wnages Clan
+          1023118: 1207493, 245828: 1207493,  # Insomnia's two older accounts into the one with a member list
           873877: 428502}  # Who Dares Wins, which started the day kO hibernated (Mar 2005), into Team KnockOut | Area51
 
 
@@ -135,13 +137,17 @@ def replay_merged(target, accounts, by_clan, rankings, ladders):
 
 # Clans put into hibernation by request: left out of the ladders' All clans rankings
 HIBERNATED = {566980}  # Belgian Skilled Veterans
+# ... and clans hibernating in one ladder only: ladder -> clans
+HIBERNATED_IN = {560: {303097, 339939, 604039}}  # Objective Default
 # Clans shown as they were on an earlier saved page (scraper/clan_state.py): name, details, members
 CLAN_STATES = ROOT / 'data' / 'extra' / 'clan-states.json'
 # ... and members of a combined state (clan_state.py --all) that are the same person as another entry
 SAME_PERSON = {428502: {'karma (wa)', "Syn'gy"}}  # Synergy's earlier memberships in kO; shown once, as Synergy
 # ... and members left off a clan's list by request
 # ... and clan leaders set by request: the only member shown in bold
-LEADERS = {1236971: 'hid:2103378'}  # MyGspot Gaming: bassie
+# (by player id, or by nick for a member without a player page)
+LEADERS = {1236971: 'hid:2103378',  # MyGspot Gaming: bassie
+           428502: 'Ma$ta J'}  # Team KnockOut | Area51
 # ... and members brought back from an account's older saved pages (scraper/extra_members.py), shown in one list
 EXTRA_MEMBERS = ROOT / 'data' / 'extra' / 'extra-members.json'
 EXTRA_ONE_LIST = {1236971}  # MyGspot Gaming: shown as one list; elsewhere they join the clan's playing squad
@@ -165,8 +171,16 @@ def shown_nick(player_id, nick):
     return machinae_nick(None, n) if isinstance(n, str) and n.startswith('.machinae.') else n
 # ... and players' countries set by request, wherever they are listed (some clans' own pages gave joke flags)
 PLAYER_COUNTRIES = {pl: 'Belgium' for pl in ('hid:2206564', 'pid:5460912', 'pid:5708977', 'pid:4321402')}  # Gr1m-
+# ... and clans' countries set by request
+CLAN_COUNTRIES = {428502: 'United Kingdom'}  # Team KnockOut | Area51 (ClanBase: Europe)
 # ... and ladder ratings set by request: (clan, ladder) -> rating
-RATING_FIXES = {(808074, 560): 1585}  # Machinae Supremacy: the points lost in its last four Objective Default losses given back
+# ... and matches taken off the site by request (the overview's totals still count them)
+REMOVED_MATCHES = {10158953}  # kO's 11-17 loss to mouZe in Objective Default, 29 June 2010
+# ... with the record without them: (clan, ladder) -> W, L, D. The 99 points kO lost there go back onto its own account's last
+# rating (1.248 -> 1.347); merged with Who Dares Wins, the clan had the higher account's, 1.782 (see RATING_FIXES).
+RECORD_FIXES = {(428502, 560): (157, 21, 14)}
+RATING_FIXES = {(808074, 560): 1585,  # Machinae Supremacy: the points lost in its last four Objective Default losses given back
+                (428502, 560): 1800}  # Team KnockOut | Area51: raised by request to rank 2, just above MyGspot Gaming (1.799)
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
 # ... and clan tags taken off members' nicks by request (member list and player clan history)
 TAG_STRIP = {428502: re.compile(r'^ko\.\s*|\s*\.ko$', re.I)}
@@ -463,6 +477,10 @@ def main():
     db.row_factory = sqlite3.Row
     q = lambda sql, *a: db.execute(sql, a).fetchall()
 
+    # Built next to the live folder and swapped in at the end, so the pages keep working during an export
+    # (and keep the previous data if it fails)
+    global OUT
+    live, OUT = OUT, OUT.with_name('.data-new')
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
@@ -482,6 +500,8 @@ def main():
 
     # --- clans: names first, every other table refers to them
     clan_rows = {r['cid']: r for r in q('select * from clans')}
+    for cid, country in CLAN_COUNTRIES.items():
+        clan_rows[cid] = {**dict(clan_rows[cid]), 'country': country}
     clan_extra = {cid: json.loads(r['extra'] or '{}') for cid, r in clan_rows.items()}
 
     # A few captures were error pages whose title the scraper took as the clan name:
@@ -554,7 +574,7 @@ def main():
         kept = [t for t in titles if keep_award(t)]
         return (icon, '\n'.join(kept)) if icon and kept else (None, None)
 
-    matches = [m for m in q('select * from matches order by date is null, date, wid') if m['lid'] in ladders]
+    matches = [m for m in q('select * from matches order by date is null, date, wid') if m['lid'] in ladders and m['wid'] not in REMOVED_MATCHES]
     by_ladder = defaultdict(list)
     by_clan = defaultdict(list)
     years = Counter()
@@ -607,7 +627,7 @@ def main():
             st['w'], st['l'], st['d'] = wld
 
     def rank_row(x):
-        return [x['rank'], canon(x['cid']), clan_label(x['cid'], x['clan_name']), x['tag'], x['country'],
+        return [x['rank'], canon(x['cid']), clan_label(x['cid'], x['clan_name']), x['tag'], CLAN_COUNTRIES.get(canon(x['cid']), x['country']),
                 x['rating'], x['wins'], x['losses'], x['draws'], x['streak'], x['activity_30d'],
                 x['nr1_since'] if x['rank'] == 1 else None,  # page-2 parses put another date here
                 x['cup_group'], x['rounds'],
@@ -621,7 +641,7 @@ def main():
         for t, rows in sorted(rankings.get(lid, {}).items()):
             second = next((x['rating'] for x in rows if x['rank'] == 2 and x['rating']), None)
             for x in rows:
-                if x['cid'] in HIBERNATED:
+                if x['cid'] in HIBERNATED or x['cid'] in HIBERNATED_IN.get(lid, ()):
                     continue
                 key = x['rating'] if x['rating'] is not None else ((second or 0) + 0.5 if x['rank'] == 1 else None)
                 if key is not None:
@@ -646,6 +666,9 @@ def main():
         for (cid, fl), rating in RATING_FIXES.items():  # ratings set by request
             if fl == lid:
                 rows = [((rating if r[1] == cid else k), (r[:5] + [rating] + r[6:] if r[1] == cid else r)) for k, r in rows]
+        for (cid, fl), record in RECORD_FIXES.items():
+            if fl == lid:
+                rows = [(k, r[:6] + list(record) + r[9:] if r[1] == cid else r) for k, r in rows]
         rows.sort(key=lambda v: (-v[0], v[1][16] or ''))
         return [r for _, r in rows]
 
@@ -754,6 +777,8 @@ def main():
             if lid in merged_elo.get(cid, {}):  # merged clan: replayed rating, combined record
                 st = merged_elo[cid][lid]
                 last = dict(last, rating=st['rating'], wins=st['w'], losses=st['l'], draws=st['d'])
+            if (cid, lid) in RECORD_FIXES:
+                last = dict(last, **dict(zip(('wins', 'losses', 'draws'), RECORD_FIXES[(cid, lid)])))
             if (cid, lid) in RATING_FIXES:
                 last = dict(last, rating=RATING_FIXES[(cid, lid)])
             ladders_out.append([lid, name, best, last.get('rank'), last.get('rating'), last.get('wins'),
@@ -827,7 +852,7 @@ def main():
                 pl = f"hid:{m['hid']}" if m.get('hid') else (f"pid:{m['pid']}" if m.get('pid') else None)
                 return pl if pl in player_ids else None
             rec.update({
-                'tag': st.get('tag') or rec['tag'], 'country': st.get('country') or rec['country'],
+                'tag': st.get('tag') or rec['tag'], 'country': CLAN_COUNTRIES.get(cid) or st.get('country') or rec['country'],
                 'irc': no_ip(st.get('irc')) or rec['irc'], 'home': no_ip(st.get('homepage')) or rec['home'],
                 'modified': st.get('last_modified') or rec['modified'], 'profile': True,
                 'roster': sorted([[pl_of(m), strip_tag(cid, nickname(pl_of(m), m['nick'])), m.get('country'), re.sub(r'\s*\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?', '', m.get('squad') or '') or None, int(bool(m.get('leader'))),
@@ -843,6 +868,22 @@ def main():
     for acc, target in MERGES.items():  # the old ids open the merged clan
         if target in kept_cids:
             shards[acc % CLAN_SHARDS][acc] = {'merged_into': target, 'name': clan_rows[acc]['name']}
+    for target in set(MERGES.values()):
+        clan = shards[target % CLAN_SHARDS].get(target)
+        if not clan or 'roster' not in clan:
+            continue
+        for acc in (a for a, t in MERGES.items() if t == target):  # members only on a merged account's restored page
+            for m in (clan_states.get(str(acc)) or {}).get('members', []):
+                pl = next((k for k in (m.get('hid') and f"hid:{m['hid']}", m.get('pid') and f"pid:{m['pid']}") if k and k in player_ids), None)
+                day = clan_states[str(acc)]['captured'][:8]
+                clan['roster'].append([pl, nickname(pl, m['nick']), m.get('country'), None, 0, 'member', day, day, None, None, 0, 0])
+        seen, kept = set(), []
+        for row in sorted(clan['roster'], key=lambda row: -row[11]):  # everyone once; the current list wins
+            keys = {k for k in (row[0], 'nick:' + (row[1] or '').strip().lower()) if k}
+            if not keys & seen:
+                kept.append(row)
+            seen |= keys
+        clan['roster'] = kept
     extra_members = json.loads(EXTRA_MEMBERS.read_text()) if EXTRA_MEMBERS.exists() else {}
     for cid, added in extra_members.items():
         clan = shards[int(cid) % CLAN_SHARDS].get(int(cid))
@@ -863,7 +904,7 @@ def main():
         clan['roster'] = sorted(current, key=lambda row: row[1].lower()) if int(cid) in EXTRA_ONE_LIST else current
     for cid, leader in LEADERS.items():
         for row in shards[cid % CLAN_SHARDS].get(cid, {}).get('roster', []):
-            row[4] = int(row[0] == leader)
+            row[4] = int(leader in (row[0], row[1]))
     for d in shards.values():  # players' countries set by request, on every clan's list
         for clan in d.values():
             for row in clan.get('roster', []) if isinstance(clan, dict) else []:
@@ -1102,6 +1143,16 @@ def main():
         'ladders': index_ladders,
         'top_clans': search_clans[:12],
     })
+
+    old = live.with_name('.data-old')
+    if old.exists():
+        shutil.rmtree(old)
+    if live.exists():
+        live.rename(old)
+    OUT.rename(live)
+    OUT = live
+    if old.exists():
+        shutil.rmtree(old)
 
     # Version every script, stylesheet and data link, so browsers fetch the new files after a push
     # instead of the copies they cached (GitHub Pages lets browsers keep files for 10 minutes)

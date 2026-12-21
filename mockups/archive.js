@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612202026'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612202107'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -625,8 +625,14 @@
       const a = p[0] ? `<a href="archive-player.html?id=${p[0]}">${esc(p[1])}</a>` : esc(p[1]);
       return `${flag(p[2])}${p[4] ? `<b>${a}</b>` : a}`;
     };
-    // Two columns of names: flag and nick, the leader in bold
-    const roster = (rows) => `<ul class="roster">${rows.map((p) => `<li><span class="r-name">${nick(p)}</span></li>`).join('')}</ul>`;
+    // Flag and nick, the leader in bold; A to Z (signs before a nick don't count), down the left column, then the right
+    const az = (p) => String(p[1] || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(p[1] || '');
+    const roster = (rows) => {
+      const all = [...rows].sort((a, b) => az(a).localeCompare(az(b), 'en', { numeric: true }));
+      const half = Math.ceil(all.length / 2);
+      const col = (part) => `<ul>${part.map((p) => `<li><span class="r-name">${nick(p)}</span></li>`).join('')}</ul>`;
+      return `<div class="roster">${col(all.slice(0, half))}${all.length > 1 ? col(all.slice(half)) : ''}</div>`;
+    };
     const oneList = squads.length === 1 && !squads[0].name;
 
     app.innerHTML = `${head}
