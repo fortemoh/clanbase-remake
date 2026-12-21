@@ -19,7 +19,10 @@
     if (!files.has(path)) files.set(path, fetch(dir + path).then((r) => (r.ok ? r.json() : null)));
     return files.get(path);
   };
-  const oldPlayer = async (id) => ((await archive(`p/${Number(id.slice(4)) % 200}.json`)) || {})[id] || { nick: id, clans: [] };
+  const oldPlayer = async (id) => {
+    const P = ((await archive(`p/${Number(id.slice(4)) % 200}.json`)) || {})[id];
+    return P?.moved ? oldPlayer(P.moved) : P || { nick: id, clans: [] };
+  };
   const rating = (n) => Number(n).toLocaleString('de-DE');
   const when = (t) => new Date(t * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const wld = (s) => `<span class="rec"><span class="w">${s.w}</span>–<span class="l">${s.l}</span>–${s.d}</span>`;

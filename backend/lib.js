@@ -52,7 +52,9 @@ const data = async (c, path) => {
 export const PLAYER_ID = /^(hid|pid):\d{1,12}$/;
 export const archivePlayer = async (c, id) => {
   if (!PLAYER_ID.test(id || '')) return null;
-  return (await data(c, `p/${Number(id.slice(4)) % 200}.json`))?.[id] || null;
+  const P = (await data(c, `p/${Number(id.slice(4)) % 200}.json`))?.[id];
+  if (!P) return null;
+  return P.moved ? archivePlayer(c, P.moved) : { ...P, id }; // moved: the page turned out to be another player's
 };
 export const archiveClan = async (c, id) => {
   const C = (await data(c, `c/${id % 500}.json`))?.[id];

@@ -10,7 +10,7 @@ export function oldNicks() {
   const out = {};
   const dir = new URL('data/p/', SITE);
   for (const file of readdirSync(dir).sort((a, b) => parseInt(a, 10) - parseInt(b, 10))) {
-    for (const [id, p] of Object.entries(JSON.parse(readFileSync(new URL(file, dir), 'utf8')))) if (p.nicks?.length) out[id] = p.nicks;
+    for (const [id, p] of Object.entries(JSON.parse(readFileSync(new URL(file, dir), 'utf8')))) if (p.nicks?.length) out[id] = p.nicks; // (a moved page has none)
   }
   return out;
 }

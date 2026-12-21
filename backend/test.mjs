@@ -189,6 +189,17 @@ test('a refused request can not be repeated, a withdrawn one can', async () => {
   await a.no(400, 'request', { player: BOOMER, note: 'x'.repeat(301) });
 });
 
+test('an old page that moved to another player leads to that player', async () => {
+  const admin = await login('11111');
+  const [a, b] = [await login('22222', { fresh: true }), await login('33333', { fresh: true })];
+  env.ASSETS = { fetch: async (req) => (new URL(req.url).pathname === '/data/p/7.json' ? Response.json({ 'pid:7': { moved: PSTN } }) : assets.fetch(req)) };
+  await a.ok('request', { player: 'pid:7' });
+  await admin.ok('admin/request', { player: PSTN, user: a.id, approve: true });
+  const me = await a.ok('me');
+  assert.deepEqual([me.user.nick, me.players], ['pstN', [PSTN]]);
+  await b.no(409, 'request', { player: 'pid:7' }); // the same person's page, already given back
+});
+
 test('a player with an account can add more old accounts, and keeps their nick', async () => {
   const [admin, a] = [await login('11111'), await login('22222')];
   await a.ok('me', { nick: 'Mine', country: 'Belgium' });

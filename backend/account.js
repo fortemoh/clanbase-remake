@@ -108,9 +108,8 @@ export async function create(c) {
 
 const MAX_WAITING = 3;
 export async function request(c) {
-  const id = c.body.player;
   const note = optional(c.body.note, 'The note', 300);
-  if (!await archivePlayer(c, id)) fail('Player not found.', 404);
+  const { id } = (await archivePlayer(c, c.body.player)) || fail('Player not found.', 404);
   if (await c.db.one('SELECT 1 FROM claims WHERE player_id = ?', id)) fail('This old account already belongs to someone.', 409);
   const asked = await c.db.all('SELECT player_id, refused FROM requests WHERE user_id = ?', c.user.id);
   const same = asked.find((r) => r.player_id === id);
