@@ -163,7 +163,8 @@ def machinae_nick(player_id, nick):
 
 
 # ... and members' nicks shown another way in one clan, by request
-CLAN_NICKS = {808074: machinae_nick}
+CLAN_NICKS = {808074: machinae_nick,
+              2143422: lambda player_id, nick: 'Gr1m-' if player_id == 'hid:2206564' else nick}  # EXITUS: Gr1m- was listed as DRG
 
 
 def shown_nick(player_id, nick):
@@ -180,7 +181,8 @@ REMOVED_MATCHES = {10158953}  # kO's 11-17 loss to mouZe in Objective Default, 2
 # ... with the record without them: (clan, ladder) -> W, L, D. The 99 points kO lost there go back onto its own account's last
 # rating (1.248 -> 1.347); merged with Who Dares Wins, the clan had the higher account's, 1.782 (see RATING_FIXES).
 RECORD_FIXES = {(428502, 560): (157, 21, 14)}
-RATING_FIXES = {(808074, 560): 1585,  # Machinae Supremacy: the points lost in its last four Objective Default losses given back
+RATING_FIXES = {(161074, 560): 1718,  # 27th Rifle Regiment: its best saved rating (December 2005, rank 3), not its last (1.053)
+                (808074, 560): 1585,  # Machinae Supremacy: the points lost in its last four Objective Default losses given back
                 (428502, 560): 1800}  # Team KnockOut | Area51: raised by request to rank 2, just above MyGspot Gaming (1.799)
 # ... and clans ranked by the best rating any of their accounts ever had in a ladder, not the last one, by request
 BEST_RATINGS = {754091}  # The pers0wnages Clan
@@ -864,7 +866,7 @@ def main():
             rec.update({
                 'tag': st.get('tag') or rec['tag'], 'country': CLAN_COUNTRIES.get(cid) or st.get('country') or rec['country'],
                 'irc': no_ip(st.get('irc')) or rec['irc'], 'home': no_ip(st.get('homepage')) or rec['home'],
-                'modified': st.get('last_modified') or rec['modified'], 'profile': True,
+                'modified': None if st.get('as_of') else st.get('last_modified') or rec['modified'], 'profile': True,  # none for a list replayed from the log
                 'roster': sorted([[pl_of(m), strip_tag(cid, nickname(pl_of(m), m['nick'])), m.get('country'), re.sub(r'\s*\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?', '', m.get('squad') or '') or None, int(bool(m.get('leader'))),
                                    'member', st['captured'][:8], st['captured'][:8], m.get('squad_no'), m.get('since'),
                                    int(bool(m.get('trustee'))), 1, m.get('fields') or {}]
