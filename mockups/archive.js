@@ -6,7 +6,7 @@
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612201953'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612202017'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -731,7 +731,7 @@
     return `
       ${lineups.length ? `<h3 class="sec-h">Lineups</h3><div class="lineups">${lineups.map((side) => `
         <section class="lineup"><h4>${side.cid ? clanA(side.cid, side.clan) : esc(side.clan || '')}</h4><ul>${side.players.map((p) => `
-          <li>${posterA(p[0], p[1], p[2])}${p[3] ? '<span class="potm" title="Player of the match">Player of the match</span>' : ''}</li>`).join('')}</ul></section>`).join('')}</div>` : ''}
+          <li>${posterA(p[0], p[1], p[2])}${p[3] ? `<span class="potm" title="Player of the match${p[4] ? `, ${plural(p[4], 'vote')}` : ''}">Player of the match</span>` : ''}</li>`).join('')}</ul></section>`).join('')}</div>` : ''}
       ${X.report ? `<h3 class="sec-h">Match report</h3>
         <article class="post op report-post">
           <header><span class="p-author">${posterA(X.report.nick, X.report.player, null)}</span></header>

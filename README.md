@@ -69,3 +69,5 @@ Member lists don't show ClanBase's trustee asterisks, and nicknames are shown wi
 forte's ScrimBase ladders are shown as the ClanBase ladders of the same kind (`SCRIM_LADDERS`): Objective as Objective Default, Objective Realism as Objective Realism, and the 2s & 3s ladders as the 2on2 ones.
 
 Cups are listed by type (EuroCup, OpenCup, NationsCup, SummerCup) and mode, and named by edition, year and mode, e.g. "EuroCup XVI 2007 - Objective Realism" (`CUP_EDITIONS`). Where no matches were saved, the year comes from the batch of cups its id belongs to; the six 2013 cups have only a name.
+
+Cup match pages carry the full match report, lineups, player of the match and comments where ClanBase's report page was saved (60 reports). The three scoreboard screenshots in `mockups/img/reports/` were posted by players in those reports.

@@ -995,10 +995,12 @@ def main():
             def who(pid):
                 return poster(pid)
             m['cup'] = {
-                'lineups': [{'cid': canon(side['cid']) if canon(side['cid']) in kept_cids else None, 'clan': side['clan'],
-                             'players': [[nickname(nick_player.get(side['cid'], {}).get(p['nick'].lower()), p['nick']),
-                                          nick_player.get(side['cid'], {}).get(p['nick'].lower()), p['country'], int(p['potm'])]
-                                         for p in side['players']]} for side in x['lineups']],
+                'lineups': [{'cid': canon(side['cid']) if canon(side['cid']) in kept_cids else None,
+                             'clan': clan_label(side['cid'], side['clan']) if side['cid'] else side['clan'],
+                             'players': [[nickname(pl, p['nick']), pl, PLAYER_COUNTRIES.get(pl, p['country']), int(p['potm']), p.get('votes')]
+                                         for p, pl in ((p, (who(p['pid'])[0] if p.get('pid') else None)
+                                                        or nick_player.get(side['cid'], {}).get(p['nick'].lower())) for p in side['players'])]}
+                            for side in x['lineups']],
                 'report': ({'title': x['report']['title'], 'nick': nickname(who(x['report']['pid'])[0], x['report']['nick']),
                             'player': who(x['report']['pid'])[0],
                             'html': x['report']['html'], 'full': bool(x['report'].get('full'))} if x['report'] else None),

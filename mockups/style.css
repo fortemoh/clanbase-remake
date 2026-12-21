@@ -807,3 +807,7 @@ p.back{margin:14px 0 -4px;font-size:13px}
 .chips a.on { background: var(--gold); border-color: var(--gold); color: #111; font-weight: 700; }
 .chips a.on em { color: #333; }
 .mode-h { margin: 14px 0 6px; font-size: 13px; color: var(--amber); }
+
+/* full match reports: the report's own headings (First level: ..., Conclusion) */
+.report-post .p-body h4 { margin: 14px 0 4px; font-size: 13px; color: var(--amber); }
+.report-post .p-body .report-shot { display: block; max-width: 100%; height: auto; margin: 8px 0; border: 1px solid #2c2c31; border-radius: 6px; }
