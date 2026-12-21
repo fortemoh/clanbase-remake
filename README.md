@@ -71,3 +71,5 @@ forte's ScrimBase ladders are shown as the ClanBase ladders of the same kind (`S
 Cups are listed by type (EuroCup, OpenCup, NationsCup, SummerCup) and mode, and named by edition, year and mode, e.g. "EuroCup XVI 2007 - Objective Realism" (`CUP_EDITIONS`). Where no matches were saved, the year comes from the batch of cups its id belongs to; the six 2013 cups have only a name.
 
 Cup match pages carry the full match report, lineups, player of the match and comments where ClanBase's report page was saved (60 reports). The three scoreboard screenshots in `mockups/img/reports/` were posted by players in those reports.
+
+A clan with a cup shows its best one, and only that, in every ranking, on its page and in its players' clan histories (`cup_badge`), rather than the award ClanBase showed on the day a ranking was saved.

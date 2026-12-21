@@ -326,6 +326,16 @@ def cup_kind(row, extra):
     return kind, mode
 
 
+def cup_badge(awards):
+    """A clan's best cup with all its cups in the tooltip: gold, silver, bronze, then lower-league wins; None without a cup."""
+    order = ['smallcup.gif', 'smallcup_silver.gif', 'smallcup_bronze.gif', 'cup2.gif', 'cup3.gif', 'cup4.gif']
+    place = ['Winner', 'Second place', 'Third place', 'Winner second league', 'Winner third league', 'Winner fourth league']
+    cups = sorted((order.index(a[0]), i) for i, a in enumerate(awards) if a[0] in order)
+    if not cups:
+        return None
+    return {'icon': order[cups[0][0]], 'title': '\n'.join(f'{place[k]} {awards[i][2]}' for k, i in cups)}
+
+
 def norm_map(m):
     m = m.strip().lower()
     for pat, name in MAP_ALIASES:
@@ -464,7 +474,7 @@ def main():
     place = {'First': 1, 'Second': 2, 'Third': 3}
     forte_wins = [a for a in (forte or {}).get('achievements', []) if a['title'] == 'Winner']
     forte_awards = [(place[a['title'].split()[0]], a) for a in (forte or {}).get('achievements', []) if a['title'].split()[0] in place]
-    forte_tip = [f"Winner {a['competition']}" for a in forte_wins] + \
+    forte_tip = [f"Winner {a['competition']}" for a in forte_wins] or \
                 [f"Nr {n} {SCRIM_LADDERS[a['competition']][1]}" for n, a in forte_awards if a['competition'] in SCRIM_LADDERS]
     # a cup win shows the gold cup, as on ClanBase; otherwise its best ladder placing
     forte_cup = (('smallcup.gif' if forte_wins else f'ladder{min(n for n, _ in forte_awards)}.gif'), '\n'.join(forte_tip)) \
@@ -862,6 +872,25 @@ def main():
     for cid, rename in CLAN_NICKS.items():
         for row in shards[cid % CLAN_SHARDS].get(cid, {}).get('roster', []):
             row[1] = rename(row[0], row[1])
+    # One icon per clan, the same everywhere: its best cup when it has one, never a ladder icon beside or instead of it.
+    # (ClanBase's own rankings showed whichever award was newest on the day the page was saved.)
+    badges = {}
+    for d in shards.values():
+        for cid, clan in d.items():
+            badge = cup_badge(clan.get('awards') or [])
+            if badge:
+                clan['cup'] = badges[cid] = badge
+    for lid in ladders:  # ... in every ranking, whatever the day it was saved
+        path = OUT / 'l' / f'{lid}.json'
+        if not path.exists():
+            continue
+        L = json.loads(path.read_text())
+        parts = [L.get('all') or []] + [x['rows'] for sn in L.get('snaps') or [] for x in (sn, sn.get('hyb')) if x]
+        for rows in parts:
+            for row in rows:
+                if row[1] in badges:
+                    row[14], row[15] = badges[row[1]]['icon'], badges[row[1]]['title']
+        dump(path, L)
     for n, d in shards.items():
         dump(OUT / 'c' / f'{n}.json', d)
     forte_members = {}  # player id -> membership, for the players' clan histories
