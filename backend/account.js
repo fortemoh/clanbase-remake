@@ -70,17 +70,21 @@ export async function logout(c) {
 export async function me(c) {
   if (!c.user) return { user: null, ladders: LADDERS };
   const u = c.user;
-  const [requests, players, clans, wars, todo] = await Promise.all([
+  const [requests, players, clans, wars, invitations, todo] = await Promise.all([
     c.db.all('SELECT player_id, refused FROM requests WHERE user_id = ? ORDER BY created', u.id),
     c.db.all('SELECT player_id FROM claims WHERE user_id = ? ORDER BY created', u.id),
-    c.db.all(`SELECT k.id, k.name, k.tag, k.country, m.leader FROM members m JOIN clans k ON k.id = m.clan_id
+    c.db.all(`SELECT k.id, k.name, k.tag, k.country, m.leader,
+        (SELECT group_concat(lid) FROM standings s WHERE s.clan_id = k.id AND s.active = 1) AS lids,
+        CASE m.leader WHEN 1 THEN (SELECT count(*) FROM invitations i WHERE i.clan_id = k.id AND i.asked = 1) ELSE 0 END AS asking
+      FROM members m JOIN clans k ON k.id = m.clan_id
       WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE`, u.id),
     c.db.all(`${WAR} WHERE w.state IN (${OPEN}) AND (w.c1 IN (SELECT clan_id FROM members WHERE user_id = ?) OR w.c2 IN (SELECT clan_id FROM members WHERE user_id = ?)) ORDER BY w.at`, u.id, u.id),
+    c.db.all('SELECT k.id, k.name, k.country, i.asked FROM invitations i JOIN clans k ON k.id = i.clan_id WHERE i.user_id = ? AND k.removed = 0 ORDER BY i.created', u.id),
     c.owner ? c.db.one("SELECT (SELECT count(*) FROM requests WHERE refused = 0) + (SELECT count(*) FROM wars WHERE state = 'disputed') AS n") : null,
   ]);
   return {
     user: { id: u.id, ready: !!u.ready, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner, todo: todo?.n },
-    requests, players: players.map((p) => p.player_id), clans, wars: wars.map((w) => forViewer(w, true)), ladders: LADDERS,
+    requests, invitations, players: players.map((p) => p.player_id), clans: clans.map((k) => ({ ...k, lids: (k.lids || '').split(',').filter(Boolean).map(Number) })), wars: wars.map((w) => forViewer(w, true)), ladders: LADDERS,
   };
 }
 
@@ -96,6 +100,7 @@ export async function remove(c) {
     ['DELETE FROM sessions WHERE user_id = ?', c.user.id],
     ['DELETE FROM claims WHERE user_id = ?', c.user.id],
     ['DELETE FROM requests WHERE user_id = ?', c.user.id],
+    ['DELETE FROM invitations WHERE user_id = ?', c.user.id],
     ['DELETE FROM users WHERE id = ?', c.user.id],
   ]);
   return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': setCookie(SESSION, '', 0) } });
@@ -148,4 +153,11 @@ export async function player(c) {
     user: { nick: u.nick, country: u.country },
     clans: await c.db.all('SELECT k.id, k.name, k.country, m.leader FROM members m JOIN clans k ON k.id = m.clan_id WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', u.id),
   };
+}
+
+// Players with an account, by nick: for a leader who wants to invite one
+export async function search(c) {
+  const q = (c.url.searchParams.get('q') || '').trim().slice(0, 32);
+  if (q.length < 2) return { players: [] };
+  return { players: await c.db.all(`SELECT id, nick, country FROM users WHERE ready = 1 AND banned = 0 AND instr(lower(nick), lower(?)) ORDER BY length(nick), nick COLLATE NOCASE LIMIT 10`, q) };
 }

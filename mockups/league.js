@@ -107,8 +107,26 @@
       return;
     }
     const lead = me.clans.filter((k) => k.leader).map((k) => k.id);
-    const n = me.wars.filter((w) => waiting(w, lead)[1]).length;
-    box.innerHTML = `${admin}<a class="btn-ghost" href="account.html">${esc(me.user.nick)}${dot(n, 'Wars waiting for you')}</a>`;
+    const mine = (k) => me.wars.filter((w) => waiting(w, k.leader ? [k.id] : [])[1]).length + k.asking; // wars to answer, players asking to join
+    const invited = me.invitations.filter((i) => !i.asked).length;
+    const n = me.wars.filter((w) => waiting(w, lead)[1]).length + invited + me.clans.reduce((sum, k) => sum + k.asking, 0);
+    box.innerHTML = `${admin}<a class="btn-ghost" href="account.html">${esc(me.user.nick)}${dot(n, 'Waiting for you')}</a>`;
+
+    // Your clans, at the top of the menu
+    document.getElementById('my-menu')?.remove();
+    const here = document.body.dataset.page === 'team' ? Number(params.get('id')) : null;
+    document.getElementById('site-menu')?.insertAdjacentHTML('afterbegin', `<section class="panel" id="my-menu">
+      <h3 class="panel-h">My ClanBase</h3>
+      <nav class="panel-b menu"><a href="account.html"${document.body.dataset.page === 'account' ? ' class="active"' : ''}>My account${dot(invited, 'Invitations')}</a>
+      ${me.clans.length ? `<h4>My clans</h4>${me.clans.map((k) => `<a href="team.html?id=${k.id}"${k.id === here ? ' class="active"' : ''}>${esc(k.name)}${dot(mine(k), 'Waiting for you')}</a>`).join('')}` : ''}</nav></section>`);
+  }
+
+  // The front page: the next wars and last results, once there are any
+  async function homeWars() {
+    const box = document.getElementById('wars');
+    if (!box) return;
+    const W = await api('wars');
+    box.innerHTML = `${W.next.length ? h3('Next wars') + warTable(W.next, W.ladders, []) : ''}${W.last.length ? h3('Last results') + warTable(W.last, W.ladders, []) : ''}`;
   }
 
   // ---------- who you are: finding your old player
@@ -215,9 +233,12 @@
     app.innerHTML = `${title('My account', `${flag(me.user.country)}${esc(me.user.nick)}`, [`Discord: ${esc(me.user.discord)}`], '<button class="btn-ghost" id="logout">Log out</button>')}
       ${oops}
       ${offer ? `<div class="form" style="margin-top:14px"><p style="color:var(--text)">${offer}</p><div class="acts"><button class="btn" id="accept">Join</button><button class="btn-ghost" id="ignore">No thanks</button></div></div>` : ''}
+      ${me.invitations.length ? h3('Invitations') + table([['Clan'], ['', 'num']], me.invitations.map((i) => [`<span class="clan-cell">${flag(i.country)}${teamA(i.id, i.name)}</span>`,
+        `<span class="acts" style="justify-content:flex-end">${i.asked ? `<span class="dim">You asked to join</span><button class="btn-ghost btn-xs answer-clan" data-id="${i.id}" data-do="unask">Withdraw</button>`
+          : `<button class="btn btn-xs answer-clan" data-id="${i.id}" data-do="ask">Join</button><button class="btn-ghost btn-xs answer-clan" data-id="${i.id}" data-do="unask">No thanks</button>`}</span>`]), 'roomy') : ''}
       ${me.wars.length ? h3('Wars') + warTable(me.wars, me.ladders, lead) : ''}
       ${h3('Clans')}
-      ${me.clans.length ? table([['Clan'], ['', 'num']], me.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${teamA(k.id, k.name)}</span>`, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span>`])) : note('You are not in a clan yet. Start one, or ask a clan for its join link.')}
+      ${me.clans.length ? table([['Clan'], ['', 'num']], me.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${teamA(k.id, k.name)}</span>`, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span>`])) : note('You are not in a clan yet. Start one, or open a clan’s page and ask to join.')}
       <div class="acts"><button class="btn-ghost" id="new">Start a clan</button></div>
       <form class="form" id="new-form" style="margin-top:10px" hidden>
         ${field('Name', '<input class="input" name="name" maxlength="40" required>')}
@@ -244,6 +265,7 @@
       </form>`;
 
     logout(); withdraw();
+    click('.answer-clan', async (b) => { await api(`clans/${b.dataset.id}/${b.dataset.do}`, {}); await redraw(); });
     click('#ignore', async () => { sessionStorage.removeItem('cb-join'); await redraw(); });
     click('#accept', async () => { const k = await api('clans/join', { token }); sessionStorage.removeItem('cb-join'); location.href = `team.html?id=${k.id}`; });
     click('#new', async () => { const f = $('#new-form'); f.hidden = !f.hidden; if (!f.hidden) f.name.focus(); });
@@ -265,55 +287,97 @@
     const id = Number(params.get('id'));
     const T = await api(`clans/${id}`);
     const k = T.clan, lead = T.role === 'leader';
-    const redraw = async () => teamPage(await api('me'));
+    const redraw = async () => { const m = await api('me'); header(m); await teamPage(m); };
     const standing = new Map(T.ladders.map((s) => [s.lid, s]));
     const lids = Object.keys(T.open).map(Number).sort((a, b) => T.open[a].name.localeCompare(T.open[b].name));
     const playing = lids.filter((l) => standing.get(l)?.active);
     const shown = lids.filter((l) => lead || standing.has(l));
     const many = T.members.length > 1;
     const leaders = T.members.filter((m) => m.leader).length;
+    const alive = T.members.length > 0;
 
-    app.innerHTML = `${title(k.name, `${flag(k.country)}${esc(k.name)}`, [k.tag && `Tag: ${esc(k.tag)}`, k.old && `<a href="archive-clan.html?id=${id}">History</a>`],
-      lead && playing.length ? '<button class="btn" id="dare">Challenge a clan</button>' : '')}
+    // Someone else's clan: challenge it with a clan you lead on the same ladder, or ask to join
+    const rivals = me.user?.ready && !T.role ? (me.clans || []).filter((c) => c.leader && c.lids.some((l) => playing.includes(l))) : [];
+    const dareUrl = (c) => `team.html?id=${c.id}&dare=${id}&ladder=${playing.find((l) => c.lids.includes(l))}`;
+    const joining = !me.user?.ready || T.role || !alive ? '' : T.mine === 'invited' ? '<button class="btn" id="ask">Join this clan</button><button class="btn-ghost" id="unask">No thanks</button>'
+      : T.mine === 'asked' ? '<button class="btn-ghost" id="unask">Withdraw your request to join</button>' : '<button class="btn-ghost" id="ask">Ask to join</button>';
+    const actions = [
+      lead && playing.length ? '<button class="btn" id="dare">Challenge a clan</button>' : '',
+      ...rivals.map((c) => `<a class="btn" href="${dareUrl(c)}">Challenge${rivals.length > 1 ? ` with ${esc(c.name)}` : ''}</a>`), joining].join('');
+
+    const player = (m) => { const nick = m.player ? `<a href="archive-player.html?id=${m.player}">${esc(m.nick)}</a>` : esc(m.nick); return `${flag(m.country)}${m.leader ? `<b title="Leader">${nick}</b>` : nick}`; };
+    const row = (who, buttons) => `<li><span class="r-name">${who}</span>${buttons ? `<span class="acts">${buttons}</span>` : ''}</li>`;
+    const memberRow = (m) => row(player(m), !lead || !many ? '' : `
+      ${m.leader && leaders < 2 ? '' : `<button class="btn-ghost btn-xs member" data-user="${m.id}" data-do="${m.leader ? 'member' : 'leader'}">${m.leader ? 'Make member' : 'Make leader'}</button>`}
+      ${m.id === T.me ? '' : `<button class="btn-ghost btn-xs danger member" data-user="${m.id}" data-do="remove" data-nick="${esc(m.nick)}">Kick</button>`}`);
+    const openRow = (m) => row(`${player(m)} <span class="${m.asked ? 'now' : 'dim'}">${m.asked ? 'wants to join' : 'invited'}</span>`, m.asked
+      ? `<button class="btn btn-xs invite" data-user="${m.id}">Accept</button><button class="btn-ghost btn-xs danger uninvite" data-user="${m.id}">Refuse</button>`
+      : `<button class="btn-ghost btn-xs uninvite" data-user="${m.id}">Withdraw</button>`);
+    const invitations = [...T.invitations].sort((a, b) => b.asked - a.asked);
+
+    app.innerHTML = `${title(k.name, `${flag(k.country)}${esc(k.name)}`, [k.tag && `Tag: ${esc(k.tag)}`, k.killed && 'No longer active', k.old && `<a href="archive-clan.html?id=${id}">History</a>`], actions)}
       <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
-      ${h3('Ladders')}
+      ${shown.length || alive ? h3('Ladders') : ''}
       ${shown.length ? table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(lead ? [['', 'num']] : [])], shown.map((l) => {
         const s = standing.get(l);
         return [`<a href="archive-ladder.html?id=${l}">${esc(T.open[l].name)}</a>`, s ? `<span class="rating">${rating(s.rating)}</span>` : '', s ? wld(s) : '',
           ...(lead ? [`<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
-      })) : note('Not on any ladder.')}
+      })) : alive ? note('Not on any ladder.') : ''}
       ${T.wars.length ? h3('Wars') + warTable(T.wars, T.open, lead ? [id] : []) : ''}
-      ${h3('Members')}
-      ${T.members.length ? `<div class="roster" style="grid-template-columns:1fr"><ul class="people">${T.members.map((m) => {
-        const nick = m.player ? `<a href="archive-player.html?id=${m.player}">${esc(m.nick)}</a>` : esc(m.nick);
-        return `<li><span class="r-name">${flag(m.country)}${m.leader ? `<b title="Leader">${nick}</b>` : nick}</span>${lead && many ? `<span class="acts">
-          ${m.leader && leaders < 2 ? '' : `<button class="btn-ghost btn-xs member" data-user="${m.id}" data-do="${m.leader ? 'member' : 'leader'}">${m.leader ? 'Make member' : 'Make leader'}</button>`}
-          ${m.id === T.me ? '' : `<button class="btn-ghost btn-xs danger member" data-user="${m.id}" data-do="remove" data-nick="${esc(m.nick)}">Remove</button>`}</span>` : ''}</li>`;
-      }).join('')}</ul></div>` : note('Nobody runs this clan right now.')}
-      ${lead ? note('Send this link to players who should join:') + linkRow(`${location.origin}${location.pathname.replace(/team\.html$/, 'account.html')}#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>') : ''}
+      ${k.killed ? '' : h3('Members')}
+      ${alive ? `<div class="roster" style="grid-template-columns:1fr"><ul class="people">${T.members.map(memberRow).join('')}${invitations.map(openRow).join('')}</ul></div>` : k.killed ? '' : note('Nobody runs this clan right now. An old member can take it over from their account page.')}
+      ${lead ? `<div class="toolbar" style="margin:12px 0 0"><input class="input wide" id="add" type="search" placeholder="Add a member: type a nickname…" aria-label="Add a member"></div><div id="added"></div>
+        ${note('Not on the site yet? Send them this link:')}${linkRow(`${location.origin}${location.pathname.replace(/team\.html$/, 'account.html')}#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>')}` : ''}
       ${lead && !k.old ? `${h3('Clan details')}<form class="form" id="clan-form">
         ${field('Name', `<input class="input" name="name" maxlength="40" required value="${esc(k.name)}">`)}
         ${field('Tag', `<input class="input" name="tag" maxlength="12" value="${esc(k.tag)}">`)}
         ${field('Country', countrySelect(k.country))}
         <div class="acts"><button class="btn">Save</button></div></form>` : ''}
-      ${T.role ? '<div class="acts" style="margin-top:24px"><button class="btn-ghost danger" id="leave">Leave the clan</button></div>' : ''}`;
+      ${T.role ? `<div class="acts" style="margin-top:24px"><button class="btn-ghost danger" id="leave">Leave the clan</button>${lead ? '<button class="btn-ghost danger" id="kill">Kill the clan</button>' : ''}</div>` : ''}`;
 
+    const go = async (path, body = {}) => { await api(`clans/${id}/${path}`, body); await redraw(); };
     copy('.copy');
-    click('.ladder', async (b) => { await api(`clans/${id}/ladder`, { lid: Number(b.dataset.lid), on: !!b.dataset.on }); await redraw(); });
+    click('#ask', () => go('ask'));
+    click('#unask', () => go('unask'));
+    click('.ladder', (b) => go('ladder', { lid: Number(b.dataset.lid), on: !!b.dataset.on }));
     click('.member', async (b) => {
-      if (b.dataset.do === 'remove' && !confirm(`Remove ${b.dataset.nick} from the clan?`)) return;
-      await api(`clans/${id}/member`, { user: Number(b.dataset.user), do: b.dataset.do });
-      await redraw();
+      if (b.dataset.do === 'remove' && !confirm(`Kick ${b.dataset.nick} from the clan?`)) return;
+      await go('member', { user: Number(b.dataset.user), do: b.dataset.do });
     });
-    click('#renew', async () => { if (confirm('Make a new link? The old one stops working.')) { await api(`clans/${id}/link`, {}); await redraw(); } });
+    const wireOpen = (el) => {
+      $$('.invite', el).forEach((b) => b.addEventListener('click', () => run(b, () => go('invite', { user: Number(b.dataset.user) }))));
+      $$('.uninvite', el).forEach((b) => b.addEventListener('click', () => run(b, () => go('uninvite', { user: Number(b.dataset.user) }))));
+    };
+    wireOpen(app);
+    let t, turn = 0;
+    $('#add')?.addEventListener('input', (e) => {
+      clearTimeout(t);
+      t = setTimeout(async () => {
+        const q = e.target.value.trim(), now = ++turn;
+        const found = q.length < 2 ? null : (await api(`players?q=${encodeURIComponent(q)}`)).players;
+        if (now !== turn) return; // typed on
+        const known = new Map([...T.members.map((m) => [m.id, 'Member']), ...T.invitations.map((m) => [m.id, m.asked ? 'Wants to join' : 'Invited'])]);
+        const box = $('#added');
+        box.innerHTML = !found ? '' : found.length ? `<div class="roster" style="grid-template-columns:1fr;margin-top:10px"><ul class="people">${found.map((m) => row(player(m), known.has(m.id) ? `<span class="dim">${known.get(m.id)}</span>` : `<button class="btn btn-xs invite" data-user="${m.id}">Invite</button>`)).join('')}</ul></div>`
+          : note('Nobody with this nickname has an account yet. Send them the link below.');
+        wireOpen(box);
+      }, 200);
+    });
+    click('#renew', async () => { if (confirm('Make a new link? The old one stops working.')) await go('link'); });
     submit('#clan-form', async (v) => { await api(`clans/${id}`, v); await redraw(); });
     click('#leave', async () => { if (confirm(`Leave ${k.name}?`)) { await api(`clans/${id}/leave`, {}); location.href = 'account.html'; } });
-    click('#dare', async () => {
-      const f = $('#dare-form');
-      f.hidden = !f.hidden;
-      if (!f.hidden && !f.innerHTML) await dareForm(f, id, T.open, playing);
+    click('#kill', async () => {
+      if (!confirm(`Kill ${k.name}? Everyone is out, it leaves its ladders and its planned wars are called off.${k.old ? ' An old member can bring it back later.' : ' You can’t undo this.'}`)) return;
+      await api(`clans/${id}/kill`, {});
+      location.href = 'account.html';
     });
-    header(me);
+    const dare = async (pick) => {
+      const f = $('#dare-form');
+      f.hidden = pick ? false : !f.hidden;
+      if (!f.hidden && !f.innerHTML) await dareForm(f, id, T.open, playing, pick);
+    };
+    click('#dare', () => dare());
+    if (lead && playing.length && params.get('dare')) await dare({ opponent: Number(params.get('dare')), lid: Number(params.get('ladder')) }); // from the other clan's page
   }
 
   // Local date and time for <input type="datetime-local">, and back to unix seconds
@@ -323,7 +387,7 @@
   const timeField = (t = nextEvening()) => field('Your time', `<input class="input" type="datetime-local" name="at" required value="${localInput(t)}">`);
   const mapField = (label, maps, not) => field(label, `<select class="input" name="map" required><option value="">Pick a map</option>${maps.filter((m) => m !== not).map((m) => `<option>${esc(m)}</option>`).join('')}</select>`);
 
-  async function dareForm(f, id, ladders, playing) {
+  async function dareForm(f, id, ladders, playing, pick = {}) {
     const draw = async (lid) => {
       const L = ladders[lid];
       const rivals = (await api(`ladders/${lid}`)).clans.filter((s) => s.active && s.id !== id);
@@ -331,7 +395,7 @@
       f.innerHTML = `
         ${field('Ladder', `<select class="input" name="lid">${playing.map((l) => `<option value="${l}"${l === lid ? ' selected' : ''}>${esc(ladders[l].name)}</option>`).join('')}</select>`)}
         ${rivals.length ? `
-        ${field('Opponent', `<select class="input" name="opponent" required><option value="">Pick a clan</option>${rivals.map((s) => `<option value="${s.id}">${esc(s.name)} (${rating(s.rating)})</option>`).join('')}</select>`)}
+        ${field('Opponent', `<select class="input" name="opponent" required><option value="">Pick a clan</option>${rivals.map((s) => `<option value="${s.id}"${s.id === pick.opponent ? ' selected' : ''}>${esc(s.name)} (${rating(s.rating)})</option>`).join('')}</select>`)}
         ${timeField()}
         ${sizes.length > 1 ? field('Team size', `<select class="input" name="size">${sizes.map((n) => `<option value="${n}"${n === 6 ? ' selected' : ''}>${n}on${n}</option>`).join('')}</select>`) : `<input type="hidden" name="size" value="${sizes[0]}">`}
         ${mapField('Your map', L.maps)}
@@ -339,7 +403,7 @@
         <div class="acts"><button class="btn">Send the challenge</button></div>` : '<p>No other clan is playing on this ladder yet.</p>'}`;
       f.lid.addEventListener('change', () => draw(Number(f.lid.value)));
     };
-    await draw(playing[0]);
+    await draw(playing.includes(pick.lid) ? pick.lid : playing[0]);
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       run(f, async () => {
@@ -474,6 +538,7 @@
     header(me);
     const page = pages[document.body.dataset.page];
     if (page) await page(me);
+    await homeWars();
   }).catch((e) => {
     document.querySelector('.mast-actions')?.classList.add('on');
     if (pages[document.body.dataset.page]) app.innerHTML = `${title('Not found', 'Not found')}${note(esc(e.message))}`;

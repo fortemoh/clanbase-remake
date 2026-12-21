@@ -1,5 +1,5 @@
 // Wars: challenge, answer, result, and the rating points a result gives.
-import { DAY, FIRST_WAR, fail, int, ladder, optional, text } from './lib.js';
+import { DAY, FIRST_WAR, LADDERS, fail, int, ladder, optional, text } from './lib.js';
 import { mustLead, role } from './clans.js';
 
 export const OPEN = "'challenge', 'accepted', 'reported', 'disputed'";
@@ -63,6 +63,15 @@ export async function show(c, id) {
     out.contacts = await c.db.all('SELECT m.clan_id, u.nick, u.discord_name AS discord FROM members m JOIN users u ON u.id = m.user_id WHERE m.leader = 1 AND m.clan_id IN (?, ?) ORDER BY u.nick', w.c1, w.c2);
   }
   return out;
+}
+
+// For the front page: what is about to be played, and the last results
+export async function latest(c) {
+  const [next, last] = await Promise.all([
+    c.db.all(`${WAR} WHERE w.state = 'accepted' AND w.at > ? ORDER BY w.at LIMIT 10`, c.now - 2 * 3600),
+    c.db.all(`${WAR} WHERE w.state = 'final' ORDER BY w.settled DESC, w.id DESC LIMIT 5`),
+  ]);
+  return { next: next.map((w) => forViewer(w, false)), last: last.map((w) => forViewer(w, false)), ladders: LADDERS };
 }
 
 // ---------- arranging

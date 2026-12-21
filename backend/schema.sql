@@ -45,7 +45,7 @@ CREATE TABLE clans (
   tag TEXT,
   country TEXT,
   join_token TEXT NOT NULL UNIQUE,     -- the join link leaders share; they can renew it
-  removed INTEGER NOT NULL DEFAULT 0,
+  removed INTEGER NOT NULL DEFAULT 0,  -- 1: closed by the admin, 2: a new clan killed by its leader
   created INTEGER NOT NULL
 );
 
@@ -57,6 +57,16 @@ CREATE TABLE members (
   PRIMARY KEY (clan_id, user_id)
 );
 CREATE INDEX members_user ON members(user_id);
+
+-- A clan inviting a player (asked = 0) or a player asking to join (asked = 1), until the other side answers.
+CREATE TABLE invitations (
+  clan_id INTEGER NOT NULL REFERENCES clans(id),
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  asked INTEGER NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (clan_id, user_id)
+);
+CREATE INDEX invitations_user ON invitations(user_id);
 
 -- What a clan started a ladder with: its last archived rating and record, or 1000 and nothing.
 -- Where it stands now is this plus its final wars, so correcting a war corrects the ranking.

@@ -6,7 +6,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | --- | --- |
 | `worker.js` | Every endpoint, who may call it, and the hourly job |
 | `account.js` | Discord log in, sessions, choosing an old player or creating an account |
-| `clans.js` | Registering, taking over old clans, members, ladders, rankings |
+| `clans.js` | Registering, taking over old clans, inviting, asking to join, kicking, killing a clan, ladders, rankings |
 | `wars.js` | Challenges, results, disputes, rating points |
 | `admin.js` | Approving old accounts, disputes, closing clans, blocking players |
 | `lib.js` | Input checks, database and archive access, the open ladders |

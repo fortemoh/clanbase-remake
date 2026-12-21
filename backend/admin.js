@@ -50,6 +50,7 @@ export async function clan(c) {
     await c.db.batch([
       ["UPDATE wars SET state = 'cancelled' WHERE state IN ('challenge', 'accepted', 'reported', 'disputed') AND (c1 = ? OR c2 = ?)", id, id],
       ['UPDATE standings SET active = 0 WHERE clan_id = ?', id],
+      ['DELETE FROM invitations WHERE clan_id = ?', id],
       ['DELETE FROM members WHERE clan_id = ?', id],
       ['UPDATE clans SET removed = 1 WHERE id = ?', id],
     ]);
