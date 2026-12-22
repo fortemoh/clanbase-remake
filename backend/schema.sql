@@ -82,7 +82,7 @@ CREATE TABLE heirs (
   PRIMARY KEY (clan_id, player)
 );
 
--- What a clan's members call an archived member who has no account yet, in that clan's member list only.
+-- What a clan's members call an archived member who has no account yet, in that clan's member list and next to that clan on their page.
 CREATE TABLE names (
   clan_id INTEGER NOT NULL REFERENCES clans(id),
   player TEXT NOT NULL,                -- hid:<n> or pid:<n>

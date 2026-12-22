@@ -615,6 +615,7 @@ test('a leader renames an old member without an account, in that clan only', asy
   await a.no(400, path, { player: BOOMER, do: 'rename', nick: 'x'.repeat(33) });
   await a.ok(path, { player: BOOMER, do: 'rename', nick: ' Boom ' });
   assert.deepEqual(await names(), { [BOOMER]: 'Boom' });
+  assert.deepEqual((await (await call(`player?id=${BOOMER}`)).json()).names, { [ICR]: 'Boom' }, 'also on their page');
   await a.ok(path, { player: BOOMER, do: 'rename', nick: '' });
   assert.deepEqual(await names(), {}, 'the original one again');
   await a.ok(path, { player: BOOMER, do: 'rename', nick: 'Boom' });

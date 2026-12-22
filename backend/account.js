@@ -183,11 +183,13 @@ export async function player(c) {
     : await c.db.one('SELECT u.id, u.nick, u.country FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0', id);
   // The old clans they are no longer in: their page leaves those out
   const left = fresh ? [] : (await c.db.all('SELECT clan_id FROM former WHERE player = ?', id)).map((f) => f.clan_id);
+  // What clans call them since a member renamed them there: {clan: nick}
+  const names = fresh ? {} : Object.fromEntries((await c.db.all('SELECT clan_id, nick FROM names WHERE player = ?', id)).map((n) => [n.clan_id, n.nick]));
   if (!u) { // nobody's yet, but a clan can have put them in
-    return { user: null, left, clans: fresh ? [] : await c.db.all('SELECT k.id, k.name, k.country FROM added a JOIN clans k ON k.id = a.clan_id WHERE a.player = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', id) };
+    return { user: null, left, names, clans: fresh ? [] : await c.db.all('SELECT k.id, k.name, k.country FROM added a JOIN clans k ON k.id = a.clan_id WHERE a.player = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', id) };
   }
   return {
-    user: { id: u.id, nick: u.nick, country: u.country }, old: u.old || undefined, left,
+    user: { id: u.id, nick: u.nick, country: u.country }, old: u.old || undefined, left, names,
     clans: await c.db.all('SELECT k.id, k.name, k.country, m.leader FROM members m JOIN clans k ON k.id = m.clan_id WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', u.id),
   };
 }

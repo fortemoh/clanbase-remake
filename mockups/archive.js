@@ -864,7 +864,7 @@
       </div>
       ${clans.length ? `<h3 class="sec-h">Clan history</h3>
       ${table([{ h: 'Clan' }, { h: 'Nick' }],
-        clans.map((c) => [clanA(c.cid, c.clan), esc(c.nick || '—')]))}` : ''}
+        clans.map((c) => [clanA(c.cid, c.clan), esc(back?.names?.[c.cid] || c.nick || '—')]))}` : ''}
       ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
       ${logBox('Find a clan…')}` : ''}`;
     if (log.length) drawLog(log, 25);
