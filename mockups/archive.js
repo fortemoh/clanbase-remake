@@ -584,12 +584,12 @@
     }
 
     if (view === 'awards') {
-      // [icon, league, competition, lid, first seen]
+      // [icon, league, competition, lid, first seen]; by the name its cup or ladder has here, unless the saved one says which league it was
       app.innerHTML = `${head}
         <h3 class="sec-h">ClanBase Awards</h3>
         ${C.awards.length ? `${table([{ h: 'Rank', cls: 'c' }, { h: 'League' }, { h: 'Cup' }, { h: 'Date', cls: 'num' }],
           C.awards.map((a) => [a[0] ? `<img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="">` : '', esc(a[1]),
-            a[3] ? ladderA(a[3], lname.get(a[3]) || a[2]) : esc(a[2]), day(a[4])]), 'compact awards')}
+            a[3] ? ladderA(a[3], (!/^\w+ league /.test(a[2]) && lname.get(a[3])) || a[2]) : esc(a[2]), day(a[4])]), 'compact awards')}
           <p class="dim small">Dates are when a saved page first lists the award.</p>` : note('No awards recovered.')}`;
       wayBack();
       return;
