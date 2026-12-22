@@ -156,8 +156,10 @@ MEMBERSHIP_MOVES = {
                                     2079723, 349361, 1771341, 164499, 1446997]),
 }
 
-# One nick of a player shown as another, on their page and in their clans, by request: {page: (nick, nick it becomes)}
-NICK_RENAMES = {'hid:2729922': ('piet friet', 'mrcl')}  # MoffenMoller; the other Piet Friet (hid:2893130) is someone else
+# One nick of a player shown as another, on their page and in their clans, by request: {page: [(nick, nick it becomes,
+# clans where it stays)]}
+NICK_RENAMES = {'hid:2729922': [('piet friet', 'mrcl', ()),  # MoffenMoller; the other Piet Friet (hid:2893130) is someone else
+                                ('YOUSSEF', 'mrcl', (1747718,))]}  # not in WoeNSeL
 
 
 def load(p):
@@ -310,24 +312,27 @@ def move_clans(out, src, dst, cids):
     return True
 
 
-def rename_nick(out, player, old, new):
+def rename_nick(out, player, old, new, stays):
     """Also inside a nick with a clan's decoration (-mQ! piet friet-)."""
-    def once(nicks):  # each nick once, whatever its capitals
-        return list({n.lower(): n for n in reversed([n.replace(old, new) for n in nicks])}.values())[::-1]
     f = shard(out, player)
     page = load(f)
     P = page[player]
+    kept = {c['nick'] for c in P['clans'] if c['cid'] in stays}
+
+    def once(nicks):  # each nick once, whatever its capitals
+        return list({n.lower(): n for n in reversed([n if n in kept else n.replace(old, new) for n in nicks])}.values())[::-1]
     P['nick'] = P['nick'].replace(old, new)
     P['nicks'] = [n for n in once(P['nicks']) if n.lower() != P['nick'].lower()]
     for c in P['clans']:
-        c['nick'] = (c['nick'] or '').replace(old, new) or c['nick']
+        if c['cid'] not in stays:
+            c['nick'] = (c['nick'] or '').replace(old, new) or c['nick']
     dump(f, page)
     for c in {c['cid'] % 500 for c in P['clans']}:
         f = out / 'c' / f'{c}.json'
         clans = load(f)
-        for C in clans.values():
+        for cid, C in clans.items():
             for r in C.get('roster') or []:
-                if r[0] == player:
+                if r[0] == player and int(cid) not in stays:
                     r[1] = r[1].replace(old, new)
         dump(f, clans)
     rows = load(out / 'search-players.json')
@@ -345,8 +350,9 @@ def merge(out=DATA):
         one_player(out, gone, kept, now(out, kept) in PLAYER_NICKS)
     for src, (dst, cids) in MEMBERSHIP_MOVES.items():
         move_clans(out, src, dst, cids)
-    for player, (old, new) in NICK_RENAMES.items():
-        rename_nick(out, player, old, new)
+    for player, renames in NICK_RENAMES.items():
+        for old, new, stays in renames:
+            rename_nick(out, player, old, new, stays)
     pages = {f: load(f) for f in (out / 'p').glob('*.json')}  # an old id leads straight to the page, not over another old one
     moved = {pl: page['moved'] for shard in pages.values() for pl, page in shard.items() if 'moved' in page}
     for f, shard in pages.items():

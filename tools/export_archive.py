@@ -30,6 +30,7 @@ from datetime import datetime
 from pathlib import Path
 
 from add_players import add as add_players
+from clan_requests import apply as apply_clan_requests
 from earlier_members import add as add_earlier_members
 from merge_ladders import merge as merge_ladders
 from merge_players import merge as merge_players, now
@@ -1517,6 +1518,7 @@ def main():
     out_of = LEFT_OUT_MEMBERS | {(cid, now(OUT, link_to(m.get('hid'), m.get('pid')))) for cid, names in HIDE_MEMBERS.items()
                                  for m in clan_states[str(cid)]['members'] if m['nick'] in names and link_to(m.get('hid'), m.get('pid'))}
     add_earlier_members(OUT, lambda cid, pl, nick: (cid, pl) in out_of or (nick or '').lower() in hidden.get(cid, ()))
+    apply_clan_requests(OUT)  # clans' names and members changed by request
 
     clan_icons(OUT)
 
