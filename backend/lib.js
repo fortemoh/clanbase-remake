@@ -91,12 +91,12 @@ export const archiveStanding = async (c, C, lid) => {
 export const FIRST_CLAN = 10000000; // new clans' ids start here, above every archive id
 export const FIRST_WAR = 100000000;
 
-const FIVE = ['The Bridge', 'The Hunt', 'V2 Rocket Facility', 'V2Shelter', 'VSUK-Abbey'];
-// Open ladders, with the team sizes and map lists of their last saved ClanBase rules
+const MAPS = ['The Bridge', 'The Hunt', 'V2 Rocket Facility']; // what everyone played; some of ClanBase's rules also had V2Shelter and VSUK-Abbey
+// Open ladders, with the team sizes of their last saved ClanBase rules
 export const LADDERS = {
-  595: { name: 'Objective Realism', min: 4, max: 12, maps: FIVE.slice(0, 3) },
-  560: { name: 'Objective Default', min: 4, max: 12, maps: FIVE },
-  588: { name: 'Objective Default 2on2 & 3on3', min: 2, max: 3, maps: FIVE }, // no rules page was saved: the maps of Objective Default
-  898: { name: 'Objective Realism 2on2 & 3on3', min: 2, max: 3, maps: FIVE }, // merged by tools/merge_ladders.py, as 588
+  595: { name: 'Objective Realism', min: 4, max: 12, maps: MAPS },
+  560: { name: 'Objective Default', min: 4, max: 12, maps: MAPS },
+  588: { name: 'Objective Default 2on2 & 3on3', min: 2, max: 3, maps: MAPS },
+  898: { name: 'Objective Realism 2on2 & 3on3', min: 2, max: 3, maps: MAPS }, // merged by tools/merge_ladders.py, as 588
 };
 export const ladder = (lid) => LADDERS[lid] || fail('This ladder is not open.');

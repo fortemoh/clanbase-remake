@@ -363,6 +363,7 @@
   function addLive(L, R) {
     if (!R) return;
     const old = new Map(L.all.map((r) => [r[1], r]));
+    L.map_pool = R.ladder.maps;
     L.now = new Set(R.clans.filter((c) => c.active).map((c) => c.id)); // run by someone, so they can be challenged
     R.clans.forEach((c) => {
       const o = old.get(c.id) || [];

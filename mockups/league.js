@@ -427,7 +427,7 @@
     const openRow = (m) => row(`${player(m)} <span class="${m.asked ? 'now' : 'dim'}">${m.asked ? 'wants to join' : 'invited'}</span>`, m.asked
       ? `<button class="btn btn-xs add" data-player="user:${m.id}">Accept</button><button class="btn-ghost btn-xs danger uninvite" data-user="${m.id}">Refuse</button>`
       : `<button class="btn btn-xs add" data-player="user:${m.id}">Add</button><button class="btn-ghost btn-xs uninvite" data-user="${m.id}">Withdraw</button>`);
-    const invitations = (full ? [...T.invitations] : []).sort((a, b) => b.asked - a.asked);
+    const invitations = full ? T.invitations : [];
 
     // An old clan's members as ClanBase last listed them are its members too, back on the site or not, and so are
     // the old players without an account its leaders put in
@@ -456,7 +456,7 @@
     const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, m.nick, memberRow(m)]), ...old.map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p)])]
       .sort((a, b) => a[0] - b[0] || az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true })).map((x) => x[2]);
     // Two columns, down the left one first, as on every clan's page; with buttons where there is room for them (league.css)
-    const rows = [...everyone, ...invitations.map(openRow)], half = Math.ceil(rows.length / 2);
+    const rows = [...invitations.filter((m) => m.asked).map(openRow), ...everyone, ...invitations.filter((m) => !m.asked).map(openRow)], half = Math.ceil(rows.length / 2); // who wants to join comes first
     const wide = rows.length < 2 ? ' one' : full ? ' wider' : rows.some((x) => x.includes('class="acts"')) ? ' wide' : '';
     const col = (part) => (part.length ? `<ul class="people">${part.join('')}</ul>` : '');
     // What is still to be played or settled, and the last results; Matches has them all
