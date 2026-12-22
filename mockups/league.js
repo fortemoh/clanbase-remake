@@ -317,9 +317,12 @@
     const from = new Map(); // their country; and the whole name, which a player's page can cut off
     if (names.size) for (const c of await archive('search-clans.json')) if (names.has(c[0])) { names.set(c[0], c[1]); from.set(c[0], c[3]); }
     const az = (id) => String(names.get(id)).replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(names.get(id));
-    const cids = [...names.keys()].sort((a, b) => az(a).localeCompare(az(b), 'en', { numeric: true })).filter((id) => ![...me.clans, ...me.invitations].some((k) => k.id === id));
+    const byName = (a, b) => az(a).localeCompare(az(b), 'en', { numeric: true });
+    const cids = [...names.keys()].filter((id) => ![...me.clans, ...me.invitations].some((k) => k.id === id));
     const parts = await Promise.all(Array.from({ length: Math.ceil(cids.length / 50) }, (_, i) => api(`clans?ids=${cids.slice(i * 50, i * 50 + 50)}`)));
     const back = new Map(parts.flatMap((r) => r.clans).map((k) => [k.id, k]));
+    back.forEach((k, id) => names.set(id, k.name)); // the name it has now
+    cids.sort(byName);
     const others = cids.filter((id) => !back.get(id)?.removed), run = others.filter((id) => back.get(id)?.led), free = others.filter((id) => !back.get(id)?.led && !back.get(id)?.gone); // (once left, one nobody runs is only on its own page)
     const clanRow = (id, name, country, buttons) => `<li><span class="r-name">${flag(country)}<span class="nm">${clanA(id, name)}</span></span><span class="acts">${buttons}</span></li>`;
     const edit = (id) => `<a class="btn-ghost btn-xs" href="${cbUrl.clan(id)}?edit=1">Edit</a>`;

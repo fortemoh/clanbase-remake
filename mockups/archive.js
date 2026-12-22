@@ -46,7 +46,12 @@
   const matchUrl = (wid) => (wid >= NEW_WAR ? cbUrl.war(wid) : cbUrl.match(wid));
   const warDate = (w) => { const t = new Date(w.at * 1000); return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' '); };
   const warScore = (w) => (w.noshow ? [w.result === 1 ? 1 : 0, w.result === 2 ? 1 : 0] : [w.a1 + w.a2, w.b1 + w.b2]);
-  const clanA = (cid, name, cls = '', gif = cup(cid)) => (cid ? `<a${cls ? ` class="${cls}"` : ''}${String(name || '').length > 28 ? ` title="${esc(name)}"` : ''} href="${cbUrl.clan(cid)}">${esc(name)}</a>${gif}` : esc(name));
+  // Old clans go by the name they have now everywhere, also those nobody runs; only posts keep the name of their day (oldClanA)
+  let clansNow = new Map();
+  const loadNames = live('clans').then((r) => { clansNow = new Map((r?.clans || []).map((k) => [k.id, k])); });
+  const nameNow = (cid, name) => clansNow.get(Number(cid))?.name || name;
+  const clanA = (cid, name, ...rest) => oldClanA(cid, nameNow(cid, name), ...rest);
+  const oldClanA = (cid, name, cls = '', gif = cup(cid)) => (cid ? `<a${cls ? ` class="${cls}"` : ''}${String(name || '').length > 28 ? ` title="${esc(name)}"` : ''} href="${cbUrl.clan(cid)}">${esc(name)}</a>${gif}` : esc(name));
   const rankedA = (r) => clanA(r[1], r[2], '', cup(r[1]) || cupGif(r[14], r[15])); // a row of a ranking
   const ladderA = (lid, name) => `<a href="${cbUrl.ladder(lid)}">${esc(name || `Ladder #${lid}`)}</a>`;
   // The two games. The overview and the forum take theirs from the address (/spearhead, /forum/spearhead); a ladder, cup,
@@ -414,7 +419,7 @@
         // Every clan ever saved in this ladder, once, at its last saved rating, ranked together:
         // the ladder as if every clan were back from hibernation.
         const qq = input.value.trim().toLowerCase();
-        const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => sel.value === 'all' || L.now.has(r[1])).filter(([r]) => !qq || [r[2], r[3]].some((v) => v && String(v).toLowerCase().includes(qq)));
+        const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => sel.value === 'all' || L.now.has(r[1])).filter(([r]) => !qq || [r[2], r[3], nameNow(r[1])].some((v) => v && String(v).toLowerCase().includes(qq)));
         paged(el.querySelector('.list'), [
           { h: 'Rank' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
           { h: 'Streak', cls: 'c', hide: 'xs' },
@@ -430,7 +435,7 @@
       const snap = snaps[i];
       const q = input.value;
       const qq = q.trim().toLowerCase();
-      const match = (r) => !qq || [r[2], r[3]].some((v) => v && String(v).toLowerCase().includes(qq));
+      const match = (r) => !qq || [r[2], r[3], nameNow(r[1])].some((v) => v && String(v).toLowerCase().includes(qq));
 
       if (snap.rows.some((r) => r[12] || r[13])) { // cup group stage
         const sorted = snap.rows.filter(match).sort((a, b) => String(a[12] || '').localeCompare(String(b[12] || '')) || a[0] - b[0]);
@@ -498,7 +503,7 @@
     const input = el.querySelector('.input');
     let rows = [];
     const draw = () => {
-      const shown = filterRows(rows, input.value, (m) => [m[3], m[5]]);
+      const shown = filterRows(rows, input.value, (m) => [m[3], m[5], nameNow(m[2]), nameNow(m[4])]);
       el.querySelector('.count').textContent = plural(shown.length, 'match', 'matches');
       paged(el.querySelector('.list'), matchCols, shown.map(matchCells));
     };
@@ -635,7 +640,7 @@
           </div><div class="list"></div>`;
         const input = app.querySelector('.toolbar .input');
         const draw = () => {
-          const rows = filterRows(picked.list, input.value, (m) => [m[4]]);
+          const rows = filterRows(picked.list, input.value, (m) => [m[4], nameNow(m[3])]);
           app.querySelector('.count').textContent = plural(rows.length, 'match', 'matches');
           paged(app.querySelector('.list'), mCols, matchRows(rows).map((cells) => cells.filter((_, i) => i !== 2)),
             { empty: 'No matches of this clan in this one were saved.' });
@@ -723,6 +728,8 @@
     const M = await matchShard(id);
     if (!M) return fail('Match');
     setGame(M.game);
+    M.n1 = nameNow(M.c1, M.n1);
+    M.n2 = nameNow(M.c2, M.n2);
     const [C1, C2] = await Promise.all([clanShard(M.c1), clanShard(M.c2)]);
     document.title = `ClanBase — ${M.n1} vs ${M.n2}`;
     const r1 = won(M.result, 'clan1');
@@ -788,7 +795,7 @@
       <article class="post">
         <header>
           <span class="p-author">${posterA(c[0], c[1], c[2])}</span>
-          ${c[3] ? `<span class="p-clan">${c[4] ? clanA(c[4], c[3]) : esc(c[3])}</span>` : ''}
+          ${c[3] ? `<span class="p-clan">${c[4] ? oldClanA(c[4], c[3]) : esc(c[3])}</span>` : ''}
           <time>${c[5] ? day(c[5], true) : ''}</time>
         </header>
         <div class="p-body">${c[6] || '<span class="dim">(empty)</span>'}</div>
@@ -897,8 +904,11 @@
     // [row, its name and tag, its other names]
     const all = [
       { title: 'Clans', cols: [{ h: 'Clan' }, { h: 'Tag', hide: 'xs' }, { h: 'Matches', cls: 'num' }],
-        list: clans.map((r) => [r, [r[1], r[2] || ''], split(r[5])]),
-        cells: (r, aka) => [`<span class="clan-cell">${flag(r[3])}${clanA(r[0], r[1])}</span>${aka}`, esc(r[2] || ''), num(r[4])] },
+        list: clans.map((r) => {
+          const k = clansNow.get(r[0]);
+          return k && k.name !== r[1] ? [r, [k.name, k.tag || ''], [r[1], r[2] || '', ...split(r[5])]] : [r, [r[1], r[2] || ''], split(r[5])];
+        }),
+        cells: (r, aka, name, tag) => [`<span class="clan-cell">${flag(r[3])}${clanA(r[0], name)}</span>${aka}`, esc(tag), num(r[4])] },
       { title: 'Players', cols: [{ h: 'Player' }, { h: 'Clans', cls: 'num' }],
         list: saved.map((r) => [r, [now.get(r[0]) || r[1]], [r[1], ...split(r[4]), ...(nicks[r[0]] || [])]]).concat((renamed?.fresh || []).map((r) => [r, [r[1]], []])),
         cells: (r, aka, name) => [`${flag(r[2])}<a href="${cbUrl.player(r[0])}">${esc(name)}</a>${aka}`, num(r[3])] },
@@ -915,7 +925,7 @@
         return aka && [r, names, ` <span class="dim small">aka ${esc(aka)}</span>`, 3];
       }).filter(Boolean).sort((a, b) => a[3] - b[3]) : k.list.map(([r, names]) => [r, names, ''])));
       found.innerHTML = all.map((k, i) => (hits[i].length ? `<h3 class="sec-h">${k.title} <small>${num(hits[i].length)}</small></h3><div data-of="${i}"></div>` : '')).join('') || note('No clan or player matches that.');
-      found.querySelectorAll('[data-of]').forEach((el) => paged(el, all[el.dataset.of].cols, hits[el.dataset.of].map(([r, names, aka]) => all[el.dataset.of].cells(r, aka, names[0])), { per: 10 }));
+      found.querySelectorAll('[data-of]').forEach((el) => paged(el, all[el.dataset.of].cols, hits[el.dataset.of].map(([r, names, aka]) => all[el.dataset.of].cells(r, aka, ...names)), { per: 10 }));
     };
     input.addEventListener('input', debounce(draw, 150));
     draw();
@@ -983,7 +993,7 @@
     // post it answers, one deeper; shown nested, like the comments on Reddit
     const first = T.posts[0];
     const by = (p) => `<span class="p-author">${posterA(p[0], p[1], p[2])}${p[5] ? '<span class="crew-tag">Crew</span>' : ''}</span>
-      ${p[3] ? `<span class="p-clan">${p[4] ? clanA(p[4], p[3]) : esc(p[3])}</span>` : ''}<time>${day(p[6], true)}</time>`;
+      ${p[3] ? `<span class="p-clan">${p[4] ? oldClanA(p[4], p[3]) : esc(p[3])}</span>` : ''}<time>${day(p[6], true)}</time>`;
     const said = (p) => `${p[7] ? `<b class="c-subject">${esc(p[7])}</b>` : ''}<div class="p-body">${p[8] || (p[7] ? '' : '<span class="dim">(empty)</span>')}</div>`;
     let at = 1;
     const replies = (depth) => {
@@ -1012,7 +1022,8 @@
 
   const pages = { home: homePage, ladder: ladderPage, clan: clanPage, match: matchPage, player: playerPage, search: searchPage, forum: forumPage, thread: threadPage };
   app.innerHTML = '<p class="dim loading">Loading the archive…</p>';
-  window.cbCups.then(pages[view] || homePage).catch((e) => {
+  const soon = new Promise((done) => setTimeout(done, 2000)); // the archive doesn't wait for a slow league
+  Promise.all([window.cbCups, Promise.race([loadNames, soon])]).then(() => (pages[view] || homePage)()).catch((e) => {
     console.error(e);
     app.innerHTML = note(`Couldn’t load the archive data (${esc(e.message)}).`);
   });
