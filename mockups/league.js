@@ -434,13 +434,13 @@
     app.innerHTML = `${head(T, actions)}
       <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
       ${wars.length ? h3('Wars') + warTable(wars, T.open, lead ? [id] : []) : ''}
-      ${general}
-      ${shown.length || alive ? h3('Ladders') : ''}
+      <div class="clan-top"><section>${general}</section>
+      <section>${shown.length || alive ? h3('Ladders') : ''}
       ${shown.length ? table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(lead ? [['', 'num']] : [])], shown.map((l) => {
         const s = standing.get(l);
         return [`<a href="${cbUrl.ladder(l)}">${esc(T.open[l].name)}</a>`, s ? `<span class="rating">${rating(s.rating)}</span>` : '', s ? wld(s) : '',
           ...(lead ? [`<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
-      })) : alive ? note('Not on any ladder.') : ''}
+      })) : alive ? note('Not on any ladder.') : ''}</section></div>
       ${k.killed ? '' : h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}
       ${everyone.length ? `<div class="roster${half < everyone.length ? '' : ' one'}">${col(half < everyone.length ? everyone.slice(0, half) : [...everyone, ...invitations.map(openRow)])}${col(everyone.slice(half))}</div>` : ''}
       ${leaders || k.killed ? '' : note('Nobody runs this clan right now.')}
