@@ -683,13 +683,14 @@
       const a = p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1]);
       return `${flag(p[2])}${p[4] ? `<b>${a}</b>` : a}`;
     };
-    // Flag and nick, the leader in bold; A to Z (signs before a nick don't count), down the left column, then the right
+    // Flag and nick, the leader in bold; A to Z (signs before a nick don't count). In a clan of more than ten in two
+    // columns, down the left one, then the right
     const az = (p) => String(p[1] || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(p[1] || '');
     const roster = (rows) => {
       const all = [...rows].sort((a, b) => az(a).localeCompare(az(b), 'en', { numeric: true }));
-      const half = Math.ceil(all.length / 2);
+      const half = people.length > 10 ? Math.ceil(all.length / 2) : all.length;
       const col = (part) => `<ul>${part.map((p) => `<li><span class="r-name">${nick(p)}</span></li>`).join('')}</ul>`;
-      return `<div class="roster">${col(all.slice(0, half))}${all.length > 1 ? col(all.slice(half)) : ''}</div>`;
+      return `<div class="roster${half < all.length ? '' : ' one'}">${col(all.slice(0, half))}${half < all.length ? col(all.slice(half)) : ''}</div>`;
     };
     const oneList = squads.length === 1 && !squads[0].name;
     const lists = squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${sq.no ? `${sq.no}. ` : ''}${esc(sq.name || 'Members')}</h4>`}${roster(sq.rows)}`).join('');

@@ -455,9 +455,9 @@
     const az = (nick) => String(nick || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(nick || '');
     const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, m.nick, memberRow(m)]), ...old.map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p)])]
       .sort((a, b) => a[0] - b[0] || az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true })).map((x) => x[2]);
-    // Two columns, down the left one first, as on every clan's page; with buttons where there is room for them (league.css)
-    const rows = [...invitations.filter((m) => m.asked).map(openRow), ...everyone, ...invitations.filter((m) => !m.asked).map(openRow)], half = Math.ceil(rows.length / 2); // who wants to join comes first
-    const wide = rows.length < 2 ? ' one' : full ? ' wider' : rows.some((x) => x.includes('class="acts"')) ? ' wide' : '';
+    // More than ten in two columns, down the left one first, as on every clan's page; with buttons where there is room for them (league.css)
+    const rows = [...invitations.filter((m) => m.asked).map(openRow), ...everyone, ...invitations.filter((m) => !m.asked).map(openRow)], half = rows.length > 10 ? Math.ceil(rows.length / 2) : rows.length; // who wants to join comes first
+    const wide = half === rows.length ? ' one' : full ? ' wider' : rows.some((x) => x.includes('class="acts"')) ? ' wide' : '';
     const col = (part) => (part.length ? `<ul class="people">${part.join('')}</ul>` : '');
     // What is still to be played or settled, and the last results; Matches has them all
     const soon = Date.now() / 1000 - 3 * 86400;
