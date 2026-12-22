@@ -156,6 +156,9 @@ MEMBERSHIP_MOVES = {
                                     2079723, 349361, 1771341, 164499, 1446997]),
 }
 
+# One nick of a player shown as another, on their page and in their clans, by request: {page: (nick, nick it becomes)}
+NICK_RENAMES = {'hid:2729922': ('piet friet', 'mrcl')}  # MoffenMoller; the other Piet Friet (hid:2893130) is someone else
+
 
 def load(p):
     return json.loads(p.read_text(encoding='utf-8'))
@@ -307,12 +310,43 @@ def move_clans(out, src, dst, cids):
     return True
 
 
+def rename_nick(out, player, old, new):
+    """Also inside a nick with a clan's decoration (-mQ! piet friet-)."""
+    def once(nicks):  # each nick once, whatever its capitals
+        return list({n.lower(): n for n in reversed([n.replace(old, new) for n in nicks])}.values())[::-1]
+    f = shard(out, player)
+    page = load(f)
+    P = page[player]
+    P['nick'] = P['nick'].replace(old, new)
+    P['nicks'] = [n for n in once(P['nicks']) if n.lower() != P['nick'].lower()]
+    for c in P['clans']:
+        c['nick'] = (c['nick'] or '').replace(old, new) or c['nick']
+    dump(f, page)
+    for c in {c['cid'] % 500 for c in P['clans']}:
+        f = out / 'c' / f'{c}.json'
+        clans = load(f)
+        for C in clans.values():
+            for r in C.get('roster') or []:
+                if r[0] == player:
+                    r[1] = r[1].replace(old, new)
+        dump(f, clans)
+    rows = load(out / 'search-players.json')
+    for r in rows:
+        if r[0] == player:
+            r[1] = r[1].replace(old, new)
+            if len(r) > 4:
+                r[4] = ' | '.join(once(r[4].split(' | ')))
+    dump(out / 'search-players.json', rows)
+
+
 def merge(out=DATA):
     from export_archive import PLAYER_NICKS  # shown under one nick everywhere: a merged page adds no "also known as"
     for gone, kept in PLAYER_MERGES.items():
         one_player(out, gone, kept, now(out, kept) in PLAYER_NICKS)
     for src, (dst, cids) in MEMBERSHIP_MOVES.items():
         move_clans(out, src, dst, cids)
+    for player, (old, new) in NICK_RENAMES.items():
+        rename_nick(out, player, old, new)
     pages = {f: load(f) for f in (out / 'p').glob('*.json')}  # an old id leads straight to the page, not over another old one
     moved = {pl: page['moved'] for shard in pages.values() for pl, page in shard.items() if 'moved' in page}
     for f, shard in pages.items():
