@@ -546,7 +546,8 @@
     }
     const [me, T] = await Promise.all([window.cbMe, asked]);
     if (!A && !T) return fail('Clan');
-    const C = A || { ...T.clan, games: ['aa'], matches: [], awards: [], roster: [], ladders: [] };
+    const C = A ? { ...A, ...(T ? { name: T.clan.name, tag: T.clan.tag, country: T.clan.country } : {}) } : { ...T.clan, // (the admin can rename an old one)
+      games: ['aa'], matches: [], awards: [], roster: [], ladders: [] };
     setGame((C.games || [])[0]);
     const lname = new Map(Object.entries(all).map(([lid, l]) => [Number(lid), l[0]]));
     const lgame = (lid) => (all[lid] || [])[2];
@@ -664,7 +665,8 @@
     const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) ? (/^https?:\/\//i.test(C.home) ? C.home : `http://${C.home}`) : null;
     // roster: [pid, nick, country, squad, leader, status, first, last, squadNo, since, trustee, onLatestPage];
     // without those who left here since, and with the names its members gave them (backend/clans.js)
-    const people = C.roster.filter((p) => !T?.former.includes(p[0] || `nick:${p[1]}`)).map((p) => (T?.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p));
+    const people = C.roster.filter((p) => !T?.former.includes(p[0] || `nick:${p[1]}`)).map((p) => (T?.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p))
+      .concat((T?.added || []).filter((p) => !C.roster.some((r) => r[0] === p.player)).map((p) => [p.player, T.names[p.player] || p.nick, p.country]));
     // Everyone in one list: those on older saved pages only go in their squad if the latest page still has it, else under Members
     const squadOf = (p) => `${p[8] ?? ''}|${p[3] ?? ''}`;
     const latest = new Set(people.filter((p) => p[11]).map(squadOf));
@@ -700,7 +702,7 @@
       ])}`;
 
     // Back, or new here: its members, ladders and wars of today (league.js), with what ClanBase saved around it
-    if (T && (T.members.length || fresh)) {
+    if (T && (T.members.length || fresh || (me?.user?.owner && params.get('edit') === '1'))) {
       await window.cbClanHome(me || {}, { T, C: A, general, head: (K, actions) => top(K.clan.name, actions), drawn: wayBack });
       return;
     }
@@ -708,7 +710,7 @@
     app.innerHTML = `${head}
       ${general}
       <h3 class="sec-h">Members</h3>
-      ${C.roster.length ? lists || note('Everyone has left this clan.')
+      ${C.roster.length || people.length ? lists || note('Everyone has left this clan.')
         : note(C.profile ? 'No member list was on the saved page.' : 'No member list was saved for this clan.')}`;
     wayBack();
   }

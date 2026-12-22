@@ -682,6 +682,36 @@ test("a player's page knows which old clans they left", async () => {
   assert.deepEqual(await page(), [], 'back in it');
 });
 
+test('the admin changes any clan without being in it, also an old one nobody runs', async () => {
+  const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333'), await login('44444')];
+  await x.no(403, `clans/${ICR}/add`, { player: 'hid:2160278' });
+  await x.no(403, 'clans/edit', { id: ICR });
+  await admin.ok('clans/edit', { id: ICR });
+  const OUT = 'hid:2501109';
+  await admin.ok(`clans/${ICR}/add`, { player: OUT });
+  await admin.ok(`clans/${ICR}/member`, { player: BOOMER, do: 'rename', nick: 'Boom' });
+  await admin.ok(`clans/${ICR}/member`, { player: PSTN, do: 'remove' });
+  await admin.ok(`clans/${ICR}`, { name: 'iCr', tag: 'x', country: 'Belgium' });
+  let T = await admin.ok(`clans/${ICR}`);
+  assert.deepEqual([T.role, T.members, T.added.map((p) => p.player), T.names, T.former, T.clan.name], [null, [], [OUT], { [BOOMER]: 'Boom' }, [PSTN], 'iCr']);
+  assert.ok(T.clan.join && !(await x.ok(`clans/${ICR}`)).clan.join);
+
+  // One without any row yet, and one that someone else runs
+  await admin.ok(`clans/${MQ}/add`, { player: `user:${x.id}` });
+  await admin.ok(`clans/${MQ}/member`, { user: x.id, do: 'leader' });
+  assert.equal((await x.ok(`clans/${MQ}`)).role, 'leader');
+  await admin.no(404, 'clans/999999/add', { player: PSTN });
+  const A = await clanOf(a, 'Alpha');
+  await admin.ok(`clans/${A}/add`, { player: `user:${b.id}` });
+  await admin.ok(`clans/${A}/member`, { user: b.id, do: 'leader' });
+  await admin.ok(`clans/${A}/member`, { user: a.id, do: 'remove' });
+  assert.deepEqual((await admin.ok(`clans/${A}`)).members.map((m) => [m.id, m.leader]), [[b.id, 1]]);
+  const B = await clanOf(a, 'Bravo');
+  await admin.no(403, 'wars', dare(A, B)); // challenges are still the clan's own
+  await admin.ok('admin/clan', { id: A, do: 'close' });
+  await admin.no(403, `clans/${A}/add`, { player: PSTN });
+});
+
 test('a clan everyone left can be taken over again', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await become(a, admin, PSTN);
