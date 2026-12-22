@@ -396,13 +396,13 @@
     const C = k.old ? ((await archive(`c/${id % 500}.json`)) || {})[id] : null;
     const key = (p) => p[0] || `nick:${p[1]}`; // [player id, nick, country, ...]
     const gone = new Set([...T.former, ...T.members.flatMap((m) => m.players)]);
-    const old = (C?.roster || []).filter((p) => p[11] && !gone.has(key(p)));
+    const old = (C?.roster || []).filter((p) => p[11] && !gone.has(key(p))).map((p) => (T.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p));
     const back = new Map();
     const ids = T.role || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
     for (let i = 0; i < ids.length; i += 90) (await api(`claims?ids=${ids.slice(i, i + 90)}`)).claims.forEach((x) => back.set(x.player_id, x));
     const oldRow = (p) => {
       const now = back.get(p[0]), heir = T.heirs.includes(p[0]);
-      const name = `${flag(p[2])}${p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1])}`;
+      const name = `${flag(p[2])}${p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1])}${lead && p[0] && !now ? `<button class="pen" data-player="${esc(p[0])}" data-nick="${esc(p[1])}" title="Rename" aria-label="Rename ${esc(p[1])}"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z"/></svg></button>` : ''}`;
       return row(`${name}${now && now.nick !== p[1] ? `<span class="dim">now ${esc(now.nick)}</span>` : ''}`, [ // with an account they can join by themselves
         !now && p[0] && (T.role || me.user?.owner) ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Invite</button>` : '',
         heir ? '<span class="dim">becomes leader after log in</span>' : '',
@@ -450,6 +450,11 @@
     };
     wireOpen(app);
     click('.old-kick', async (b) => { if (confirm(`Kick ${b.dataset.nick} from the clan?`)) await go('member', { player: b.dataset.player, do: 'remove' }); });
+    click('.pen', async (b) => {
+      const nick = prompt('New nick in this clan. Leave it empty for the original one.', b.dataset.nick);
+      if (nick == null || nick.trim() === b.dataset.nick) return;
+      await go('member', { player: b.dataset.player, do: 'rename', nick });
+    });
     click('.old-lead', async (b) => {
       if (b.dataset.do === 'leader' && !b.dataset.back && !confirm(`${b.dataset.nick} has no account yet. They become a leader as soon as they log in and get their old account back.`)) return;
       await go('member', { player: b.dataset.player, do: b.dataset.do });

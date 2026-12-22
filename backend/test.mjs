@@ -584,6 +584,26 @@ test('a leader can make any old member leader, also one who is not back yet', as
   assert.deepEqual(await leaders(), [b.id, x.id].sort());
 });
 
+test('a leader renames an old member without an account, in that clan only', async () => {
+  const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333', { fresh: true }), await login('44444')];
+  const path = `clans/${ICR}/member`;
+  const names = async () => (await x.ok(`clans/${ICR}`)).names;
+  await become(a, admin, PSTN);
+  await a.ok('clans/take', { id: ICR });
+  await x.no(403, path, { player: BOOMER, do: 'rename', nick: 'Boom' });
+  await a.no(400, path, { player: 'hid:1', do: 'rename', nick: 'Boom' });
+  await a.no(400, path, { player: BOOMER, do: 'rename', nick: 'x'.repeat(33) });
+  await a.ok(path, { player: BOOMER, do: 'rename', nick: ' Boom ' });
+  assert.deepEqual(await names(), { [BOOMER]: 'Boom' });
+  await a.ok(path, { player: BOOMER, do: 'rename', nick: '' });
+  assert.deepEqual(await names(), {}, 'the original one again');
+  await a.ok(path, { player: BOOMER, do: 'rename', nick: 'Boom' });
+  const { link } = await a.ok(`clans/${ICR}/old-invite`, { player: BOOMER });
+  await b.ok('invite', { token: link.split('#invite=')[1] });
+  assert.equal((await b.ok('me')).user.nick, 'Boom', 'and comes back by that name');
+  await a.no(400, path, { player: BOOMER, do: 'rename', nick: 'Other' });
+});
+
 test('a clan everyone left can be taken over again', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await become(a, admin, PSTN);

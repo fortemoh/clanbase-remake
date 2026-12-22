@@ -54,3 +54,11 @@ button:disabled { opacity: .5; cursor: default; }
 .roster .people li.made { display: block; border-top: 0; padding-top: 0; font-size: 11px; }
 .made + .stats { margin-top: 14px; }
 .tbl .clan-cell .btn-xs { flex: none; display: inline-block; margin-left: 10px; white-space: nowrap; }
+.pen { flex: none; margin-left: 2px; padding: 6px; border: 0; background: none; color: var(--dim); cursor: pointer; line-height: 0; }
+.pen:hover, .pen:focus-visible { color: var(--gold); }
+@media (max-width: 560px) {
+  .roster .people li { padding: 8px 10px; gap: 6px; }
+  .people li:not(.made) .acts { gap: 4px; }
+  .people li:not(.made) .acts .btn-xs { padding: 3px 6px; font-size: 10px; }
+  .pen { margin-left: 0; padding: 6px 4px; }
+}

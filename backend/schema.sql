@@ -82,6 +82,14 @@ CREATE TABLE heirs (
   PRIMARY KEY (clan_id, player)
 );
 
+-- What a clan's leaders call an archived member who has no account yet, in that clan's member list only.
+CREATE TABLE names (
+  clan_id INTEGER NOT NULL REFERENCES clans(id),
+  player TEXT NOT NULL,                -- hid:<n> or pid:<n>
+  nick TEXT NOT NULL,
+  PRIMARY KEY (clan_id, player)
+);
+
 -- A clan inviting a player (asked = 0) or a player asking to join (asked = 1), until the other side answers.
 CREATE TABLE invitations (
   clan_id INTEGER NOT NULL REFERENCES clans(id),

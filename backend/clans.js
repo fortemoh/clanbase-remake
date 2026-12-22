@@ -48,7 +48,7 @@ export async function which(c) { // ?ids=1,2,3: which of these clans are back, a
 export async function show(c, id) {
   const k = await find(c, id, 2); // a killed clan still has its wars
   const mine = await role(c, id);
-  const [members, ladders, wars, invitations, former, heirs] = await Promise.all([
+  const [members, ladders, wars, invitations, former, heirs, names] = await Promise.all([
     c.db.all(`SELECT u.id, u.nick, u.country, m.leader, (SELECT group_concat(player_id) FROM claims x WHERE x.user_id = u.id) AS players
       FROM members m JOIN users u ON u.id = m.user_id WHERE m.clan_id = ? ORDER BY m.leader DESC, u.nick COLLATE NOCASE`, id),
     standings(c, 'clan_id', id),
@@ -56,6 +56,7 @@ export async function show(c, id) {
     c.user ? c.db.all('SELECT i.asked, u.id, u.nick, u.country FROM invitations i JOIN users u ON u.id = i.user_id WHERE i.clan_id = ? ORDER BY i.created', id) : [],
     c.db.all('SELECT player FROM former WHERE clan_id = ?', id),
     mine?.leader ? c.db.all('SELECT player FROM heirs WHERE clan_id = ?', id) : [],
+    c.db.all('SELECT player, nick FROM names WHERE clan_id = ?', id),
   ]);
   const me = invitations.find((i) => i.id === c.user?.id);
   return {
@@ -64,6 +65,7 @@ export async function show(c, id) {
     me: c.user?.id, ladders,
     members: members.map((m) => ({ ...m, players: (m.players || '').split(',').filter(Boolean) })),
     former: former.map((f) => f.player), // archived members who are no longer in the clan
+    names: Object.fromEntries(names.map((n) => [n.player, n.nick])), // archived members its leaders renamed
     heirs: heirs.map((h) => h.player), // archived members who lead it once they are back
     mine: me ? (me.asked ? 'asked' : 'invited') : null, // you asked to join, or are invited
     invitations: mine?.leader ? invitations : [],
@@ -277,6 +279,14 @@ export async function member(c, id) {
     const known = C && (C.roster || []).some((r) => (r[0] || `nick:${r[1]}`) === c.body.player);
     if (!known || await c.db.one('SELECT 1 FROM former WHERE clan_id = ? AND player = ?', id, c.body.player)) fail('This player is not in the clan.');
     if (c.body.do === 'leader') return lead(c, id, c.body.player);
+    if (c.body.do === 'rename') {
+      const p = C.roster.find((r) => r[0] && r[0] === c.body.player) || fail('This player has no page to come back to.');
+      if (await c.db.one('SELECT 1 FROM claims WHERE player_id = ?', p[0])) fail('This player has an account and chooses their own nick.');
+      const nick = optional(c.body.nick, 'The nick', 32); // nothing: the old one again
+      if (!nick || nick === p[1]) await c.db.run('DELETE FROM names WHERE clan_id = ? AND player = ?', id, p[0]);
+      else await c.db.run('INSERT OR REPLACE INTO names (clan_id, player, nick) VALUES (?, ?, ?)', id, p[0], nick);
+      return;
+    }
     if (!['member', 'remove'].includes(c.body.do)) fail('Unknown action.');
     await c.db.run('DELETE FROM heirs WHERE clan_id = ? AND player = ?', id, c.body.player);
     if (c.body.do === 'remove') await c.db.run('INSERT OR IGNORE INTO former (clan_id, player) VALUES (?, ?)', id, c.body.player);

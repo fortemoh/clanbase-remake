@@ -51,7 +51,8 @@ export async function clanInvite(c, id) {
   const C = id < FIRST_CLAN && await archiveClan(c, id);
   const p = C && (C.roster || []).find((r) => r[0] && r[0] === c.body.player);
   if (!p || await c.db.one('SELECT 1 FROM former WHERE clan_id = ? AND player = ?', id, p[0])) fail('This player is not in the clan.');
-  c.body.nick = String(p[1] || 'player').slice(0, 32);
+  const named = await c.db.one('SELECT nick FROM names WHERE clan_id = ? AND player = ?', id, p[0]);
+  c.body.nick = String(named?.nick || p[1] || 'player').slice(0, 32);
   return invite(c);
 }
 export async function uninvite(c) { await c.db.run('DELETE FROM invites WHERE player_id = ?', playerId(c)); }
