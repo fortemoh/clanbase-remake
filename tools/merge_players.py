@@ -140,6 +140,13 @@ PLAYER_MERGES = {
     'pid:5807117': 'hid:2937806',  # Sir HaGi.uK^ in No_OBs Fa(c)tory (2007, listed as Faroese): the British one
     # SuN (Dutch) and Sleepy (German) of eU Gaming: both were in "I see a?" together in 2004, under these flags
     'pid:9000169': 'pid:2643728', 'pid:2998751': 'hid:2104143',
+    # eU Gaming's members and the players with their nick and flag in other clans
+    'pid:4421855': 'hid:1949834', 'hid:2245109': 'hid:1949834',  # MaXI (Sweden)
+    'pid:4783335': 'pid:3551374', 'pid:3530570': 'pid:3551374', 'pid:5346307': 'pid:3551374', 'pid:3825539': 'pid:3551374',  # Tony Montana (Netherlands)
+    'pid:5052938': 'hid:2583621', 'pid:4335946': 'hid:2583621',  # Loke (Finland)
+    'pid:4925862': 'hid:2544644',  # chuck norris (UK)
+    'pid:5974635': 'hid:2937806', 'pid:3815299': 'hid:2937806',  # Sir HaGi.uK^ in #UnforGiven (2007) and XL (2005)
+    'pid:2069890': 'hid:2033314',  # Spurgu in Extreme Hippies (2003)
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
