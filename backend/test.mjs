@@ -740,7 +740,7 @@ test('a leader of an old clan adds players from outside it, and brings its own o
   const admin = await login('11111'), a = await login('22222');
   await become(a, admin, PSTN);
   await a.ok('clans/take', { id: ICR });
-  const outside = 'hid:2612606';
+  const outside = 'hid:2501109';
   await a.no(400, `clans/${ICR}/add`, { player: BOOMER }); // listed already
   await a.ok(`clans/${ICR}/member`, { player: BOOMER, do: 'remove' });
   await a.ok(`clans/${ICR}/add`, { player: BOOMER });
