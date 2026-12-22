@@ -311,16 +311,18 @@
     const old = await Promise.all(me.players.map(async (id) => ({ id, ...(await oldPlayer(id)) })));
     // The clans on their old pages they aren't in, each once: those someone runs again can be joined or left, the others taken over
     const names = new Map(old.flatMap((p) => p.clans.map((c) => [c.cid, c.clan])));
-    const cids = [...names.keys()].filter((id) => ![...me.clans, ...me.invitations].some((k) => k.id === id));
+    const from = new Map(); // their country; and the whole name, which a player's page can cut off
+    if (names.size) for (const c of await archive('search-clans.json')) if (names.has(c[0])) { names.set(c[0], c[1]); from.set(c[0], c[3]); }
+    const az = (id) => String(names.get(id)).replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(names.get(id));
+    const cids = [...names.keys()].sort((a, b) => az(a).localeCompare(az(b), 'en', { numeric: true })).filter((id) => ![...me.clans, ...me.invitations].some((k) => k.id === id));
     const parts = await Promise.all(Array.from({ length: Math.ceil(cids.length / 50) }, (_, i) => api(`clans?ids=${cids.slice(i * 50, i * 50 + 50)}`)));
     const back = new Map(parts.flatMap((r) => r.clans).map((k) => [k.id, k]));
     const others = cids.filter((id) => !back.get(id)?.removed), run = others.filter((id) => back.get(id)?.led), free = others.filter((id) => !back.get(id)?.led);
     const clanRow = (id, name, country, buttons) => `<li><span class="r-name">${flag(country)}${clanA(id, name)}</span><span class="acts">${buttons}</span></li>`;
     const mine = me.clans.map((k) => clanRow(k.id, k.name, k.country, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span><button class="btn-ghost btn-xs danger leave" data-id="${k.id}">Leave</button>`))
-      .concat(run.map((id) => clanRow(id, names.get(id), null, back.get(id).gone ? `<button class="btn-ghost btn-xs rejoin" data-id="${id}">Ask to join</button>`
-        : `<button class="btn-ghost btn-xs rejoin" data-id="${id}">Join</button><button class="btn-ghost btn-xs danger leave" data-id="${id}">Leave</button>`)));
-    const takeable = free.map((id) => clanRow(id, names.get(id), null, `<button class="btn-ghost btn-xs take" data-id="${id}" data-name="${esc(names.get(id))}">Take over</button>`));
-    const half = Math.ceil(takeable.length / 2);
+      .concat(run.map((id) => clanRow(id, names.get(id), from.get(id), back.get(id).gone ? `<button class="btn-ghost btn-xs rejoin" data-id="${id}">Ask to join</button>`
+        : `<button class="btn-ghost btn-xs rejoin" data-id="${id}">Join</button><button class="btn-ghost btn-xs danger leave" data-id="${id}">Leave</button>`)),
+        free.map((id) => clanRow(id, names.get(id), from.get(id), `<button class="btn-ghost btn-xs take" data-id="${id}" data-name="${esc(names.get(id))}">Take over</button>`)));
     const lead = me.clans.filter((k) => k.leader).map((k) => k.id);
 
     app.innerHTML = `${title('My account', `${flag(me.user.country)}${esc(me.user.nick)}`, [`Discord: ${esc(me.user.discord)}`, old.length && `Old account${old.length > 1 ? 's' : ''}: ${old.map((p) => `<a href="${cbUrl.player(p.id)}">${esc(p.nick)}</a>`).join(', ')}`], '<button class="btn-ghost" id="rename">Change nick</button><button class="btn-ghost" id="logout">Log out</button>')}
@@ -337,9 +339,7 @@
           : `<button class="btn btn-xs answer-clan" data-id="${i.id}" data-do="ask">Join</button><button class="btn-ghost btn-xs answer-clan" data-id="${i.id}" data-do="unask">No thanks</button>`}</span>`]), 'roomy') : ''}
       ${me.wars.length ? h3('Wars') + warTable(me.wars, me.ladders, lead) : ''}
       ${h3('Clans')}
-      ${mine.length ? `<div class="roster one"><ul class="people">${mine.join('')}</ul></div>` : note(free.length ? 'You are not in a clan yet. Take over an old one, start one, or open a clan’s page and ask to join.' : 'You are not in a clan yet. Start one, or open a clan’s page and ask to join.')}
-      ${free.length ? `<details class="more"${mine.length ? '' : ' open'}><summary>Old clans you can take over (${free.length})</summary>
-        <div class="roster"><ul class="people">${takeable.slice(0, half).join('')}</ul>${takeable.length > 1 ? `<ul class="people">${takeable.slice(half).join('')}</ul>` : ''}</div></details>` : ''}
+      ${mine.length ? `<div class="roster one"><ul class="people">${mine.join('')}</ul></div>` : note('You are not in a clan yet. Start one, or open a clan’s page and ask to join.')}
       <div class="acts" style="margin-top:14px"><button class="btn-ghost" id="new">Start a clan</button><button class="btn-ghost" id="more">Add an old account</button></div>
       <form class="form" id="new-form" style="margin-top:10px" hidden>
         ${field('Name', '<input class="input" name="name" maxlength="40" required>')}
