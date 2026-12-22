@@ -554,6 +554,22 @@ test('old members are members: they walk back in, until they leave or are kicked
   assert.deepEqual((await a.ok(`clans/${ICR}`)).former, [other], 'deleting an account is not leaving the clan');
 });
 
+test('an old member can leave a clan that is back without having joined it again', async () => {
+  const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333'), await login('44444')];
+  await become(a, admin, PSTN);
+  await become(b, admin, BOOMER);
+  await b.no(400, `clans/${ICR}/leave`, {}); // nobody has it back
+  await a.ok('clans/take', { id: ICR });
+  const gone = async (who) => (await who.ok(`clans?ids=${ICR}`)).clans[0].gone;
+  assert.deepEqual([await gone(b), (await (await call(`clans?ids=${ICR}`)).json()).clans[0].gone], [0, 0]);
+  await x.no(400, `clans/${ICR}/leave`, {}); // never in it
+  await b.ok(`clans/${ICR}/leave`, {});
+  assert.deepEqual((await a.ok(`clans/${ICR}`)).former, [BOOMER]);
+  assert.deepEqual([await gone(b), await gone(a)], [1, 0], 'only they left');
+  assert.equal((await b.ok(`clans/${ICR}/ask`, {})).joined, false, 'and has to ask to come back');
+  assert.deepEqual((await a.ok('me')).clans.map((k) => [k.members, k.leaders]), [[1, 1]]);
+});
+
 test('a leader can make any old member leader, also one who is not back yet', async () => {
   const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333', { fresh: true }), await login('44444')];
   await become(a, admin, PSTN);

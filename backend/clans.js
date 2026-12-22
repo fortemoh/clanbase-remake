@@ -37,12 +37,13 @@ export async function standings(c, where, ...args) {
 }
 
 // ---------- reading
-export async function which(c) { // ?ids=1,2,3: which of these clans are back, and run by someone
+export async function which(c) { // ?ids=1,2,3: which of these clans are back, run by someone, and left by the player who asks
   const ids = (c.url.searchParams.get('ids') || '').split(',').filter((x) => /^\d{1,12}$/.test(x)).slice(0, 50).map(Number);
   if (!ids.length) return { clans: [] };
   return { clans: await c.db.all(`SELECT k.id, k.name, EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id) AS taken,
-    EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id AND m.leader = 1) AS led, k.removed
-    FROM clans k WHERE k.id IN (${ids.map(() => '?')})`, ...ids) };
+    EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id AND m.leader = 1) AS led, k.removed,
+    EXISTS (SELECT 1 FROM former f JOIN claims x ON x.player_id = f.player WHERE f.clan_id = k.id AND x.user_id = ?) AS gone
+    FROM clans k WHERE k.id IN (${ids.map(() => '?')})`, c.user?.id || 0, ...ids) };
 }
 
 export async function show(c, id) {
@@ -249,8 +250,11 @@ export const drop = (c, clan, user, deleted = false) => c.db.batch([
 ]);
 
 export async function leave(c, id) {
-  if (!await role(c, id)) fail('You are not in this clan.');
-  await drop(c, id, c.user.id);
+  if (await role(c, id)) return void await drop(c, id, c.user.id);
+  // Listed among its old members, without having joined again: off the list
+  const k = id < FIRST_CLAN && await c.db.one('SELECT 1 FROM clans WHERE id = ? AND removed = 0', id), C = k && await archiveClan(c, id);
+  if (!C || !await wasIn(c, C)) fail('You are not in this clan.');
+  await c.db.run('INSERT OR IGNORE INTO former (clan_id, player) SELECT ?, player_id FROM claims WHERE user_id = ?', id, c.user.id);
 }
 
 // Ends a clan: everyone is out, it leaves its ladders and its planned wars are off. Reported results

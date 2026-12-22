@@ -26,6 +26,7 @@
     const P = ((await archive(`p/${Number(id.slice(4)) % 200}.json`)) || {})[id];
     return P?.moved ? oldPlayer(P.moved) : P || { nick: id, clans: [] };
   };
+  const NEW_CLAN = 10000000; // ids of clans registered here start here; below are ClanBase's own
   const rating = (n) => Number(n).toLocaleString('de-DE');
   const when = (t) => new Date(t * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const wld = (s) => `<span class="rec"><span class="w">${s.w}</span>–<span class="l">${s.l}</span>–${s.d}</span>`;
@@ -70,6 +71,15 @@
   // ---------- log in
   const loginUrl = () => `/api/login?next=${encodeURIComponent(location.pathname + location.search)}`;
   const loginButton = () => `<a class="btn" href="${esc(loginUrl())}">Log in with Discord</a>`;
+
+  // Leaving a clan, and what that does to it. k: { name, old, leader, members, leaders }, counting those with an account
+  const leave = async (k) => {
+    const last = k.members === 1 ? ` Nobody else in it has an account, so it leaves its ladders and its planned wars are called off.${k.old ? ' An old member can take it over again.' : ' You can’t undo this.'}`
+      : k.leader && k.leaders === 1 ? ' Its longest-standing member becomes the leader.' : '';
+    if (!confirm(`Leave ${k.name}?${last}`)) return false;
+    await api(`clans/${k.id}/leave`, {});
+    return true;
+  };
 
   // What a war is waiting for, seen by someone leading `mine` (clan ids); second: whether it's them
   const waiting = (w, mine) => {
@@ -299,11 +309,21 @@
     }
 
     const old = await Promise.all(me.players.map(async (id) => ({ id, ...(await oldPlayer(id)) })));
-    const cids = [...new Set(old.flatMap((p) => p.clans.map((c) => c.cid)))].filter((id) => !me.clans.some((k) => k.id === id));
-    const back = new Map((cids.length ? (await api(`clans?ids=${cids.slice(0, 50)}`)).clans : []).map((k) => [k.id, k]));
+    // The clans on their old pages they aren't in, each once: those someone runs again can be joined or left, the others taken over
+    const names = new Map(old.flatMap((p) => p.clans.map((c) => [c.cid, c.clan])));
+    const cids = [...names.keys()].filter((id) => ![...me.clans, ...me.invitations].some((k) => k.id === id));
+    const parts = await Promise.all(Array.from({ length: Math.ceil(cids.length / 50) }, (_, i) => api(`clans?ids=${cids.slice(i * 50, i * 50 + 50)}`)));
+    const back = new Map(parts.flatMap((r) => r.clans).map((k) => [k.id, k]));
+    const others = cids.filter((id) => !back.get(id)?.removed), run = others.filter((id) => back.get(id)?.led), free = others.filter((id) => !back.get(id)?.led);
+    const clanRow = (id, name, country, buttons) => `<li><span class="r-name">${flag(country)}${clanA(id, name)}</span><span class="acts">${buttons}</span></li>`;
+    const mine = me.clans.map((k) => clanRow(k.id, k.name, k.country, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span><button class="btn-ghost btn-xs danger leave" data-id="${k.id}">Leave</button>`))
+      .concat(run.map((id) => clanRow(id, names.get(id), null, back.get(id).gone ? `<button class="btn-ghost btn-xs rejoin" data-id="${id}">Ask to join</button>`
+        : `<button class="btn-ghost btn-xs rejoin" data-id="${id}">Join</button><button class="btn-ghost btn-xs danger leave" data-id="${id}">Leave</button>`)));
+    const takeable = free.map((id) => clanRow(id, names.get(id), null, `<button class="btn-ghost btn-xs take" data-id="${id}" data-name="${esc(names.get(id))}">Take over</button>`));
+    const half = Math.ceil(takeable.length / 2);
     const lead = me.clans.filter((k) => k.leader).map((k) => k.id);
 
-    app.innerHTML = `${title('My account', `${flag(me.user.country)}${esc(me.user.nick)}`, [`Discord: ${esc(me.user.discord)}`], '<button class="btn-ghost" id="rename">Change nick</button><button class="btn-ghost" id="logout">Log out</button>')}
+    app.innerHTML = `${title('My account', `${flag(me.user.country)}${esc(me.user.nick)}`, [`Discord: ${esc(me.user.discord)}`, old.length && `Old account${old.length > 1 ? 's' : ''}: ${old.map((p) => `<a href="${cbUrl.player(p.id)}">${esc(p.nick)}</a>`).join(', ')}`], '<button class="btn-ghost" id="rename">Change nick</button><button class="btn-ghost" id="logout">Log out</button>')}
       <form class="form" id="me-form" style="margin-top:14px" hidden>
         ${field('Nick', `<input class="input" name="nick" maxlength="32" required value="${esc(me.user.nick)}">`)}
         ${field('Country', countrySelect(me.user.country))}
@@ -317,24 +337,17 @@
           : `<button class="btn btn-xs answer-clan" data-id="${i.id}" data-do="ask">Join</button><button class="btn-ghost btn-xs answer-clan" data-id="${i.id}" data-do="unask">No thanks</button>`}</span>`]), 'roomy') : ''}
       ${me.wars.length ? h3('Wars') + warTable(me.wars, me.ladders, lead) : ''}
       ${h3('Clans')}
-      ${me.clans.length ? table([['Clan'], ['', 'num']], me.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${clanA(k.id, k.name)}</span>`, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span>`])) : note('You are not in a clan yet. Start one, or open a clan’s page and ask to join.')}
-      <div class="acts"><button class="btn-ghost" id="new">Start a clan</button></div>
+      ${mine.length ? `<div class="roster one"><ul class="people">${mine.join('')}</ul></div>` : note(free.length ? 'You are not in a clan yet. Take over an old one, start one, or open a clan’s page and ask to join.' : 'You are not in a clan yet. Start one, or open a clan’s page and ask to join.')}
+      ${free.length ? `<details class="more"${mine.length ? '' : ' open'}><summary>Old clans you can take over (${free.length})</summary>
+        <div class="roster"><ul class="people">${takeable.slice(0, half).join('')}</ul>${takeable.length > 1 ? `<ul class="people">${takeable.slice(half).join('')}</ul>` : ''}</div></details>` : ''}
+      <div class="acts" style="margin-top:14px"><button class="btn-ghost" id="new">Start a clan</button><button class="btn-ghost" id="more">Add an old account</button></div>
       <form class="form" id="new-form" style="margin-top:10px" hidden>
         ${field('Name', '<input class="input" name="name" maxlength="40" required>')}
         ${field('Tag', '<input class="input" name="tag" maxlength="12">')}
         ${field('Country', countrySelect(me.user.country))}
         <div class="acts"><button class="btn">Start the clan</button></div>
       </form>
-      ${h3('Old accounts')}
-      ${old.length ? table([['Player'], ['Old clans']], old.map((p) => [
-        oldA(p.id, p),
-        p.clans.map((c) => {
-          const mine = me.clans.some((k) => k.id === c.cid);
-          const k = back.get(c.cid);
-          return `<div class="acts" style="padding:3px 0"><a href="${cbUrl.clan(c.cid)}">${esc(c.clan)}</a>${mine ? '' : k?.removed ? '' : k?.led ? `<button class="btn-ghost btn-xs rejoin" data-id="${c.cid}">Join</button>` : `<button class="btn-ghost btn-xs take" data-id="${c.cid}" data-name="${esc(c.clan)}">Take over</button>`}</div>`;
-        }).join('')])) : ''}
-      ${waiting.length ? `<div${old.length ? ' style="margin-top:10px"' : ''}>${table([['Player'], ['Old clans'], ['', 'num']], waiting.map(waitRow), 'roomy')}</div>` : ''}
-      <div class="acts" style="margin-top:10px"><button class="btn-ghost" id="more">Add an old account</button></div>
+      ${waiting.length ? h3('Old accounts you asked for') + table([['Player'], ['Old clans'], ['', 'num']], waiting.map(waitRow), 'roomy') : ''}
       <div id="old" style="margin-top:10px" hidden></div>
       <div class="acts" style="margin-top:30px"><button class="btn-ghost danger" id="delete">Delete my account</button></div>`;
 
@@ -348,6 +361,10 @@
     submit('#new-form', async (v) => { location.href = cbUrl.clan((await api('clans', v)).id); });
     click('.rejoin', async (b) => {
       if ((await api(`clans/${b.dataset.id}/ask`, {})).joined) location.href = cbUrl.clan(b.dataset.id); else await redraw();
+    });
+    click('.leave', async (b) => {
+      const id = Number(b.dataset.id), k = me.clans.find((x) => x.id === id);
+      if (await leave(k ? { ...k, old: id < NEW_CLAN } : { id, name: names.get(id) })) await redraw();
     });
     click('.take', async (b) => {
       if (confirm(`Take over ${b.dataset.name}? You become its leader.`)) location.href = cbUrl.clan((await api('clans/take', { id: Number(b.dataset.id) })).id);
@@ -383,8 +400,9 @@
     const rivals = me.user?.ready && !T.role ? (me.clans || []).filter((c) => c.leader && c.lids.some((l) => playing.includes(l))) : [];
     const dareUrl = (c) => `${cbUrl.clan(c.id)}?dare=${id}&ladder=${playing.find((l) => c.lids.includes(l))}`;
     const wasHere = k.old && me.players?.some((x) => !T.former.includes(x)) && (C?.roster || []).some((p) => me.players.includes(p[0]));
+    const listedHere = wasHere && C.roster.some((p) => me.players.includes(p[0]) && !T.former.includes(p[0]));
     const joining = !me.user && leaders ? `<a class="btn-ghost" href="${esc(loginUrl())}">Log in to join</a>` : !me.user?.ready || T.role || !(leaders || T.mine === 'invited') ? '' : T.mine === 'invited' ? '<button class="btn" id="ask">Join this clan</button><button class="btn-ghost" id="unask">No thanks</button>'
-      : T.mine === 'asked' ? '<button class="btn-ghost" id="unask">Withdraw your request to join</button>' : `<button class="btn-ghost" id="ask">${wasHere ? 'Join this clan' : 'Ask to join'}</button>`;
+      : T.mine === 'asked' ? '<button class="btn-ghost" id="unask">Withdraw your request to join</button>' : `<button class="btn-ghost" id="ask">${wasHere ? 'Join this clan' : 'Ask to join'}</button>${listedHere ? '<button class="btn-ghost danger" id="leave">Leave</button>' : ''}`;
     const actions = [
       lead && playing.length ? '<button class="btn" id="dare">Challenge a clan</button>' : '',
       // One button even for a leader of several clans: the form it opens has a "Your clan" choice
@@ -488,7 +506,7 @@
     }
     click('#renew', async () => { if (confirm('Make a new link? The old one stops working.')) await go('link'); });
     submit('#clan-form', async (v) => { await api(`clans/${id}`, v); await redraw(); });
-    click('#leave', async () => { if (confirm(`Leave ${k.name}?`)) { await api(`clans/${id}/leave`, {}); location.href = '/account'; } });
+    click('#leave', async () => { if (await leave({ id, name: k.name, old: k.old, leader: lead, members: T.role && T.members.length, leaders })) location.href = '/account'; });
     click('#kill', async () => {
       if (!confirm(`Kill ${k.name}? Everyone is out, it leaves its ladders and its planned wars are called off.${k.old ? ' An old member can bring it back later.' : ' You can’t undo this.'}`)) return;
       await api(`clans/${id}/kill`, {});

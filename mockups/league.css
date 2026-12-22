@@ -81,3 +81,7 @@ button:disabled { opacity: .5; cursor: default; }
   .clan-top .tbl.compact th, .clan-top .tbl.compact td { padding: 6px 7px; }
   .clan-top .tbl .btn-xs { padding: 1px 6px; }
 }
+/* My account: the old clans nobody runs, folded in */
+details.more { margin-top: 8px; font-size: 11.5px; }
+details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; }
+@media (max-width: 700px) { details.more { font-size: 13px; } }

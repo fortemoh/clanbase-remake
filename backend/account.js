@@ -83,6 +83,7 @@ export async function me(c) {
     c.db.all('SELECT player_id FROM claims WHERE user_id = ? ORDER BY created', u.id),
     c.db.all(`SELECT k.id, k.name, k.tag, k.country, m.leader,
         (SELECT group_concat(lid) FROM standings s WHERE s.clan_id = k.id AND s.active = 1) AS lids,
+        (SELECT count(*) FROM members x WHERE x.clan_id = k.id) AS members, (SELECT count(*) FROM members x WHERE x.clan_id = k.id AND x.leader = 1) AS leaders,
         CASE m.leader WHEN 1 THEN (SELECT count(*) FROM invitations i WHERE i.clan_id = k.id AND i.asked = 1) ELSE 0 END AS asking
       FROM members m JOIN clans k ON k.id = m.clan_id
       WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE`, u.id),
