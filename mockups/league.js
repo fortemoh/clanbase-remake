@@ -494,7 +494,9 @@
     const kick = (m) => (m.id === T.me ? '' : `<button class="btn-ghost btn-xs danger member" data-user="${m.id}" data-do="remove" data-nick="${esc(m.nick)}">Kick</button>`);
     const icon = (path) => `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
     const pen = (who, nick) => `<button class="pen nick" ${who} data-nick="${esc(nick)}" title="Rename" aria-label="Rename ${esc(nick)}">${icon('M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')}</button>`;
-    const memberRow = (m) => row(`${player(m)}${full && admin ? pen(`data-user="${m.id}"`, m.nick) : ''}`, !change || (!many && !admin) ? '' : !full ? (m.leader ? '' : kick(m)) : `
+    // Everyone can go by another nick in this clan only; the admin renames the others' accounts
+    const nickOf = (m) => T.names[`user:${m.id}`] || m.nick;
+    const memberRow = (m) => row(`${player({ ...m, nick: nickOf(m) })}${m.id === T.me ? pen('data-me="1"', nickOf(m)) : full && admin ? pen(`data-user="${m.id}"`, m.nick) : ''}`, !change || (!many && !admin) ? '' : !full ? (m.leader ? '' : kick(m)) : `
       ${m.leader && leaders < 2 ? '' : `<button class="btn-ghost btn-xs member" data-user="${m.id}" data-do="${m.leader ? 'member' : 'leader'}">${m.leader ? 'Make member' : 'Make leader'}</button>`}
       ${kick(m)}`, `user:${m.id}`);
     const openRow = (m) => row(`${player(m)} <span class="${m.asked ? 'now' : 'dim'}">${m.asked ? 'wants to join' : 'invited'}</span>`, m.asked
@@ -526,7 +528,7 @@
     };
     // Leaders first, then everyone A to Z; signs before a nick don't count
     const az = (nick) => String(nick || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(nick || '');
-    const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, m.nick, memberRow(m), S.of([`user:${m.id}`, ...m.players])]), ...old.map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p), S.of([key(p)])])]
+    const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, nickOf(m), memberRow(m), S.of([`user:${m.id}`, ...m.players])]), ...old.map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p), S.of([key(p)])])]
       .sort((a, b) => a[0] - b[0] || az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true }));
     const [asking, invited] = [invitations.filter((m) => m.asked).map(openRow), invitations.filter((m) => !m.asked).map(openRow)]; // who wants to join comes first
     const rowsIn = (section) => everyone.filter((x) => x[3] === section).map((x) => x[2]);
@@ -597,8 +599,10 @@
         await api('admin/user', { id: Number(b.dataset.user), nick });
         return void await redraw();
       }
-      const nick = prompt('New nick in this clan. Leave it empty for the original one.', b.dataset.nick);
+      const own = !!b.dataset.me;
+      const nick = prompt(own ? 'Your nick in this clan only. Leave it empty for the one of your account.' : 'New nick in this clan. Leave it empty for the original one.', b.dataset.nick);
       if (nick == null || nick.trim() === b.dataset.nick) return;
+      if (own) return void await go('member', { user: T.me, do: 'rename', nick: nick.trim() });
       await go('member', { player: b.dataset.player, do: 'rename', nick });
     });
     // Sections: the answer has the new ones, so nothing else is asked again

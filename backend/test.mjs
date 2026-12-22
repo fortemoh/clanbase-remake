@@ -651,6 +651,42 @@ test('a leader renames an old member without an account, in that clan only', asy
   await a.no(400, path, { player: BOOMER, do: 'rename', nick: 'Other' });
 });
 
+test('everyone with an account can go by another nick in one clan', async () => {
+  const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333'), await login('44444')];
+  const path = `clans/${ICR}/member`;
+  const names = async () => (await x.ok(`clans/${ICR}`)).names;
+  const page = async (id) => (await (await call(`player?id=${id}`)).json()).names;
+  await become(a, admin, PSTN);
+  await a.ok('clans/take', { id: ICR });
+  await a.ok(path, { player: BOOMER, do: 'rename', nick: 'Boom' });
+  await become(b, admin, BOOMER); // a member now
+  const nick = (await b.ok('me')).user.nick;
+  await b.ok(path, { user: b.id, do: 'rename', nick: ' b00m ' });
+  assert.deepEqual(await names(), { [BOOMER]: 'Boom', [`user:${b.id}`]: 'b00m' });
+  assert.deepEqual(await page(BOOMER), { [ICR]: 'b00m' }, 'their own choice goes first');
+  assert.equal((await b.ok('me')).user.nick, nick, 'the account keeps its nick');
+
+  await a.no(403, path, { user: b.id, do: 'rename', nick: 'Other' });
+  await admin.no(403, path, { user: b.id, do: 'rename', nick: 'Other' });
+  await x.no(403, path, { user: x.id, do: 'rename', nick: 'Other' });
+  await b.no(409, path, { user: b.id, do: 'rename', nick: (await a.ok('me')).user.nick.toUpperCase() });
+  await b.no(400, path, { user: b.id, do: 'rename', nick: 'x'.repeat(33) });
+  await a.ok(path, { user: a.id, do: 'rename', nick: 'boss' }); // a leader too
+  assert.equal((await names())[`user:${a.id}`], 'boss');
+  for (const same of ['', nick]) {
+    await b.ok(path, { user: b.id, do: 'rename', nick: 'b00m' });
+    await b.ok(path, { user: b.id, do: 'rename', nick: same });
+    assert.equal((await names())[`user:${b.id}`], undefined, 'the account\'s again');
+  }
+
+  // Someone new here, without an old page; and nothing stays when the account goes
+  const mine = await clanOf(x, 'Mine', null);
+  await x.ok(`clans/${mine}/member`, { user: x.id, do: 'rename', nick: 'me' });
+  assert.deepEqual(await page(`user:${x.id}`), { [mine]: 'me' });
+  await a.ok('me/delete', {});
+  assert.equal((await names())[`user:${a.id}`], undefined);
+});
+
 test('an old member changes a clan nobody runs without becoming its leader', async () => {
   const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333'), await login('44444')];
   await become(a, admin, PSTN);

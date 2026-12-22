@@ -1,5 +1,6 @@
 // Clans: registering, taking over an old one, members, and which ladders a clan plays in.
 import { FIRST_CLAN, LADDERS, PLAYER_ID, archiveClan, archivePlayer, archiveStanding, country, fail, int, ladder as openLadder, optional, text, token } from './lib.js';
+import { freeNick } from './account.js';
 import { OPEN, WAR, forViewer } from './wars.js';
 
 const MAX_LED = 5; // new clans one player can run at the same time
@@ -90,7 +91,7 @@ export async function show(c, id) {
     members: members.map((m) => ({ ...m, players: (m.players || '').split(',').filter(Boolean) })),
     added, // old players without an account its members put in
     former: former.map((f) => f.player), // archived members who are no longer in the clan
-    names: Object.fromEntries(names.map((n) => [n.player, n.nick])), // archived members its members renamed
+    names: Object.fromEntries(names.map((n) => [n.player, n.nick])), // archived members its members renamed, and the nick of those with an account (user:<id>) who chose one for this clan
     heirs: heirs.map((h) => h.player), // archived members who lead it once they are back
     mine: me ? (me.asked ? 'asked' : 'invited') : null, // you asked to join, or are invited
     invitations: mine?.leader || c.owner ? invitations : [],
@@ -401,6 +402,13 @@ export async function member(c, id) {
   }
   const who = int(c.body.user, 'The player', 1, 1e12);
   const m = (await c.db.one('SELECT leader FROM members WHERE clan_id = ? AND user_id = ?', id, who)) || fail('This player is not in the clan.');
+  if (c.body.do === 'rename') { // their own nick, in this clan only
+    if (who !== c.user.id) fail('This player has an account and chooses their own nick.', 403);
+    const nick = c.body.nick ? await freeNick(c, c.body.nick, who) : '';
+    if (nick && nick !== c.user.nick) await c.db.run('INSERT OR REPLACE INTO names (clan_id, player, nick) VALUES (?, ?, ?)', id, `user:${who}`, nick);
+    else await c.db.run('DELETE FROM names WHERE clan_id = ? AND player = ?', id, `user:${who}`); // the account's again
+    return;
+  }
   if (m.leader) spare();
   if (c.body.do === 'remove') await drop(c, id, who);
   else if (c.body.do === 'leader') {
