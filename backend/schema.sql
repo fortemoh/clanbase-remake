@@ -101,6 +101,25 @@ CREATE TABLE added (
 );
 CREATE INDEX added_player ON added(player);
 
+-- The sections of a clan's member list, once someone changed them; until then an old clan has ClanBase's. Those
+-- keep their key ("<number>|<name>" in the archive), also when renamed; new ones are "new:<n>".
+CREATE TABLE sections (
+  clan_id INTEGER NOT NULL REFERENCES clans(id),
+  key TEXT NOT NULL,
+  name TEXT NOT NULL,
+  pos INTEGER NOT NULL,
+  removed INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (clan_id, key)
+);
+
+-- Who was put in which section; the others are where ClanBase had them. '' is no section.
+CREATE TABLE placed (
+  clan_id INTEGER NOT NULL REFERENCES clans(id),
+  player TEXT NOT NULL,                -- hid:<n>, pid:<n>, "nick:<nick>" or user:<id>
+  section TEXT NOT NULL,
+  PRIMARY KEY (clan_id, player)
+);
+
 -- A clan inviting a player (asked = 0; not made any more, leaders add players directly) or a player asking to join (asked = 1), until the other side answers.
 CREATE TABLE invitations (
   clan_id INTEGER NOT NULL REFERENCES clans(id),

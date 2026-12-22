@@ -389,16 +389,83 @@
     });
   }
 
+  // Moves a row of a member list to another section: drag it (by its dots on a phone, where the rest scrolls), or press the dots
+  // and pick one. to(row, section) does it.
+  function moving(to) {
+    const sectOf = (el) => el?.closest('.sect');
+    const go = (li, section) => run($('.grip', li), () => to(li, section));
+    $$('.sect li[data-key]').forEach((li) => {
+      li.addEventListener('dragstart', (e) => e.preventDefault()); // the browser's own dragging of links
+      $('.grip', li).addEventListener('click', () => {
+        if ($('select', li)) return void $('select', li).remove();
+        const here = sectOf(li).dataset.section;
+        $('.r-name', li).insertAdjacentHTML('afterend', `<select class="input pick" aria-label="Section">${$$('.sect').map(({ dataset: d }) => `<option value="${esc(d.section)}"${d.section === here ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`);
+        $('select', li).focus();
+        $('select', li).addEventListener('change', (e) => go(li, e.target.value));
+      });
+      li.addEventListener('pointerdown', (e) => {
+        if (e.button || !(e.target.closest('.grip') || (e.pointerType === 'mouse' && !e.target.closest('button, select')))) return;
+        let [x, y, ghost, over, frame] = [e.clientX, e.clientY];
+        const from = [x, y], stop = new AbortController();
+        const aim = () => {
+          const now = sectOf(document.elementFromPoint(x, y));
+          if (now === over) return;
+          over?.classList.remove('over');
+          (over = now)?.classList.add('over');
+        };
+        let last = 0;
+        const scroll = (t = 0) => { // near the top or bottom of the window the page moves along
+          const by = y < 80 ? y - 80 : Math.max(0, y - window.innerHeight + 80);
+          if (by && last) { window.scrollBy({ top: by * Math.min(t - last, 100) / 60, behavior: 'instant' }); aim(); }
+          last = t;
+          frame = requestAnimationFrame(scroll);
+        };
+        const end = (drop) => {
+          stop.abort();
+          if (!ghost) return;
+          cancelAnimationFrame(frame);
+          ghost.remove();
+          li.classList.remove('dragged');
+          over?.classList.remove('over');
+          document.body.classList.remove('dragging');
+          const quiet = (c) => { c.preventDefault(); c.stopPropagation(); }; // letting go is no click
+          window.addEventListener('click', quiet, true);
+          setTimeout(() => window.removeEventListener('click', quiet, true));
+          if (drop && over && over !== sectOf(li)) go(li, over.dataset.section);
+        };
+        const on = (type, f) => window.addEventListener(type, f, { signal: stop.signal });
+        on('pointermove', (m) => {
+          [x, y] = [m.clientX, m.clientY];
+          if (!ghost) {
+            if (Math.hypot(x - from[0], y - from[1]) < 6) return;
+            ghost = document.createElement('div');
+            ghost.className = 'ghost';
+            ghost.innerHTML = $('.r-name', li).innerHTML;
+            document.body.append(ghost);
+            document.body.classList.add('dragging');
+            li.classList.add('dragged');
+            scroll();
+          }
+          ghost.style.transform = `translate(${x + 12}px, ${y + 8}px)`;
+          aim();
+        });
+        on('pointerup', () => end(true));
+        on('pointercancel', () => end(false));
+        on('keydown', (k) => { if (k.key === 'Escape') end(false); });
+      });
+    });
+  }
+
   // ---------- a clan
   // Home of a clan that is back or new here. archive.js draws the rest of the page: `head` makes its top, with
   // the buttons it's given, `general` is what ClanBase saved about it. C: the clan in the archive, if it's in it.
   // Leaders have every control in view; a member gets those for the member list by pressing Edit, the admin all of them.
   async function clanHome(me, page) {
-    const { T, C, head, general, drawn } = page;
+    const { T, C, head, general, drawn, sectionsOf } = page;
     const id = T.clan.id;
     const k = T.clan, lead = T.role === 'leader', admin = !!me.user?.owner;
     const editing = !lead && (admin || !!T.role) && (page.editing ?? params.get('edit') === '1'), change = lead || editing, full = lead || (editing && admin);
-    const redraw = async () => { const [m, now] = await Promise.all([api('me'), api(`clans/${id}`)]); header(m); await clanHome(m, { ...page, T: now, editing }); };
+    const redraw = async () => { const [m, now] = await Promise.all([api('me'), api(`clans/${id}`)]); header(m); await clanHome(m, { ...page, T: now, editing, back: null }); };
     const standing = new Map(T.ladders.map((s) => [s.lid, s]));
     const lids = Object.keys(T.open).map(Number).sort((a, b) => T.open[a].name.localeCompare(T.open[b].name));
     const playing = lids.filter((l) => standing.get(l)?.active);
@@ -421,12 +488,15 @@
       rivals.length ? `<a class="btn" href="${dareUrl(rivals[0])}">Challenge</a>` : '', joining].join('');
 
     const player = (m) => { const nick = `<a href="${cbUrl.player(m.players?.[0] || `user:${m.id}`)}">${esc(m.nick)}</a>`; return `${flag(m.country)}${m.leader ? `<b title="Leader">${nick}</b>` : nick}`; };
-    const row = (who, buttons) => `<li><span class="r-name">${who}</span>${buttons ? `<span class="acts">${buttons}</span>` : ''}</li>`;
+    // Whoever changes the member list can move everyone to another section: by dragging, or with the button in front
+    const S = sectionsOf(C, T), move = change && S.list.length > 0;
+    const row = (who, buttons, id) => `<li${move && id ? ` data-key="${esc(id)}"` : ''}>${move && id ? '<button class="pen grip" title="Drag to another section, or press to pick one" aria-label="Move to another section"><svg viewBox="0 0 10 16" width="9" height="14" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg></button>' : ''}<span class="r-name">${who}</span>${buttons ? `<span class="acts">${buttons}</span>` : ''}</li>`;
     const kick = (m) => (m.id === T.me ? '' : `<button class="btn-ghost btn-xs danger member" data-user="${m.id}" data-do="remove" data-nick="${esc(m.nick)}">Kick</button>`);
-    const pen = (who, nick) => `<button class="pen" ${who} data-nick="${esc(nick)}" title="Rename" aria-label="Rename ${esc(nick)}"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z"/></svg></button>`;
+    const icon = (path) => `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
+    const pen = (who, nick) => `<button class="pen nick" ${who} data-nick="${esc(nick)}" title="Rename" aria-label="Rename ${esc(nick)}">${icon('M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')}</button>`;
     const memberRow = (m) => row(`${player(m)}${full && admin ? pen(`data-user="${m.id}"`, m.nick) : ''}`, !change || (!many && !admin) ? '' : !full ? (m.leader ? '' : kick(m)) : `
       ${m.leader && leaders < 2 ? '' : `<button class="btn-ghost btn-xs member" data-user="${m.id}" data-do="${m.leader ? 'member' : 'leader'}">${m.leader ? 'Make member' : 'Make leader'}</button>`}
-      ${kick(m)}`);
+      ${kick(m)}`, `user:${m.id}`);
     const openRow = (m) => row(`${player(m)} <span class="${m.asked ? 'now' : 'dim'}">${m.asked ? 'wants to join' : 'invited'}</span>`, m.asked
       ? `<button class="btn btn-xs add" data-player="user:${m.id}">Accept</button><button class="btn-ghost btn-xs danger uninvite" data-user="${m.id}">Refuse</button>`
       : `<button class="btn btn-xs add" data-player="user:${m.id}">Add</button><button class="btn-ghost btn-xs uninvite" data-user="${m.id}">Withdraw</button>`);
@@ -438,8 +508,8 @@
     const gone = new Set([...T.former, ...T.members.flatMap((m) => m.players)]);
     const listed = (C?.roster || []).filter((p) => !gone.has(key(p))), own = new Set(listed.map(key));
     const old = listed.concat(T.added.filter((p) => !own.has(p.player)).map((p) => [p.player, p.nick, p.country])).map((p) => (T.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p));
-    const back = new Map();
-    const ids = T.role || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
+    const back = page.back || new Map(); // which of them have an account
+    const ids = page.back ? [] : T.role || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
     for (let i = 0; i < ids.length; i += 90) (await api(`claims?ids=${ids.slice(i, i + 90)}`)).claims.forEach((x) => back.set(x.player_id, x));
     const chief = (p) => !leaders && !!p[4]; // nobody runs it: the leader is still ClanBase's
     const oldRow = (p) => {
@@ -452,16 +522,31 @@
         !now && p[0] && ((T.role && own.has(p[0])) || me.user?.owner) ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Invite</button>` : '',
         heir ? '<span class="dim">becomes leader after log in</span>' : '',
         full && p[0] ? `<button class="btn-ghost btn-xs old-lead" data-player="${esc(p[0])}" data-nick="${esc(p[1])}" data-do="${heir ? 'member' : 'leader'}"${now ? ' data-back="1"' : ''}>${heir ? 'Make member' : 'Make leader'}</button>` : '',
-        full || (editing && !heir && !chief(p)) ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''));
+        full || (editing && !heir && !chief(p)) ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''), key(p));
     };
     // Leaders first, then everyone A to Z; signs before a nick don't count
     const az = (nick) => String(nick || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(nick || '');
-    const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, m.nick, memberRow(m)]), ...old.map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p)])]
-      .sort((a, b) => a[0] - b[0] || az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true })).map((x) => x[2]);
+    const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, m.nick, memberRow(m), S.of([`user:${m.id}`, ...m.players])]), ...old.map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p), S.of([key(p)])])]
+      .sort((a, b) => a[0] - b[0] || az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true }));
+    const [asking, invited] = [invitations.filter((m) => m.asked).map(openRow), invitations.filter((m) => !m.asked).map(openRow)]; // who wants to join comes first
+    const rowsIn = (section) => everyone.filter((x) => x[3] === section).map((x) => x[2]);
     // More than ten in two columns, down the left one first, as on every clan's page; with buttons where there is room for them (league.css)
-    const rows = [...invitations.filter((m) => m.asked).map(openRow), ...everyone, ...invitations.filter((m) => !m.asked).map(openRow)], half = rows.length > 10 ? Math.ceil(rows.length / 2) : rows.length; // who wants to join comes first
-    const wide = half === rows.length ? ' one' : full ? ' wider' : rows.some((x) => x.includes('class="acts"')) ? ' wide' : '';
-    const col = (part) => (part.length ? `<ul class="people">${part.join('')}</ul>` : '');
+    const count = everyone.length + asking.length + invited.length;
+    const box = (rows) => {
+      const half = count > 10 ? Math.ceil(rows.length / 2) : rows.length;
+      const wide = half === rows.length ? ' one' : full ? ' wider' : rows.some((x) => x.includes('class="acts"')) ? ' wide' : '';
+      const col = (part) => (part.length ? `<ul class="people">${part.join('')}</ul>` : '');
+      return rows.length ? `<div class="roster${wide}">${col(rows.slice(0, half))}${col(rows.slice(half))}</div>` : '<div class="roster one"><p class="none">Nobody yet. Drag a member here.</p></div>';
+    };
+    const tool = (what, title, path) => `<button class="pen sec" data-do="${what}" title="${title}" aria-label="${title}">${icon(path)}</button>`;
+    // The clan's sections (sectionsOf in archive.js); an empty one is only there for who can fill it
+    const members = !S.list.length ? (count ? box([...asking, ...everyone.map((x) => x[2]), ...invited]) : '') : (asking.length ? box(asking) : '')
+      + [...S.list, { key: '', name: 'Members' }].map((x, i) => {
+        const rows = [...rowsIn(x.key), ...(x.key ? [] : invited)];
+        return !rows.length && !change ? '' : `<section class="sect" data-section="${esc(x.key)}" data-name="${esc(x.name)}"><h4 class="squad-h">${esc(x.name)}${change && x.key ? tool('rename', 'Rename this section', 'M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')
+          + (i ? tool('up', 'Move this section up', 'M8 2.5l5.2 5.6-1.5 1.4L9 6.6v7H7v-7L4.3 9.5 2.8 8.1z') : '')
+          + tool('remove', 'Remove this section', 'M3.6 2.2L8 6.6l4.4-4.4 1.4 1.4L9.4 8l4.4 4.4-1.4 1.4L8 9.4l-4.4 4.4-1.4-1.4L6.6 8 2.2 3.6z') : ''}</h4>${box(rows)}</section>`;
+      }).join('');
     // What is still to be played or settled, and the last results; Matches has them all
     const soon = Date.now() / 1000 - 3 * 86400;
     const wars = [...T.wars.filter((w) => w.state !== 'final' && (!['declined', 'cancelled'].includes(w.state) || w.at > soon)), ...T.wars.filter((w) => w.state === 'final').slice(0, 5)];
@@ -477,9 +562,9 @@
           ...(full ? [`<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
       })) : alive ? note('Not on any ladder.') : ''}</section></div>
       ${k.killed ? '' : `<div id="members">${h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}</div>`}
-      ${rows.length ? `<div class="roster${wide}">${col(rows.slice(0, half))}${col(rows.slice(half))}</div>` : ''}
+      ${members}
       ${leaders || k.killed ? '' : note('Nobody runs this clan right now.')}
-      ${change ? '<div id="add" style="margin-top:12px"></div>' : ''}
+      ${change ? '<div id="add" style="margin-top:12px"></div><div class="acts" style="margin-top:10px"><button class="btn-ghost" id="new-section">Add a section</button></div>' : ''}
       ${full ? `${note('New to ClanBase? Send them this link:')}${linkRow(`${location.origin}/account#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>')}` : ''}
       ${full && (!k.old || admin) ? `${h3('Clan details')}<form class="form" id="clan-form">
         ${field('Name', `<input class="input" name="name" maxlength="40" required value="${esc(k.name)}">`)}
@@ -505,7 +590,7 @@
     click('.add', (b) => go('add', { player: b.dataset.player }));
     click('.uninvite', (b) => go('uninvite', { user: Number(b.dataset.user) }));
     click('.old-kick', async (b) => { if (confirm(`Kick ${b.dataset.nick} from the clan?`)) await go('member', { player: b.dataset.player, do: 'remove' }); });
-    click('.pen', async (b) => {
+    click('.pen.nick', async (b) => {
       if (b.dataset.user) { // the admin renames an account, everywhere
         const nick = prompt('New nick', b.dataset.nick);
         if (nick == null || nick.trim() === b.dataset.nick) return;
@@ -515,6 +600,25 @@
       const nick = prompt('New nick in this clan. Leave it empty for the original one.', b.dataset.nick);
       if (nick == null || nick.trim() === b.dataset.nick) return;
       await go('member', { player: b.dataset.player, do: 'rename', nick });
+    });
+    // Sections: the answer has the new ones, so nothing else is asked again
+    const arrange = async (body) => clanHome(me, { ...page, T: { ...T, ...await api(`clans/${id}/section`, body) }, editing, back });
+    const ask = async (body, title, now = '') => { const name = prompt(title, now); if (name?.trim() && name.trim() !== now) await arrange({ ...body, name }); };
+    click('#new-section', () => ask({ do: 'add' }, 'Name of the new section'));
+    click('.pen.sec', async (b) => {
+      const { section, name } = b.closest('.sect').dataset, body = { do: b.dataset.do, section };
+      if (body.do === 'rename') return void await ask(body, 'New name of this section', name);
+      if (body.do === 'remove' && $(`.sect[data-section="${CSS.escape(section)}"] li`) && !confirm(`Remove the section ${name}? Its members stay in the clan, under Members.`)) return;
+      await arrange(body);
+    });
+    if (move) moving(async (li, section) => { // seen at once, and put right if it could not be saved
+      const { key: player } = li.dataset, find = () => $(`li[data-key="${CSS.escape(player)}"]`);
+      await clanHome(me, { ...page, T: { ...T, placed: { ...T.placed, [player]: section } }, editing, back });
+      find()?.classList.add('moved');
+      try { await api(`clans/${id}/section`, { do: 'place', player, section }); } catch (e) {
+        await redraw();
+        $('#members').insertAdjacentHTML('beforeend', `<p class="msg" role="alert">${esc(e.message)}</p>`);
+      }
     });
     click('.old-lead', async (b) => {
       if (b.dataset.do === 'leader' && !b.dataset.back && !confirm(`${b.dataset.nick} has no account yet. They become a leader as soon as they log in and get their old account back.`)) return;

@@ -13,6 +13,7 @@ const HOUR = 3600, DAY = 86400;
 const PSTN = 'hid:2647486'; // was in inCredible Gaming (1561766) and Insomnia (1207493)
 const BOOMER = 'hid:3047641'; // was in inCredible Gaming
 const ICR = 1561766;
+const SWE = 322463; // the Swedish team, with sections
 let env, clock;
 
 // Stands in for Discord: the code is the player's id, or "bad"
@@ -818,6 +819,62 @@ test('every member adds, renames and kicks, but no leader', async () => {
   assert.deepEqual(await inside(), [a.id, x.id]);
   await b.no(403, `clans/${A}/add`, { player: `user:${b.id}` });
   await y.no(403, `clans/${A}/member`, { user: x.id, do: 'remove' });
+});
+
+test('the sections of a member list are ClanBase\'s until someone changes them, and everyone in the clan can', async () => {
+  const [admin, a, x] = [await login('11111'), await login('22222'), await login('44444')];
+  const C = JSON.parse(await (await assets.fetch(new Request(`${SITE}/data/c/${SWE % 500}.json`))).text())[SWE];
+  const [spare, other] = C.roster.filter((r) => r[3] === 'Retired').map((r) => r[0]);
+  const me = C.roster.find((r) => r[3] === 'Medal of Honor : Default' && r[0].startsWith('hid'))[0];
+  const now = async () => { const r = await a.ok(`clans/${SWE}`); return { names: r.sections?.map((s) => s.name), placed: r.placed, sections: r.sections }; };
+  const go = (who, body) => who.ok(`clans/${SWE}/section`, body);
+  await become(a, admin, me);
+  await a.ok('clans/edit', { id: SWE }); // nobody runs it: they are a member
+  assert.deepEqual(await now(), { names: undefined, placed: {}, sections: null });
+
+  // Moving someone needs no sections of its own yet
+  await go(a, { do: 'place', player: spare, section: '|Medal of Honor : Spearhead' });
+  assert.deepEqual(await now(), { names: undefined, placed: { [spare]: '|Medal of Honor : Spearhead' }, sections: null });
+  await x.no(403, `clans/${SWE}/section`, { do: 'add', name: 'Mine' });
+  await a.no(409, `clans/${SWE}/section`, { do: 'place', player: spare, section: '|Nothing' });
+  await a.no(400, `clans/${SWE}/section`, { do: 'place', player: 'hid:1', section: '' });
+
+  // Then: ClanBase's in their order, and the new one last
+  const old = [...new Set(C.roster.filter((r) => r[11] && r[3]).map((r) => r[3]))];
+  const { sections } = await go(a, { do: 'add', name: 'Coaches' });
+  assert.deepEqual(sections.map((s) => s.name), [...old, 'Coaches']);
+  const coaches = sections.at(-1).key;
+  await a.no(409, `clans/${SWE}/section`, { do: 'add', name: 'coaches' });
+  await go(a, { do: 'up', section: coaches });
+  await go(a, { do: 'rename', section: '|Retired', name: 'Legends' });
+  assert.deepEqual((await now()).names, [...old.slice(0, -1), 'Coaches', old.at(-1)].map((n) => (n === 'Retired' ? 'Legends' : n)));
+  await go(a, { do: 'place', player: other, section: '' });
+  // With an account: wherever they were put holds for their old page too
+  await go(a, { do: 'place', player: `user:${a.id}`, section: coaches });
+  assert.deepEqual((await now()).placed, { [spare]: '|Medal of Honor : Spearhead', [other]: '', [me]: coaches, [`user:${a.id}`]: coaches });
+  await go(a, { do: 'remove', section: coaches });
+  assert.ok(!(await now()).names.includes('Coaches'));
+  await a.no(409, `clans/${SWE}/section`, { do: 'place', player: spare, section: coaches });
+  const again = (await go(a, { do: 'add', name: 'Coaches' })).sections.at(-1).key;
+  assert.notEqual(again, coaches, 'an empty new one');
+  await admin.ok(`clans/${SWE}/section`, { do: 'remove', section: again });
+
+  // Killed, it is as ClanBase had it
+  await a.ok('clans/take', { id: SWE });
+  await a.ok(`clans/${SWE}/kill`, {});
+  await a.ok('clans/take', { id: SWE });
+  assert.deepEqual(await now(), { names: undefined, placed: {}, sections: null });
+});
+
+test('a new clan can have sections too', async () => {
+  const { a, b, A } = await pair();
+  await a.no(409, `clans/${A}/section`, { do: 'rename', section: '', name: 'x' });
+  const { sections } = await a.ok(`clans/${A}/section`, { do: 'add', name: 'Main' });
+  await a.no(400, `clans/${A}/section`, { do: 'place', player: `user:${b.id}`, section: sections[0].key });
+  await a.ok(`clans/${A}/section`, { do: 'place', player: `user:${a.id}`, section: sections[0].key });
+  assert.deepEqual((await a.ok(`clans/${A}`)).placed, { [`user:${a.id}`]: sections[0].key });
+  await a.ok('me/delete', {});
+  assert.deepEqual((await b.ok(`clans/${A}`)).placed, {});
 });
 
 test('only leaders do the rest', async () => {

@@ -10,7 +10,7 @@ export const mustLead = async (c, clan) => {
   const r = await role(c, clan);
   if (!r || !r.leader) fail('Only a leader of this clan can do this.', 403);
 };
-// Everyone in a clan can add, rename and kick; only its leaders do the rest, and only they can kick a leader
+// Everyone in a clan can add, rename, kick and arrange the member list; only its leaders do the rest, and only they can kick a leader
 // (the admin can do all of it in every clan, without being in it)
 const mustBeIn = async (c, clan) => {
   const r = await role(c, clan);
@@ -70,7 +70,7 @@ export async function which(c) { // ?ids=1,2,3: which of these clans are back, r
 export async function show(c, id) {
   const k = await find(c, id, 2); // a killed clan still has its wars
   const mine = await role(c, id);
-  const [members, ladders, wars, invitations, former, heirs, names, added] = await Promise.all([
+  const [members, ladders, wars, invitations, former, heirs, names, added, list] = await Promise.all([
     c.db.all(`SELECT u.id, u.nick, u.country, m.leader, (SELECT group_concat(player_id) FROM claims x WHERE x.user_id = u.id) AS players
       FROM members m JOIN users u ON u.id = m.user_id WHERE m.clan_id = ? ORDER BY m.leader DESC, u.nick COLLATE NOCASE`, id),
     standings(c, 'clan_id', id),
@@ -80,12 +80,13 @@ export async function show(c, id) {
     mine || c.owner ? c.db.all('SELECT player FROM heirs WHERE clan_id = ?', id) : [],
     c.db.all('SELECT player, nick FROM names WHERE clan_id = ?', id),
     c.db.all('SELECT player, nick, country FROM added WHERE clan_id = ?', id),
+    sections(c, id),
   ]);
   const me = invitations.find((i) => i.id === c.user?.id);
   return {
     clan: { id: k.id, name: k.name, tag: k.tag, country: k.country, old: k.id < FIRST_CLAN, killed: !!k.removed, join: mine?.leader || c.owner ? k.join_token : undefined },
     role: mine ? (mine.leader ? 'leader' : 'member') : null,
-    me: c.user?.id, ladders,
+    me: c.user?.id, ladders, ...list,
     members: members.map((m) => ({ ...m, players: (m.players || '').split(',').filter(Boolean) })),
     added, // old players without an account its members put in
     former: former.map((f) => f.player), // archived members who are no longer in the clan
@@ -326,6 +327,8 @@ export async function kill(c, id) {
     ['DELETE FROM former WHERE clan_id = ?', id],
     ['DELETE FROM added WHERE clan_id = ?', id],
     ['DELETE FROM heirs WHERE clan_id = ?', id],
+    ['DELETE FROM sections WHERE clan_id = ?', id],
+    ['DELETE FROM placed WHERE clan_id = ?', id],
     ['DELETE FROM members WHERE clan_id = ?', id],
     ['UPDATE clans SET removed = 2 WHERE id = ? AND id >= ?', id, FIRST_CLAN],
   ]);
@@ -408,6 +411,63 @@ export async function member(c, id) {
     const done = await c.db.run('UPDATE members SET leader = 0 WHERE clan_id = ? AND user_id = ? AND (SELECT count(*) FROM members WHERE clan_id = ? AND leader = 1) > 1', id, who, id);
     if (m.leader && !done) fail('Make someone else a leader first.');
   } else fail('Unknown action.');
+}
+
+// ---------- the sections of the member list
+// {sections: [{key, name}], or null while nobody changed them (the page then shows ClanBase's), placed: {player: key}}
+async function sections(c, id) {
+  const [rows, placed] = await Promise.all([
+    c.db.all('SELECT key, name, removed FROM sections WHERE clan_id = ? ORDER BY pos, key', id),
+    c.db.all('SELECT player, section FROM placed WHERE clan_id = ?', id),
+  ]);
+  return { sections: rows.length ? rows.filter((s) => !s.removed).map(({ key, name }) => ({ key, name })) : null, placed: Object.fromEntries(placed.map((p) => [p.player, p.section])) };
+}
+// ClanBase's, as on the last saved page: numbered ones first, then as listed (sectionsOf in archive.js does the same)
+function oldSections(C) {
+  const all = new Map();
+  for (const r of C?.roster || []) {
+    const key = `${r[8] ?? ''}|${r[3] ?? ''}`;
+    if (r[11] && key !== '|' && !all.has(key)) all.set(key, { key, no: r[8] ?? 1e9, name: `${r[8] ? `${r[8]}. ` : ''}${r[3] || 'Members'}` });
+  }
+  return [...all.values()].sort((a, b) => a.no - b.no);
+}
+
+const MAX_SECTIONS = 60;
+export async function section(c, id) {
+  await mustBeIn(c, id);
+  const C = id < FIRST_CLAN ? await archiveClan(c, id) : null;
+  const now = await sections(c, id);
+  const list = now.sections || oldSections(C);
+  const key = String(c.body.section ?? '');
+  const at = list.findIndex((s) => s.key === key);
+
+  if (c.body.do === 'place') { // puts a member in a section, or in none
+    if (key && at < 0) fail('This section is gone. Reload the page.', 409);
+    const who = String(c.body.player || ''), user = who.match(/^user:(\d{1,12})$/);
+    if (user ? !await role(c, id, { id: Number(user[1]) })
+      : !(C?.roster || []).some((r) => (r[0] || `nick:${r[1]}`) === who) && !await c.db.one('SELECT 1 FROM added WHERE clan_id = ? AND player = ?', id, who)) fail('This player is not in the clan.');
+    // With an account also under their old pages, so they stay there whether they have it or not
+    const keys = user ? [who, ...(await c.db.all('SELECT player_id FROM claims WHERE user_id = ?', Number(user[1]))).map((x) => x.player_id)] : [who];
+    await c.db.batch(keys.map((k) => ['INSERT OR REPLACE INTO placed (clan_id, player, section) VALUES (?, ?, ?)', id, k, key]));
+    return sections(c, id);
+  }
+
+  if (c.body.do !== 'add' && at < 0) fail('This section is gone. Reload the page.', 409);
+  const name = ['add', 'rename'].includes(c.body.do) ? text(c.body.name, 'The name', 60) : '';
+  if (list.some((s) => s.key !== key && s.name.toLowerCase() === name.toLowerCase())) fail('There is already a section with this name.', 409);
+  // From here on the clan has its own
+  if (!now.sections && list.length) await c.db.batch(list.map((s, i) => ['INSERT OR IGNORE INTO sections (clan_id, key, name, pos) VALUES (?, ?, ?, ?)', id, s.key, s.name, i]));
+  if (c.body.do === 'add') {
+    if (list.length >= MAX_SECTIONS) fail(`A clan can have at most ${MAX_SECTIONS} sections.`);
+    await c.db.run(`INSERT INTO sections (clan_id, key, name, pos) SELECT ?, 'new:' || (count(*) + 1), ?, coalesce(max(pos), 0) + 1 FROM sections WHERE clan_id = ?`, id, name, id);
+  } else if (c.body.do === 'rename') await c.db.run('UPDATE sections SET name = ? WHERE clan_id = ? AND key = ?', name, id, key);
+  else if (c.body.do === 'remove') await c.db.run('UPDATE sections SET removed = 1 WHERE clan_id = ? AND key = ?', id, key); // who was in it is in none
+  else if (c.body.do === 'up') {
+    const order = list.map((s) => s.key);
+    if (at) [order[at - 1], order[at]] = [order[at], order[at - 1]];
+    await c.db.batch(order.map((k, i) => ['UPDATE sections SET pos = ? WHERE clan_id = ? AND key = ?', i, id, k]));
+  } else fail('Unknown action.');
+  return sections(c, id);
 }
 
 // ---------- ladders

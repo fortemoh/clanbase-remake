@@ -117,6 +117,7 @@ export async function remove(c) {
     ['DELETE FROM claims WHERE user_id = ?', c.user.id],
     ['DELETE FROM requests WHERE user_id = ?', c.user.id],
     ['DELETE FROM invitations WHERE user_id = ?', c.user.id],
+    ['DELETE FROM placed WHERE player = ?', `user:${c.user.id}`],
     ['DELETE FROM users WHERE id = ?', c.user.id],
   ]);
   return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': setCookie(SESSION, '', 0) } });

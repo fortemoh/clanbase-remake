@@ -42,6 +42,7 @@ const ROUTES = [
   ['POST', '/api/clans/:id/leave', 'user', clans.leave],
   ['POST', '/api/clans/:id/kill', 'user', clans.kill],
   ['POST', '/api/clans/:id/member', 'user', clans.member],
+  ['POST', '/api/clans/:id/section', 'user', clans.section],
   ['POST', '/api/clans/:id/link', 'user', clans.renewLink],
   ['POST', '/api/clans/:id/ladder', 'user', clans.ladder],
   ['GET', '/api/ladders/:id', 'any', clans.ranking],

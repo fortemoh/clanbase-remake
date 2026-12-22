@@ -538,6 +538,23 @@
     return parts.join('') || note('No rules page for this one was saved.');
   }
 
+  // The sections of a clan's member list: its own once someone changed them here (backend/clans.js), else those of its last
+  // saved page, numbered ones first. of(ids) is the section of whoever has these ids, '' for none
+  const sectionsOf = (C, T) => {
+    const key = (p) => `${p[8] ?? ''}|${p[3] ?? ''}`; // [pid, nick, country, squad, leader, status, first, last, squadNo, since, trustee, onLatestPage]
+    const was = new Map(), old = new Map();
+    (C?.roster || []).forEach((p) => {
+      const k = key(p);
+      was.set(p[0] || `nick:${p[1]}`, k);
+      if (p[11] && k !== '|' && !old.has(k)) old.set(k, { key: k, no: p[8] ?? 1e9, name: `${p[8] ? `${p[8]}. ` : ''}${p[3] || 'Members'}` });
+    });
+    const list = T?.sections || [...old.values()].sort((a, b) => a.no - b.no);
+    return { list, of: (ids) => {
+      const k = ids.map((x) => T?.placed?.[x]).find((x) => x != null) ?? ids.map((x) => was.get(x)).find((x) => x);
+      return list.some((x) => x.key === k) ? k : '';
+    } };
+  };
+
   // ---------- clan: laid out like ClanBase's own clan pages (claninfo.php), where Home,
   // Matches and Awards were separate pages
   async function clanPage() {
@@ -667,23 +684,15 @@
       return;
     }
 
-    // Home: General, then the member list in the clan's own squads
+    // Home: General, then the member list in the clan's own sections
     const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) ? (/^https?:\/\//i.test(C.home) ? C.home : `http://${C.home}`) : null;
     // roster: [pid, nick, country, squad, leader, status, first, last, squadNo, since, trustee, onLatestPage];
     // without those who left here since, and with the names its members gave them (backend/clans.js)
     const people = C.roster.filter((p) => !T?.former.includes(p[0] || `nick:${p[1]}`)).map((p) => (T?.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p))
       .concat((T?.added || []).filter((p) => !C.roster.some((r) => r[0] === p.player)).map((p) => [p.player, T.names[p.player] || p.nick, p.country]));
-    // Everyone in one list: those on older saved pages only go in their squad if the latest page still has it, else under Members
-    const squadOf = (p) => `${p[8] ?? ''}|${p[3] ?? ''}`;
-    const latest = new Set(people.filter((p) => p[11]).map(squadOf));
-    const squads = [];
-    people.forEach((p) => {
-      const known = latest.has(squadOf(p)), key = known ? squadOf(p) : '|';
-      let sq = squads.find((x) => x.key === key);
-      if (!sq) squads.push(sq = { key, no: known ? p[8] : null, name: known ? p[3] : null, rows: [] });
-      sq.rows.push(p);
-    });
-    squads.sort((a, b) => (a.no ?? 1e9) - (b.no ?? 1e9));
+    // In the clan's sections; those on older saved pages only, or in none, go under Members
+    const S = sectionsOf(C, T);
+    const squads = [...S.list, { key: '', name: 'Members' }].map((sq) => ({ ...sq, rows: people.filter((p) => S.of([p[0] || `nick:${p[1]}`]) === sq.key) })).filter((sq) => sq.rows.length);
     const nick = (p) => {
       const a = p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1]);
       return `${flag(p[2])}${p[4] ? `<b>${a}</b>` : a}`;
@@ -697,8 +706,8 @@
       const col = (part) => `<ul>${part.map((p) => `<li><span class="r-name">${nick(p)}</span></li>`).join('')}</ul>`;
       return `<div class="roster${half < all.length ? '' : ' one'}">${col(all.slice(0, half))}${half < all.length ? col(all.slice(half)) : ''}</div>`;
     };
-    const oneList = squads.length === 1 && !squads[0].name;
-    const lists = squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${sq.no ? `${sq.no}. ` : ''}${esc(sq.name || 'Members')}</h4>`}${roster(sq.rows)}`).join('');
+    const oneList = squads.length === 1 && !squads[0].key;
+    const lists = squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${esc(sq.name)}</h4>`}${roster(sq.rows)}`).join('');
     const general = `<h3 class="sec-h">General</h3>
       ${kv([
         ['Full name', esc(C.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
@@ -710,7 +719,7 @@
 
     // Back, or new here: its members, ladders and wars of today (league.js), with what ClanBase saved around it
     if (T && (T.members.length || fresh || (me?.user?.owner && params.get('edit') === '1'))) {
-      await window.cbClanHome(me || {}, { T, C: A, general, head: (K, actions) => top(K.clan.name, actions), drawn: wayBack });
+      await window.cbClanHome(me || {}, { T, C: A, general, sectionsOf, head: (K, actions) => top(K.clan.name, actions), drawn: wayBack });
       return;
     }
 
