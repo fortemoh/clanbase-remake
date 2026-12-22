@@ -806,9 +806,9 @@
   }
 
   // ---------- player
-  // In two columns, unless it's short: [{cid, clan, nick}]
+  // In two columns when there are more than ten: [{cid, clan, nick}]
   const clanHistory = (clans) => {
-    const half = clans.length > 3 ? Math.ceil(clans.length / 2) : clans.length;
+    const half = clans.length > 10 ? Math.ceil(clans.length / 2) : clans.length;
     return clans.length ? `<h3 class="sec-h">Clan history</h3>
       <div class="roster clans">${[clans.slice(0, half), clans.slice(half)].filter((l) => l.length).map((l) => `<ul>${l.map((c) =>
         `<li><span>${clanA(c.cid, c.clan)}</span><span class="dim">${esc(c.nick || '—')}</span></li>`).join('')}</ul>`).join('')}</div>` : '';

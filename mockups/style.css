@@ -705,6 +705,10 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .roster.clans li span { min-width: 0; overflow-wrap: anywhere; }
 .roster.clans li .dim { text-align: right; }
 .roster.clans ul:only-child { grid-column: 1 / -1; }
+@media (min-width: 601px) { /* one column: the nick near its clan */
+  .roster.clans ul:only-child li { display: grid; grid-template-columns: 3fr 2fr; }
+  .roster.clans ul:only-child li .dim { text-align: left; }
+}
 .r-name { display: flex; align-items: center; font-size: 12px; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .roster { grid-template-columns: 1fr; }
