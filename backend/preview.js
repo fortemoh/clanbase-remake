@@ -21,11 +21,23 @@ const FIXED = {
   '/account': ['Log in to ClanBase', 'Log in with Discord, pick the player you were and take back your old clan, or start a new one.'],
   '/allied-assault': ['Allied Assault', 'Ladders and cups on ClanBase.'],
   '/spearhead': ['Spearhead', 'Ladders and cups on ClanBase.'],
-  '/clans': ['Clans', 'Find a clan from Allied Assault or Spearhead.'],
-  '/players': ['Players', 'Find a player from Allied Assault or Spearhead.'],
+  '/search': ['Clans and players', 'Find a clan or a player from Allied Assault or Spearhead.'],
   '/forum': ['Allied Assault forum', 'The old ClanBase forum.'],
   '/forum/spearhead': ['Spearhead forum', 'The old ClanBase forum.'],
 };
+
+// A clan that is back, or new here
+async function live(c, { clan, members, former, ladders }) {
+  // An old clan's archived members count too, back on the site or not, as on its page (league.js)
+  const gone = new Set([...former, ...members.flatMap((m) => m.players)]);
+  const C = clan.old && await archiveClan(c, clan.id);
+  const old = ((C && C.roster) || []).filter((p) => p[11] && !gone.has(p[0] || `nick:${p[1]}`));
+  return [clan.name, [
+    dots(clan.country, count(members.length + old.length, 'member')),
+    ...ladders.filter((s) => s.active && LADDERS[s.lid]).map((s) => `${LADDERS[s.lid].name}: ${s.rating.toLocaleString('de-DE')}`),
+    ...((C && C.cup?.title) || '').split('\n').slice(0, 4),
+  ]];
+}
 
 // [title, description] by the first part of the address; null when there is no such page
 const PAGES = {
@@ -41,20 +53,12 @@ const PAGES = {
     ]];
   },
   async clan(c, id, view) {
+    const now = !view && await clans.show(c, Number(id)).catch(() => null);
+    if (now && (now.members.length || !now.clan.old)) return live(c, now);
     const C = await archiveClan(c, Number(id));
     return C && [view ? `${C.name}: ${view}` : C.name, [
       dots(C.country, C.games?.map((g) => GAMES[g]).filter(Boolean).join(' and '), count(C.matches?.length, 'match', 'matches')),
       ...(C.cup?.title || '').split('\n').slice(0, 4),
-    ]];
-  },
-  async team(c, id) {
-    const { clan, members, former, ladders } = await clans.show(c, Number(id));
-    // An old clan's archived members count too, back on the site or not, as on its page (league.js)
-    const gone = new Set([...former, ...members.flatMap((m) => m.players)]);
-    const old = clan.old ? ((await archiveClan(c, clan.id))?.roster || []).filter((p) => p[11] && !gone.has(p[0] || `nick:${p[1]}`)) : [];
-    return [clan.name, [
-      dots(clan.country, count(members.length + old.length, 'member')),
-      ...ladders.filter((s) => s.active && LADDERS[s.lid]).map((s) => `${LADDERS[s.lid].name}: ${s.rating.toLocaleString('de-DE')}`),
     ]];
   },
   async ladder(c, id) {
@@ -98,5 +102,6 @@ export async function preview(env, url, html) {
     'og:description': [about].flat().filter(Boolean).join('\n').slice(0, 300), 'og:image': `${url.origin}/img/clanbase.png`,
   };
   return html.replace(/<title>[^<]*<\/title>/, () => [`<title>${esc(title)}</title>`, '<meta name="theme-color" content="#e3a90f">', '<meta name="twitter:card" content="summary">',
+    `<meta name="description" content="${esc([about].flat().filter(Boolean).join('. ').replace(/\n/g, ', ').slice(0, 300))}">`, // for search engines
     ...Object.entries(tags).map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`)].join('\n  '));
 }

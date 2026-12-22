@@ -71,6 +71,12 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
 });
 
+// A page with the menu around it for people, a few words for a missing file
+async function notFound(env, url) {
+  const res = /\.(?!html$)\w+$/.test(url.pathname) ? null : await env.ASSETS.fetch(new Request(new URL('/404', url)));
+  return res?.ok ? new Response(res.body, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } }) : new Response('Not found', { status: 404 });
+}
+
 async function readBody(req, url) {
   // Only our own pages may change anything: browsers always send Origin with a POST.
   if (req.headers.get('origin') !== url.origin) fail('This request did not come from the site.', 403);
@@ -97,7 +103,7 @@ export default {
     if (page) {
       const short = shortAddress(url), file = url.pathname === '/' ? '' : pageFor(url.pathname);
       if (short) return Response.redirect(new URL(short, url).href, 302);
-      if (file == null) return new Response('Not found', { status: 404 });
+      if (file == null) return notFound(env, url);
       const at = new URL(`/${file}`, url);
       if (!isPreviewer(req)) return env.ASSETS.fetch(new Request(at, req));
       const res = await env.ASSETS.fetch(new Request(at)); // the whole page, also if they have it already

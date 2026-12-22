@@ -1,4 +1,4 @@
-/* The live league's pages (account, team, war, admin): forms and buttons on top of style.css */
+/* The live league's pages (account, war, admin) and what is live on a clan's page: forms and buttons on top of style.css */
 .mast-actions:not(.on) { visibility: hidden; } /* until league.js knows whether you're logged in */
 button.btn, button.btn-ghost { font: 700 11.5px/1.2 var(--font); }
 button.btn-xs { font-size: 10.5px; }
@@ -62,3 +62,11 @@ button:disabled { opacity: .5; cursor: default; }
   .people li:not(.made) .acts .btn-xs { padding: 3px 6px; font-size: 10px; }
   .pen { margin-left: 0; padding: 6px 4px; }
 }
+.roster.one { grid-template-columns: 1fr; }
+/* The front page: the clans that are back */
+.clans-back { display: flex; flex-wrap: wrap; gap: 7px 20px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.clans-back li { display: flex; align-items: center; min-width: 0; }
+.clans-back a { overflow-wrap: anywhere; }
+/* Rankings: a clan that plays now */
+.on-now { display: inline-block; flex: none; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: var(--win); }
+.toolbar .on-now { margin: 0 1px 0 0; }

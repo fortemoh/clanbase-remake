@@ -1,5 +1,6 @@
-// The live league: log in, my account, my clan, a war, and the admin page. Talks to /api/ (backend/).
-// <body data-page="account|team|war|admin"> picks the page; on every page it fills in the header's log in.
+// The live league: log in, my account, a war, the admin page, and what is live on a clan's page (archive.js
+// draws the rest of that one). Talks to /api/ (backend/).
+// <body data-page="account|war|admin"> picks the page; on every page it fills in the header's log in.
 (() => {
   if (window.cbMoved) return; // partials.js is sending this page to mohbase.com
   const app = document.getElementById('app');
@@ -10,9 +11,10 @@
   // ---------- helpers
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const api = async (path, body) => {
-    const r = await fetch(`/api/${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch(`/api/${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      .catch(() => { throw new Error('The site can’t be reached. Check your connection and try again.'); });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.');
+    if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong. Try again.'), { status: r.status });
     return j;
   };
   const files = new Map();
@@ -28,12 +30,12 @@
   const when = (t) => new Date(t * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const wld = (s) => `<span class="rec"><span class="w">${s.w}</span>–<span class="l">${s.l}</span>–${s.d}</span>`;
 
-  // The archive's country names, with their flag in img/flags
-  const COUNTRIES = Object.fromEntries('Albania al,Austria at,Belarus by,Belgium be,Bosnia Herzegovina ba,Brazil br,Bulgaria bg,Canada ca,Croatia hr,Cyprus cy,Czech Republic cz,Denmark dk,Egypt eg,Estonia ee,Europe eu,Finland fi,France fr,Germany de,Greece gr,Hungary hu,Iceland is,International un,Ireland ie,Israel il,Italy it,Latvia lv,Lithuania lt,Luxembourg lu,Macedonia mk,Malta mt,Moldova md,Morocco ma,Netherlands nl,Norway no,Poland pl,Portugal pt,Romania ro,Russian Federation ru,Serbia rs,Slovak Republic sk,Slovenia si,Spain es,Sweden se,Switzerland ch,Tunisia tn,Turkey tr,USA us,Ukraine ua,United Kingdom gb'.split(',').map((x) => [x.slice(0, -3), x.slice(-2)]));
-  const flag = (c) => (COUNTRIES[c] ? `<img class="f flag" src="/img/flags/${COUNTRIES[c]}.svg" alt="" title="${esc(c)}">` : '');
-  const countrySelect = (cur) => `<select class="input" name="country"><option value="">Not shown</option>${[...new Set([...Object.keys(COUNTRIES), ...(cur ? [cur] : [])])].map((c) => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
+  // The countries to choose from, by the archive's names; their flags are in partials.js
+  const COUNTRIES = 'Albania,Austria,Belarus,Belgium,Bosnia Herzegovina,Brazil,Bulgaria,Canada,Croatia,Cyprus,Czech Republic,Denmark,Egypt,Estonia,Europe,Finland,France,Germany,Greece,Hungary,Iceland,International,Ireland,Israel,Italy,Latvia,Lithuania,Luxembourg,Macedonia,Malta,Moldova,Morocco,Netherlands,Norway,Poland,Portugal,Romania,Russian Federation,Serbia,Slovak Republic,Slovenia,Spain,Sweden,Switzerland,Tunisia,Turkey,USA,Ukraine,United Kingdom'.split(',');
+  const flag = (c) => (c && window.cbFlags[c] ? `<img class="f flag" src="/img/flags/${window.cbFlags[c]}.svg" alt="" title="${esc(c)}">` : '');
+  const countrySelect = (cur) => `<select class="input" name="country"><option value="">Not shown</option>${[...new Set([...COUNTRIES, ...(cur ? [cur] : [])])].map((c) => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
 
-  const teamA = (id, name) => `<a href="${cbUrl.team(id)}">${esc(name)}</a>`;
+  const clanA = (id, name) => `<a href="${cbUrl.clan(id)}">${esc(name)}</a>`;
   const table = (heads, rows, cls = '') => `<div class="tbl-wrap"><table class="tbl compact ${cls}"><thead><tr>${heads.map(([h, cls = '']) => `<th class="${cls}">${h}</th>`).join('')}</tr></thead>
     <tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${heads[i][1] || ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const field = (label, input, cls = '') => `<label class="${cls}"><span>${label}</span>${input}</label>`;
@@ -117,19 +119,20 @@
 
     // Your clans, at the top of the menu
     document.getElementById('my-menu')?.remove();
-    const here = document.body.dataset.page === 'team' ? Number(params.get('id')) : null;
+    const here = document.body.dataset.archive === 'clan' ? Number(params.get('id')) : null;
     document.getElementById('site-menu')?.insertAdjacentHTML('afterbegin', `<section class="panel" id="my-menu">
       <h3 class="panel-h">My ClanBase</h3>
       <nav class="panel-b menu"><a href="/account"${document.body.dataset.page === 'account' ? ' class="active"' : ''}>My account${dot(invited, 'Invitations')}</a>
-      ${me.clans.length ? `<h4>My clans</h4>${me.clans.map((k) => `<a href="${cbUrl.team(k.id)}"${k.id === here ? ' class="active"' : ''}>${esc(k.name)}${dot(mine(k), 'Waiting for you')}</a>`).join('')}` : ''}</nav></section>`);
+      ${me.clans.length ? `<h4>My clans</h4>${me.clans.map((k) => `<a href="${cbUrl.clan(k.id)}"${k.id === here ? ' class="active"' : ''}>${esc(k.name)}${dot(mine(k), 'Waiting for you')}</a>`).join('')}` : ''}</nav></section>`);
   }
 
-  // The front page: the next wars and last results, once there are any
+  // The front page: the next wars and last results, once there are any, and the clans that are back
   async function homeWars() {
     const box = document.getElementById('wars');
     if (!box) return;
     const W = await api('wars');
-    box.innerHTML = `${W.next.length ? h3('Next wars') + warTable(W.next, W.ladders, []) : ''}${W.last.length ? h3('Last results') + warTable(W.last, W.ladders, []) : ''}`;
+    box.innerHTML = `${W.next.length ? h3('Next wars') + warTable(W.next, W.ladders, []) : ''}${W.last.length ? h3('Last results') + warTable(W.last, W.ladders, []) : ''}
+      ${W.clans.length ? `${h3(`Clans that are back <small>${W.clans.length}</small>`)}<ul class="clans-back">${W.clans.map((k) => `<li>${flag(k.country)}${clanA(k.id, k.name)}</li>`).join('')}</ul>` : ''}`;
   }
 
   // ---------- who you are: finding your old player
@@ -306,12 +309,12 @@
       ${oops}
       ${gift ? `<div class="form" style="margin-top:14px"><p style="color:var(--text)">This link gives <b>${esc(gift)}</b>’s old account to whoever uses it. Add it to yours?</p><div class="acts"><button class="btn" id="use-gift">Add it to ${esc(me.user.nick)}</button><button class="btn-ghost" id="no-gift">No thanks</button></div></div>` : ''}
       ${offer ? `<div class="form" style="margin-top:14px"><p style="color:var(--text)">${offer}</p><div class="acts"><button class="btn" id="accept">Join</button><button class="btn-ghost" id="ignore">No thanks</button></div></div>` : ''}
-      ${me.invitations.length ? h3('Invitations') + table([['Clan'], ['', 'num']], me.invitations.map((i) => [`<span class="clan-cell">${flag(i.country)}${teamA(i.id, i.name)}</span>`,
+      ${me.invitations.length ? h3('Invitations') + table([['Clan'], ['', 'num']], me.invitations.map((i) => [`<span class="clan-cell">${flag(i.country)}${clanA(i.id, i.name)}</span>`,
         `<span class="acts" style="justify-content:flex-end">${i.asked ? `<span class="dim">You asked to join</span><button class="btn-ghost btn-xs answer-clan" data-id="${i.id}" data-do="unask">Withdraw</button>`
           : `<button class="btn btn-xs answer-clan" data-id="${i.id}" data-do="ask">Join</button><button class="btn-ghost btn-xs answer-clan" data-id="${i.id}" data-do="unask">No thanks</button>`}</span>`]), 'roomy') : ''}
       ${me.wars.length ? h3('Wars') + warTable(me.wars, me.ladders, lead) : ''}
       ${h3('Clans')}
-      ${me.clans.length ? table([['Clan'], ['', 'num']], me.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${teamA(k.id, k.name)}</span>`, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span>`])) : note('You are not in a clan yet. Start one, or open a clan’s page and ask to join.')}
+      ${me.clans.length ? table([['Clan'], ['', 'num']], me.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${clanA(k.id, k.name)}</span>`, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span>`])) : note('You are not in a clan yet. Start one, or open a clan’s page and ask to join.')}
       <div class="acts"><button class="btn-ghost" id="new">Start a clan</button></div>
       <form class="form" id="new-form" style="margin-top:10px" hidden>
         ${field('Name', '<input class="input" name="name" maxlength="40" required>')}
@@ -337,14 +340,14 @@
     click('#use-gift', async () => { await api('invite', { token: personal }); forget('invite'); await redraw(); });
     click('#no-gift', async () => { forget('invite'); await redraw(); });
     click('#ignore', async () => { forget('join'); await redraw(); });
-    click('#accept', async () => { const k = await api('clans/join', { token }); forget('join'); location.href = cbUrl.team(k.id); });
+    click('#accept', async () => { const k = await api('clans/join', { token }); forget('join'); location.href = cbUrl.clan(k.id); });
     click('#new', async () => { const f = $('#new-form'); f.hidden = !f.hidden; if (!f.hidden) f.name.focus(); });
-    submit('#new-form', async (v) => { location.href = cbUrl.team((await api('clans', v)).id); });
+    submit('#new-form', async (v) => { location.href = cbUrl.clan((await api('clans', v)).id); });
     click('.rejoin', async (b) => {
-      if ((await api(`clans/${b.dataset.id}/ask`, {})).joined) location.href = cbUrl.team(b.dataset.id); else await redraw();
+      if ((await api(`clans/${b.dataset.id}/ask`, {})).joined) location.href = cbUrl.clan(b.dataset.id); else await redraw();
     });
     click('.take', async (b) => {
-      if (confirm(`Take over ${b.dataset.name}? You become its leader.`)) location.href = cbUrl.team((await api('clans/take', { id: Number(b.dataset.id) })).id);
+      if (confirm(`Take over ${b.dataset.name}? You become its leader.`)) location.href = cbUrl.clan((await api('clans/take', { id: Number(b.dataset.id) })).id);
     });
     click('#more', async () => { const box = $('#old'); box.hidden = !box.hidden; if (!box.hidden) { askForOld(box, redraw); $('input', box).focus(); } });
     if (claim) { const box = $('#old'); box.hidden = false; askForOld(box, redraw); askClaimed(box); box.scrollIntoView({ block: 'center' }); }
@@ -358,11 +361,13 @@
   }
 
   // ---------- a clan
-  async function teamPage(me) {
-    const id = Number(params.get('id'));
-    const T = await api(`clans/${id}`);
+  // Home of a clan that is back or new here. archive.js draws the rest of the page: `head` makes its top, with
+  // the buttons it's given, `general` and `after` go around what is live. C: the clan in the archive, if it's in it.
+  async function clanHome(me, page) {
+    const { T, C, head, general, after } = page;
+    const id = T.clan.id;
     const k = T.clan, lead = T.role === 'leader';
-    const redraw = async () => { const m = await api('me'); header(m); await teamPage(m); };
+    const redraw = async () => { const [m, now] = await Promise.all([api('me'), api(`clans/${id}`)]); header(m); await clanHome(m, { ...page, T: now }); };
     const standing = new Map(T.ladders.map((s) => [s.lid, s]));
     const lids = Object.keys(T.open).map(Number).sort((a, b) => T.open[a].name.localeCompare(T.open[b].name));
     const playing = lids.filter((l) => standing.get(l)?.active);
@@ -373,9 +378,9 @@
 
     // Someone else's clan: challenge it with a clan you lead on the same ladder, or ask to join
     const rivals = me.user?.ready && !T.role ? (me.clans || []).filter((c) => c.leader && c.lids.some((l) => playing.includes(l))) : [];
-    const dareUrl = (c) => `${cbUrl.team(c.id)}?dare=${id}&ladder=${playing.find((l) => c.lids.includes(l))}`;
-    const wasHere = k.old && me.players?.some((x) => !T.former.includes(x)) && (((await archive(`c/${id % 500}.json`)) || {})[id]?.roster || []).some((p) => me.players.includes(p[0]));
-    const joining = !me.user?.ready || T.role || !(leaders || T.mine === 'invited') ? '' : T.mine === 'invited' ? '<button class="btn" id="ask">Join this clan</button><button class="btn-ghost" id="unask">No thanks</button>'
+    const dareUrl = (c) => `${cbUrl.clan(c.id)}?dare=${id}&ladder=${playing.find((l) => c.lids.includes(l))}`;
+    const wasHere = k.old && me.players?.some((x) => !T.former.includes(x)) && (C?.roster || []).some((p) => me.players.includes(p[0]));
+    const joining = !me.user && leaders ? `<a class="btn-ghost" href="${esc(loginUrl())}">Log in to join</a>` : !me.user?.ready || T.role || !(leaders || T.mine === 'invited') ? '' : T.mine === 'invited' ? '<button class="btn" id="ask">Join this clan</button><button class="btn-ghost" id="unask">No thanks</button>'
       : T.mine === 'asked' ? '<button class="btn-ghost" id="unask">Withdraw your request to join</button>' : `<button class="btn-ghost" id="ask">${wasHere ? 'Join this clan' : 'Ask to join'}</button>`;
     const actions = [
       lead && playing.length ? '<button class="btn" id="dare">Challenge a clan</button>' : '',
@@ -393,7 +398,6 @@
     const invitations = [...T.invitations].sort((a, b) => b.asked - a.asked);
 
     // An old clan's members as ClanBase last listed them are its members too, back on the site or not
-    const C = k.old ? ((await archive(`c/${id % 500}.json`)) || {})[id] : null;
     const key = (p) => p[0] || `nick:${p[1]}`; // [player id, nick, country, ...]
     const gone = new Set([...T.former, ...T.members.flatMap((m) => m.players)]);
     const old = (C?.roster || []).filter((p) => p[11] && !gone.has(key(p))).map((p) => (T.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p));
@@ -413,19 +417,26 @@
     const az = (nick) => String(nick || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(nick || '');
     const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, m.nick, memberRow(m)]), ...old.map((p) => [1, p[1], oldRow(p)])]
       .sort((a, b) => a[0] - b[0] || az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true })).map((x) => x[2]);
+    // Two columns, down the left one first, as on every clan's page; one where there are buttons
+    const half = everyone.some((x) => x.includes('class="acts"')) || everyone.length < 2 ? everyone.length : Math.ceil(everyone.length / 2);
+    const col = (rows) => (rows.length ? `<ul class="people">${rows.join('')}</ul>` : '');
+    // What is still to be played or settled, and the last results; Matches has them all
+    const soon = Date.now() / 1000 - 3 * 86400;
+    const wars = [...T.wars.filter((w) => w.state !== 'final' && (!['declined', 'cancelled'].includes(w.state) || w.at > soon)), ...T.wars.filter((w) => w.state === 'final').slice(0, 5)];
 
-    app.innerHTML = `${title(k.name, `${flag(k.country)}${esc(k.name)}`, [k.tag && `Tag: ${esc(k.tag)}`, k.killed && 'No longer active', k.old && `<a href="${cbUrl.clan(id)}">History</a>`], actions)}
+    app.innerHTML = `${head(T, actions)}
       <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
+      ${wars.length ? h3('Wars') + warTable(wars, T.open, lead ? [id] : []) : ''}
+      ${general}
       ${shown.length || alive ? h3('Ladders') : ''}
       ${shown.length ? table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(lead ? [['', 'num']] : [])], shown.map((l) => {
         const s = standing.get(l);
         return [`<a href="${cbUrl.ladder(l)}">${esc(T.open[l].name)}</a>`, s ? `<span class="rating">${rating(s.rating)}</span>` : '', s ? wld(s) : '',
           ...(lead ? [`<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
       })) : alive ? note('Not on any ladder.') : ''}
-      ${T.wars.length ? h3('Wars') + warTable(T.wars, T.open, lead ? [id] : []) : ''}
       ${k.killed ? '' : h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}
-      ${everyone.length ? `<div class="roster" style="grid-template-columns:1fr"><ul class="people">${everyone.join('')}${invitations.map(openRow).join('')}</ul></div>` : ''}
-      ${leaders || k.killed ? '' : note('Nobody runs this clan right now. An old member can take it over from their account page.')}
+      ${everyone.length ? `<div class="roster${half < everyone.length ? '' : ' one'}">${col(half < everyone.length ? everyone.slice(0, half) : [...everyone, ...invitations.map(openRow)])}${col(everyone.slice(half))}</div>` : ''}
+      ${leaders || k.killed ? '' : note('Nobody runs this clan right now.')}
       ${lead ? `<div class="toolbar" style="margin:12px 0 0"><input class="input wide" id="add" type="search" placeholder="Add a member: type a nickname…" aria-label="Add a member"></div><div id="added"></div>
         ${note('Not on the site yet? Send them this link:')}${linkRow(`${location.origin}/account#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>')}` : ''}
       ${lead && !k.old ? `${h3('Clan details')}<form class="form" id="clan-form">
@@ -433,6 +444,7 @@
         ${field('Tag', `<input class="input" name="tag" maxlength="12" value="${esc(k.tag)}">`)}
         ${field('Country', countrySelect(k.country))}
         <div class="acts"><button class="btn">Save</button></div></form>` : ''}
+      ${after}
       ${T.role ? `<div class="acts" style="margin-top:24px"><button class="btn-ghost danger" id="leave">Leave the clan</button>${lead ? '<button class="btn-ghost danger" id="kill">Kill the clan</button>' : ''}</div>` : ''}`;
 
     const go = async (path, body = {}) => { await api(`clans/${id}/${path}`, body); await redraw(); };
@@ -474,7 +486,7 @@
         if (now !== turn) return; // typed on
         const known = new Map([...T.members.map((m) => [m.id, 'Member']), ...T.invitations.map((m) => [m.id, m.asked ? 'Wants to join' : 'Invited'])]);
         const box = $('#added');
-        box.innerHTML = !found ? '' : found.length ? `<div class="roster" style="grid-template-columns:1fr;margin-top:10px"><ul class="people">${found.map((m) => row(player(m), known.has(m.id) ? `<span class="dim">${known.get(m.id)}</span>` : `<button class="btn btn-xs invite" data-user="${m.id}">Invite</button>`)).join('')}</ul></div>`
+        box.innerHTML = !found ? '' : found.length ? `<div class="roster one" style="margin-top:10px"><ul class="people">${found.map((m) => row(player(m), known.has(m.id) ? `<span class="dim">${known.get(m.id)}</span>` : `<button class="btn btn-xs invite" data-user="${m.id}">Invite</button>`)).join('')}</ul></div>`
           : note('Nobody with this nickname has an account yet. Send them the link below.');
         wireOpen(box);
       }, 200);
@@ -495,6 +507,23 @@
     click('#dare', () => dare());
     if (lead && playing.length && params.get('dare')) await dare({ opponent: Number(params.get('dare')), lid: Number(params.get('ladder')) }); // from the other clan's page
   }
+
+  window.cbClanHome = clanHome;
+  // The button on the page of an old clan nobody runs, under its name
+  window.cbTakeOver = async (me, id, C, name) => {
+    if (!me || (me.user && !me.user.ready)) return; // the league isn't running here, or they're still choosing who they are
+    const show = (html) => $('.pagetitle > div')?.insertAdjacentHTML('afterend', `<div class="pt-actions">${html}</div>`);
+    if (!me.user) { show('<a class="btn-ghost" href="/account">This was my clan</a>'); return; }
+    // Listed by the clan, or on their own page: a few old memberships are only in one of the two
+    const was = (C.roster || []).some((p) => me.players.includes(p[0])) || (await Promise.all(me.players.map(oldPlayer))).some((p) => p.clans.some((c) => c.cid === id));
+    if (!was || (await api(`clans?ids=${id}`)).clans.some((k) => k.removed)) return; // removed: closed by the admin
+    show('<button class="btn" id="take">Take over</button>');
+    click('#take', async () => {
+      if (!confirm(`Take over ${name}? You become its leader.`)) return;
+      await api('clans/take', { id });
+      location.reload();
+    });
+  };
 
   // Local date and time for <input type="datetime-local">, and back to unix seconds
   const localInput = (t) => { const d = new Date(t * 1000); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
@@ -521,7 +550,7 @@
         ${field('Note', '<textarea class="input" name="note" maxlength="300" placeholder="Server, weapon limits…"></textarea>', 'top')}
         <div class="acts"><button class="btn">Send the challenge</button></div>` : '<p>No other clan on this ladder is back yet, so there is nobody to challenge.</p>'}`;
       f.lid.addEventListener('change', () => draw(Number(f.lid.value)));
-      f.yours?.addEventListener('change', () => { location.href = `${cbUrl.team(f.yours.value)}?dare=${f.opponent?.value || 0}&ladder=${lid}`; }); // that clan's own form
+      f.yours?.addEventListener('change', () => { location.href = `${cbUrl.clan(f.yours.value)}?dare=${f.opponent?.value || 0}&ladder=${lid}`; }); // that clan's own form
     };
     await draw(playing.includes(pick.lid) ? pick.lid : playing[0]);
     f.addEventListener('submit', (e) => {
@@ -546,7 +575,7 @@
     const other = mine === w.c1 ? w.n2 : w.n1;
     const [text] = waiting(w, mine ? [mine] : []);
     const pts = (p) => (p == null || !done ? '' : `<span class="delta ${p >= 0 ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${Math.abs(p)}</span> pts`);
-    const side = (cid, name, c, p, away) => `<div class="sb-team${away ? ' away' : ''}"><div><div class="sb-name">${flag(c)}${teamA(cid, name)}</div><div class="sb-meta">${pts(p)}</div></div></div>`;
+    const side = (cid, name, c, p, away) => `<div class="sb-team${away ? ' away' : ''}"><div><div class="sb-name">${flag(c)}${clanA(cid, name)}</div><div class="sb-meta">${pts(p)}</div></div></div>`;
     const status = done ? (w.noshow ? 'No-show' : w.result ? `${w.result === 1 ? w.n1 : w.n2} won` : 'Draw') : text;
     const sc = has ? (w.noshow ? [w.result === 1 ? 1 : 0, w.result === 2 ? 1 : 0] : [w.a1 + w.a2, w.b1 + w.b2]) : ['', ''];
 
@@ -637,7 +666,7 @@
         `<span class="dim">${when(i.expires)}</span>`, `<button class="btn-ghost btn-xs danger uninvite" data-id="${i.player_id}">Withdraw</button>`]))}</div>` : ''}
       ${A.disputes.length ? h3('Disputes') + warTable(A.disputes, me.ladders, []) : ''}
       ${A.claims.length ? h3('Accounts given back') + table([['Old account'], ['Now'], ['', 'num']], A.claims.map((x) => [oldA(x.player_id, old.get(x.player_id)), `${esc(user.get(x.user_id)?.nick)} <span class="dim">(${esc(user.get(x.user_id)?.discord)})</span>`, `<button class="btn-ghost btn-xs danger unclaim" data-id="${x.player_id}">Take back</button>`])) : ''}
-      ${A.clans.length ? h3('Clans') + table([['Clan'], ['Members', 'num'], ['', 'num']], A.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${k.removed ? `<span class="dim">${esc(k.name)}</span>` : teamA(k.id, k.name)}</span>`, k.members,
+      ${A.clans.length ? h3('Clans') + table([['Clan'], ['Members', 'num'], ['', 'num']], A.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${k.removed ? `<span class="dim">${esc(k.name)}</span>` : clanA(k.id, k.name)}</span>`, k.members,
         `<button class="btn-ghost btn-xs${k.removed ? '' : ' danger'} clan" data-id="${k.id}" data-do="${k.removed ? 'open' : 'close'}" data-name="${esc(k.name)}">${k.removed ? 'Open again' : 'Close'}</button>`])) : ''}
       ${h3('Players')}
       ${table([['Player'], ['Discord'], ['', 'num']], A.users.map((u) => [u.ready ? `${flag(u.country)}${esc(u.nick)}` : '<span class="dim">Still choosing</span>', `<span class="dim">${esc(u.discord)}</span>`,
@@ -661,7 +690,8 @@
   // ---------- start
   // A link pasted into a tab that already shows this page only changes the part after the #
   if (document.body.dataset.page === 'account') addEventListener('hashchange', () => location.reload());
-  const pages = { account: accountPage, team: teamPage, war: warPage, admin: adminPage };
+  const pages = { account: accountPage, war: warPage, admin: adminPage };
+  if (pages[document.body.dataset.page]) app.innerHTML = '<p class="dim loading">Loading…</p>';
   const start = api('me');
   window.cbMe = start.catch(() => null); // for archive.js; null where the backend isn't running
   start.then(async (me) => {
@@ -671,6 +701,7 @@
     await homeWars();
   }).catch((e) => {
     document.querySelector('.mast-actions')?.classList.add('on');
-    if (pages[document.body.dataset.page]) app.innerHTML = `${title('Not found', 'Not found')}${note(esc(e.message))}`;
+    const what = e.status === 404 ? 'Not found' : 'Something went wrong';
+    if (pages[document.body.dataset.page]) app.innerHTML = `${title(what, what)}${note(esc(e.message))}`;
   });
 })();

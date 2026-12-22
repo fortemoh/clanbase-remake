@@ -2,14 +2,13 @@
 // (mockups/partials.js), and the older addresses (/archive-player.html?id=hid:5) lead to the short ones.
 const PAGES = [
   [/^\/(allied-assault|spearhead)$/, 'archive'],
-  [/^\/(clans|players)$/, 'archive-search'],
+  [/^\/search$/, 'archive-search'],
   [/^\/clan\/\d{1,12}(\/(matches|awards|log))?$/, 'archive-clan'],
   [/^\/player\/[pu]?\d{1,12}$/, 'archive-player'], // p: known from a clan's member list only; u: new here, by account
   [/^\/ladder\/\d{1,12}$/, 'archive-ladder'],
   [/^\/match\/\d{1,12}$/, 'archive-match'],
   [/^\/forum(\/spearhead)?$/, 'archive-forum'],
   [/^\/thread\/[\w-]{1,40}$/, 'archive-thread'],
-  [/^\/team\/\d{1,12}$/, 'team'],
   [/^\/war\/\d{1,12}$/, 'war'],
   [/^\/account$/, 'account'],
 ];
@@ -21,16 +20,17 @@ export function shortAddress(url) {
   const one = (path, none, id = take('id')) => (/^[\w-]{1,40}$/.test(id) ? `${path}/${id}` : none);
   const old = new Map([
     ['archive', () => (take('game') === 'sh' ? '/spearhead' : '/allied-assault')],
-    ['archive-search', () => (take('type') === 'players' ? '/players' : '/clans')],
-    ['archive-clan', () => { const view = take('view'), at = one('/clan', '/clans'); return at !== '/clans' && /^(matches|awards|log)$/.test(view) ? `${at}/${view}` : at; }],
-    ['archive-player', () => one('/player', '/players', take('id').replace(/^hid:/, '').replace(/^pid:/, 'p'))],
+    ...['archive-search', 'clans', 'players'].map((k) => [k, () => { take('type'); return '/search'; }]), // clans and players had a search each
+    ['archive-clan', () => { const view = take('view'), at = one('/clan', '/search'); return at !== '/search' && /^(matches|awards|log)$/.test(view) ? `${at}/${view}` : at; }],
+    ['archive-player', () => one('/player', '/search', take('id').replace(/^hid:/, '').replace(/^pid:/, 'p'))],
     ['archive-ladder', () => one('/ladder', '/allied-assault')],
     ['archive-match', () => one('/match', '/allied-assault')],
     ['archive-forum', () => (take('game') === 'sh' ? '/forum/spearhead' : '/forum')],
     ['archive-thread', () => one('/thread', '/forum')],
-    ['team', () => one('/team', '/account')],
+    ['team', () => one('/clan', '/account')], // clans that are back had a page of their own next to the old one
     ['war', () => one('/war', '/account')],
-  ]).get(url.pathname.slice(1).replace(/\.html$/, ''));
-  const to = old ? old() : /^\/.+\/$/.test(url.pathname) && pageFor(url.pathname.slice(0, -1)) ? url.pathname.slice(0, -1) : null;
+  ]).get(url.pathname.slice(1).replace(/(\.html|\/)$/, ''));
+  const team = url.pathname.match(/^\/team\/(\d{1,12})\/?$/);
+  const to = team ? `/clan/${team[1]}` : old ? old() : /^\/.+\/$/.test(url.pathname) && pageFor(url.pathname.slice(0, -1)) ? url.pathname.slice(0, -1) : null;
   return to && to + (q.size ? `?${q}` : '');
 }

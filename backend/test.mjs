@@ -6,7 +6,7 @@ import worker from './worker.js';
 import { points } from './wars.js';
 import { archiveClan, archiveStanding } from './lib.js';
 import { assets, openDb } from './local.mjs';
-import { oldNicks, oldStandings } from './extract.mjs';
+import { oldNicks, oldStandings, sitemap } from './extract.mjs';
 
 const SITE = 'https://cb.test';
 const HOUR = 3600, DAY = 86400;
@@ -165,23 +165,28 @@ test('an insecure address goes to the secure one', async () => {
 test('every page has a short address, and the older ones lead there', async () => {
   const at = (path, host = 'mohbase.com') => worker.fetch(new Request(`https://${host}${path}`), env);
   for (const [path, name] of Object.entries({
-    '/': 'home', '/clans': 'search', '/players?q=x': 'search', '/clan/5': 'clan', '/clan/5/matches': 'clan', '/player/5': 'player', '/player/p5': 'player', '/player/u5': 'player', '/ladder/560': 'ladder',
-    '/match/5': 'match', '/forum': 'forum', '/forum/spearhead': 'forum', '/thread/IyEwnzr_': 'thread', '/allied-assault': 'home', '/spearhead': 'home', '/team/5': 'team', '/war/5': 'war',
+    '/': 'home', '/search': 'search', '/search?q=x': 'search', '/clan/5': 'clan', '/clan/5/matches': 'clan', '/player/5': 'player', '/player/p5': 'player', '/player/u5': 'player', '/ladder/560': 'ladder',
+    '/match/5': 'match', '/forum': 'forum', '/forum/spearhead': 'forum', '/thread/IyEwnzr_': 'thread', '/allied-assault': 'home', '/spearhead': 'home', '/war/5': 'war',
   })) {
     const res = await at(path);
     assert.equal(res.status, 200, path);
     assert.match(await res.text(), new RegExp(`data-(page|archive)="${name}"`), path);
   }
   for (const [old, short] of Object.entries({
-    '/archive-player.html?id=hid:5': '/player/5', '/archive-player?id=pid%3A5': '/player/p5', '/archive-player': '/players', '/archive-clan.html?id=5&view=matches&ladder=595': '/clan/5/matches?ladder=595',
-    '/archive-clan?view=log': '/clans', '/archive-ladder.html?id=560': '/ladder/560', '/archive-match?id=5': '/match/5', '/archive-thread.html?id=00FF75E6': '/thread/00FF75E6', '/archive-forum?game=sh': '/forum/spearhead',
-    '/archive.html': '/allied-assault', '/archive?game=sh&cups=EuroCup': '/spearhead?cups=EuroCup', '/archive?game=bt': '/allied-assault', '/archive-search?type=players&q=a+b': '/players?q=a+b', '/archive-search.html?q=x': '/clans?q=x',
-    '/team.html?id=5&dare=6&ladder=595': '/team/5?dare=6&ladder=595', '/war?id=5': '/war/5', '/player/5/': '/player/5', '/team?id=//evil.test': '/account',
+    '/archive-player.html?id=hid:5': '/player/5', '/archive-player?id=pid%3A5': '/player/p5', '/archive-player': '/search', '/archive-clan.html?id=5&view=matches&ladder=595': '/clan/5/matches?ladder=595',
+    '/archive-clan?view=log': '/search', '/archive-ladder.html?id=560': '/ladder/560', '/archive-match?id=5': '/match/5', '/archive-thread.html?id=00FF75E6': '/thread/00FF75E6', '/archive-forum?game=sh': '/forum/spearhead',
+    '/archive.html': '/allied-assault', '/archive?game=sh&cups=EuroCup': '/spearhead?cups=EuroCup', '/archive?game=bt': '/allied-assault', '/archive-search?type=players&q=a+b': '/search?q=a+b', '/archive-search.html?q=x': '/search?q=x', '/clans': '/search', '/players?q=x': '/search?q=x', '/clans/': '/search',
+    '/team.html?id=5&dare=6&ladder=595': '/clan/5?dare=6&ladder=595', '/team/5?dare=6&ladder=595': '/clan/5?dare=6&ladder=595', '/team/5/': '/clan/5', '/war?id=5': '/war/5', '/player/5/': '/player/5', '/team?id=//evil.test': '/account',
   })) {
     const res = await at(old);
     assert.deepEqual([res.status, res.headers.get('location')], [302, `https://mohbase.com${short}`], old);
   }
-  for (const path of ['/nothing', '/constructor', '/player/x', '/clan/5/secret', '/clan', '/ladder.html', '/breakthrough']) assert.equal((await at(path)).status, 404, path);
+  for (const path of ['/nothing', '/constructor', '/player/x', '/clan/5/secret', '/clan', '/ladder.html', '/breakthrough', '/team/x']) {
+    const res = await at(path);
+    assert.equal(res.status, 404, path);
+    assert.match(await res.text(), /data-page="404"/, path);
+  }
+  for (const path of ['/data/nothing.json', '/img/nothing.png']) assert.equal(await (await at(path)).text(), 'Not found', path);
   for (const host of ['www.mohbase.com', 'clanbase-remake.clanbasemoh.workers.dev']) assert.equal((await at('/player/5?a=b', host)).headers.get('location'), 'https://mohbase.com/player/5?a=b');
   // None of the pages or scripts still uses an old one
   const dir = new URL('../mockups/', import.meta.url), mockups = ['ladder.html', 'clan.html', 'match.html', 'player.html'];
@@ -394,6 +399,7 @@ test('the other nicknames people can search for are those of the current archive
   const file = await (await assets.fetch(new Request(`${SITE}/old-nicks.json`))).json();
   assert.deepEqual(file, oldNicks(), 'run: node backend/extract.mjs');
   assert.deepEqual(await (await assets.fetch(new Request(`${SITE}/old-standings.json`))).json(), JSON.parse(JSON.stringify(oldStandings())), 'run: node backend/extract.mjs');
+  assert.equal(await (await assets.fetch(new Request(`${SITE}/sitemap.txt`))).text(), sitemap(), 'run: node backend/extract.mjs');
   assert.ok(file[BOOMER].includes('boomeR'));
 });
 
@@ -777,6 +783,15 @@ test('everyone sees the next wars and last results, without notes', async () => 
   assert.deepEqual([after.next.length, after.last[0].id], [0, id]);
 });
 
+test('the front page gets the clans someone runs, A to Z', async () => {
+  const p = await pair();
+  await clanOf(p.b, 'aardvarks', 0);
+  const names = async () => (await (await call('wars')).json()).clans.map((k) => k.name);
+  assert.deepEqual(await names(), ['aardvarks', 'Alpha', 'Bravo']);
+  await p.a.ok(`clans/${p.A}/leave`, {});
+  assert.deepEqual(await names(), ['aardvarks', 'Bravo']);
+});
+
 // ---------- arranging wars
 test('challenge, second map, accept', async () => {
   const { a, b, A, B } = await pair();
@@ -860,7 +875,7 @@ test("a clan's preview counts its old members, as its page does", async () => {
   await become(a, admin, PSTN);
   await a.ok('clans/take', { id: ICR });
   const listed = (await archiveClan({ env, url: new URL(SITE) }, ICR)).roster.filter((r) => r[11]);
-  const members = async () => Number((await shared(`/team/${ICR}`)).about.match(/(\d+) members/)[1]);
+  const members = async () => Number((await shared(`/clan/${ICR}`)).about.match(/(\d+) members/)[1]);
   assert.equal(await members(), listed.length, 'someone back counts once');
   await x.ok('clans/join', { token: (await a.ok(`clans/${ICR}`)).clan.join });
   assert.equal(await members(), listed.length + 1);
@@ -878,11 +893,12 @@ test('a shared link shows what the page is about', async () => {
   assert.equal((await shared('/player/3014732')).title, 'SnideR', 'a page that moved');
   assert.match((await shared('/clan/9000001')).about, /Winner MoHAA Cup 2021/);
   assert.match((await shared('/ladder/595')).about, /open now.*\n1\. .+ \(1\.000\)/);
-  assert.match((await shared(`/team/${p.A}`)).about, /Belgium · 1 member\nObjective Realism: 1\.000/);
+  assert.match((await shared(`/clan/${p.A}`)).about, /Belgium · 1 member\nObjective Realism: 1\.000/);
   assert.equal((await shared('/match/1291005')).title, 'FF 10–30 The Dalay Lamas Clan');
   assert.match((await shared('/')).title, /ClanBase/);
   assert.match((await shared('/account')).title, /Log in/);
-  for (const path of ['/player/999', '/clan/3', '/team/3', '/war/3', '/thread/x', '/ladder/3', '/match/3']) assert.equal((await shared(path)).title, (await shared('/')).title, path);
+  assert.match((await shared('/player/2612606')).html, /<meta name="description" content="France · \d+ clans\. Clans: /);
+  for (const path of ['/player/999', '/clan/3', '/war/3', '/thread/x', '/ladder/3', '/match/3']) assert.equal((await shared(path)).title, (await shared('/')).title, path);
 });
 test('a shared link shows nothing that is not for everyone, and a browser gets the page as it is', async () => {
   const p = await pair();
@@ -891,12 +907,12 @@ test('a shared link shows nothing that is not for everyone, and a browser gets t
   await p.b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
   const war = await shared(`/war/${id}`);
   assert.match(war.title, / vs /);
-  for (const path of [`/war/${id}`, `/team/${p.A}`, '/ladder/595']) {
+  for (const path of [`/war/${id}`, `/clan/${p.A}`, '/ladder/595']) {
     const { html } = await shared(path);
     assert.ok(!html.includes('1.2.3.4') && !html.includes('user1'), path);
   }
   const evil = await clanOf(await login('55555'), '"><script>alert(1)</script>$&');
-  const { html, title } = await shared(`/team/${evil}`);
+  const { html, title } = await shared(`/clan/${evil}`);
   assert.ok(!html.includes('<script>alert'));
   assert.equal(title, '&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;$&amp;');
   assert.equal((await shared('/player/2612606', 'Mozilla/5.0 Firefox/150.0')).title, undefined);

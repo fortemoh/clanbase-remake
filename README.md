@@ -15,7 +15,7 @@ It has two parts: design mockups with made-up content, and an **archive** of the
 | Clan | [`mockups/archive-clan.html?id=1412415`](mockups/archive-clan.html) | Laid out like ClanBase's own clan pages, with Home, Matches and Awards as separate pages: Home has General and the member list (flag and nick, the leader in bold) in the clan's squads ("1. Management", "2. Members"…); Matches lists the ladders and cups it played in, each opening its matches there; Awards is the "ClanBase Awards" table (rank icon, league, cup, date); a few clans also have their Log |
 | Match | [`mockups/archive-match.html?id=1156049`](mockups/archive-match.html) | Scoreboard, rating points, match rules and ClanBase's result text where the match page was saved, head to head |
 | Player | [`mockups/archive-player.html?id=hid:1530977`](mockups/archive-player.html) | Nicknames, country, clan history |
-| Search | [`mockups/archive-search.html`](mockups/archive-search.html) | Clans (by name, tag or former name) and players |
+| Search | [`mockups/archive-search.html`](mockups/archive-search.html) (`/search`) | Clans (by name, tag or former name) and players (by any nickname), in one search |
 | Forum | [`mockups/archive-forum.html`](mockups/archive-forum.html), [`archive-thread.html`](mockups/archive-thread.html) | ClanBase's MoH: Allied Assault forum and MoH: Spearhead forum (`?game=sh`): every saved thread, each with all its posts on one page |
 
 The pages read small JSON files from `mockups/data/`, which [`tools/export_archive.py`](tools/export_archive.py) writes from the scraped dataset (`data/clanbase-mohaa/clanbase-mohaa.sqlite`, made by the scraper):
@@ -38,7 +38,7 @@ The archive has gaps: rankings show the top 40, many clans have no saved profile
 
 ## The live league
 
-Players log in with Discord, take back their old account (the admin approves it) or create a new one, run old and new clans, and play wars on four Allied Assault ladders. Returning clans carry on with their archived rating and record. The backend is in [`backend/`](backend), its pages are `account.html`, `team.html`, `war.html` and `admin.html`, and the ladder, clan and player pages show what is live next to the archive.
+Players log in with Discord, take back their old account (the admin approves it) or create a new one, run old and new clans, and play wars on four Allied Assault ladders. Returning clans carry on with their archived rating and record. The backend is in [`backend/`](backend), its pages are `account.html`, `war.html` and `admin.html`, and the ladder, clan and player pages show what is live together with the archive: a clan that is back has one page, with its members, ladders and wars of today and everything ClanBase saved.
 
 ## Mockups
 
@@ -59,13 +59,15 @@ Then go to http://localhost:8790. More about it in [`backend/README.md`](backend
 
 ## What comes from the 2011 site
 
-The layout and palette follow the original `cb_black_1024.css`: the black background, gold `#ffcc00` links, orange headlines, grey side panels with gold uppercase headers and rounded dark title bars. The page has two columns (menu and competitions on the left); the sidebar always stays in view, above the page on phones. The CB emblem and the CLANBASE wordmark are redrawn as vectors after the original logo.
+The layout and palette follow the original `cb_black_1024.css`: the black background, gold `#ffcc00` links, orange headlines, grey side panels with gold uppercase headers and rounded dark title bars. The page has two columns (menu and competitions on the left); the sidebar always stays in view; on phones it is a few short rows above the page. The CB emblem and the CLANBASE wordmark are redrawn as vectors after the original logo.
 
 ## Assets
 
 - Game icons: the transparent ones from [`fortemoh/moh-icons`](https://github.com/fortemoh/moh-icons) (`icons/mohaa-transparent.svg`, `icons/mohaa-spearhead-transparent.svg`), in [`mockups/img/`](mockups/img) as `mohaa.svg` and `mohaa-spearhead.svg`.
 - Award icons in [`mockups/img/cb/`](mockups/img/cb): ClanBase's own `smallcup`, `ladder` and `cup` GIFs, saved from the Wayback Machine. As on ClanBase, each clan's icon sits next to its name, and its tooltip lists the clan's awards.
 - Flags: the archive pages use [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis (MIT), in [`mockups/img/flags/`](mockups/img/flags); European regions get the EU flag and ClanBase's "International" the UN flag. The design mockups draw their flags in CSS. Every other graphic is inline SVG.
+- Font: [Questrial](https://fonts.google.com/specimen/Questrial) (SIL Open Font License) in [`mockups/fonts/`](mockups/fonts), for headings where Century Gothic isn't installed.
+- Browser tab icon: [`mockups/img/icon.svg`](mockups/img/icon.svg), the CB emblem made simpler.
 
 In the mockups, all clans, players and matches are made up; `mockups/.assetsignore` keeps those pages off the live site. The archive shows ClanBase's own public competition data as the Wayback Machine saved it. This is a fan-made project, not affiliated with the original ClanBase or its owners. To have something about you or your work removed, [open an issue](https://github.com/fortemoh/clanbase-remake/issues/new?title=Removal%20request).
 

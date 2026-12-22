@@ -1,4 +1,5 @@
-@import url("https://fonts.googleapis.com/css2?family=Questrial&display=swap");
+/* Questrial by Joe Prince (SIL Open Font License, fonts/OFL.txt), for who has none of the fonts before it in --display */
+@font-face { font-family: Questrial; src: url("fonts/questrial.woff2") format("woff2"); font-display: swap; }
 
 /* ClanBase remake — polished 2011 layout
    Palette taken from the original cb_black_1024.css:
@@ -12,8 +13,8 @@
   --line: #313136;
   --line-soft: #2a2a2e;
   --text: #ececee;
-  --muted: #9b9ba3;
-  --dim: #6c6c74;
+  --muted: #ababb3;
+  --dim: #92929b; /* the lightest-weight text: still 4.5 to 1 or more on every panel */
   --gold: #ffcc00;
   --gold-hi: #ffe98a;
   --amber: #e2a31b;
@@ -73,7 +74,12 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 /* ---------- Layout ---------- */
 .layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 18px; align-items: start; }
-.main { min-width: 0; }
+.main { min-width: 0; container: main / inline-size; } /* tables drop columns by the room they have, not the screen's width */
+.main:focus { outline: none; }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 10; padding: 8px 14px; border-radius: 7px; background: var(--gold); color: #1d1400; font-weight: bold; }
+.skip:focus { top: 10px; color: #1d1400; }
+@media (min-width: 701px) { .sm { display: none !important; } }
+@media (max-width: 700px) { .lg { display: none !important; } }
 
 /* ---------- Side panels ---------- */
 .panel {
@@ -340,7 +346,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .res.w { background: rgba(46, 160, 67, .2); color: var(--win); box-shadow: inset 0 0 0 1px rgba(46, 160, 67, .45); }
 .res.l { background: rgba(218, 54, 51, .2); color: var(--loss); box-shadow: inset 0 0 0 1px rgba(218, 54, 51, .45); }
 .res.d { background: rgba(110, 118, 129, .2); color: #c9d1d9; box-shadow: inset 0 0 0 1px rgba(110, 118, 129, .45); }
-.maps { color: var(--muted); font-size: 11px; }
+.maps { color: var(--muted); font-size: 11px; white-space: normal; }
 .guid { font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; color: var(--muted); }
 .ok { color: var(--win); }
 .pending { color: #d29922; }
@@ -432,7 +438,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .gicon { width: 18px; height: 18px; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 1px 4px rgba(0, 0, 0, .5); }
 .games a { gap: 9px; padding: 4px 8px; }
 .games .sub { display: grid; margin: 1px 0 5px 17px; padding-left: 9px; border-left: 1px solid #3a3a40; }
-.games .sub a { padding: 2px 8px; font-size: 11px; }
+.games .sub a { display: block; padding: 2px 8px; font-size: 11px; }
 .games .sub a.on { color: #fff; }
 .promo-games { display: flex; align-items: center; gap: 4px; }
 .promo-games img { width: 14px; height: 14px; }
@@ -534,12 +540,27 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .layout { grid-template-columns: 172px minmax(0, 1fr); gap: 14px; padding-top: 16px; }
 }
 
-/* Phones: the sidebar sits above the page, the search gets its own row */
+@container main (max-width: 456px) { .hide-xs { display: none; } }
+@container main (min-width: 457px) { .tbl td:first-child .dim { white-space: nowrap; } } /* dates */
+
+/* Phones: the search gets its own row, and the menu is a few short rows above the page, always in view */
 @media (max-width: 700px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .masthead { grid-template-columns: auto 1fr; }
   .masthead .mast-actions { justify-self: end; }
   .masthead > .search { grid-column: 1 / -1; grid-row: 2; max-width: none; }
+
+  #site-menu .panel-h, #site-menu .menu h4 { display: none; }
+  .layout { padding-top: 4px; gap: 10px; }
+  #site-menu { display: grid; gap: 6px; }
+  #site-menu .panel { margin: 0; box-shadow: none; }
+  #site-menu .panel-b { padding: 3px 6px; }
+  .menu, .games .sub { display: flex; flex-wrap: wrap; }
+  .menu a, .games a, .games .sub a { margin: 0; padding: 7px 8px; font-size: 13px; }
+  .games { grid-template-columns: auto 1fr; align-items: center; gap: 0 2px; }
+  .games .n { display: none; }
+  .games .sub { margin: 0; padding: 0; border: 0; }
+  .menu a.active, .games a.active { box-shadow: inset 0 -2px 0 var(--gold); background: none; border-radius: 0; }
 }
 
 @media (max-width: 760px) {
@@ -548,7 +569,6 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .shots { grid-template-columns: 1fr 1fr; }
   .foot-in { grid-template-columns: 1fr 1fr; }
   .foot-brand { grid-column: 1 / -1; }
-  .hide-sm { display: none; }
   .toolbar { flex-wrap: wrap; }
   .toolbar .input { width: 100%; }
 }
@@ -575,7 +595,6 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 }
 
 @media (max-width: 480px) {
-  .hide-xs { display: none; }
   .rank-cell .mv { display: none; }
   .logo .wordmark { width: 92px; }
   .stat b { font-size: 18px; }
@@ -640,7 +659,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .chapters section { padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .chapters h4 { margin: 0 0 6px; font: 700 11px/1.3 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--amber); }
 .chapters p { margin: 0 0 6px; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
-.cvars { font: 11px/1.6 ui-monospace, "DejaVu Sans Mono", Menlo, monospace; color: var(--text); }
+.cvars { overflow-wrap: anywhere; font: 11px/1.6 ui-monospace, "DejaVu Sans Mono", Menlo, monospace; color: var(--text); }
 .report { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 8px 8px 0; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
 details.more { margin-top: 8px; font-size: 11px; }
 details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; }
@@ -653,7 +672,9 @@ details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; 
   .input.sel { max-width: 100%; }
   .yc { height: 120px; }
 }
-@media (max-width: 600px) {
+@container main (max-width: 700px) {
+  .hide-sm { display: none; }
+  .two-col, .lineups { grid-template-columns: minmax(0, 1fr); }
   /* Long clan names wrap instead of pushing the table sideways. */
   .tbl td:not(.c) { white-space: normal; }
   .tbl .clan-cell { white-space: normal; align-items: flex-start; }
@@ -666,8 +687,8 @@ details.more summary { cursor: pointer; color: var(--gold); margin-bottom: 8px; 
 .tbl tr.divider td { padding: 7px 10px; text-align: center; white-space: normal; font-size: 10.5px; color: var(--dim); background: #121214; border-top: 1px dashed var(--line); }
 /* Very long clan names are cut short in tables; the full name is in the link's title. */
 .tbl .clan-cell a { display: inline-block; max-width: 19em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
-@media (max-width: 600px) {
-  .tbl .clan-cell { flex-wrap: wrap; row-gap: 3px; }
+@container main (max-width: 700px) {
+  .tbl .clan-cell { display: block; } /* so the cup stays with the name's last word */
   .tbl .clan-cell a { display: inline; max-width: none; white-space: normal; overflow-wrap: anywhere; }
 }
 
@@ -771,4 +792,20 @@ p.back{margin:14px 0 -4px;font-size:13px}
   .c-op, .comments > .cmt { padding: 10px 12px 11px; }
   .kids { margin-left: 13px; }
   .kids .kids .kids .kids .kids { margin-left: 0; }
+}
+
+/* Phones: text you can read at arm's length, and fields of 16px, which iPhones don't zoom in on */
+@media (max-width: 700px) {
+  body { font-size: 14px; }
+  .input, .search input, .toolbar .input, .input.sel, .form .input { font-size: 16px; }
+  .tbl, .kv, .toolbar, .btn, .btn-ghost, button.btn, button.btn-ghost, .form label, .form p, .arch-note, .tabs a, .footer a, .foot-brand, .chapters p, .report, .roster li, .r-name, .squad-h, .lineup li, .acts { font-size: 13px; }
+  .btn-xs, button.btn-xs, .crumbs, .pt-sub, .seg a, .pager a, .pager span, .streak, .maps, .t-meta, .rank-n, .small, details.more, .bars li, .sb-meta, .sb-sub, .more-link, .toolbar .count, .news small, .launch small, .c-op header, .cmt header, .c-op time, .cmt time, .post header, .post time, .sec-h small, .stat span, .tabs em, .rounds, .rounds .h, .msg { font-size: 12px; }
+  .t-title, .launch p, .p-body, .news h3, .c-subject { font-size: 14.5px; }
+  .news p { font-size: 13.5px; }
+  .c-op .p-body blockquote, .cmt .p-body blockquote, .p-body blockquote { font-size: 13px; }
+  .tbl th, .tbl td { padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 350px) {
+  .tbl { font-size: 12px; }
+  .tbl th, .tbl td, .tbl.compact th, .tbl.compact td { padding-left: 5px; padding-right: 5px; }
 }

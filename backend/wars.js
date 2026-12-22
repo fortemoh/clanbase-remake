@@ -68,13 +68,14 @@ export async function show(c, id) {
   return out;
 }
 
-// For the front page: what is about to be played, and the last results
+// For the front page: what is about to be played, the last results, and the clans that are back
 export async function latest(c) {
-  const [next, last] = await Promise.all([
+  const [next, last, clans] = await Promise.all([
     c.db.all(`${WAR} WHERE w.state = 'accepted' AND w.at > ? ORDER BY w.at LIMIT 10`, c.now - 2 * 3600),
     c.db.all(`${WAR} WHERE w.state = 'final' ORDER BY w.settled DESC, w.id DESC LIMIT 5`),
+    c.db.all('SELECT k.id, k.name, k.country FROM clans k WHERE k.removed = 0 AND EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id AND m.leader = 1) ORDER BY k.name COLLATE NOCASE'),
   ]);
-  return { next: next.map((w) => forViewer(w, false)), last: last.map((w) => forViewer(w, false)), ladders: LADDERS };
+  return { next: next.map((w) => forViewer(w, false)), last: last.map((w) => forViewer(w, false)), clans, ladders: LADDERS };
 }
 
 // ---------- arranging

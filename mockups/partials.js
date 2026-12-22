@@ -24,7 +24,8 @@
     forum: (g) => `${at}forum${g === 'sh' ? '/spearhead' : ''}`,
     clan: (id, view) => `${at}clan/${id}${view && view !== 'home' ? `/${view}` : ''}`,
     player: (id) => `${at}player/${String(id).replace(/^hid:/, '').replace(/^pid:/, 'p').replace(/^user:/, 'u')}`,
-    ...Object.fromEntries(['ladder', 'match', 'thread', 'team', 'war'].map((k) => [k, (id) => `${at}${k}/${id}`])),
+    search: (q) => `${at}search${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+    ...Object.fromEntries(['ladder', 'match', 'thread', 'war'].map((k) => [k, (id) => `${at}${k}/${id}`])),
   };
   const qs = window.cbParams = new URLSearchParams(search);
   if (!mockup) {
@@ -33,12 +34,33 @@
     if (g) qs.set('game', g);
     else if (id) qs.set('id', kind === 'player' ? id.replace(/^[pu]?/, (x) => ({ p: 'pid:', u: 'user:' }[x] || 'hid:')) : id);
     if (view) qs.set('view', view);
-    if (kind === 'players') qs.set('type', 'players');
   }
+  // Country -> flag file in img/flags (flag-icons by Panayiotis Lipiridis, MIT). European regions get the EU flag,
+  // ClanBase's "International" the UN flag; anything unknown gets no flag.
+  window.cbFlags = {
+    Afghanistan: 'af', Albania: 'al', Algeria: 'dz', Argentina: 'ar', Australia: 'au', Austria: 'at', Azerbaijan: 'az',
+    Belgium: 'be', 'Bosnia Herzegovina': 'ba', 'Bosnia Herzegowina': 'ba', Brazil: 'br', Bulgaria: 'bg', Canada: 'ca',
+    'Central African Republic': 'cf', Chile: 'cl', China: 'cn', Colombia: 'co', Croatia: 'hr', Cyprus: 'cy',
+    'Czech Republic': 'cz', Denmark: 'dk', Egypt: 'eg', Estonia: 'ee', Europe: 'eu', 'Faroe Islands': 'fo',
+    Finland: 'fi', France: 'fr', Germany: 'de', Greece: 'gr', Hungary: 'hu', Iceland: 'is', International: 'un',
+    Iran: 'ir', Iraq: 'iq', Ireland: 'ie', Israel: 'il', Italy: 'it', Jamaica: 'jm', Japan: 'jp', Kazakhstan: 'kz',
+    Korea: 'kr', Kuwait: 'kw', Kyrgyzstan: 'kg', Libya: 'ly', Lichtenstein: 'li', Liechtenstein: 'li', Lithuania: 'lt',
+    Latvia: 'lv', Luxembourg: 'lu', Macedonia: 'mk', Malaysia: 'my', Malta: 'mt', Mexico: 'mx', Moldova: 'md',
+    Mongolia: 'mn', Montenegro: 'me', Morocco: 'ma', Netherlands: 'nl', 'New Zealand': 'nz', Niue: 'nu', Norway: 'no',
+    Pakistan: 'pk', Peru: 'pe', Philippines: 'ph', Poland: 'pl', Portugal: 'pt', Romania: 'ro',
+    'Russian Federation': 'ru', 'San Marino': 'sm', 'Saudi Arabia': 'sa', Serbia: 'rs', Seychelles: 'sc',
+    Singapore: 'sg', 'Slovak Republic': 'sk', Slovenia: 'si', 'South Africa': 'za', Spain: 'es', 'Sri Lanka': 'lk',
+    Suriname: 'sr', Sweden: 'se', Switzerland: 'ch', Syria: 'sy', Thailand: 'th', Tonga: 'to', Tunisia: 'tn',
+    Turkey: 'tr', USA: 'us', Ukraine: 'ua', 'United Arab Emirates': 'ae', 'United Kingdom': 'gb', Uruguay: 'uy',
+    Uzbekistan: 'uz', Venezuela: 've', Vietnam: 'vn', Belarus: 'by', Georgia: 'ge', Armenia: 'am', India: 'in',
+    Indonesia: 'id', 'Korea, Republic of': 'kr', Greenland: 'gl', Andorra: 'ad', Monaco: 'mc', Gibraltar: 'gi',
+    Benelux: 'eu', Scandinavia: 'eu', Skandinavia: 'eu', 'Baltic states': 'eu', 'Eastern Europe': 'eu',
+    'Iberian Peninsula': 'eu', _i: 'un', at: 'at', ca: 'ca', ch: 'ch', co: 'co', cz: 'cz', ie: 'ie', iq: 'iq',
+    lu: 'lu', mn: 'mn', tn: 'tn', to: 'to', vn: 'vn'
+  };
   const on = (yes) => (yes ? ' class="active"' : '');
-  const findClans = page === 'clan' || arch === 'clan' || (arch === 'search' && qs.get('type') !== 'players' && location.hash !== '#players');
-  const findPlayers = page === 'player' || arch === 'player' || (arch === 'search' && !findClans);
-  const gameActive = ['ladder', 'match', 'archive'].includes(page) && !findClans && !findPlayers && !['forum', 'thread'].includes(arch);
+  const find = ['clan', 'player'].includes(page) || ['clan', 'player', 'search'].includes(arch);
+  const gameActive = ['ladder', 'match', 'archive'].includes(page) && !find && !['forum', 'thread'].includes(arch);
   const curLadder = arch === 'ladder' ? Number(qs.get('id')) : null;
   const asked = qs.get('game') === 'sh' ? 'sh' : 'aa'; // archive.js calls cbSetGame once it knows better
 
@@ -94,17 +116,18 @@
     </defs></svg>`;
 
   // Games: icons from fortemoh/moh-icons.
-  // Each links into the archive, with its main ladders; n is its number of ladders.
+  // Each links into the archive, with its main (Objective) ladders; n is its number of ladders.
   const games = [
     { key: 'aa', icon: `${img}mohaa.svg`, name: 'Allied Assault', n: 6, href: cbUrl.game('aa'),
-      ladders: [[560, 'Objective Default'], [595, 'Objective Realism']] },
+      ladders: [[560, 'Default'], [595, 'Realism']] },
     { key: 'sh', icon: `${img}mohaa-spearhead.svg`, name: 'Spearhead', n: 11, href: cbUrl.game('sh'),
-      ladders: [[766, 'Objective Default'], [902, 'Objective Realism']] },
+      ladders: [[766, 'Default'], [902, 'Realism']] },
   ];
   const cupsUrl = (g, t) => `${cbUrl.game(g)}${t ? `?cups=${t}` : ''}#cups`;
-  const goSearch = `onsubmit="location.href='${at}clans?q='+encodeURIComponent(this.q.value);return false"`;
+  const goSearch = `onsubmit="location.href=cbUrl.search(this.q.value);return false"`;
 
   const top = `
+    <a class="skip" href="#">Skip to the page</a>
     <header class="wrap masthead">
       <a class="logo" href="${at}" aria-label="ClanBase home">${emblem()}${wordmark()}</a>
       <form class="search" ${goSearch}>
@@ -115,32 +138,31 @@
     </header>
     <div class="wrap"><div class="mast-line"></div></div>`;
 
+  // On phones the menu is a few short rows above the page (style.css): what only the full one has is marked
+  // lg, what only the short one has sm.
   const left = `
     <aside class="col-left" id="site-menu">
       <section class="panel">
         <h3 class="panel-h">Menu</h3>
         <nav class="panel-b menu">
-          <h4>Info</h4>
-          <a href="${at}"${on(page === 'home')}>News</a><a href="${cbUrl.forum()}"${on(arch === 'forum' || arch === 'thread')}>Forums</a>
-          <h4>Find</h4>
-          <a href="${at}clans"${on(findClans)}>Clans</a><a href="${at}players"${on(findPlayers)}>Players</a>
+          <a href="${at}"${on(page === 'home')}>News</a><a href="${cbUrl.forum()}"${on(arch === 'forum' || arch === 'thread')}>Forums</a><a href="${cbUrl.search()}"${on(find)}>Clans &amp; players</a>
         </nav>
       </section>
 
       <section class="panel">
         <h3 class="panel-h">Competitions</h3>
         <div class="panel-b comp">
-          <h4>Ladders <small>Medal of Honor</small></h4>
+          <h4 class="lg">Ladders <small>Medal of Honor</small></h4>
           <div class="games">
             ${games.map((g) => `
               <a href="${g.href}" data-game="${g.key}"${on(gameActive && g.key === asked)}>
                 <img class="gicon" src="${g.icon}" alt="">${g.name}<span class="n">${g.n}</span>
               </a>
               ${g.ladders ? `<div class="sub">${g.ladders.map(([id, l]) =>
-                `<a href="${cbUrl.ladder(id)}"${id === curLadder ? ' class="on"' : ''}>${l}</a>`).join('')}${g.n > g.ladders.length ? `<a href="${g.href}#ladders"${arch === 'home' && g.key === asked ? ' class="on"' : ''}>All ladders »</a>` : ''}</div>` : ''}`).join('')}
+                `<a href="${cbUrl.ladder(id)}"${id === curLadder ? ' class="on"' : ''}><span class="lg">Objective </span>${l}</a>`).join('')}${g.n > g.ladders.length ? `<a class="lg${arch === 'home' && g.key === asked ? ' on' : ''}" href="${g.href}#ladders">All ladders »</a>` : ''}<a class="sm" href="${g.href}#cups">Cups</a></div>` : ''}`).join('')}
           </div>
-          <h4 style="margin-top:12px">Cups <small id="cups-game"></small></h4>
-          ${['EuroCup', 'OpenCup', 'NationsCup', 'SummerCup', ''].map((t) => `<a class="lnk" data-cups="${t}" href="${cupsUrl('aa', t)}">${t || 'All cups'}</a>`).join('\n          ')}
+          <h4 class="lg" style="margin-top:12px">Cups <small id="cups-game"></small></h4>
+          ${['EuroCup', 'OpenCup', 'NationsCup', 'SummerCup', ''].map((t) => `<a class="lnk lg" data-cups="${t}" href="${cupsUrl('aa', t)}">${t || 'All cups'}</a>`).join('\n          ')}
         </div>
       </section>
     </aside>`;
@@ -149,7 +171,7 @@
     <footer class="footer">
       <div class="wrap foot-in">
         <div class="foot-brand">${emblem()}<p>An unofficial fan archive of ClanBase's Medal of Honor ladders and cups.<br>Not affiliated with ClanBase or its owners.<br><span class="dim">Want something about you or your work removed? <a href="https://github.com/fortemoh/clanbase-remake/issues/new?title=Removal%20request" target="_blank" rel="noopener">Ask on GitHub</a></span></p></div>
-        <div><h5>Compete</h5><a href="${cbUrl.game()}#ladders">Ladders</a><a href="${cbUrl.game()}#cups">Cups</a><a href="${at}clans">Clans</a><a href="${at}players">Players</a></div>
+        <div><h5>Compete</h5><a href="${cbUrl.game()}#ladders">Ladders</a><a href="${cbUrl.game()}#cups">Cups</a><a href="${cbUrl.search()}">Clans &amp; players</a></div>
         <div><h5>Community</h5><a href="${cbUrl.forum()}">Forums</a></div>
       </div>
     </footer>`;
@@ -160,6 +182,12 @@
   swap('#cb-left', left);
   swap('#cb-footer', footer);
   document.querySelectorAll('[data-emblem]').forEach((el) => el.insertAdjacentHTML('beforeend', emblem()));
+  document.querySelector('.skip')?.addEventListener('click', (e) => { // past the menu, for who goes by keyboard; the part after the # stays as it is
+    e.preventDefault();
+    const main = document.querySelector('.main');
+    main.tabIndex = -1;
+    main.focus();
+  });
   window.cbEmblem = emblem; // archive pages draw their scoreboards after the data loads
 
   // The game of the page shown: marked in the menu, whose cup links lead to its cups
