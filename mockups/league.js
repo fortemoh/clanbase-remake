@@ -378,7 +378,8 @@
       : T.mine === 'asked' ? '<button class="btn-ghost" id="unask">Withdraw your request to join</button>' : `<button class="btn-ghost" id="ask">${wasHere ? 'Join this clan' : 'Ask to join'}</button>`;
     const actions = [
       lead && playing.length ? '<button class="btn" id="dare">Challenge a clan</button>' : '',
-      ...rivals.map((c) => `<a class="btn" href="${dareUrl(c)}">Challenge${rivals.length > 1 ? ` with ${esc(c.name)}` : ''}</a>`), joining].join('');
+      // One button even for a leader of several clans: the form it opens has a "Your clan" choice
+      rivals.length ? `<a class="btn" href="${dareUrl(rivals[0])}">Challenge</a>` : '', joining].join('');
 
     const player = (m) => { const nick = `<a href="${cbUrl.player(m.players?.[0] || `user:${m.id}`)}">${esc(m.nick)}</a>`; return `${flag(m.country)}${m.leader ? `<b title="Leader">${nick}</b>` : nick}`; };
     const row = (who, buttons) => `<li><span class="r-name">${who}</span>${buttons ? `<span class="acts">${buttons}</span>` : ''}</li>`;
