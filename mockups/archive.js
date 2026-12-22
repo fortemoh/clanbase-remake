@@ -806,7 +806,13 @@
   }
 
   // ---------- player
-  const playsFor = (R) => R.clans.map((k) => `${flag(k.country)}${clanA(k.id, k.name)}`).join(', ');
+  // In two columns, unless it's short: [{cid, clan, nick}]
+  const clanHistory = (clans) => {
+    const half = clans.length > 3 ? Math.ceil(clans.length / 2) : clans.length;
+    return clans.length ? `<h3 class="sec-h">Clan history</h3>
+      <div class="roster clans">${[clans.slice(0, half), clans.slice(half)].filter((l) => l.length).map((l) => `<ul>${l.map((c) =>
+        `<li><span>${clanA(c.cid, c.clan)}</span><span class="dim">${esc(c.nick || '—')}</span></li>`).join('')}</ul>`).join('')}</div>` : '';
+  };
   const wireRename = (user) => app.querySelector('#rename')?.addEventListener('click', (e) => window.cbRename(e.target, user));
 
   // Someone who is new here, so without a page in the archive
@@ -823,8 +829,9 @@
       sub: [country && `${flag(country)}${esc(country)}`],
     })}
       <div class="two-col">
-        <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(nick)], ['Country', country && `${flag(country)}${esc(country)}`], ['Plays now for', playsFor(R)]])}</section>
-      </div>`;
+        <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(nick)], ['Country', country && `${flag(country)}${esc(country)}`]])}</section>
+      </div>
+      ${clanHistory(R.clans.map((k) => ({ cid: k.id, clan: k.name, nick: R.names?.[k.id] || nick })))}`;
     wireRename(me?.user);
   }
 
@@ -836,9 +843,10 @@
     if (!P) return fail('Player');
     if (P.moved) { location.replace(cbUrl.player(P.moved)); return; } // merged into another page
     const clans = P.clans.filter((c) => !back?.left?.includes(c.cid)); // without those they left here
-    const now = back?.clans?.length ? playsFor(back) : ''; // also without an account: a clan's leader can put them in
     setGame((P.games || [])[0]);
     const nick = back?.user?.nick || P.nick; // whoever has the account back can rename it
+    // The clans they are in here and weren't in on ClanBase; also without an account: a clan's leader can put them in
+    (back?.clans || []).forEach((k) => { if (!clans.some((c) => String(c.cid) === String(k.id))) clans.push({ cid: k.id, clan: k.name, nick }); });
     const aka = [P.nick, ...P.nicks].filter((n) => n !== nick);
     document.title = `ClanBase — ${nick}`;
     const firsts = clans.map((c) => c.first).filter(Boolean).sort();
@@ -847,7 +855,6 @@
     const viewer = back && await window.cbMe, me = back?.user ? null : viewer;
     const log = P.log ? await get(`log/${id.replace(':', '-')}.json`) : []; // the clans they joined and left
     const mine = back?.user && viewer?.players?.includes(id);
-    const half = clans.length > 3 ? Math.ceil(clans.length / 2) : clans.length; // clan history in two columns, unless it's short
     const invite = me?.user?.owner;
     const asked = me?.requests?.find((q) => q.player_id === id);
     const claim = !me || invite ? '' : asked ? (asked.refused ? '' : '<span class="now">Waiting for the admin</span>') : `<a class="btn" href="/account#claim=${id}">This is me</a>`;
@@ -864,11 +871,9 @@
         <div class="stat"><span>Nicknames</span><b>${aka.length + 1}</b></div>
       </div>
       <div class="two-col">
-        <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(nick)], ['Also known as', aka.length && esc(aka.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`], ['Plays now for', now]])}</section>
+        <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(nick)], ['Also known as', aka.length && esc(aka.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`]])}</section>
       </div>
-      ${clans.length ? `<h3 class="sec-h">Clan history</h3>
-      <div class="roster clans">${[clans.slice(0, half), clans.slice(half)].filter((l) => l.length).map((l) => `<ul>${l.map((c) =>
-        `<li><span>${clanA(c.cid, c.clan)}</span><span class="dim">${esc(back?.names?.[c.cid] || c.nick || '—')}</span></li>`).join('')}</ul>`).join('')}</div>` : ''}
+      ${clanHistory(clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick })))}
       ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
       ${logBox('Find a clan…')}` : ''}`;
     if (log.length) drawLog(log, 25);
