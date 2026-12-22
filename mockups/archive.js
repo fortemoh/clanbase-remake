@@ -849,8 +849,6 @@
     (back?.clans || []).forEach((k) => { if (!clans.some((c) => String(c.cid) === String(k.id))) clans.push({ cid: k.id, clan: k.name, nick }); });
     const aka = [P.nick, ...P.nicks].filter((n) => n !== nick);
     document.title = `ClanBase — ${nick}`;
-    const firsts = clans.map((c) => c.first).filter(Boolean).sort();
-    const lasts = clans.map((c) => c.last).filter(Boolean).sort();
     // Theirs: they can rename it. Nobody's yet: the admin can invite them, anyone else can say it's them
     const viewer = back && await window.cbMe, me = back?.user ? null : viewer;
     const log = P.log ? await get(`log/${id.replace(':', '-')}.json`) : []; // the clans they joined and left
@@ -864,12 +862,6 @@
       title: `<h1>${esc(nick)}</h1>`,
       sub: [P.country && `${flag(P.country)}${esc(P.country)}`, gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${id.slice(4)}` : 'Membership record'],
     })}
-      <div class="stats">
-        <div class="stat gold"><span>Clans</span><b>${clans.length}</b></div>
-        <div class="stat"><span>First seen</span><b>${firsts.length ? day(firsts[0]) : '—'}</b></div>
-        <div class="stat"><span>Last seen</span><b>${lasts.length ? day(lasts[lasts.length - 1]) : '—'}</b></div>
-        <div class="stat"><span>Nicknames</span><b>${aka.length + 1}</b></div>
-      </div>
       <div class="two-col">
         <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(nick)], ['Also known as', aka.length && esc(aka.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`]])}</section>
       </div>
