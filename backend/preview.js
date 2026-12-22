@@ -44,12 +44,13 @@ const PAGES = {
   async player(c, id) {
     const old = id[0] !== 'u' && await archivePlayer(c, id[0] === 'p' ? `pid:${id.slice(1)}` : `hid:${id}`);
     if (!old && id[0] !== 'u') return null;
-    const { user, clans: today } = await account.player({ ...c, url: new URL(`/?id=${old ? old.id : `user:${id.slice(1)}`}`, c.url) });
+    const { user, clans: today, left } = await account.player({ ...c, url: new URL(`/?id=${old ? old.id : `user:${id.slice(1)}`}`, c.url) });
     if (!old && !user) return null;
+    const were = old ? old.clans.filter((k) => !left.includes(k.cid)) : [];
     return [user?.nick || old.nick, [
-      dots(user?.country || old?.country, old && count(old.clans.length, 'clan')),
+      dots(user?.country || old?.country, old && count(were.length, 'clan')),
       today?.length && `Plays for ${some(today.map((k) => k.name), 3)}`,
-      old && `Clans: ${some(old.clans.map((k) => k.clan), 6)}`,
+      were.length && `Clans: ${some(were.map((k) => k.clan), 6)}`,
     ]];
   },
   async clan(c, id, view) {

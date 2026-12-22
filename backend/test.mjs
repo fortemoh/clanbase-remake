@@ -670,6 +670,17 @@ test('an old member leaves a clan nobody runs, and can come back', async () => {
   assert.deepEqual((await a.ok(`clans/${ICR}`)).former, []);
 });
 
+test("a player's page knows which old clans they left", async () => {
+  const [admin, a] = [await login('11111'), await login('22222')];
+  const page = async () => (await (await call(`player?id=${PSTN}`)).json()).left;
+  assert.deepEqual(await page(), []);
+  await become(a, admin, PSTN);
+  await a.ok(`clans/${ICR}/leave`, {});
+  assert.deepEqual(await page(), [ICR]);
+  await a.ok('clans/edit', { id: ICR });
+  assert.deepEqual(await page(), [], 'back in it');
+});
+
 test('a clan everyone left can be taken over again', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await become(a, admin, PSTN);

@@ -832,13 +832,14 @@
     const [P, back] = await Promise.all([playerShard(id), live(`player?id=${id}`)]);
     if (!P) return fail('Player');
     if (P.moved) { location.replace(cbUrl.player(P.moved)); return; } // merged into another page
+    const clans = P.clans.filter((c) => !back?.left?.includes(c.cid)); // without those they left here
     const now = back?.clans?.length ? playsFor(back) : ''; // also without an account: a clan's leader can put them in
     setGame((P.games || [])[0]);
     const nick = back?.user?.nick || P.nick; // whoever has the account back can rename it
     const aka = [P.nick, ...P.nicks].filter((n) => n !== nick);
     document.title = `ClanBase — ${nick}`;
-    const firsts = P.clans.map((c) => c.first).filter(Boolean).sort();
-    const lasts = P.clans.map((c) => c.last).filter(Boolean).sort();
+    const firsts = clans.map((c) => c.first).filter(Boolean).sort();
+    const lasts = clans.map((c) => c.last).filter(Boolean).sort();
     // Theirs: they can rename it. Nobody's yet: the admin can invite them, anyone else can say it's them
     const viewer = back && await window.cbMe, me = back?.user ? null : viewer;
     const log = P.log ? await get(`log/${id.replace(':', '-')}.json`) : []; // the clans they joined and left
@@ -853,7 +854,7 @@
       sub: [P.country && `${flag(P.country)}${esc(P.country)}`, gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${id.slice(4)}` : 'Membership record'],
     })}
       <div class="stats">
-        <div class="stat gold"><span>Clans</span><b>${P.clans.length}</b></div>
+        <div class="stat gold"><span>Clans</span><b>${clans.length}</b></div>
         <div class="stat"><span>First seen</span><b>${firsts.length ? day(firsts[0]) : '—'}</b></div>
         <div class="stat"><span>Last seen</span><b>${lasts.length ? day(lasts[lasts.length - 1]) : '—'}</b></div>
         <div class="stat"><span>Nicknames</span><b>${aka.length + 1}</b></div>
@@ -861,9 +862,9 @@
       <div class="two-col">
         <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(nick)], ['Also known as', aka.length && esc(aka.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`], ['Plays now for', now]])}</section>
       </div>
-      <h3 class="sec-h">Clan history</h3>
+      ${clans.length ? `<h3 class="sec-h">Clan history</h3>
       ${table([{ h: 'Clan' }, { h: 'Nick' }],
-        P.clans.map((c) => [clanA(c.cid, c.clan), esc(c.nick || '—')]))}
+        clans.map((c) => [clanA(c.cid, c.clan), esc(c.nick || '—')]))}` : ''}
       ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
       ${logBox('Find a clan…')}` : ''}`;
     if (log.length) drawLog(log, 25);
