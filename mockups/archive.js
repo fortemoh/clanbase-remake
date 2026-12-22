@@ -852,7 +852,7 @@
     const asked = me?.requests?.find((q) => q.player_id === id);
     const claim = !me || invite ? '' : asked ? (asked.refused ? '' : '<span class="now">Waiting for the admin</span>') : `<a class="btn" href="/account#claim=${id}">This is me</a>`;
     app.innerHTML = `${frame({
-      actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : invite ? '<button class="btn" id="invite">Create invite</button>' : claim,
+      actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : invite ? '<button class="btn" id="invite">Invite</button>' : claim,
       crumbs: `${crumbsBase} › <a href="/players">Players</a> › <span>${esc(nick)}</span>`,
       title: `<h1>${esc(nick)}</h1>`,
       sub: [P.country && `${flag(P.country)}${esc(P.country)}`, gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${num(id.slice(4))}` : 'Membership record'],

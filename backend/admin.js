@@ -1,7 +1,7 @@
 // The admin (OWNER_DISCORD_ID): who is which old player, disputes, and closing clans or players.
-import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, fail, hash, int, text, token } from './lib.js';
+import { DAY, FIRST_CLAN, PLAYER_ID, archiveClan, archivePlayer, fail, hash, int, text, token } from './lib.js';
 import { freeNick, give } from './account.js';
-import { drop } from './clans.js';
+import { drop, role } from './clans.js';
 import { WAR, readResult, settle } from './wars.js';
 
 export async function overview(c) {
@@ -44,6 +44,15 @@ export async function invite(c) {
   const t = token();
   await c.db.run('INSERT OR REPLACE INTO invites (token_hash, player_id, nick, expires) VALUES (?, ?, ?, ?)', await hash(t), id, nick, c.now + INVITE_DAYS * DAY);
   return { nick, link: `${c.url.origin}/account#invite=${t}` }; // after the #, so it never reaches a server log
+}
+// Everyone in an old clan can make such a link for its old members
+export async function clanInvite(c, id) {
+  if (!await role(c, id)) fail('Only members of this clan can do this.', 403);
+  const C = id < FIRST_CLAN && await archiveClan(c, id);
+  const p = C && (C.roster || []).find((r) => r[0] && r[0] === c.body.player);
+  if (!p || await c.db.one('SELECT 1 FROM former WHERE clan_id = ? AND player = ?', id, p[0])) fail('This player is not in the clan.');
+  c.body.nick = String(p[1] || 'player').slice(0, 32);
+  return invite(c);
 }
 export async function uninvite(c) { await c.db.run('DELETE FROM invites WHERE player_id = ?', playerId(c)); }
 

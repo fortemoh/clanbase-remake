@@ -177,12 +177,13 @@
     });
   }
 
-  // For the admin: a personal link to an old account in one click, copied right away. `show` puts it on the page.
-  const createInvite = (button, player, nick, show) => run(button, async () => {
-    let got = await api('admin/invite', { player, nick: nick.slice(0, 32) });
+  // For the admin, and for members of an old clan (`clan`): a personal link to an old account in one click, copied right away. `show` puts it on the page.
+  const createInvite = (button, player, nick, show, clan) => run(button, async () => {
+    const path = clan ? `clans/${clan}/old-invite` : 'admin/invite';
+    let got = await api(path, { player, nick: nick.slice(0, 32) });
     if (got.open) {
       if (!confirm(`${got.open} already has a link that hasn’t been used yet. Make a new one? The old one stops working.`)) return;
-      got = await api('admin/invite', { player, nick: nick.slice(0, 32), replace: true });
+      got = await api(path, { player, nick: nick.slice(0, 32), replace: true });
     }
     const copied = await navigator.clipboard.writeText(got.link).then(() => true, () => false);
     const box = show(`<p>${copied ? '<span class="now">Copied.</span> ' : ''}Send it only to <b style="color:#fff">${esc(got.nick)}</b>: whoever opens it and logs in gets this account. It works once, for 30 days, and is only shown now.</p>${linkRow(got.link)}`);
@@ -195,7 +196,7 @@
     await api('me', { nick, country: user.country || '' });
     location.reload();
   });
-  const inviteForOld = (box, taken) => oldPicker(box, { placeholder: 'Find an old player…', button: 'Create invite', status: (id) => (taken.has(id) ? '<span class="dim">Given back</span>' : ''), pick(hits, id, p, nick, back, button) {
+  const inviteForOld = (box, taken) => oldPicker(box, { placeholder: 'Find an old player…', button: 'Invite', status: (id) => (taken.has(id) ? '<span class="dim">Given back</span>' : ''), pick(hits, id, p, nick, back, button) {
     createInvite(button, id, nick, (html) => {
       hits.innerHTML = `<div class="form" style="max-width:none">${html}</div>`;
       return hits;
@@ -397,13 +398,13 @@
     const gone = new Set([...T.former, ...T.members.flatMap((m) => m.players)]);
     const old = (C?.roster || []).filter((p) => p[11] && !gone.has(key(p)));
     const back = new Map();
-    const ids = lead || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
+    const ids = T.role || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
     for (let i = 0; i < ids.length; i += 90) (await api(`claims?ids=${ids.slice(i, i + 90)}`)).claims.forEach((x) => back.set(x.player_id, x));
     const oldRow = (p) => {
       const now = back.get(p[0]), heir = T.heirs.includes(p[0]);
       const name = `${flag(p[2])}${p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1])}`;
       return row(`${name}${now && now.nick !== p[1] ? `<span class="dim">now ${esc(now.nick)}</span>` : ''}`, [ // with an account they can join by themselves
-        !now && p[0] && me.user?.owner ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Create invite</button>` : '',
+        !now && p[0] && (T.role || me.user?.owner) ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Invite</button>` : '',
         heir ? '<span class="dim">becomes leader after log in</span>' : '',
         lead && p[0] ? `<button class="btn-ghost btn-xs old-lead" data-player="${esc(p[0])}" data-nick="${esc(p[1])}" data-do="${heir ? 'member' : 'leader'}"${now ? ' data-back="1"' : ''}>${heir ? 'Make member' : 'Make leader'}</button>` : '',
         lead ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''));
@@ -458,7 +459,7 @@
       b.remove();
       li.insertAdjacentHTML('afterend', `<li class="made">${html}</li>`);
       return li.nextElementSibling;
-    })));
+    }, me.user?.owner ? 0 : id)));
     let t, turn = 0;
     $('#add')?.addEventListener('input', (e) => {
       clearTimeout(t);

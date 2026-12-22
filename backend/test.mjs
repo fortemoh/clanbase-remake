@@ -305,6 +305,26 @@ test('a personal link gives an old account at log in, without choosing or approv
   await admin.no(409, 'admin/invite', { player: PSTN, nick: 'pstN' });
 });
 
+test('everyone in an old clan can make a personal link for its old members, nobody else', async () => {
+  const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333', { fresh: true }), await login('44444')];
+  const path = `clans/${ICR}/old-invite`;
+  await become(a, admin, PSTN);
+  await a.ok('clans/take', { id: ICR });
+  await x.no(403, path, { player: BOOMER });
+  await x.ok('clans/join', { token: (await a.ok(`clans/${ICR}`)).clan.join });
+  assert.equal((await x.ok(`clans/${ICR}`)).role, 'member');
+  await x.no(400, path, { player: 'hid:1' });
+  await x.no(409, path, { player: PSTN });
+  const { link } = await x.ok(path, { player: BOOMER, nick: 'Something else' });
+  assert.notEqual((await a.ok(path, { player: BOOMER })).open, 'Something else', 'by its own nick; not replaced by accident');
+  await b.ok('invite', { token: link.split('#invite=')[1] });
+  assert.deepEqual((await b.ok('me')).players, [BOOMER]);
+  await x.ok(`clans/${ICR}/leave`, {});
+  await x.no(403, path, { player: 'hid:2160278' });
+  await a.ok(`clans/${ICR}/member`, { player: 'hid:2160278', do: 'remove' });
+  await a.no(400, path, { player: 'hid:2160278' }); // kicked
+});
+
 test('which old players are back, and as whom', async () => {
   const [admin, a] = [await login('11111'), await login('22222', { fresh: true })];
   await become(a, admin, PSTN);
