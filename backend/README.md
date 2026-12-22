@@ -46,7 +46,7 @@ Clans that are already back keep the starting rating stored when they came back,
 
 ## How it treats the archive
 
-`mockups/data/` is only read. An old clan's archived members count as its members: they are listed with the others and can join again without asking, until they leave or are kicked (table `former`). A returning clan keeps its archive id and is on every open ladder it played as soon as someone runs it, with its last archived rating and record (not on one its leader left); new clans get ids from 10,000,000 and start at 1.000, new wars ids from 100,000,000. A ranking is always the starting rating plus the clan's final wars, so correcting a war corrects the ranking.
+`mockups/data/` is only read. An old clan's archived members count as its members: they are listed with the others and can join again without asking, until they leave or are kicked (table `former`). A leader can make any of them leader; one without an account becomes it when their old page is given back (table `heirs`). A returning clan keeps its archive id and is on every open ladder it played as soon as someone runs it, with its last archived rating and record (not on one its leader left); new clans get ids from 10,000,000 and start at 1.000, new wars ids from 100,000,000. A ranking is always the starting rating plus the clan's final wars, so correcting a war corrects the ranking.
 
 Ratings are Elo on ClanBase's scale (K = 100, as in `tools/export_archive.py`); a no-show moves 10 points, as on ClanBase.
 

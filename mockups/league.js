@@ -400,10 +400,12 @@
     const ids = lead || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
     for (let i = 0; i < ids.length; i += 90) (await api(`claims?ids=${ids.slice(i, i + 90)}`)).claims.forEach((x) => back.set(x.player_id, x));
     const oldRow = (p) => {
-      const now = back.get(p[0]);
+      const now = back.get(p[0]), heir = T.heirs.includes(p[0]);
       const name = `${flag(p[2])}${p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1])}`;
       return row(`${name}${now && now.nick !== p[1] ? `<span class="dim">now ${esc(now.nick)}</span>` : ''}`, [ // with an account they can join by themselves
         !now && p[0] && me.user?.owner ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Create invite</button>` : '',
+        heir ? '<span class="dim">leader once back</span>' : '',
+        lead && p[0] ? `<button class="btn-ghost btn-xs old-lead" data-player="${esc(p[0])}" data-nick="${esc(p[1])}" data-do="${heir ? 'member' : 'leader'}"${now ? ' data-back="1"' : ''}>${heir ? 'Make member' : 'Make leader'}</button>` : '',
         lead ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''));
     };
     // Leaders first, then everyone A to Z; signs before a nick don't count
@@ -447,6 +449,10 @@
     };
     wireOpen(app);
     click('.old-kick', async (b) => { if (confirm(`Kick ${b.dataset.nick} from the clan?`)) await go('member', { player: b.dataset.player, do: 'remove' }); });
+    click('.old-lead', async (b) => {
+      if (b.dataset.do === 'leader' && !b.dataset.back && !confirm(`${b.dataset.nick} has no account yet. They become a leader as soon as they log in and get their old account back.`)) return;
+      await go('member', { player: b.dataset.player, do: b.dataset.do });
+    });
     $$('.old-link').forEach((b) => b.addEventListener('click', () => createInvite(b, b.dataset.id, b.dataset.nick, (html) => {
       const li = b.closest('li');
       b.remove();

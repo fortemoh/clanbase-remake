@@ -1,6 +1,6 @@
 // Logging in with Discord, the player's own account, and getting old player pages back.
 import { DAY, PLAYER_ID, archivePlayer, country, fail, hash, optional, seal, text, token, unseal, LADDERS } from './lib.js';
-import { drop } from './clans.js';
+import { drop, inherit } from './clans.js';
 import { OPEN, WAR, forViewer } from './wars.js';
 
 export const SESSION = '__Host-cb';
@@ -157,6 +157,7 @@ export async function give(c, id, who, nick) {
     ['UPDATE users SET created = ? WHERE ready = 0 AND id IN (SELECT user_id FROM requests WHERE player_id = ?)', c.now, id],
     ['UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', String(nick || P.nick || 'player').slice(0, 32), P.country || null, who],
   ]);
+  await inherit(c, id, who);
 }
 
 // A personal link from the admin: no choosing and no approval

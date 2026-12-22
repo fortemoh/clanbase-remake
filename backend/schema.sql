@@ -74,6 +74,14 @@ CREATE TABLE former (
   PRIMARY KEY (clan_id, player)
 );
 
+-- Archived members a leader made leader before they were back: they lead the clan as soon as their old
+-- player page is theirs.
+CREATE TABLE heirs (
+  clan_id INTEGER NOT NULL REFERENCES clans(id),
+  player TEXT NOT NULL,                -- hid:<n> or pid:<n>
+  PRIMARY KEY (clan_id, player)
+);
+
 -- A clan inviting a player (asked = 0) or a player asking to join (asked = 1), until the other side answers.
 CREATE TABLE invitations (
   clan_id INTEGER NOT NULL REFERENCES clans(id),

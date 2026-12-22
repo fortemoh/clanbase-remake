@@ -522,11 +522,46 @@ test('old members are members: they walk back in, until they leave or are kicked
 
   await b.no(403, `clans/${ICR}/member`, { player: other, do: 'remove' });
   await a.no(400, `clans/${ICR}/member`, { player: 'hid:1', do: 'remove' });
-  await a.no(400, `clans/${ICR}/member`, { player: other, do: 'leader' });
   await a.ok(`clans/${ICR}/member`, { player: other, do: 'remove' }); // someone who isn't on the site
   assert.deepEqual((await a.ok(`clans/${ICR}`)).former, [other]);
   await b.ok('me/delete', {});
   assert.deepEqual((await a.ok(`clans/${ICR}`)).former, [other], 'deleting an account is not leaving the clan');
+});
+
+test('a leader can make any old member leader, also one who is not back yet', async () => {
+  const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333', { fresh: true }), await login('44444')];
+  await become(a, admin, PSTN);
+  await a.ok('clans/take', { id: ICR });
+  const make = (player, what) => ({ player, do: what });
+  const leaders = async () => (await a.ok(`clans/${ICR}`)).members.filter((m) => m.leader).map((m) => m.id).sort();
+
+  await x.no(403, `clans/${ICR}/member`, make(BOOMER, 'leader'));
+  await a.no(400, `clans/${ICR}/member`, make('hid:1', 'leader'));
+  await a.ok(`clans/${ICR}/member`, make(BOOMER, 'leader'));
+  assert.deepEqual((await a.ok(`clans/${ICR}`)).heirs, [BOOMER]);
+  assert.deepEqual((await x.ok(`clans/${ICR}`)).heirs, [], 'only for its leaders');
+  await a.ok(`clans/${ICR}/member`, make(BOOMER, 'member'));
+  assert.deepEqual((await a.ok(`clans/${ICR}`)).heirs, [], 'taken back');
+  await a.ok(`clans/${ICR}/member`, make(BOOMER, 'leader'));
+  await a.ok(`clans/${ICR}/member`, make(BOOMER, 'remove'));
+  assert.deepEqual((await a.ok(`clans/${ICR}`)).heirs, [], 'kicked');
+  await a.no(400, `clans/${ICR}/member`, make(BOOMER, 'leader'));
+  env.DB.sql.exec('DELETE FROM former');
+
+  // The old leader may even be gone by then: the clan is back on its ladders with the new one
+  await a.ok(`clans/${ICR}/member`, make(BOOMER, 'leader'));
+  await a.ok(`clans/${ICR}/leave`, {});
+  assert.equal((await on(a, ICR))[560], 0);
+  await become(b, admin, BOOMER);
+  assert.deepEqual(await leaders(), [b.id]);
+  assert.equal((await on(a, ICR))[560], 1);
+  assert.deepEqual((await b.ok(`clans/${ICR}`)).heirs, []);
+
+  // Someone with an account leads at once
+  const other = 'hid:2160278';
+  await become(x, admin, other);
+  await b.ok(`clans/${ICR}/member`, make(other, 'leader'));
+  assert.deepEqual(await leaders(), [b.id, x.id].sort());
 });
 
 test('a clan everyone left can be taken over again', async () => {
