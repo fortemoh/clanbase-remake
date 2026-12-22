@@ -6,7 +6,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | --- | --- |
 | `worker.js` | Every endpoint, who may call it, and the hourly job |
 | `account.js` | Discord log in, sessions, choosing an old player or creating an account |
-| `clans.js` | Registering, taking over old clans, inviting, asking to join, kicking, killing a clan, ladders, rankings |
+| `clans.js` | Registering, taking over old clans, adding players, asking to join, kicking, killing a clan, ladders, rankings |
 | `wars.js` | Challenges, results, disputes, rating points |
 | `admin.js` | Approving old accounts, personal links, disputes, closing clans, blocking players |
 | `preview.js` | What a shared link shows on Discord: for apps that ask for a preview, the page gets a title, a few words and a picture |
@@ -40,13 +40,13 @@ Logging in with Discord creates no account. You choose the old player you were (
 
 1. `node backend/extract.mjs` rebuilds `mockups/old-nicks.json`, `mockups/old-standings.json` and `mockups/sitemap.txt`.
 2. `node --test backend/test.mjs` fails if those are out of date, or if a clan or player the tests use has changed.
-3. If player pages moved (`{"moved": id}`), check the live `claims`, `requests`, `invites`, `former`, `heirs` and `names` tables for the old ids.
+3. If player pages moved (`{"moved": id}`), check the live `claims`, `requests`, `invites`, `former`, `heirs`, `names` and `added` tables for the old ids.
 
 Clans that are already back keep the starting rating stored when they came back, also if the archive's changes.
 
 ## How it treats the archive
 
-`mockups/data/` is only read. An old clan's archived members count as its members: they are listed with the others and can join again without asking, until they leave or are kicked (table `former`). A leader can make any of them leader; one without an account becomes it when their old page is given back (table `heirs`). Leaders can rename one without an account, in their clan's list only (table `names`). Everyone in the clan can make a personal link for its old members without an account. A returning clan keeps its archive id and is on every open ladder it played as soon as someone runs it, with its last archived rating and record (not on one its leader left); new clans get ids from 10,000,000 and start at 1.000, new wars ids from 100,000,000. A ranking is always the starting rating plus the clan's final wars, so correcting a war corrects the ranking.
+`mockups/data/` is only read. An old clan's archived members count as its members: they are listed with the others and can join again without asking, until they leave or are kicked (table `former`). A leader can make any of them leader; one without an account becomes it when their old page is given back (table `heirs`). Leaders can rename one without an account, in their clan's list only (table `names`). Everyone in the clan can make a personal link for its old members without an account. A leader can also put any other player in the clan, without asking them: with an account they are a member at once, else they are listed (table `added`) and a member as soon as their old page is given back. Nobody can make a personal link for those, except the admin: it would give the account away without approval. A returning clan keeps its archive id and is on every open ladder it played as soon as someone runs it, with its last archived rating and record (not on one its leader left); new clans get ids from 10,000,000 and start at 1.000, new wars ids from 100,000,000. A ranking is always the starting rating plus the clan's final wars, so correcting a war corrects the ranking.
 
 Ratings are Elo on ClanBase's scale (K = 100, as in `tools/export_archive.py`); a no-show moves 10 points, as on ClanBase.
 

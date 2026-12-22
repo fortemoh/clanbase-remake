@@ -27,13 +27,13 @@ const FIXED = {
 };
 
 // A clan that is back, or new here
-async function live(c, { clan, members, former, ladders }) {
+async function live(c, { clan, members, former, added, ladders }) {
   // An old clan's archived members count too, back on the site or not, as on its page (league.js)
   const gone = new Set([...former, ...members.flatMap((m) => m.players)]);
   const C = clan.old && await archiveClan(c, clan.id);
   const old = ((C && C.roster) || []).filter((p) => p[11] && !gone.has(p[0] || `nick:${p[1]}`));
   return [clan.name, [
-    dots(clan.country, count(members.length + old.length, 'member')),
+    dots(clan.country, count(members.length + old.length + added.length, 'member')),
     ...ladders.filter((s) => s.active && LADDERS[s.lid]).map((s) => `${LADDERS[s.lid].name}: ${s.rating.toLocaleString('de-DE')}`),
     ...((C && C.cup?.title) || '').split('\n').slice(0, 4),
   ]];

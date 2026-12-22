@@ -143,8 +143,9 @@
   };
 
   // A search for old players. `pick` draws what comes after choosing one: (box, id, player, nick, back, button);
-  // `status` can say why a player can't be chosen.
-  function oldPicker(box, { placeholder, button, pick, status = () => '' }) {
+  // `status` can say why a player can't be chosen. With `everyone` also the players who are new here, and those
+  // who are back by the nick they use now; `none` is what to say when nobody is found.
+  function oldPicker(box, { placeholder, button, pick, status = () => '', everyone = false, none = 'No old player has this nickname. Try another one you used.' }) {
     box.innerHTML = `<div class="toolbar" style="margin:0 0 10px"><input class="input wide" type="search" placeholder="${placeholder}" aria-label="${placeholder}"></div><div class="hits"></div>`;
     const input = $('input', box), hits = $('.hits', box);
     let turn = 0;
@@ -152,15 +153,17 @@
       const q = input.value.trim().toLowerCase();
       const now = ++turn;
       if (q.length < 2) { hits.innerHTML = ''; return; }
-      const [all, nicks] = await Promise.all([archive('search-players.json'), archive('old-nicks.json', '/')]);
-      const other = (p) => (p[1].toLowerCase().includes(q) ? '' : (nicks[p[0]] || []).find((n) => n.toLowerCase().includes(q)) || '');
+      const [saved, nicks, today] = await Promise.all([archive('search-players.json'), archive('old-nicks.json', '/'), everyone ? api('nicks') : null]);
+      const back = new Map(today?.nicks); // [id, nick, country, clans, other nicks]
+      const all = !today ? saved : saved.map((p) => (back.has(p[0]) && back.get(p[0]) !== p[1] ? [p[0], back.get(p[0]), p[2], p[3], p[1]] : p)).concat(today.fresh);
+      const other = (p) => (p[1].toLowerCase().includes(q) ? '' : [...(p[4] || '').split(' | '), ...(nicks[p[0]] || [])].find((n) => n.toLowerCase().includes(q)) || '');
       const found = all.filter((p) => p[1].toLowerCase().includes(q) || other(p));
       const rows = found.sort((a, b) => (b[1].toLowerCase() === q) - (a[1].toLowerCase() === q) || !other(b) - !other(a) || b[3] - a[3]).slice(0, 10);
-      const players = await Promise.all(rows.map((p) => oldPlayer(p[0])));
+      const players = await Promise.all(rows.map(async (p) => (p[0].startsWith('user:') ? { nick: p[1], country: p[2], clans: [] } : { ...await oldPlayer(p[0]), nick: p[1] })));
       if (now !== turn) return; // typed on
-      hits.innerHTML = rows.length ? table([['Player'], ['Old clans'], ['', 'num']], rows.map((p, i) => [`${oldA(p[0], players[i])}${other(p) ? `<br><span class="dim">also ${esc(other(p))}</span>` : ''}`, clansOf(players[i]),
-        status(p[0]) || `<button class="btn-ghost btn-xs pick" data-i="${i}">${button}</button>`]), 'roomy') + (found.length > rows.length ? note(`${found.length - rows.length} more. Type more of the nickname to find yours.`) : '')
-        : note('No old player has this nickname. Try another one you used.');
+      hits.innerHTML = rows.length ? table([['Player'], ['Old clans'], ['', 'num']], rows.map((p, i) => [`${oldA(p[0], players[i])}${other(p) ? `<br><span class="dim">also ${esc(other(p))}</span>` : ''}`, players[i].clans.length ? clansOf(players[i]) : '<span class="dim">New here</span>',
+        status(p[0]) || `<button class="btn-ghost btn-xs pick" data-i="${i}">${button}</button>`]), 'roomy') + (found.length > rows.length ? note(`${found.length - rows.length} more. Type more of the nickname.`) : '')
+        : note(none);
       $$('.pick', hits).forEach((b) => b.addEventListener('click', () => { const p = rows[b.dataset.i]; pick(hits, p[0], players[b.dataset.i], other(p) || p[1], draw, b); }));
     };
     let t;
@@ -393,14 +396,16 @@
       ${m.leader && leaders < 2 ? '' : `<button class="btn-ghost btn-xs member" data-user="${m.id}" data-do="${m.leader ? 'member' : 'leader'}">${m.leader ? 'Make member' : 'Make leader'}</button>`}
       ${m.id === T.me ? '' : `<button class="btn-ghost btn-xs danger member" data-user="${m.id}" data-do="remove" data-nick="${esc(m.nick)}">Kick</button>`}`);
     const openRow = (m) => row(`${player(m)} <span class="${m.asked ? 'now' : 'dim'}">${m.asked ? 'wants to join' : 'invited'}</span>`, m.asked
-      ? `<button class="btn btn-xs invite" data-user="${m.id}">Accept</button><button class="btn-ghost btn-xs danger uninvite" data-user="${m.id}">Refuse</button>`
-      : `<button class="btn-ghost btn-xs uninvite" data-user="${m.id}">Withdraw</button>`);
+      ? `<button class="btn btn-xs add" data-player="user:${m.id}">Accept</button><button class="btn-ghost btn-xs danger uninvite" data-user="${m.id}">Refuse</button>`
+      : `<button class="btn btn-xs add" data-player="user:${m.id}">Add</button><button class="btn-ghost btn-xs uninvite" data-user="${m.id}">Withdraw</button>`);
     const invitations = [...T.invitations].sort((a, b) => b.asked - a.asked);
 
-    // An old clan's members as ClanBase last listed them are its members too, back on the site or not
+    // An old clan's members as ClanBase last listed them are its members too, back on the site or not, and so are
+    // the old players without an account its leaders put in
     const key = (p) => p[0] || `nick:${p[1]}`; // [player id, nick, country, ...]
     const gone = new Set([...T.former, ...T.members.flatMap((m) => m.players)]);
-    const old = (C?.roster || []).filter((p) => p[11] && !gone.has(key(p))).map((p) => (T.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p));
+    const listed = (C?.roster || []).filter((p) => p[11] && !gone.has(key(p))), own = new Set(listed.map(key));
+    const old = listed.concat(T.added.filter((p) => !own.has(p.player)).map((p) => [p.player, p.nick, p.country])).map((p) => (T.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p));
     const back = new Map();
     const ids = T.role || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
     for (let i = 0; i < ids.length; i += 90) (await api(`claims?ids=${ids.slice(i, i + 90)}`)).claims.forEach((x) => back.set(x.player_id, x));
@@ -408,7 +413,9 @@
       const now = back.get(p[0]), heir = T.heirs.includes(p[0]);
       const name = `${flag(p[2])}${p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1])}${lead && p[0] && !now ? `<button class="pen" data-player="${esc(p[0])}" data-nick="${esc(p[1])}" title="Rename" aria-label="Rename ${esc(p[1])}"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z"/></svg></button>` : ''}`;
       return row(`${name}${now && now.nick !== p[1] ? `<span class="dim">now ${esc(now.nick)}</span>` : ''}`, [ // with an account they can join by themselves
-        !now && p[0] && (T.role || me.user?.owner) ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Invite</button>` : '',
+        lead && now ? `<button class="btn btn-xs add" data-player="${esc(p[0])}">Add</button>` : '',
+        // A personal link gives the old account away without the admin, so members only make one for their clan's own old members
+        !now && p[0] && ((T.role && own.has(p[0])) || me.user?.owner) ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Invite</button>` : '',
         heir ? '<span class="dim">becomes leader after log in</span>' : '',
         lead && p[0] ? `<button class="btn-ghost btn-xs old-lead" data-player="${esc(p[0])}" data-nick="${esc(p[1])}" data-do="${heir ? 'member' : 'leader'}"${now ? ' data-back="1"' : ''}>${heir ? 'Make member' : 'Make leader'}</button>` : '',
         lead ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''));
@@ -437,8 +444,8 @@
       ${k.killed ? '' : h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}
       ${everyone.length ? `<div class="roster${half < everyone.length ? '' : ' one'}">${col(half < everyone.length ? everyone.slice(0, half) : [...everyone, ...invitations.map(openRow)])}${col(everyone.slice(half))}</div>` : ''}
       ${leaders || k.killed ? '' : note('Nobody runs this clan right now.')}
-      ${lead ? `<div class="toolbar" style="margin:12px 0 0"><input class="input wide" id="add" type="search" placeholder="Add a member: type a nickname…" aria-label="Add a member"></div><div id="added"></div>
-        ${note('Not on the site yet? Send them this link:')}${linkRow(`${location.origin}/account#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>')}` : ''}
+      ${lead ? `<div id="add" style="margin-top:12px"></div>
+        ${note('New to ClanBase? Send them this link:')}${linkRow(`${location.origin}/account#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>')}` : ''}
       ${lead && !k.old ? `${h3('Clan details')}<form class="form" id="clan-form">
         ${field('Name', `<input class="input" name="name" maxlength="40" required value="${esc(k.name)}">`)}
         ${field('Tag', `<input class="input" name="tag" maxlength="12" value="${esc(k.tag)}">`)}
@@ -456,11 +463,8 @@
       if (b.dataset.do === 'remove' && !confirm(`Kick ${b.dataset.nick} from the clan?`)) return;
       await go('member', { user: Number(b.dataset.user), do: b.dataset.do });
     });
-    const wireOpen = (el) => {
-      $$('.invite', el).forEach((b) => b.addEventListener('click', () => run(b, () => go('invite', { user: Number(b.dataset.user) }))));
-      $$('.uninvite', el).forEach((b) => b.addEventListener('click', () => run(b, () => go('uninvite', { user: Number(b.dataset.user) }))));
-    };
-    wireOpen(app);
+    click('.add', (b) => go('add', { player: b.dataset.player }));
+    click('.uninvite', (b) => go('uninvite', { user: Number(b.dataset.user) }));
     click('.old-kick', async (b) => { if (confirm(`Kick ${b.dataset.nick} from the clan?`)) await go('member', { player: b.dataset.player, do: 'remove' }); });
     click('.pen', async (b) => {
       const nick = prompt('New nick in this clan. Leave it empty for the original one.', b.dataset.nick);
@@ -477,20 +481,12 @@
       li.insertAdjacentHTML('afterend', `<li class="made">${html}</li>`);
       return li.nextElementSibling;
     }, me.user?.owner ? 0 : id)));
-    let t, turn = 0;
-    $('#add')?.addEventListener('input', (e) => {
-      clearTimeout(t);
-      t = setTimeout(async () => {
-        const q = e.target.value.trim(), now = ++turn;
-        const found = q.length < 2 ? null : (await api(`players?q=${encodeURIComponent(q)}`)).players;
-        if (now !== turn) return; // typed on
-        const known = new Map([...T.members.map((m) => [m.id, 'Member']), ...T.invitations.map((m) => [m.id, m.asked ? 'Wants to join' : 'Invited'])]);
-        const box = $('#added');
-        box.innerHTML = !found ? '' : found.length ? `<div class="roster one" style="margin-top:10px"><ul class="people">${found.map((m) => row(player(m), known.has(m.id) ? `<span class="dim">${known.get(m.id)}</span>` : `<button class="btn btn-xs invite" data-user="${m.id}">Invite</button>`)).join('')}</ul></div>`
-          : note('Nobody with this nickname has an account yet. Send them the link below.');
-        wireOpen(box);
-      }, 200);
-    });
+    if (lead) { // any player, old or new; they don't have to agree
+      const here = new Set([...T.members.flatMap((m) => [...m.players, `user:${m.id}`]), ...old.map(key).filter((x) => !back.has(x))]);
+      oldPicker($('#add'), { placeholder: 'Add a member: type a nickname…', button: 'Add', everyone: true, none: 'Nobody has this nickname. New to ClanBase? Send them the link below.',
+        status: (x) => (here.has(x) ? '<span class="dim">Member</span>' : ''),
+        pick: (hits, x, p, nick, again, b) => run(b, async () => { await go('add', { player: x }); $('#add input')?.focus(); }) }); // ready for the next one
+    }
     click('#renew', async () => { if (confirm('Make a new link? The old one stops working.')) await go('link'); });
     submit('#clan-form', async (v) => { await api(`clans/${id}`, v); await redraw(); });
     click('#leave', async () => { if (confirm(`Leave ${k.name}?`)) { await api(`clans/${id}/leave`, {}); location.href = '/account'; } });

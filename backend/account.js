@@ -180,7 +180,9 @@ export async function player(c) {
   if (!fresh && !PLAYER_ID.test(id)) fail('Unknown player.', 404);
   const u = fresh ? await c.db.one('SELECT id, nick, country, (SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created LIMIT 1) AS old FROM users WHERE id = ? AND ready = 1 AND banned = 0', Number(fresh[1]))
     : await c.db.one('SELECT u.id, u.nick, u.country FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0', id);
-  if (!u) return { user: null };
+  if (!u) { // nobody's yet, but a clan can have put them in
+    return { user: null, clans: fresh ? [] : await c.db.all('SELECT k.id, k.name, k.country FROM added a JOIN clans k ON k.id = a.clan_id WHERE a.player = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', id) };
+  }
   return {
     user: { id: u.id, nick: u.nick, country: u.country }, old: u.old || undefined,
     clans: await c.db.all('SELECT k.id, k.name, k.country, m.leader FROM members m JOIN clans k ON k.id = m.clan_id WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', u.id),
@@ -202,11 +204,4 @@ export async function nicks(c) {
       FROM users WHERE ready = 1 AND banned = 0 AND NOT EXISTS (SELECT 1 FROM claims WHERE user_id = users.id)`),
   ]);
   return { nicks: back.map((r) => [r.player_id, r.nick]), fresh: fresh.map((r) => [`user:${r.id}`, r.nick, r.country, r.clans]) };
-}
-
-// Players with an account, by nick: for a leader who wants to invite one
-export async function search(c) {
-  const q = (c.url.searchParams.get('q') || '').trim().slice(0, 32);
-  if (q.length < 2) return { players: [] };
-  return { players: await c.db.all(`SELECT id, nick, country FROM users WHERE ready = 1 AND banned = 0 AND instr(lower(nick), lower(?)) ORDER BY length(nick), nick COLLATE NOCASE LIMIT 10`, q) };
 }

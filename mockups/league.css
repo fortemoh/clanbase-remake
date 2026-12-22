@@ -42,9 +42,10 @@ button:disabled { opacity: .5; cursor: default; }
 .sb-center > .sb-status:first-child { margin-top: 0; }
 .two-col > section > .kv { margin: 0; }
 .tbl.roomy td { white-space: normal; overflow-wrap: anywhere; } /* long clan names and notes wrap, so the buttons stay in view */
+.tbl.roomy td:first-child { min-width: 7.5em; }
 .tbl.roomy td.num { width: 1%; }
 .tbl.roomy td.num .acts { flex-wrap: nowrap; }
-.tbl.roomy td .btn, .tbl.roomy td .btn-ghost, .tbl.roomy .now { white-space: nowrap; }
+.tbl.roomy td .btn, .tbl.roomy td .btn-ghost, .tbl.roomy .now, .tbl.roomy td.num > .dim { white-space: nowrap; }
 @media (max-width: 600px) { .tbl.roomy td .acts { flex-wrap: wrap !important; } }
 @media (max-width: 600px) {
   .mast-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }

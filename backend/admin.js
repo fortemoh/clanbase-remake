@@ -79,6 +79,7 @@ export async function clan(c) {
       ['UPDATE standings SET active = 2 WHERE clan_id = ? AND active = 1', id],
       ['DELETE FROM invitations WHERE clan_id = ?', id],
       ['DELETE FROM heirs WHERE clan_id = ?', id],
+      ['DELETE FROM added WHERE clan_id = ?', id],
       ['DELETE FROM members WHERE clan_id = ?', id],
       ['UPDATE clans SET removed = 1 WHERE id = ?', id],
     ]);

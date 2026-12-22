@@ -90,7 +90,18 @@ CREATE TABLE names (
   PRIMARY KEY (clan_id, player)
 );
 
--- A clan inviting a player (asked = 0) or a player asking to join (asked = 1), until the other side answers.
+-- Old players without an account whom a leader put in the clan: listed with its members, and one of them as
+-- soon as their old player page is theirs. The nick and country are the old page's.
+CREATE TABLE added (
+  clan_id INTEGER NOT NULL REFERENCES clans(id),
+  player TEXT NOT NULL,                -- hid:<n> or pid:<n>
+  nick TEXT NOT NULL,
+  country TEXT,
+  PRIMARY KEY (clan_id, player)
+);
+CREATE INDEX added_player ON added(player);
+
+-- A clan inviting a player (asked = 0; not made any more, leaders add players directly) or a player asking to join (asked = 1), until the other side answers.
 CREATE TABLE invitations (
   clan_id INTEGER NOT NULL REFERENCES clans(id),
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

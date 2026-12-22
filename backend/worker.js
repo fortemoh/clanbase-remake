@@ -24,7 +24,6 @@ const ROUTES = [
   ['POST', '/api/invite/peek', 'any', account.peekInvite],
   ['GET', '/api/player', 'any', account.player],
   ['GET', '/api/nicks', 'any', account.nicks],
-  ['GET', '/api/players', 'user', account.search],
   ['GET', '/api/claims', 'user', account.claims],
 
   ['GET', '/api/clans', 'any', clans.which],
@@ -36,7 +35,7 @@ const ROUTES = [
   ['POST', '/api/clans/:id', 'user', clans.update],
   ['POST', '/api/clans/:id/ask', 'user', clans.ask],
   ['POST', '/api/clans/:id/unask', 'user', clans.unask],
-  ['POST', '/api/clans/:id/invite', 'user', clans.invite],
+  ['POST', '/api/clans/:id/add', 'user', clans.put],
   ['POST', '/api/clans/:id/uninvite', 'user', clans.uninvite],
   ['POST', '/api/clans/:id/old-invite', 'user', admin.clanInvite],
   ['POST', '/api/clans/:id/leave', 'user', clans.leave],

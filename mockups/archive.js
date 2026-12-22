@@ -838,7 +838,7 @@
     const [P, back] = await Promise.all([playerShard(id), live(`player?id=${id}`)]);
     if (!P) return fail('Player');
     if (P.moved) { location.replace(cbUrl.player(P.moved)); return; } // merged into another page
-    const now = back?.user ? playsFor(back) : '';
+    const now = back?.clans?.length ? playsFor(back) : ''; // also without an account: a clan's leader can put them in
     setGame((P.games || [])[0]);
     const nick = back?.user?.nick || P.nick; // whoever has the account back can rename it
     const aka = [P.nick, ...P.nicks].filter((n) => n !== nick);
