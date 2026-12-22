@@ -737,6 +737,19 @@ test('the admin changes any clan without being in it, also an old one nobody run
   await admin.no(403, `clans/${A}/add`, { player: PSTN });
 });
 
+test('everyone sees the names old clans go by here, not the new or closed ones', async () => {
+  const [admin, a] = [await login('11111'), await login('22222')];
+  const list = async (q = '') => (await (await call(`clans${q}`)).json()).clans;
+  assert.deepEqual(await list(), []);
+  await clanOf(a, 'Alpha', null);
+  await admin.ok('clans/edit', { id: ICR }); // nobody runs it
+  await admin.ok(`clans/${ICR}`, { name: '5 gubbar', tag: '5g', country: 'Sweden' });
+  assert.deepEqual(await list(), [{ id: ICR, name: '5 gubbar', tag: '5g' }]);
+  assert.deepEqual(await list('?ids='), []);
+  await admin.ok('admin/clan', { id: ICR, do: 'close' });
+  assert.deepEqual(await list(), []);
+});
+
 test('a clan everyone left can be taken over again', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await become(a, admin, PSTN);

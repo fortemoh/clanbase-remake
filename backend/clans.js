@@ -57,6 +57,8 @@ export async function standings(c, where, ...args) {
 
 // ---------- reading
 export async function which(c) { // ?ids=1,2,3: which of these clans are back, run by someone, and left by the player who asks
+  // Without ids: the names old clans go by here, for the archive's own pages
+  if (!c.url.searchParams.has('ids')) return { clans: await c.db.all('SELECT id, name, tag FROM clans WHERE id < ? AND removed = 0 ORDER BY id', FIRST_CLAN) };
   const ids = (c.url.searchParams.get('ids') || '').split(',').filter((x) => /^\d{1,12}$/.test(x)).slice(0, 50).map(Number);
   if (!ids.length) return { clans: [] };
   return { clans: await c.db.all(`SELECT k.id, k.name, EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id) AS taken,
