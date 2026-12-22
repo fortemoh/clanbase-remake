@@ -13,6 +13,13 @@ CLAN_RENAMES = {164499: ('NED', 'Team Netherlands')}
 # National teams of every game on ClanBase: members who were in no other clan here never played Medal of Honor (the saved
 # list says which game each of them played). They are off the list, and their pages, with nothing else on them, go.
 ONLY_MOH_PLAYERS = {164499}
+# ... and members who were in Medal of Honor clans, but played another game (or none) for the national team: off its list
+# and out of their own clan history. Not chaotic9: Quake Live's captain, and in the Medal of Honor line-up as frostyle.
+LEFT_OUT = {164499: [f'hid:{h}' for h in (
+    2138554, 2564844,  # Undertaker, Modz`: managers
+    2704921, 2745379, 2359900, 2085351, 883708, 2416265, 2761998, 1512741, 3086484, 2103738, 2937561, 3353001, 2922974,
+    2868691, 2862125, 938692, 2894564, 2475213, 2660962, 1950102, 3086536, 2443793, 312527, 2845476, 2298731, 1949144,
+    2821968, 2683967, 1600549, 2903466, 2222330, 2968513, 2677527)]}
 
 
 def load(p):
@@ -81,11 +88,48 @@ def only_moh_players(out, cid):
     print(f'{len(gone)} members of {cid} who played other games only are off its list')
 
 
+def leave_out(out, cid, players):
+    games_of = {int(c): C.get('games') or [] for f in (out / 'c').glob('*.json') for c, C in load(f).items()}
+    left, more = {}, {'aa': 0, 'sh': 0}
+    for pl in players:
+        f = out / 'p' / f'{int(pl.split(":")[1]) % 200}.json'
+        shard = load(f)
+        P = shard.get(pl) or {}
+        if not any(c['cid'] == cid for c in P.get('clans') or []):
+            continue
+        P['clans'] = [c for c in P['clans'] if c['cid'] != cid]
+        games = [g for g in ('aa', 'sh') if any(g in games_of.get(c['cid'], []) for c in P['clans'])]
+        for g in set(P['games']) - set(games):
+            more[g] -= 1
+        P['games'] = [g for g in P['games'] if g in games]
+        left[pl] = len(P['clans'])
+        dump(f, shard)
+    if not left:
+        return
+    f = out / 'c' / f'{cid % 500}.json'
+    clans = load(f)
+    clans[str(cid)]['roster'] = [r for r in clans[str(cid)]['roster'] if r[0] not in left]
+    dump(f, clans)
+    rows = load(out / 'search-players.json')
+    for r in rows:
+        r[3] = left.get(r[0], r[3])
+    rows.sort(key=lambda x: (-x[3], (x[1] or '').lower()))
+    dump(out / 'search-players.json', rows)
+    for g, name in (('aa', 'index.json'), ('sh', 'index-sh.json')):
+        if more[g] and (out / name).exists():
+            idx = load(out / name)
+            idx['totals']['players'] += more[g]
+            dump(out / name, idx)
+    print(f'{len(left)} members of {cid} left out')
+
+
 def apply(out=DATA):
     for cid, (old, new) in CLAN_RENAMES.items():
         rename(out, cid, old, new)
     for cid in ONLY_MOH_PLAYERS:
         only_moh_players(out, cid)
+    for cid, players in LEFT_OUT.items():
+        leave_out(out, cid, players)
 
 
 if __name__ == '__main__':
