@@ -455,9 +455,10 @@
     const az = (nick) => String(nick || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(nick || '');
     const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, m.nick, memberRow(m)]), ...old.map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p)])]
       .sort((a, b) => a[0] - b[0] || az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true })).map((x) => x[2]);
-    // Two columns, down the left one first, as on every clan's page; one where there are buttons
-    const half = everyone.some((x) => x.includes('class="acts"')) || everyone.length < 2 ? everyone.length : Math.ceil(everyone.length / 2);
-    const col = (rows) => (rows.length ? `<ul class="people">${rows.join('')}</ul>` : '');
+    // Two columns, down the left one first, as on every clan's page; with buttons where there is room for them (league.css)
+    const rows = [...everyone, ...invitations.map(openRow)], half = Math.ceil(rows.length / 2);
+    const wide = rows.length < 2 ? ' one' : full ? ' wider' : rows.some((x) => x.includes('class="acts"')) ? ' wide' : '';
+    const col = (part) => (part.length ? `<ul class="people">${part.join('')}</ul>` : '');
     // What is still to be played or settled, and the last results; Matches has them all
     const soon = Date.now() / 1000 - 3 * 86400;
     const wars = [...T.wars.filter((w) => w.state !== 'final' && (!['declined', 'cancelled'].includes(w.state) || w.at > soon)), ...T.wars.filter((w) => w.state === 'final').slice(0, 5)];
@@ -473,7 +474,7 @@
           ...(full ? [`<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
       })) : alive ? note('Not on any ladder.') : ''}</section></div>
       ${k.killed ? '' : `<div id="members">${h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}</div>`}
-      ${everyone.length ? `<div class="roster${half < everyone.length ? '' : ' one'}">${col(half < everyone.length ? everyone.slice(0, half) : [...everyone, ...invitations.map(openRow)])}${col(everyone.slice(half))}</div>` : ''}
+      ${rows.length ? `<div class="roster${wide}">${col(rows.slice(0, half))}${col(rows.slice(half))}</div>` : ''}
       ${leaders || k.killed ? '' : note('Nobody runs this clan right now.')}
       ${change ? '<div id="add" style="margin-top:12px"></div>' : ''}
       ${full ? `${note('New to ClanBase? Send them this link:')}${linkRow(`${location.origin}/account#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>')}` : ''}

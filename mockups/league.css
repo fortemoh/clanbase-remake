@@ -82,3 +82,18 @@ button:disabled { opacity: .5; cursor: default; }
   .clan-top .tbl.compact th, .clan-top .tbl.compact td { padding: 6px 7px; }
   .clan-top .tbl .btn-xs { padding: 1px 6px; }
 }
+/* Members with buttons: two columns where they fit next to the names, else one below the other */
+.roster.wide, .roster.wider { grid-template-columns: minmax(0, 1fr); }
+.roster.wide ul + ul, .roster.wider ul + ul { border-left: 0; border-top: 1px solid var(--line-soft); }
+.roster.wide .people li:not(.made), .roster.wider .people li:not(.made) { box-sizing: border-box; min-height: 41px; } /* rows line up, buttons or not */
+@container main (min-width: 480px) {
+  .roster.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .roster.wide ul + ul { border-left: 1px solid var(--line-soft); border-top: 0; }
+}
+@container main (min-width: 740px) {
+  .roster.wider { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .roster.wider ul + ul { border-left: 1px solid var(--line-soft); border-top: 0; }
+  .roster.wider .people li { padding: 8px 12px; }
+  .roster.wider .people .acts { gap: 5px; }
+  .roster.wider .people .acts .btn-xs { padding: 3px 7px; }
+}
