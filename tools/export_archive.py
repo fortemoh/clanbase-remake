@@ -204,8 +204,6 @@ LEADERS = {1236971: 'hid:2103378',  # MyGspot Gaming: bassie
            428502: 'Ma$ta J'}  # Team KnockOut | Area51
 # ... and members brought back from an account's older saved pages (scraper/extra_members.py), shown in one list
 EXTRA_MEMBERS = ROOT / 'data' / 'extra' / 'extra-members.json'
-# ... and lists set by hand where two nicks may turn out to be one person: MyGspot Gaming (GreyZ, greywolf), The pers0wnages Clan
-LISTS_AS_SET = {1236971, 754091}
 EXTRA_ONE_LIST = {1236971}  # MyGspot Gaming: shown as one list; elsewhere they join the clan's playing squad
 EXTRA_MEMBER_PLAYERS = {'RelaX': 'hid:1956380',  # same Dutch player, also in phased.nl (the clan's earlier name)
                         'Supervision': 'hid:1759743'}  # same Dutch player, also in Gspot ß&ß
@@ -236,6 +234,9 @@ LEFT_OUT_MEMBERS = {(1682407, 'hid:2647486')}  # pstN in Team Gold . Sports
 PLAYER_COUNTRIES = {pl: 'Belgium' for pl in ('hid:2206564', 'pid:5460912', 'pid:5708977', 'pid:4321402')}  # Gr1m-
 PLAYER_COUNTRIES['hid:3014732'] = 'Spain'  # SnideR, listed as Dutch in his 2008 clans
 PLAYER_COUNTRIES.update({pl: 'Netherlands' for pl in ('hid:1011719', 'pid:2373202', 'pid:2710853', 'pid:9000159')})  # TiTaN, also listed as South African
+PLAYER_COUNTRIES.update({'hid:2033314': 'Finland', 'pid:5114074': 'Finland',  # spurgu, once listed as Dutch
+                         'hid:2937806': 'United Kingdom', 'pid:5807117': 'United Kingdom',  # Sir HaGi.uK^, once listed as Faroese
+                         **{pl: 'Germany' for pl in ('hid:2104143', 'pid:3914935', 'pid:4963306', 'pid:2926297', 'pid:2998751')}})  # Sleepy (Russian on their own ClanBase page)
 # ... and clans' countries set by request
 CLAN_COUNTRIES = {428502: 'United Kingdom'}  # Team KnockOut | Area51 (ClanBase: Europe)
 # ... and ladder ratings set by request: (clan, ladder) -> rating
@@ -1142,10 +1143,10 @@ def main():
         clan['roster'] = [row for row in clan.get('roster', []) if row[0] != pl]
     shown = {r['player_id']: (shown_nick(r['player_id'], r['nick']) or '').lower() for r in player_rows()}
     for d in shards.values():  # a clan lists a person once, also with several memberships in it: as on its newest list, under their own nick
-        for cid, clan in d.items():
+        for clan in d.values():
             best, leads = {}, set()
             rank = lambda row: (row[11] or 0, (row[1] or '').lower() == shown.get(row[0]), row[4] or 0, (row[7] or '').replace('-', ''))
-            for row in clan.get('roster', []) if cid not in LISTS_AS_SET else []:
+            for row in clan.get('roster', []) if isinstance(clan, dict) else []:
                 if row[0] and row[11] and row[4]:
                     leads.add(row[0])
                 if row[0] and (row[0] not in best or rank(row) > rank(best[row[0]])):

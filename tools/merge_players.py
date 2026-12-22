@@ -134,6 +134,12 @@ PLAYER_MERGES = {
     'pid:1737652': 'hid:2154478', 'pid:2707404': 'hid:2154478',  # |=BHC=|Ubermensch
     'hid:2517104': 'hid:1459620',  # |AoW| AEROX
     'pid:3538988': 'hid:2309017',  # |I| quick^
+    # Named by request after the data cleanup
+    'pid:4681229': 'hid:2647486',  # mchn > XPl@yer in Machinae Supremacy (2005): pstN
+    'pid:5114074': 'hid:2033314',  # spurgu in Machinae Supremacy (2006, listed as Dutch): the Finnish one
+    'pid:5807117': 'hid:2937806',  # Sir HaGi.uK^ in No_OBs Fa(c)tory (2007, listed as Faroese): the British one
+    # SuN (Dutch) and Sleepy (German) of eU Gaming: both were in "I see a?" together in 2004, under these flags
+    'pid:9000169': 'pid:2643728', 'pid:2998751': 'hid:2104143',
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
@@ -162,7 +168,7 @@ def now(out, player):
     return now(out, page['moved']) if page and 'moved' in page else player
 
 
-def one_player(out, gone, kept):
+def one_player(out, gone, kept, one_nick=False):
     asked, (gone, kept) = (gone, kept), (now(out, gone), now(out, kept))
     if gone == kept:
         return False
@@ -179,7 +185,7 @@ def one_player(out, gone, kept):
         if n.lower() not in seen:
             seen.add(n.lower())
             nicks.append(n)
-    A['nicks'] = nicks
+    A['nicks'] = A['nicks'] if one_nick else nicks
     A['country'] = A['country'] or B['country']
     A['games'] = [g for g in ('aa', 'sh') if g in (A.get('games') or []) + (B.get('games') or [])]
     clans = {c['cid']: c for c in A['clans']}
@@ -295,8 +301,9 @@ def move_clans(out, src, dst, cids):
 
 
 def merge(out=DATA):
+    from export_archive import PLAYER_NICKS  # shown under one nick everywhere: a merged page adds no "also known as"
     for gone, kept in PLAYER_MERGES.items():
-        one_player(out, gone, kept)
+        one_player(out, gone, kept, now(out, kept) in PLAYER_NICKS)
     for src, (dst, cids) in MEMBERSHIP_MOVES.items():
         move_clans(out, src, dst, cids)
     pages = {f: load(f) for f in (out / 'p').glob('*.json')}  # an old id leads straight to the page, not over another old one
