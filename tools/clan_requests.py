@@ -21,6 +21,10 @@ LEFT_OUT = {164499: [f'hid:{h}' for h in (
     2868691, 2862125, 938692, 2894564, 2475213, 2660962, 1950102, 3086536, 2443793, 312527, 2845476, 2298731, 1949144,
     2821968, 2683967, 1600549, 2903466, 2222330, 2968513, 2677527)]}
 
+# A clan's record on a ladder, where ClanBase reset it but not the rating: the last one saved before that.
+# {(clan, ladder): (won, lost, drawn)}
+RECORDS = {(258319, 560): (10, 5, 1)}  # Instant Defeat, as Late Night Fraggers on 7 Feb 2003; then 1735 points with 0-1-0
+
 
 def load(p):
     return json.loads(p.read_text(encoding='utf-8'))
@@ -123,6 +127,22 @@ def leave_out(out, cid, players):
     print(f'{len(left)} members of {cid} left out')
 
 
+def set_record(out, cid, lid, record):
+    """In the ladder's list of all clans and on the clan's page; the saved rankings stay as they were."""
+    f = out / 'l' / f'{lid}.json'
+    ladder = load(f)
+    for r in ladder['all']:  # [rank, clan, name, tag, country, rating, won, lost, drawn, ...]
+        if r[1] == cid:
+            r[6:9] = record
+    dump(f, ladder)
+    f = out / 'c' / f'{cid % 500}.json'
+    clans = load(f)
+    for r in clans[str(cid)]['ladders']:  # [ladder, name, rank, best rank, rating, won, lost, drawn, ...]
+        if r[0] == lid:
+            r[5:8] = record
+    dump(f, clans)
+
+
 def apply(out=DATA):
     for cid, (old, new) in CLAN_RENAMES.items():
         rename(out, cid, old, new)
@@ -130,6 +150,8 @@ def apply(out=DATA):
         only_moh_players(out, cid)
     for cid, players in LEFT_OUT.items():
         leave_out(out, cid, players)
+    for (cid, lid), record in RECORDS.items():
+        set_record(out, cid, lid, record)
 
 
 if __name__ == '__main__':
