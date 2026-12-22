@@ -847,6 +847,7 @@
     const viewer = back && await window.cbMe, me = back?.user ? null : viewer;
     const log = P.log ? await get(`log/${id.replace(':', '-')}.json`) : []; // the clans they joined and left
     const mine = back?.user && viewer?.players?.includes(id);
+    const half = clans.length > 3 ? Math.ceil(clans.length / 2) : clans.length; // clan history in two columns, unless it's short
     const invite = me?.user?.owner;
     const asked = me?.requests?.find((q) => q.player_id === id);
     const claim = !me || invite ? '' : asked ? (asked.refused ? '' : '<span class="now">Waiting for the admin</span>') : `<a class="btn" href="/account#claim=${id}">This is me</a>`;
@@ -866,8 +867,8 @@
         <section><h3 class="sec-h">General</h3>${kv([['Nickname', esc(nick)], ['Also known as', aka.length && esc(aka.join(', '))], ['Country', P.country && `${flag(P.country)}${esc(P.country)}`], ['Plays now for', now]])}</section>
       </div>
       ${clans.length ? `<h3 class="sec-h">Clan history</h3>
-      ${table([{ h: 'Clan' }, { h: 'Nick' }],
-        clans.map((c) => [clanA(c.cid, c.clan), esc(back?.names?.[c.cid] || c.nick || '—')]))}` : ''}
+      <div class="roster clans">${[clans.slice(0, half), clans.slice(half)].filter((l) => l.length).map((l) => `<ul>${l.map((c) =>
+        `<li><span>${clanA(c.cid, c.clan)}</span><span class="dim">${esc(back?.names?.[c.cid] || c.nick || '—')}</span></li>`).join('')}</ul>`).join('')}</div>` : ''}
       ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
       ${logBox('Find a clan…')}` : ''}`;
     if (log.length) drawLog(log, 25);

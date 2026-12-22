@@ -701,6 +701,10 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .roster ul { list-style: none; margin: 0; padding: 0; min-width: 0; }
 .roster li:first-child { border-top: 0; }
 .roster ul + ul { border-left: 1px solid var(--line-soft); }
+.roster.clans li { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; min-height: 37px; }
+.roster.clans li span { min-width: 0; overflow-wrap: anywhere; }
+.roster.clans li .dim { text-align: right; }
+.roster.clans ul:only-child { grid-column: 1 / -1; }
 .r-name { display: flex; align-items: center; font-size: 12px; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .roster { grid-template-columns: 1fr; }
