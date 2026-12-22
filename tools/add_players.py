@@ -12,7 +12,8 @@ page with that clan, so they can be found, invited and taken back like anyone el
 tools/export_archive.py calls add() at the end of every export. added_players.json remembers who has which
 id, by clan and nick: accounts on the live site refer to these ids, so never change or reuse one. If a
 member's nick changes in the export, change it there too. Two people with the same nick are not assumed to
-be one; join them with a line in merge_players.py.
+be one; join them with a line in merge_players.py. When a later export knows whose membership it was, the member
+links to that player's page and the id of our own leads there ({"moved": id}).
 """
 import json
 import sys
@@ -119,12 +120,31 @@ def add(out=DATA):
             rows.append([r[0], r[1], r[2], 1])
             for g in games:
                 players[g] = players.get(g, 0) + 1
-    if not rows:
-        return
+    for f in changed:  # the same nick in two squads of a clan is one member
+        for C in shards[f].values():
+            own = [r[0] for r in C.get('roster') or [] if r[0] and int(r[0][4:]) >= FIRST and r[0].startswith('pid:')]
+            for twice in {x for x in own if own.count(x) > 1}:
+                first = next(r for r in C['roster'] if r[0] == twice)
+                C['roster'] = [r for r in C['roster'] if r[0] != twice or r is first]
+    for key, n in ids.items():  # ids given earlier to members who have a page of their own by now
+        old, (cid, nick) = f'pid:{n}', key.split('/', 1)
+        file = out / 'p' / f'{n % 200}.json'
+        if file not in pages:
+            pages[file] = load(file) if file.exists() else {}
+        if old in pages[file]:
+            continue
+        roster = shards[out / 'c' / f'{int(cid) % 500}.json'].get(cid, {}).get('roster') or []
+        now = {r[0] for r in roster if r[1] == nick}
+        if len(now) != 1:
+            sys.exit(f'{old} ({key}) has no page any more: change its key in added_players.json to the nick it has now')
+        pages[file][old] = {'moved': now.pop()}
+        print(f'{old} ({nick}) is {pages[file][old]["moved"]} now')
     for f in changed:
         dump(f, shards[f])
     for f, page in pages.items():
         dump(f, page)
+    if not rows:
+        return
     search = load(out / 'search-players.json') + rows
     search.sort(key=lambda x: (-x[3], (x[1] or '').lower()))
     dump(out / 'search-players.json', search)

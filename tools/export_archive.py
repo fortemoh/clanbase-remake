@@ -19,6 +19,7 @@ IM numbers, clan notes).
 """
 import html as html_lib
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -28,11 +29,13 @@ from datetime import datetime
 from pathlib import Path
 
 from add_players import add as add_players
+from earlier_members import add as add_earlier_members
 from merge_ladders import merge as merge_ladders
-from merge_players import merge as merge_players
+from merge_players import merge as merge_players, now
 
 ROOT = Path(__file__).resolve().parent.parent
-DB = ROOT / 'data' / 'clanbase-mohaa' / 'clanbase-mohaa.sqlite'
+DB = Path(os.environ.get('CB_DB') or ROOT / 'data' / 'clanbase-mohaa' / 'clanbase-mohaa.sqlite')  # CB_DB: a trial build
+DATASET = ROOT / 'data' / 'clanbase-mohaa'  # forum, cup reports and logs, also when CB_DB names a trial build
 OUT = ROOT / 'mockups' / 'data'
 
 CLAN_SHARDS, MATCH_SHARDS, PLAYER_SHARDS = 500, 1000, 200
@@ -189,6 +192,7 @@ HIBERNATED_IN = {560: {303097, 339939, 604039},  # Objective Default
 # Clans shown as they were on an earlier saved page (scraper/clan_state.py): name, details, members
 PLAYERS = ROOT / 'data' / 'extra' / 'players.json'  # nick and country of the players on the site before the Spearhead crawl
 CLAN_NAMES = ROOT / 'data' / 'extra' / 'clan-names.json'
+CLAN_FLAGS = ROOT / 'data' / 'extra' / 'clan-countries.json'  # clans whose saved page has an older flag than their last ranking
 ROSTERS = ROOT / 'data' / 'extra' / 'rosters.json'  # member lists set before the Spearhead crawl: kept as they were
 CLAN_STATES = ROOT / 'data' / 'extra' / 'clan-states.json'
 # ... and members of a combined state (clan_state.py --all) that are the same person as another entry
@@ -200,9 +204,11 @@ LEADERS = {1236971: 'hid:2103378',  # MyGspot Gaming: bassie
            428502: 'Ma$ta J'}  # Team KnockOut | Area51
 # ... and members brought back from an account's older saved pages (scraper/extra_members.py), shown in one list
 EXTRA_MEMBERS = ROOT / 'data' / 'extra' / 'extra-members.json'
+# ... and lists set by hand where two nicks may turn out to be one person: MyGspot Gaming (GreyZ, greywolf), The pers0wnages Clan
+LISTS_AS_SET = {1236971, 754091}
 EXTRA_ONE_LIST = {1236971}  # MyGspot Gaming: shown as one list; elsewhere they join the clan's playing squad
 EXTRA_MEMBER_PLAYERS = {'RelaX': 'hid:1956380',  # same Dutch player, also in phased.nl (the clan's earlier name)
-                        'Supervision': 'pid:2024748'}  # same Dutch player, also in Gspot ß&ß
+                        'Supervision': 'hid:1759743'}  # same Dutch player, also in Gspot ß&ß
 def machinae_nick(player_id, nick):
     """Machinae Supremacy's members by the nick in their <...>: ".machinae.hK <Zahn>" -> ".machinae.Zahn"."""
     if player_id == 'hid:2647486':
@@ -462,7 +468,8 @@ def cup_badge(awards):
     cups = sorted((order.index(a[0]), i) for i, a in enumerate(awards) if a[0] in order)
     if not cups:
         return None
-    return {'icon': order[cups[0][0]], 'title': '\n'.join(f'{place[k]} {awards[i][2]}' for k, i in cups)}
+    league = lambda k, a: f' {a[1].lower()} league' if k in (1, 2) and a[1] != 'Premier' else ''  # "Second place second league ..."
+    return {'icon': order[cups[0][0]], 'title': '\n'.join(f'{place[k]}{league(k, awards[i])} {awards[i][2]}' for k, i in cups)}
 
 
 def unquote(body, parent):
@@ -573,7 +580,7 @@ def covered(r, e):
     return not hosted and r['region'] in (None, 'International') and not re.search(r'\bNA\b', short)  # North America's
 
 
-AWARD = re.compile(r'^(?:(Winner)(?: (second|third|fourth) league)?|(Second|Third|Fourth) place|Nr (\d+)) (.+)$')
+AWARD = re.compile(r'^(?:(Winner|(?:Second|Third|Fourth) place)(?: (second|third|fourth) league)?|Nr (\d+)) (.+)$')
 LEAGUES = {'second': 2, 'third': 3, 'fourth': 4}
 
 
@@ -585,13 +592,14 @@ def award_parts(title):
     m = AWARD.match(title or '')
     if not m:
         return None, 'Premier', title
-    winner, league, place, nr, name = m.groups()
+    place, league, nr, name = m.groups()
+    winner = place == 'Winner'
     if re.match(r'(?:MoHAA: SH|SH|Spearhead) ', name):  # "SH Objective Realism (._e) ladder", as first titled
         name = re.sub(r'^(?:MoHAA: SH|SH|Spearhead) ', 'MoH:SH ', name).replace('(._e)', '(Europe)')
     if winner:
         return (f'cup{LEAGUES[league]}.gif' if league else 'smallcup.gif'), (league or 'premier').capitalize(), name
     if place:
-        return {'Second': 'smallcup_silver.gif', 'Third': 'smallcup_bronze.gif'}.get(place), 'Premier', name
+        return {'Second': 'smallcup_silver.gif', 'Third': 'smallcup_bronze.gif'}.get(place.split()[0]), (league or 'premier').capitalize(), name
     return (f'ladder{nr}.gif' if nr in ('1', '2', '3') else None), 'Premier', name
 
 
@@ -641,7 +649,8 @@ def main():
 
     # --- clans: names first, every other table refers to them
     clan_rows = {r['cid']: r for r in q('select * from clans')}
-    for cid, country in CLAN_COUNTRIES.items():
+    flags = {int(k): v for k, v in json.loads(CLAN_FLAGS.read_text()).items()} if CLAN_FLAGS.exists() else {}
+    for cid, country in {**flags, **CLAN_COUNTRIES}.items():
         clan_rows[cid] = {**dict(clan_rows[cid]), 'country': country}
     clan_extra = {cid: json.loads(r['extra'] or '{}') for cid, r in clan_rows.items()}
 
@@ -665,6 +674,14 @@ def main():
             continue
         if r['name'] in JUNK_NAMES:
             fixed[cid] = listed[cid].most_common(1)[0][0] if listed[cid] else (r['tag'] or f'Clan #{cid}')
+    for cid, r in clan_rows.items():  # rankings and match lists cut long names off ("Parachute Infantry Regimen..."): the full one, if a page has it
+        name = fixed.get(cid) or r['name'] or ''
+        if name.endswith('...') and cid not in NAME_OVERRIDES:
+            full = {n.strip() for n in [*clan_extra[cid].get('names_seen', []), r['name'] or '', *listed[cid]]
+                    if n.startswith(name[:-3].rstrip()) and not n.strip().endswith('..')}
+            full.discard(name[:-3].rstrip())
+            if len(full) == 1 and len(name) >= 15:
+                fixed[cid] = full.pop()
 
     def clan_label(cid, fallback=None):
         if cid in MERGES:  # a merged account shows as the clan it was merged into, everywhere
@@ -708,26 +725,29 @@ def main():
                 if lid == 1426:  # its later names
                     for size in ('2on2-4on4', '2v2-5v5'):
                         award_lid['moh:sh ' + key.replace('2on2', size)] = lid
-    # Spearhead cup awards name the edition in several ways ("MoHSH Obj Real OpenCup Spring 09"): found by edition and mode
-    sh_cups = {}
+    # Cup awards name the edition in several ways ("MoHSH Obj Real OpenCup Spring 09", "Eurocup IX MoH Objective Realism"):
+    # found by game, type, edition and mode
+    cups_by_name = {'aa': {}, 'sh': {}}
     for lid, (r, e, name) in ladders.items():
-        if r['kind'] == 'cup' and game_of(e) == 'sh':
-            sh_cups.setdefault(name.lower(), lid)
+        if r['kind'] == 'cup':
+            cups_by_name[game_of(e)].setdefault(name.lower(), lid)
 
-    def sh_cup(title):
-        if not re.search(r'MoH:? ?SH|Spearhead', title, re.I):
+    def cup_by_title(title):
+        game = 'sh' if re.search(r'MoH:? ?SH|Spearhead', title, re.I) else 'aa' if re.search(r'MoH', title) else None
+        if not game or re.search(r'hosted|polish|belgian|benelux|dutch|iberian|sniper', title, re.I):
             return None
-        kind = next((k for k, rx in (('EuroCup', r'euro ?cup|\bEC\b'), ('NationsCup', r'nations? ?cup|\bNC\b'), ('SummerCup', r'summer ?cup'),
-                                     ('OpenCup', r'open ?cup|\bOC\b|cup (?:spring|fall)')) if re.search(rx, title, re.I)), None)
+        kind = next((k for k, rx in (('EuroCup', r'euro ?cup|\bEC\b'), ('NationsCup', r'nations? ?cup|\bNC\b'), ('SummerCup', r'summer'),
+                                     ('OpenCup', r'open ?cup|\bOC\b|cup (?:spring|fall)|(?:spring|fall) \d')) if re.search(rx, title, re.I)), None)
         when = re.search(r'(spring|fall) (?:20)?(\d\d)\b', title, re.I)
         number, year = re.search(r'\b([XVI]+)\b', title), re.search(r'20(\d\d)|\b(0\d|1[0-3])$', title)
-        edition = (f'OpenCup {when.group(1)} 20{when.group(2)} - ' if kind == 'OpenCup' and when else f'{kind} {number.group(1)} ' if number and kind != 'OpenCup'
+        edition = (f'OpenCup {when.group(1)} 20{when.group(2)} - ' if kind == 'OpenCup' and when else f'{kind} {number.group(1)} ' if number and kind in ('EuroCup', 'NationsCup')
                    else f"SummerCup 20{year.group(1) or year.group(2)} - " if kind == 'SummerCup' and year else None)
         if not edition:
             return None
         real, rifle = re.search(r'real|\brea\b', title, re.I), re.search(r'\bRO\b|rifle', title, re.I)
-        mode = 'ckr' if re.search('ckr', title, re.I) else ('tdm' if re.search('tdm', title, re.I) else 'objective') + (' realism' if real else ' default') + (' rifle only' if rifle else '')
-        return next((lid for name, lid in sh_cups.items() if name.startswith(edition.lower()) and (name.endswith(mode) or (mode == 'ckr' and 'ckr' in name))), None)
+        mode = ('ckr' if re.search('ckr', title, re.I) else 'nvision' if re.search('new vision|nvision', title, re.I)
+                else ('tdm' if re.search('tdm', title, re.I) else 'objective') + (' realism' if real else ' default') + (' rifle only' if rifle else ''))
+        return next((lid for name, lid in cups_by_name[game].items() if name.startswith(edition.lower()) and (name.endswith(mode) or (mode == 'ckr' and 'ckr' in name))), None)
 
     def keep_award(title):
         _, _, name = award_parts(title)
@@ -739,13 +759,17 @@ def main():
         return not ('(hosted)' in (title or '').lower() or (region and region.group(1) != 'Europe')
                     or key in dropped_cups or re.sub(r'^moh:?aa ', '', key) in dropped_cups)
 
-    def award_row(a, played):
-        """An award's row; `played`: the ladders and cups the clan was in, which tell the game when the title doesn't."""
+    def award_row(a, played, matches):
+        """An award's row; `played`: the ladders and cups the clan was in, which tell the game when the title doesn't
+        (in both games' ladder of that name: the one with most of its `matches`)."""
         icon, league, name = award_parts(a['title'])
         key = (name or '').lower()
-        lid = award_lid.get(key) or award_lid.get(re.sub(r'^moh:?aa ', '', key)) or sh_cup(name or '')
+        lid = award_lid.get(key) or award_lid.get(re.sub(r'^moh:?aa ', '', key)) or cup_by_title(name or '')
+        if not lid and re.fullmatch(r'(?:objective|deathmatch)[^(]* ladder', key):  # the first titles had no region: "Objective 2on2 ladder"
+            lid = award_lid.get(key.replace(' ladder', ' (europe) ladder'))
+            lid = lid if lid in played else None
         sh = award_lid.get('moh:sh ' + key)
-        if sh and lid not in played and (sh in played or (played and all(game_lid.get(x) != 'aa' for x in played))):
+        if sh and (matches[sh] > 3 * matches[lid] if lid in played else sh in played or (played and all(game_lid.get(x) != 'aa' for x in played))):
             lid, name = sh, f'MoH:SH {name}'
         return [icon, league, name, lid, (a.get('first_seen') or '')[:10]]
 
@@ -938,8 +962,12 @@ def main():
     game_lid = {lid: game_of(e) for lid, (r, e, _) in ladders.items()}
     clan_games = {}  # cid -> {game: matches in it}
     clan_states = json.loads(CLAN_STATES.read_text()) if CLAN_STATES.exists() else {}
-    pid_hid = {r['pid']: r['hid'] for r in q('select pid, hid from roster where pid is not null and hid is not null')}
     player_ids = {r[0] for r in q('select player_id from players')}
+    player_of = {r[0]: r[1] for r in q('select pid, player_id from members')}  # membership -> player (build.py: identify_members)
+
+    def link_to(hid, pid):
+        """The player page of a person or a membership, if there is one."""
+        return next((k for k in (hid and f'hid:{hid}', player_of.get(pid), pid and f'pid:{pid}') if k and k in player_ids), None)
     for cid, r in clan_rows.items():
         if cid in MERGES:
             continue  # shown on the clan it was merged into
@@ -1022,15 +1050,14 @@ def main():
             'names': list(dict.fromkeys(n for a in accounts for n in clan_extra[a].get('names_seen', []) + [clan_rows[a]['name'] or '']
                                         if n not in (clan_label(cid), r['tag']) and n not in JUNK_NAMES)),
             # [icon, league, competition, lid, first seen], as on ClanBase's awards page
-            'awards': [award_row(a, {x[0] for x in ladders_out} | {m[2] for m in ms}) for a in sorted({aw['title']: aw for acc in reversed(accounts)
+            'awards': [award_row(a, {x[0] for x in ladders_out} | {m[2] for m in ms}, Counter(m[2] for m in ms)) for a in sorted({aw['title']: aw for acc in reversed(accounts)
                                                        for aw in clan_extra[acc].get('awards', [])}.values(),
                                                       key=lambda aw: aw.get('first_seen') or '')
                        if keep_award(a['title'])],
             'ladders': ladders_out,
             # [player id, nick, country, squad, leader, status, first seen, last seen, squad number,
             #  member since, trustee, on the latest saved page]; the latest page's members come first, in its order
-            'roster': [[x['hid'] and f'hid:{x["hid"]}' or (x['pid'] and f'pid:{x["pid"]}'),
-                        nickname(x['hid'] and f'hid:{x["hid"]}' or (x['pid'] and f'pid:{x["pid"]}'), x['nick']), x['country'],
+            'roster': [[link_to(x['hid'], x['pid']), nickname(link_to(x['hid'], x['pid']), x['nick']), x['country'],
                         squad_of(x['squad']) or (squad_of(main[1]) if x['status'] == 'suspended' else None), x['leader'], 'member',
                         (x['first_seen'] or '')[:10], (x['last_seen'] or '')[:10],
                         x['squad_no'] if x['squad'] else (main[0] if x['status'] == 'suspended' else None),
@@ -1047,8 +1074,7 @@ def main():
         if st:  # the clan as it was on that page
             rec = shards[cid % CLAN_SHARDS][cid]
             def pl_of(m):
-                hid = m.get('hid') or pid_hid.get(m.get('pid'))  # older pages only give the membership's id
-                return next((k for k in (hid and f'hid:{hid}', m.get('pid') and f"pid:{m['pid']}") if k and k in player_ids), None)
+                return link_to(m.get('hid'), m.get('pid'))  # older pages only give the membership's id
             rec.update({
                 'tag': st.get('tag') or rec['tag'], 'country': CLAN_COUNTRIES.get(cid) or st.get('country') or rec['country'],
                 'irc': irc_of(st.get('irc')) or rec['irc'], 'home': no_ip(st.get('homepage')) or rec['home'],
@@ -1074,7 +1100,7 @@ def main():
             continue
         for acc in (a for a, t in MERGES.items() if t == target):  # members only on a merged account's restored page
             for m in (clan_states.get(str(acc)) or {}).get('members', []):
-                pl = next((k for k in (m.get('hid') and f"hid:{m['hid']}", m.get('pid') and f"pid:{m['pid']}") if k and k in player_ids), None)
+                pl = link_to(m.get('hid'), m.get('pid'))
                 day = clan_states[str(acc)]['captured'][:8]
                 clan['roster'].append([pl, nickname(pl, m['nick']), m.get('country'), None, 0, 'member', day, day, None, None, 0, 0])
         shown = (clan_states.get(str(target)) or {}).get('captured', '')[:8]
@@ -1082,7 +1108,7 @@ def main():
             for x in sorted(roster.get(acc, []), key=lambda x: (x['pos'] is not None, x['pos'] or 0, (x['nick'] or '').lower())):
                 day = (x['last_seen'] or '')[:10]
                 if day and day.replace('-', '') < shown:
-                    pl = next((k for k in (x['hid'] and f"hid:{x['hid']}", x['pid'] and f"pid:{x['pid']}") if k and k in player_ids), None)
+                    pl = link_to(x['hid'], x['pid'])
                     clan['roster'].append([pl, nickname(pl, x['nick']), x['country'], None, 0, 'member', day, day, None, None, 0, 0])
         seen, kept = set(), []
         for row in sorted(clan['roster'], key=lambda row: -row[11]):  # everyone once; the current list wins
@@ -1104,8 +1130,7 @@ def main():
             squad = (None, None)
         else:  # into the clan's own playing squad, after its members
             squad = next(((r[3], r[8]) for r in current if r[11] and r[3] and re.search('moh|medal of honor', r[3], re.I)), (None, None))
-        link = lambda m: (EXTRA_MEMBER_PLAYERS.get(m['nick']) or next((k for k in (m.get('hid') and f"hid:{m['hid']}", m.get('pid') and f"pid:{m['pid']}")
-                                                                        if k and k in player_ids), None))
+        link = lambda m: EXTRA_MEMBER_PLAYERS.get(m['nick']) or link_to(m.get('hid'), m.get('pid'))
         current += [[link(m), nickname(link(m), m['nick']), m.get('country'), squad[0], 0, 'member', m['first'], m['last'], squad[1], None,
                      int(m['trustee']), 1, {}] for m in added]
         clan['roster'] = sorted(current, key=lambda row: row[1].lower()) if int(cid) in EXTRA_ONE_LIST else current
@@ -1115,6 +1140,20 @@ def main():
     for cid, pl in LEFT_OUT_MEMBERS:
         clan = shards[cid % CLAN_SHARDS].get(cid) or {}
         clan['roster'] = [row for row in clan.get('roster', []) if row[0] != pl]
+    shown = {r['player_id']: (shown_nick(r['player_id'], r['nick']) or '').lower() for r in player_rows()}
+    for d in shards.values():  # a clan lists a person once, also with several memberships in it: as on its newest list, under their own nick
+        for cid, clan in d.items():
+            best, leads = {}, set()
+            rank = lambda row: (row[11] or 0, (row[1] or '').lower() == shown.get(row[0]), row[4] or 0, (row[7] or '').replace('-', ''))
+            for row in clan.get('roster', []) if cid not in LISTS_AS_SET else []:
+                if row[0] and row[11] and row[4]:
+                    leads.add(row[0])
+                if row[0] and (row[0] not in best or rank(row) > rank(best[row[0]])):
+                    best[row[0]] = row
+            if best:
+                clan['roster'] = [row for row in clan['roster'] if not row[0] or best[row[0]] is row]
+                for row in clan['roster']:
+                    row[4] = 1 if row[0] in leads else row[4]
     for d in shards.values():  # players' countries set by request, on every clan's list
         for clan in d.values():
             for row in clan.get('roster', []) if isinstance(clan, dict) else []:
@@ -1276,6 +1315,11 @@ def main():
         search_players.append([r['player_id'], shown_nick(r['player_id'], r['nick']), PLAYER_COUNTRIES.get(r['player_id'], r['country']), len(mem)]
                               + ([' | '.join(e.get('nicks', []))] if r['player_id'] in PLAYER_NICKS and r['player_id'] not in HIDE_OLD_NICKS else
                                  [' | '.join(pshards[player_shard(r['player_id'])][r['player_id']]['nicks'])] if r['player_id'] in PAGE_NICKS else []))
+    listed_players = {pl for d in pshards.values() for pl in d}
+    for r in q('select pid, player_id from members where not listed_person'):  # its page is now its person's: the old address leads there
+        old = f"pid:{r['pid']}"
+        if old not in listed_players and r['player_id'] in listed_players:
+            pshards[player_shard(old)][old] = {'moved': r['player_id']}
     for n, d in pshards.items():
         dump(OUT / 'p' / f'{n}.json', d)
     search_players.sort(key=lambda x: (-x[3], (x[1] or '').lower()))
@@ -1283,46 +1327,55 @@ def main():
 
     known = {p[0]: p[2] for p in search_players}  # player id -> country
     player_nick = {p[0]: p[1] for p in search_players}
-    pid_player = {}
-    for r in q('select pid, hid from roster where pid is not null'):
-        pid_player[r['pid']] = f"hid:{r['hid']}" if r['hid'] else f"pid:{r['pid']}"
+    in_clan = defaultdict(lambda: defaultdict(set))  # cid -> nick (lower) -> player ids, from every saved member list
+    for r in q('select cid, pid, hid, nick from roster'):
+        pl = link_to(r['hid'], r['pid'])
+        if pl in known:
+            in_clan[canon(r['cid'])][(r['nick'] or '').strip().lower()].add(pl)
+    bare = lambda v: re.sub(r'[\W_]+', '', v.lower())
 
-    def poster(pid):
-        pl = pid_player.get(pid) or (f'pid:{pid}' if pid else None)
+    def by_nick(cid, nick, loosely=False):
+        """The clan's one member with this nick; loosely: also when one of the two carries a tag ("KaoS.mQ! N1K" / "N1K")."""
+        members = in_clan.get(canon(cid) if cid else None, {})
+        found = members.get((nick or '').strip().lower(), set())
+        if not found and loosely and len(bare(nick or '')) >= 3:
+            n = bare(nick)
+            found = {pl for m, pls in members.items() for pl in pls if len(bare(m)) >= 3 and (n.endswith(bare(m)) or bare(m).endswith(n))}
+        return next(iter(found)) if len(found) == 1 else None
+
+    def poster(pid, cid=None, nick=None):
+        pl = link_to(None, pid)
+        if pl not in known and not (pl or '').startswith('hid:'):
+            pl = by_nick(cid, nick)
         return (pl, known.get(pl)) if pl in known else (None, None)
 
     # --- cup match extras (scraper/build_cup_reports.py): lineups, the report, comments
-    cup_file = DB.parent / 'cup-reports.json'
+    cup_file = DATASET / 'cup-reports.json'
     if cup_file.exists():
-        nick_player = defaultdict(dict)  # cid -> nick (lower) -> player id, from the clans' member lists
-        for r in q('select cid, pid, hid, nick from roster'):
-            pl = f"hid:{r['hid']}" if r['hid'] else f"pid:{r['pid']}"
-            if pl in known:
-                nick_player[r['cid']][(r['nick'] or '').lower()] = pl
         for wid, x in json.loads(cup_file.read_text()).items():
             m = mshards[int(wid) % MATCH_SHARDS].get(int(wid))
             if m is None:
                 continue
-            def who(pid):
-                return poster(pid)
+            def who(pid, cid=None, nick=None):
+                return poster(pid, cid, nick)
             m['cup'] = {
                 'lineups': [{'cid': canon(side['cid']) if canon(side['cid']) in kept_cids else None,
                              'clan': clan_label(side['cid'], side['clan']) if side['cid'] else side['clan'],
                              'players': [[nickname(pl, p['nick']), pl, PLAYER_COUNTRIES.get(pl, p['country']), int(p['potm']), p.get('votes')]
                                          for p, pl in ((p, (who(p['pid'])[0] if p.get('pid') else None)
-                                                        or nick_player.get(side['cid'], {}).get(p['nick'].lower())) for p in side['players'])]}
+                                                        or by_nick(side['cid'], p['nick'], loosely=True)) for p in side['players'])]}
                             for side in x['lineups']],
                 'report': ({'title': x['report']['title'], 'nick': nickname(who(x['report']['pid'])[0], x['report']['nick']),
                             'player': who(x['report']['pid'])[0],
                             'html': x['report']['html'], 'full': bool(x['report'].get('full'))} if x['report'] else None),
-                'comments': [[nickname(who(c['pid'])[0], c['nick']), *who(c['pid']), c['clan'], canon(c['cid']) if canon(c['cid']) in kept_cids else None, c['date'], c['html']]
+                'comments': [[nickname(who(c['pid'], c['cid'], c['nick'])[0], c['nick']), *who(c['pid'], c['cid'], c['nick']), c['clan'], canon(c['cid']) if canon(c['cid']) in kept_cids else None, c['date'], c['html']]
                              for c in x['comments']],
             }
     for n, d in mshards.items():
         dump(OUT / 'm' / f'{n}.json', d)
 
     # --- clan logs (scraper/build_clan_logs.py), for the clans whose log was fetched
-    logs_file = DB.parent / 'clan-logs.json'
+    logs_file = DATASET / 'clan-logs.json'
     if logs_file.exists():
         def linked(html):
             def a(m):
@@ -1343,7 +1396,7 @@ def main():
             dump(OUT / 'c' / f'{cid % CLAN_SHARDS}.json', shards[cid % CLAN_SHARDS])
 
     # --- a player's own log: every clan they joined and left, for whoever saved theirs
-    logs_file = DB.parent / 'player-logs.json'
+    logs_file = DATASET / 'player-logs.json'
     for pl, entries in (json.loads(logs_file.read_text()) if logs_file.exists() else {}).items():
         def to_clan(m):
             cid = canon(int(m.group(1)))
@@ -1357,7 +1410,7 @@ def main():
 
     # --- forums (scraper/build_forum.py): one file per thread, every post on it
     for game, name in (('aa', 'forum.json'), ('sh', 'forum-sh.json')):
-        forum_file = DB.parent / name
+        forum_file = DATASET / name
         if not forum_file.exists():
             continue
         threads = json.loads(forum_file.read_text())
@@ -1368,7 +1421,7 @@ def main():
             rows = []
             by_id = {po['id']: po for po in t['posts']}
             for po in t['posts']:
-                pl, country = poster(po['pid'])
+                pl, country = poster(po['pid'], po['cid'], po['nick'])
                 subj = po['subject']
                 bare = re.sub(r'^(re:\s*)+', '', subj, flags=re.I).strip().lower()
                 text = html_lib.unescape(re.sub(r'<[^>]+>', ' ', po['html'])).strip().lower()
@@ -1388,8 +1441,8 @@ def main():
             dump(OUT / 'forum' / f"{t['id']}.json", {
                 'id': t['id'], 'game': game, 'title': title, 'posts': rows,
                 'newer': threads[n - 1]['id'] if n else None, 'older': threads[n + 1]['id'] if n + 1 < len(threads) else None})
-            index.append([t['id'], title, nickname(poster(first['pid'])[0], first['nick']), poster(first['pid'])[0],
-                          first['date'], last['date'], len(t['posts']), nickname(poster(last['pid'])[0], last['nick'])])
+            index.append([t['id'], title, nickname(poster(first['pid'], first['cid'], first['nick'])[0], first['nick']), poster(first['pid'], first['cid'], first['nick'])[0],
+                          first['date'], last['date'], len(t['posts']), nickname(poster(last['pid'], last['cid'], last['nick'])[0], last['nick'])])
         dump(OUT / ('forum-index.json' if game == 'aa' else f'forum-index-{game}.json'), index)
 
     # One overview per game: index.json (Allied Assault) and index-sh.json. It counts every recovered
@@ -1430,6 +1483,11 @@ def main():
     merge_ladders(OUT)  # Allied Assault's 2on2 and 3on3 ladders are one, by request
     add_players(OUT)  # members added by request, and a player page for those known by their nick only
     merge_players(OUT)  # some players' pages are one, by request
+    hidden = {cid: {(strip_tag(cid, nickname(None, n)) or '').lower() for n in names | HIDE_MEMBERS.get(cid, set())}
+              for cid, names in {**HIDE_MEMBERS, **SAME_PERSON}.items()}
+    out_of = LEFT_OUT_MEMBERS | {(cid, now(OUT, link_to(m.get('hid'), m.get('pid')))) for cid, names in HIDE_MEMBERS.items()
+                                 for m in clan_states[str(cid)]['members'] if m['nick'] in names and link_to(m.get('hid'), m.get('pid'))}
+    add_earlier_members(OUT, lambda cid, pl, nick: (cid, pl) in out_of or (nick or '').lower() in hidden.get(cid, ()))
 
     # Version every script, stylesheet and data link, so browsers fetch the new files after a push
     # instead of the copies they cached (GitHub Pages lets browsers keep files for 10 minutes)

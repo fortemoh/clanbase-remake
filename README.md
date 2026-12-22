@@ -30,6 +30,8 @@ A few clans are adjusted by request (`NAME_OVERRIDES`, `MERGES`, `HIBERNATED` an
 
 Forum posts keep their text, with e-mail addresses, IP addresses, chat accounts (ICQ, Xfire, Skype…) and real names removed; web addresses in posts are plain text.
 
+A player is one page wherever the saved pages prove it: ClanBase's older member lists name only a membership (`pid:`), and people's own pages and the membership pages say whose it was (`hid:`). The old `pid:` addresses lead to that person's page (`{"moved": id}` in `mockups/data/p/`). The same nick alone is no proof (in the same clan and under the same flag it is): such pages stay apart unless they were joined by request (`tools/merge_players.py`). A nick or flag the site already showed is kept, even where the person's own ClanBase page has another one.
+
 The archive has gaps: rankings show the top 40, many clans have no saved profile, about 7% of matches have their own page, and ClanBase match pages never listed who played, so players are not linked to matches. Game-server IP addresses are left out.
 
 ## Front page

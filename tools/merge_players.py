@@ -118,12 +118,13 @@ PLAYER_MERGES = {
     'pid:2920214': 'pid:2302088',  # Sparkles
     'pid:5890751': 'pid:5890749',  # SugarComa*
     'pid:4664712': 'pid:2707481',  # Superman3000
-    'pid:2775674': 'pid:2024748',  # Supervision
+    'pid:2775674': 'hid:1759743', 'pid:2024748': 'hid:1759743',  # Supervision
     'pid:9000035': 'pid:5170157',  # Survivant
     'pid:3833383': 'pid:3833382',  # Timo
     'pid:3604807': 'pid:3551374',  # Tony Montana
     'hid:2944732': 'hid:2784157',  # torrente
-    'pid:9000033': 'pid:5283347',  # toxiside
+    # not toxiside in The pers0wnages Clan at the end of 2005 (pid:9000033): pid:5283347 (2006-2007) proved to be illusioN's
+    # account, and both were in the clan in 2005
     'pid:5118664': 'hid:2396635',  # toxjee
     'pid:5933000': 'pid:5442924',  # tut1stRuKt
     'pid:4581345': 'hid:2606441',  # vitunhullu
@@ -155,13 +156,22 @@ def shard(out, player):
     return out / 'p' / f'{int(player.split(":")[1]) % 200}.json'
 
 
+def now(out, player):
+    """The page this id leads to: its own, or the one it moved to (merged already, or found to be that player's)."""
+    page = load(shard(out, player)).get(player)
+    return now(out, page['moved']) if page and 'moved' in page else player
+
+
 def one_player(out, gone, kept):
+    asked, (gone, kept) = (gone, kept), (now(out, gone), now(out, kept))
+    if gone == kept:
+        return False
+    if asked != (gone, kept):
+        print(f'{asked[0]} into {asked[1]}: their pages are {gone} and {kept} now')
     pages = {f: load(f) for f in {shard(out, gone), shard(out, kept)}}
     A, B = pages[shard(out, kept)].get(kept), pages[shard(out, gone)].get(gone)
     if not A or not B:
         sys.exit(f'no page for {kept if not A else gone}')
-    if 'moved' in B:
-        return False
     both = set(A.get('games') or []) & set(B.get('games') or [])
     seen = {A['nick'].lower()}
     nicks = []
@@ -289,6 +299,15 @@ def merge(out=DATA):
         one_player(out, gone, kept)
     for src, (dst, cids) in MEMBERSHIP_MOVES.items():
         move_clans(out, src, dst, cids)
+    pages = {f: load(f) for f in (out / 'p').glob('*.json')}  # an old id leads straight to the page, not over another old one
+    moved = {pl: page['moved'] for shard in pages.values() for pl, page in shard.items() if 'moved' in page}
+    for f, shard in pages.items():
+        before = json.dumps(shard)
+        for pl, page in shard.items():
+            while page.get('moved') in moved:
+                page['moved'] = moved[page['moved']]
+        if json.dumps(shard) != before:
+            dump(f, shard)
 
 
 if __name__ == '__main__':
