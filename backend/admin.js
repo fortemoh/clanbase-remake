@@ -10,7 +10,8 @@ export async function overview(c) {
     c.db.all('SELECT r.player_id, r.user_id, r.note, u.discord_name AS discord, u.nick, u.ready FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 ORDER BY r.created'),
     c.db.all('SELECT player_id, nick, expires FROM invites WHERE expires > ? ORDER BY expires DESC', c.now),
     c.db.all('SELECT player_id, user_id FROM claims ORDER BY created DESC'),
-    c.db.all('SELECT k.id, k.name, k.country, k.removed, (SELECT count(*) FROM members m WHERE m.clan_id = k.id) AS members FROM clans k ORDER BY k.created DESC'),
+    // (not the old clans nobody is in: they only have a row because someone left)
+    c.db.all('SELECT * FROM (SELECT k.id, k.name, k.country, k.removed, (SELECT count(*) FROM members m WHERE m.clan_id = k.id) AS members FROM clans k ORDER BY k.created DESC) WHERE members > 0 OR removed > 0 OR id >= ?', FIRST_CLAN),
     c.db.all('SELECT id, nick, country, discord_name AS discord, ready, banned FROM users ORDER BY created DESC'),
   ]);
   return { disputes, requests, invites, claims, clans, users };

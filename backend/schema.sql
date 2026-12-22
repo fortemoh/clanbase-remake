@@ -82,7 +82,7 @@ CREATE TABLE heirs (
   PRIMARY KEY (clan_id, player)
 );
 
--- What a clan's leaders call an archived member who has no account yet, in that clan's member list only.
+-- What a clan's members call an archived member who has no account yet, in that clan's member list only.
 CREATE TABLE names (
   clan_id INTEGER NOT NULL REFERENCES clans(id),
   player TEXT NOT NULL,                -- hid:<n> or pid:<n>
@@ -90,7 +90,7 @@ CREATE TABLE names (
   PRIMARY KEY (clan_id, player)
 );
 
--- Old players without an account whom a leader put in the clan: listed with its members, and one of them as
+-- Old players without an account whom a member put in the clan: listed with its members, and one of them as
 -- soon as their old player page is theirs. The nick and country are the old page's.
 CREATE TABLE added (
   clan_id INTEGER NOT NULL REFERENCES clans(id),

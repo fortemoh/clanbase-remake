@@ -52,6 +52,7 @@ button:disabled { opacity: .5; cursor: default; }
   .mast-actions a { padding: 5px 9px; font-size: 10.5px; }
 }
 .people .r-name > span { margin-left: 7px; font-size: 11px; }
+.people .r-name > .nm { margin-left: 0; font-size: inherit; } /* keeps the GIF with the name's last word */
 .roster .people li.made { display: block; border-top: 0; padding-top: 0; font-size: 11px; }
 .made + .stats { margin-top: 14px; }
 .tbl .clan-cell .btn-xs { flex: none; display: inline-block; margin-left: 10px; white-space: nowrap; }

@@ -58,6 +58,16 @@
     'Iberian Peninsula': 'eu', _i: 'un', at: 'at', ca: 'ca', ch: 'ch', co: 'co', cz: 'cz', ie: 'ie', iq: 'iq',
     lu: 'lu', mn: 'mn', tn: 'tn', to: 'to', vn: 'vn'
   };
+  // The award GIF ClanBase drew next to a clan's name; hovering it lists the clan's awards. cbCup gives a clan's own,
+  // once cbCups has loaded (the pages wait for it). The gold, silver and bronze cups are redrawn as SVG so they stay sharp.
+  const v = (document.currentScript.src.match(/\?v=\w+/) || [''])[0];
+  let cups = {};
+  window.cbCups = mockup ? Promise.resolve() : fetch(`/data/cups.json${v}`).then((r) => (r.ok ? r.json() : {})).then((x) => { cups = x; }).catch(() => {});
+  window.cbImg = (icon) => `/img/cb/${String(icon).replace(/^(smallcup(?:_silver|_bronze)?)\.gif$/, `$1.svg${v}`)}`;
+  window.cbCupGif = (icon, title) => (icon && /^(smallcup(_silver|_bronze)?|ladder\d|cup\d)\.gif$/.test(icon)
+    ? `<img class="cb-cup" src="${window.cbImg(icon)}" alt="" title="${String(title || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">` : '');
+  window.cbCup = (cid) => (cups[cid] ? window.cbCupGif(...cups[cid]) : '');
+
   const on = (yes) => (yes ? ' class="active"' : '');
   const find = ['clan', 'player'].includes(page) || ['clan', 'player', 'search'].includes(arch);
   const gameActive = ['ladder', 'match', 'archive'].includes(page) && !find && !['forum', 'thread'].includes(arch);

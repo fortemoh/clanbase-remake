@@ -12,6 +12,7 @@ Writes mockups/data/  (served next to the pages; the pages fetch only what they 
     p/<n % 200>.json      players, sharded by person or membership id
     search-clans.json     [cid, name, tag, country, matches, other names?] for the search page
     search-players.json   [player id, nick, country, clans]
+    cups.json             {cid: [GIF, tooltip]}: the award GIF shown next to a clan's name, on every page
 
 Left out on purpose: game-server addresses (match pages, and IPs clans typed into the maps,
 homepage or IRC fields), and anything the scraper already skipped (real names, e-mail,
@@ -612,6 +613,33 @@ def result_for(m, cid):
         won = (r == 'clan1') == (m['clan1_cid'] == cid)
         return 'w' if won else 'l'
     return ''
+
+
+def clan_icons(out):
+    """Every clan's award GIF in one small file, so any page can show it next to the clan's name (partials.js)."""
+    icons, pages = {}, {p: json.loads(p.read_text()) for p in sorted((out / 'c').glob('*.json'))}
+    clans = {int(cid): (p, c) for p, d in pages.items() for cid, c in d.items() if 'merged_into' not in c}
+    for cid, (_, c) in clans.items():
+        if c.get('cup'):
+            icons[cid] = [c['cup']['icon'], c['cup']['title']]
+    for path in sorted((out / 'l').glob('*.json')):  # a few have it in a saved ranking only: from the newest one
+        L = json.loads(path.read_text())
+        for rows in [L.get('all') or []] + [x['rows'] for sn in reversed(L.get('snaps') or []) for x in (sn, sn.get('hyb')) if x]:
+            for r in rows:
+                if r[14:15] and r[14] and r[1] in clans:
+                    icons.setdefault(r[1], [r[14], r[15] or ''])
+    changed = set()
+    for cid, icon in icons.items():
+        nr = re.findall(r'^Nr ([123]) ', icon[1], re.M)
+        if nr and (icon[0].startswith('ladder') or icon[1].startswith('Nr ')):  # the saved GIF can be for an award that is left out here
+            icon[0] = f'ladder{min(nr)}.gif'
+        cup, (p, c) = {'icon': icon[0], 'title': icon[1]}, clans[cid]
+        if c.get('cup') != cup:
+            c['cup'] = cup
+            changed.add(p)
+    for p in changed:
+        dump(p, pages[p])
+    dump(out / 'cups.json', dict(sorted(icons.items())))
 
 
 def main():
@@ -1489,6 +1517,8 @@ def main():
     out_of = LEFT_OUT_MEMBERS | {(cid, now(OUT, link_to(m.get('hid'), m.get('pid')))) for cid, names in HIDE_MEMBERS.items()
                                  for m in clan_states[str(cid)]['members'] if m['nick'] in names and link_to(m.get('hid'), m.get('pid'))}
     add_earlier_members(OUT, lambda cid, pl, nick: (cid, pl) in out_of or (nick or '').lower() in hidden.get(cid, ()))
+
+    clan_icons(OUT)
 
     # Version every script, stylesheet and data link, so browsers fetch the new files after a push
     # instead of the copies they cached (GitHub Pages lets browsers keep files for 10 minutes)

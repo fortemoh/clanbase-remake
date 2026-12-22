@@ -29,6 +29,7 @@ const ROUTES = [
   ['GET', '/api/clans', 'any', clans.which],
   ['POST', '/api/clans', 'user', clans.create],
   ['POST', '/api/clans/take', 'user', clans.take],
+  ['POST', '/api/clans/edit', 'user', clans.edit],
   ['POST', '/api/clans/join', 'user', clans.join],
   ['POST', '/api/clans/peek', 'any', clans.peek],
   ['GET', '/api/clans/:id', 'any', clans.show],
