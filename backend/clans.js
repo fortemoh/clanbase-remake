@@ -135,9 +135,23 @@ async function wasIn(c, C) {
 }
 const BACK_IN = 'DELETE FROM former WHERE clan_id = ? AND player IN (SELECT player_id FROM claims WHERE user_id = ?)';
 
-// An old clan goes to the first old member who takes it over; the rest join by its link.
-// Puts an old clan on every open ladder it played, unless a leader once took it off.
+// Old members with an account are in their old clans that someone runs, without having to join: when they get their
+// old page (inherit), and when such a clan gets its leader (gather). Not in one they left or were kicked from.
+const STAYED = 'NOT EXISTS (SELECT 1 FROM former f JOIN claims y ON y.player_id = f.player WHERE f.clan_id = k.id AND y.user_id = u.id)';
+async function gather(c, C) {
+  const listed = JSON.stringify((C.roster || []).map((r) => r[0]).filter(Boolean));
+  await c.db.batch([
+    [`INSERT OR IGNORE INTO members (clan_id, user_id, leader, joined) SELECT k.id, u.id, 0, ? FROM clans k, claims x JOIN users u ON u.id = x.user_id
+      WHERE k.id = ? AND k.removed = 0 AND x.player_id IN (SELECT value FROM json_each(?)) AND u.banned = 0 AND ${STAYED}`, c.now, C.id, listed],
+    NO_INVITATION(C.id),
+  ]);
+}
+const NO_INVITATION = (id) => ['DELETE FROM invitations WHERE clan_id = ? AND user_id IN (SELECT user_id FROM members WHERE clan_id = ?)', id, id];
+
+// An old clan goes to the first old member who takes it over; its other old members with an account are in it too.
+// Puts it on every open ladder it played, unless a leader once took it off.
 export async function enrol(c, C) {
+  await gather(c, C);
   for (const lid of Object.keys(LADDERS).map(Number)) {
     const s = await archiveStanding(c, C, lid);
     if (!s) continue;
@@ -324,7 +338,7 @@ async function lead(c, id, player) {
 }
 
 // Someone is this old player now: they lead the clans that were waiting for them, also ones everyone left since,
-// and are in the ones that put them in
+// and are in the ones that put them in, and in their old ones that someone runs
 export async function inherit(c, player, who) {
   const clans = await c.db.all('SELECT h.clan_id AS id FROM heirs h JOIN clans k ON k.id = h.clan_id WHERE h.player = ? AND k.removed = 0', player);
   for (const { id } of clans) {
@@ -341,6 +355,13 @@ export async function inherit(c, player, who) {
       WHERE a.player = ? AND k.removed = 0`, who, c.now, player],
     ['DELETE FROM invitations WHERE user_id = ? AND clan_id IN (SELECT clan_id FROM added WHERE player = ?)', who, player],
     ['DELETE FROM added WHERE player = ?', player],
+  ]);
+  const old = JSON.stringify(((await archivePlayer(c, player))?.clans || []).map((x) => x.cid));
+  await c.db.batch([
+    [`INSERT OR IGNORE INTO members (clan_id, user_id, leader, joined) SELECT k.id, u.id, 0, ? FROM clans k, users u
+      WHERE u.id = ? AND u.banned = 0 AND k.id IN (SELECT value FROM json_each(?)) AND k.removed = 0
+      AND EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id AND m.leader = 1) AND ${STAYED}`, c.now, who, old],
+    ['DELETE FROM invitations WHERE user_id = ? AND clan_id IN (SELECT clan_id FROM members WHERE user_id = ?)', who, who],
   ]);
 }
 
@@ -377,7 +398,10 @@ export async function member(c, id) {
   const m = (await c.db.one('SELECT leader FROM members WHERE clan_id = ? AND user_id = ?', id, who)) || fail('This player is not in the clan.');
   if (m.leader) spare();
   if (c.body.do === 'remove') await drop(c, id, who);
-  else if (c.body.do === 'leader') await c.db.run('UPDATE members SET leader = 1 WHERE clan_id = ? AND user_id = ?', id, who);
+  else if (c.body.do === 'leader') {
+    await c.db.run('UPDATE members SET leader = 1 WHERE clan_id = ? AND user_id = ?', id, who);
+    if (id < FIRST_CLAN) await gather(c, await archiveClan(c, id)); // it may be the clan's first
+  }
   else if (c.body.do === 'member') {
     const done = await c.db.run('UPDATE members SET leader = 0 WHERE clan_id = ? AND user_id = ? AND (SELECT count(*) FROM members WHERE clan_id = ? AND leader = 1) > 1', id, who, id);
     if (m.leader && !done) fail('Make someone else a leader first.');
