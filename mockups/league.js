@@ -102,7 +102,7 @@
   const warTable = (wars, ladders, mine) => table([['Date'], ['War'], ['Ladder', 'hide-sm'], ['', 'c'], ['']], wars.map((w) => {
     const [text, me] = waiting(w, mine);
     return [`<span class="dim">${when(w.at)}</span>`, `<a href="${cbUrl.war(w.id)}">${esc(w.n1)}${cup(w.c1)} – ${esc(w.n2)}${cup(w.c2)}</a>`, esc(ladders[w.lid]?.name || ''),
-      score(w), `<span class="${me ? 'now' : 'dim'}">${esc(text)}</span>`];
+      score(w), me ? `<a class="btn btn-xs" href="${cbUrl.war(w.id)}">${esc(text)}</a>` : `<span class="dim">${esc(text)}</span>`]; // yours to do: a button
   }));
 
   function header(me) {
