@@ -699,11 +699,14 @@
         ['Last modified on', C.modified && esc(C.modified)],
       ])}`;
 
+    // Members on other saved pages of the clan only, folded in
+    const older = (rows) => (rows.length ? `<details class="more"><summary>Earlier members (${rows.length}), from other saved pages</summary>${roster(rows)}</details>` : '');
+
     // Back, or new here: its members, ladders and wars of today (league.js), with what ClanBase saved around it
     if (T && (T.members.length || fresh)) {
-      const earlierToo = earlier.length ? `<h4 class="squad-h">On older saved pages</h4>${roster(earlier)}` : '';
-      await window.cbClanHome(me || {}, { T, C: A, general, head: (now, actions) => top(now.clan.name, actions),
-        after: (current.length && !oneList) || earlier.length ? `<details class="more"><summary>The member list as ClanBase had it</summary>${lists}${earlierToo}</details>` : '' });
+      const now = new Set([...T.members.flatMap((m) => m.players), ...(T.added || []).map((p) => p.player)]); // back in it since
+      await window.cbClanHome(me || {}, { T, C: A, general, head: (K, actions) => top(K.clan.name, actions),
+        after: older(earlier.filter((p) => !now.has(p[0]))) + (current.length && !oneList ? `<details class="more"><summary>The member list as ClanBase had it</summary>${lists}</details>` : '') });
       wayBack();
       return;
     }
@@ -713,9 +716,7 @@
       <h3 class="sec-h">Members</h3>
       ${current.length ? lists
         : note(C.profile ? 'No member list was on the saved page.' : 'No member list was saved for this clan.')}
-      ${earlier.length ? `<details class="more"><summary>Earlier members (${earlier.length}), from older saved pages</summary>
-        ${roster(earlier)}
-      </details>` : ''}`;
+      ${older(earlier)}`;
     wayBack();
   }
 
