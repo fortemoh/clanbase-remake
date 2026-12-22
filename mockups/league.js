@@ -365,9 +365,9 @@
 
   // ---------- a clan
   // Home of a clan that is back or new here. archive.js draws the rest of the page: `head` makes its top, with
-  // the buttons it's given, `general` and `after` go around what is live. C: the clan in the archive, if it's in it.
+  // the buttons it's given, `general` is what ClanBase saved about it. C: the clan in the archive, if it's in it.
   async function clanHome(me, page) {
-    const { T, C, head, general, after } = page;
+    const { T, C, head, general } = page;
     const id = T.clan.id;
     const k = T.clan, lead = T.role === 'leader';
     const redraw = async () => { const [m, now] = await Promise.all([api('me'), api(`clans/${id}`)]); header(m); await clanHome(m, { ...page, T: now }); };
@@ -404,7 +404,7 @@
     // the old players without an account its leaders put in
     const key = (p) => p[0] || `nick:${p[1]}`; // [player id, nick, country, ...]
     const gone = new Set([...T.former, ...T.members.flatMap((m) => m.players)]);
-    const listed = (C?.roster || []).filter((p) => p[11] && !gone.has(key(p))), own = new Set(listed.map(key));
+    const listed = (C?.roster || []).filter((p) => !gone.has(key(p))), own = new Set(listed.map(key));
     const old = listed.concat(T.added.filter((p) => !own.has(p.player)).map((p) => [p.player, p.nick, p.country])).map((p) => (T.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p));
     const back = new Map();
     const ids = T.role || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
@@ -451,7 +451,6 @@
         ${field('Tag', `<input class="input" name="tag" maxlength="12" value="${esc(k.tag)}">`)}
         ${field('Country', countrySelect(k.country))}
         <div class="acts"><button class="btn">Save</button></div></form>` : ''}
-      ${after}
       ${T.role ? `<div class="acts" style="margin-top:24px"><button class="btn-ghost danger" id="leave">Leave the clan</button>${lead ? '<button class="btn-ghost danger" id="kill">Kill the clan</button>' : ''}</div>` : ''}`;
 
     const go = async (path, body = {}) => { await api(`clans/${id}/${path}`, body); await redraw(); };

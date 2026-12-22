@@ -212,7 +212,7 @@ export async function put(c, id) {
     return add(c, id, u);
   }
   const C = id < FIRST_CLAN ? await archiveClan(c, id) : null;
-  if ((C?.roster || []).some((r) => r[0] === P.id && r[11])) { // its own old member: back on the list
+  if ((C?.roster || []).some((r) => r[0] === P.id)) { // its own old member: back on the list
     if (!await c.db.run('DELETE FROM former WHERE clan_id = ? AND player = ?', id, P.id)) fail(`${P.nick} is already in this clan.`);
     return;
   }

@@ -940,7 +940,7 @@ test("a clan's preview counts its old members, as its page does", async () => {
   const [admin, a, x] = [await login('11111'), await login('22222'), await login('44444')];
   await become(a, admin, PSTN);
   await a.ok('clans/take', { id: ICR });
-  const listed = (await archiveClan({ env, url: new URL(SITE) }, ICR)).roster.filter((r) => r[11]);
+  const listed = (await archiveClan({ env, url: new URL(SITE) }, ICR)).roster;
   const members = async () => Number((await shared(`/clan/${ICR}`)).about.match(/(\d+) members/)[1]);
   assert.equal(await members(), listed.length, 'someone back counts once');
   await x.ok('clans/join', { token: (await a.ok(`clans/${ICR}`)).clan.join });
