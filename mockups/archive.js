@@ -560,7 +560,7 @@
     const tab = (v, label, n) => `<a href="${cbUrl.clan(id, v)}"${v === view ? ' class="on"' : ''}>${label}${n ? ` <em>${num(n)}</em>` : ''}</a>`;
     // The rest of what ClanBase's own page had under General
     const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) && C.home.replace(/^https?:\/\//i, '').replace(/\/$/, '');
-    const about = [C.tag && `Tag ${esc(C.tag)}`, homepage && esc(homepage), C.irc && esc(C.irc), C.founded && `Founded ${esc(C.founded)}`, C.modified && `Last changed ${esc(C.modified.replace(/ \d\d:\d\d$/, ''))}`];
+    const about = [C.tag && `Tag ${esc(C.tag)}`, homepage && esc(homepage), C.irc && esc(C.irc), C.founded && `Founded ${esc(C.founded)}`, C.modified && `Last changed ${esc(C.modified.replace(/( at)? \d\d:\d\d$/, ''))}`];
     const top = (name, actions = '') => frame({
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › ${view === 'home' ? `<span>${esc(name)}</span>` : `<a href="${cbUrl.clan(id)}">${esc(name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
       title: `<h1>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</h1>`,
