@@ -8,7 +8,7 @@
   const app = document.getElementById('app');
   const { cbUrl, cbParams: params, cbImg, cbCup: cup, cbCupGif: cupGif } = window; // partials.js
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612222018'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
+  const DATA_V = '202612222203'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
@@ -549,9 +549,11 @@
       if (p[11] && k !== '|' && !old.has(k)) old.set(k, { key: k, no: p[8] ?? 1e9, name: `${p[8] ? `${p[8]}. ` : ''}${p[3] || 'Members'}` });
     });
     const list = T?.sections || [...old.values()].sort((a, b) => a.no - b.no);
-    return { list, of: (ids) => {
+    // Whoever is in none of them is under Members: the clan's own section of that name (its key stays when it's renamed), else one the page adds
+    const home = (list.find((x) => /^\d*\|\s*members\s*$/i.test(x.key)) || list.find((x) => /^\s*members\s*$/i.test(x.name)))?.key || '';
+    return { list, home, of: (ids) => {
       const k = ids.map((x) => T?.placed?.[x]).find((x) => x != null) ?? ids.map((x) => was.get(x)).find((x) => x);
-      return list.some((x) => x.key === k) ? k : '';
+      return list.some((x) => x.key === k) ? k : home;
     } };
   };
 

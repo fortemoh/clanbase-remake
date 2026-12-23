@@ -1084,11 +1084,11 @@ def main():
         clan_games[cid] = {g: sum(game_lid[m[2]] == g for m in ms) for g in GAME_TAGS
                            if any(game_lid[m[2]] == g for m in ms) or any(game_lid.get(x[0]) == g for x in ladders_out)}
 
-        # Everyone is shown as a member: suspended players join the clan's main squad.
+        # Everyone is shown as a member: suspended players join the clan's main squad, if it had squads at all.
         members = roster.get(cid, []) + [x for a in accounts[1:] for x in roster.get(a, [])]
         latest = roster[cid][0]['last_seen'] if roster.get(cid) else None
         squads = Counter((x['squad_no'], x['squad']) for x in members if x['last_seen'] == latest and x['squad'])
-        main = next((k for k in squads if re.search(r'member', k[1], re.I)), None) or (squads.most_common(1)[0][0] if squads else (None, 'Members'))
+        main = next((k for k in squads if re.search(r'member', k[1], re.I)), None) or (squads.most_common(1)[0][0] if squads else (None, None))
 
         # ClanBase wrapped outside links in its own redirect (cvs.php?url=...).
         homepage = re.sub(r'^https?://(www\.)?clanbase(\.ggl)?\.com/cvs\.php\?url=', '', r['homepage'] or '').strip()

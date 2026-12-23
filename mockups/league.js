@@ -544,7 +544,7 @@
     const members = !S.list.length ? (count ? box([...asking, ...everyone.map((x) => x[2]), ...invited]) : '') : (asking.length ? box(asking) : '')
       + [...S.list, { key: '', name: 'Members' }].map((x, i) => {
         const rows = [...rowsIn(x.key), ...(x.key ? [] : invited)];
-        return !rows.length && !change ? '' : `<section class="sect" data-section="${esc(x.key)}" data-name="${esc(x.name)}"><h4 class="squad-h">${esc(x.name)}${change && x.key ? tool('rename', 'Rename this section', 'M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')
+        return !rows.length && (!change || (!x.key && S.home)) ? '' : `<section class="sect" data-section="${esc(x.key)}" data-name="${esc(x.name)}"><h4 class="squad-h">${esc(x.name)}${change && x.key ? tool('rename', 'Rename this section', 'M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')
           + (i ? tool('up', 'Move this section up', 'M8 2.5l5.2 5.6-1.5 1.4L9 6.6v7H7v-7L4.3 9.5 2.8 8.1z') : '')
           + tool('remove', 'Remove this section', 'M3.6 2.2L8 6.6l4.4-4.4 1.4 1.4L9.4 8l4.4 4.4-1.4 1.4L8 9.4l-4.4 4.4-1.4-1.4L6.6 8 2.2 3.6z') : ''}</h4>${box(rows)}</section>`;
       }).join('');
