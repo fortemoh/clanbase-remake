@@ -833,6 +833,8 @@
     const ids = [...new Set([...A.requests, ...A.invites, ...A.claims].map((x) => x.player_id))];
     const old = new Map(await Promise.all(ids.map(async (id) => [id, await oldPlayer(id)])));
     const user = new Map(A.users.map((u) => [u.id, u]));
+    const page = new Map(A.claims.map((x) => [x.user_id, x.player_id])); // whose old page is theirs; with several, the first they got (last in the list)
+    const userA = (u) => `<a href="${cbUrl.player(page.get(u.id) || `user:${u.id}`)}">${esc(u.nick)}</a>`;
     const redraw = async () => { const m = await api('me'); header(m); await adminPage(m); };
     app.innerHTML = `${title('Admin', 'Admin')}
       ${h3('Requests')}
@@ -848,7 +850,7 @@
       ${A.clans.length ? h3('Clans') + table([['Clan'], ['Members', 'num'], ['', 'num']], A.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${k.removed ? `<span class="dim">${esc(k.name)}</span>` : clanA(k.id, k.name)}</span>`, `<span data-count="${k.id}">${k.id < NEW_CLAN ? '…' : k.members + k.added.length}</span>`,
         `<button class="btn-ghost btn-xs${k.removed ? '' : ' danger'} clan" data-id="${k.id}" data-do="${k.removed ? 'open' : 'close'}" data-name="${esc(k.name)}">${k.removed ? 'Open again' : 'Close'}</button>`])) : ''}
       ${h3('Players')}
-      ${table([['Player'], ['Discord'], ['Last seen'], ['', 'num']], A.users.map((u) => [u.ready ? `${flag(u.country)}${esc(u.nick)}` : A.requests.some((q) => q.user_id === u.id) ? '<span class="now">Waiting for you</span>' : '<span class="dim">Hasn’t chosen a player</span>', `<span class="dim">${esc(u.discord)}</span>`, `<span class="dim">${day(u.seen)}</span>`,
+      ${table([['Player'], ['Discord'], ['Last seen'], ['', 'num']], A.users.map((u) => [u.ready ? `${flag(u.country)}${userA(u)}` : A.requests.some((q) => q.user_id === u.id) ? '<span class="now">Waiting for you</span>' : '<span class="dim">Hasn’t chosen a player</span>', `<span class="dim">${esc(u.discord)}</span>`, `<span class="dim">${day(u.seen)}</span>`,
         u.id === me.user.id ? '' : `${u.ready ? `<button class="btn-ghost btn-xs nick" data-id="${u.id}" data-nick="${esc(u.nick)}">Change nick</button> ` : ''}<button class="btn-ghost btn-xs${u.banned ? '' : ' danger'} user" data-id="${u.id}" data-ban="${u.banned ? '' : 1}" data-name="${esc(u.discord)}">${u.banned ? 'Unblock' : 'Block'}</button>`]))}`;
 
     // All its members, as on its page (clanHome): with an account, ClanBase's own list, and those put in here
