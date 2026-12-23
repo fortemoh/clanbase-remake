@@ -522,8 +522,12 @@
       if (p[11] && k !== '|' && !old.has(k)) old.set(k, { key: k, no: p[8] ?? 1e9, name: `${p[8] ? `${p[8]}. ` : ''}${p[3] || 'Members'}` });
     });
     const list = T?.sections || [...old.values()].sort((a, b) => a.no - b.no);
-    // Whoever is in none of them is under Members: the clan's own section of that name (its key stays when it's renamed), else one the page adds
-    const home = (list.find((x) => /^\d*\|\s*members\s*$/i.test(x.key)) || list.find((x) => /^\s*members\s*$/i.test(x.name)))?.key || '';
+    // Whoever is in none of them is under Members: the clan's own section of that name (its key stays when it's renamed); else, when its
+    // last page had everyone in one section, in that one, unless it says it's for some only; else one the page adds
+    const [only] = old.size === 1 && !C.roster.some((p) => p[11] && key(p) === '|') ? old.keys() : [];
+    const forSome = /legend(s|z|\(|ary mem)|honor|active|retired|hibernat|management|leader|hall of fame|cup|\boc\b|\bcod\b|c\.o\.d/i;
+    const home = (list.find((x) => /^\d*\|\s*members\s*$/i.test(x.key)) || list.find((x) => /^\s*members\s*$/i.test(x.name))
+      || list.find((x) => x.key === only && !forSome.test(only)))?.key || '';
     return { list, home, of: (ids) => {
       const k = ids.map((x) => T?.placed?.[x]).find((x) => x != null) ?? ids.map((x) => was.get(x)).find((x) => x);
       return list.some((x) => x.key === k) ? k : home;
@@ -682,7 +686,7 @@
     // without those who left here since, and with the names its members gave them (backend/clans.js)
     const people = C.roster.filter((p) => !T?.former.includes(p[0] || `nick:${p[1]}`)).map((p) => (T?.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p))
       .concat((T?.added || []).filter((p) => !C.roster.some((r) => r[0] === p.player)).map((p) => [p.player, T.names[p.player] || p.nick, p.country]));
-    // In the clan's sections; those on older saved pages only, or in none, go under Members
+    // In the clan's sections; for those on older saved pages only, or in none, see sectionsOf
     const S = sectionsOf(C, T);
     const squads = [...S.list, { key: '', name: 'Members' }].map((sq) => ({ ...sq, rows: people.filter((p) => S.of([p[0] || `nick:${p[1]}`]) === sq.key) })).filter((sq) => sq.rows.length);
     const nick = (p) => {
