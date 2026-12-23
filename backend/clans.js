@@ -1,5 +1,5 @@
 // Clans: registering, taking over an old one, members, and which ladders a clan plays in.
-import { FIRST_CLAN, LADDERS, PLAYER_ID, archiveClan, archivePlayer, archiveStanding, country, fail, int, ladder as openLadder, optional, text, token } from './lib.js';
+import { FIRST_CLAN, LADDERS, PLAYER_ID, archiveClan, archivePlayer, archiveStanding, country, fail, int, ladder as openLadder, nickOf, optional, text, token } from './lib.js';
 import { freeNick } from './account.js';
 import { OPEN, WAR, forViewer } from './wars.js';
 
@@ -284,7 +284,7 @@ export async function put(c, id) {
   if (n.here) fail(`${P.nick} is already in this clan.`);
   if (n.n >= MAX_ADDED) fail(`A clan can have at most ${MAX_ADDED} added players without an account.`);
   const done = await c.db.run('INSERT OR IGNORE INTO added (clan_id, player, nick, country) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM claims WHERE player_id = ?)',
-    id, P.id, String(P.nick || 'player').slice(0, 32), P.country || null, P.id);
+    id, P.id, String(await nickOf(c, P)).slice(0, 32), P.country || null, P.id);
   if (!done) fail('This player has just come back. Try again.', 409);
 }
 export async function uninvite(c, id) { // refuses someone who asked, or withdraws an invitation

@@ -1122,6 +1122,33 @@ test('a killed old clan goes back to the archive and can be taken over again', a
   assert.equal((await b.ok(`clans/${ICR}`)).role, 'leader');
 });
 
+test('the admin renames any player page, also one nobody has back', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222', { fresh: true }), await login('33333')];
+  const see = async (id = BOOMER) => (await call(`player?id=${id}`)).json();
+  const old = JSON.parse(await (await assets.fetch(new Request(`${SITE}/data/p/${Number(BOOMER.slice(4)) % 200}.json`))).text())[BOOMER].nick;
+  await a.no(403, 'admin/rename', { player: BOOMER, nick: 'x' });
+  await admin.no(404, 'admin/rename', { player: 'hid:1', nick: 'x' });
+  await admin.no(400, 'admin/rename', { player: BOOMER, nick: 'x'.repeat(33) });
+  await admin.ok('admin/rename', { player: BOOMER, nick: ' Boom ' });
+  assert.equal((await see()).nick, 'Boom');
+  assert.deepEqual((await b.ok('nicks')).nicks, [[BOOMER, 'Boom']], 'found by it');
+  await admin.ok('admin/invite', { player: BOOMER, nick: 'Boom' });
+  await admin.ok('admin/rename', { player: BOOMER, nick: 'Boomer' });
+  assert.equal((await admin.ok('admin')).invites[0].nick, 'Boomer', 'a link that is out already');
+  await admin.ok('admin/rename', { player: BOOMER, nick: '' });
+  assert.deepEqual([(await see()).nick, (await b.ok('nicks')).nicks, (await admin.ok('admin')).invites[0].nick], [undefined, [], old], 'the original again');
+  await admin.ok('admin/rename', { player: BOOMER, nick: 'Boom' });
+  await become(a, admin, BOOMER);
+  assert.deepEqual([(await see()).user.nick, (await see()).nick], ['Boom', undefined], 'theirs, by that nick');
+  await admin.ok('admin/rename', { player: BOOMER, nick: 'Kaboom' });
+  assert.equal((await see()).user.nick, 'Kaboom', 'the account goes along');
+  assert.deepEqual((await b.ok('nicks')).nicks, [[BOOMER, 'Kaboom']]);
+  await admin.no(400, 'admin/rename', { player: BOOMER, nick: '' });
+  await admin.ok('admin/rename', { player: `user:${b.id}`, nick: 'Newbie' });
+  assert.equal((await see(`user:${b.id}`)).user.nick, 'Newbie');
+  await admin.no(409, 'admin/rename', { player: BOOMER, nick: 'newbie' });
+});
+
 test('the front page gets the old clans someone runs and the players who are back, once each', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   const look = async () => { const r = await (await call('back')).json(); return [r.clans.map((k) => k.id), r.players.map((p) => p.id)]; };

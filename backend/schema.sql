@@ -47,6 +47,12 @@ CREATE TABLE claims (
 );
 CREATE INDEX claims_user ON claims(user_id);
 
+-- What the admin calls an old player whose page nobody has back: on their page, in the search, and as their nick once it's theirs.
+CREATE TABLE renames (
+  player TEXT PRIMARY KEY,             -- hid:<n> or pid:<n>
+  nick TEXT NOT NULL
+);
+
 CREATE TABLE clans (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL,

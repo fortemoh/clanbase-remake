@@ -64,6 +64,7 @@ const ROUTES = [
   ['POST', '/api/admin/unclaim', 'owner', admin.unclaim],
   ['POST', '/api/admin/clan', 'owner', admin.clan],
   ['POST', '/api/admin/user', 'owner', admin.user],
+  ['POST', '/api/admin/rename', 'owner', admin.rename],
   ['POST', '/api/admin/war', 'owner', admin.war],
 ].map(([method, path, who, run]) => ({ method, who, run, path: new RegExp(`^${path.replace(':id', '(\\d{1,12})')}$`) }));
 

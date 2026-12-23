@@ -1,5 +1,5 @@
 // The admin (OWNER_DISCORD_ID): who is which old player, disputes, and closing clans or players.
-import { DAY, FIRST_CLAN, PLAYER_ID, archiveClan, archivePlayer, fail, hash, int, text, token } from './lib.js';
+import { DAY, FIRST_CLAN, PLAYER_ID, archiveClan, archivePlayer, fail, hash, int, optional, text, token } from './lib.js';
 import { freeNick, give } from './account.js';
 import { drop, role } from './clans.js';
 import { WAR, readResult, settle } from './wars.js';
@@ -53,7 +53,8 @@ export async function clanInvite(c, id) {
   const p = C && (C.roster || []).find((r) => r[0] && r[0] === c.body.player);
   if (!p || await c.db.one('SELECT 1 FROM former WHERE clan_id = ? AND player = ?', id, p[0])) fail('This player is not in the clan.');
   const named = await c.db.one('SELECT nick FROM names WHERE clan_id = ? AND player = ?', id, p[0]);
-  c.body.nick = String(named?.nick || p[1] || 'player').slice(0, 32);
+  const called = await c.db.one('SELECT nick FROM renames WHERE player = ?', p[0]);
+  c.body.nick = String(named?.nick || called?.nick || p[1] || 'player').slice(0, 32);
   return invite(c);
 }
 export async function uninvite(c) { await c.db.run('DELETE FROM invites WHERE player_id = ?', playerId(c)); }
@@ -97,10 +98,22 @@ export async function clan(c) {
   } else fail('Unknown action.');
 }
 
+// Renames any player page: the account of whoever has it, or else the old page itself (without a nick it gets ClanBase's back)
+export async function rename(c) {
+  const fresh = String(c.body.player || '').match(/^user:(\d{1,12})$/), P = fresh ? null : (await archivePlayer(c, c.body.player)) || fail('Player not found.', 404);
+  const who = fresh ? Number(fresh[1]) : (await c.db.one('SELECT user_id FROM claims WHERE player_id = ?', P.id))?.user_id;
+  if (who) { c.body.id = who; return user(c); }
+  const nick = optional(c.body.nick, 'The nick', 32);
+  await c.db.batch([
+    nick ? ['INSERT OR REPLACE INTO renames (player, nick) VALUES (?, ?)', P.id, nick] : ['DELETE FROM renames WHERE player = ?', P.id],
+    ['UPDATE invites SET nick = ? WHERE player_id = ?', String(nick || P.nick || 'player').slice(0, 32), P.id], // a link that is out already
+  ]);
+}
+
 // Renames a player, blocks one or lets one back in
 export async function user(c) {
   const id = int(c.body.id, 'The player', 1, 1e12);
-  if (c.body.nick != null) {
+  if (c.body.nick != null || c.body.player) {
     if (!await c.db.run('UPDATE users SET nick = ? WHERE id = ? AND ready = 1', await freeNick(c, c.body.nick, id), id)) fail('Player not found.', 404);
     return;
   }

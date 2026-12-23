@@ -220,6 +220,12 @@
     await api('me', { nick, country: user.country || '' });
     location.reload();
   });
+  window.cbRenamePlayer = (button, player, nick, old) => run(button, async () => { // the admin, any player's page
+    const name = prompt(old ? 'New nick for this page. Leave it empty for the original one.' : 'New nick', nick);
+    if (name == null || name.trim() === nick || (!old && !name.trim())) return;
+    await api('admin/rename', { player, nick: name });
+    location.reload();
+  });
   const inviteForOld = (box, taken) => oldPicker(box, { placeholder: 'Find an old player…', button: 'Invite', status: (id) => (taken.has(id) ? '<span class="dim">Given back</span>' : ''), pick(hits, id, p, nick, back, button) {
     createInvite(button, id, nick, (html) => {
       hits.innerHTML = `<div class="form" style="max-width:none">${html}</div>`;

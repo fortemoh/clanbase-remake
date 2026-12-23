@@ -8,7 +8,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `account.js` | Discord log in, sessions, choosing an old player or creating an account |
 | `clans.js` | Registering, taking over old clans, adding players, asking to join, kicking, killing a clan, ladders, rankings |
 | `wars.js` | Challenges, results, disputes, rating points |
-| `admin.js` | Approving old accounts, personal links, disputes, closing clans, blocking players |
+| `admin.js` | Approving old accounts, personal links, renaming any player page (table `renames` for those nobody has back), disputes, closing clans, blocking players |
 | `preview.js` | What a shared link shows on Discord: for apps that ask for a preview, the page gets a title, a few words and a picture |
 | `site.js` | Pages, scripts, stylesheets and data: what browsers may keep, and until when |
 | `version.js` | The version of the archive's data, written by `extract.mjs` |
@@ -49,7 +49,7 @@ Logging in with Discord creates no account. You choose the old player you were (
 
 1. `node backend/extract.mjs` rebuilds `mockups/old-nicks.json`, `mockups/old-standings.json`, `mockups/sitemap.txt` and `backend/version.js`.
 2. `node --test backend/test.mjs` fails if those are out of date, or if a clan or player the tests use has changed.
-3. If player pages moved (`{"moved": id}`), check the live `claims`, `requests`, `invites`, `former`, `heirs`, `names` and `added` tables for the old ids.
+3. If player pages moved (`{"moved": id}`), check the live `claims`, `requests`, `invites`, `former`, `heirs`, `names`, `added` and `renames` tables for the old ids.
 
 Clans that are already back keep the starting rating stored when they came back, also if the archive's changes.
 

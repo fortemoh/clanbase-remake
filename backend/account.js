@@ -1,5 +1,5 @@
 // Logging in with Discord, the player's own account, and getting old player pages back.
-import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, country, fail, hash, optional, seal, text, token, unseal, LADDERS } from './lib.js';
+import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, country, fail, hash, nickOf, optional, seal, text, token, unseal, LADDERS } from './lib.js';
 import { drop, inherit } from './clans.js';
 import { OPEN, WAR, forViewer } from './wars.js';
 
@@ -150,7 +150,7 @@ export async function withdraw(c) {
 // Makes an old player page someone's. Their first one also becomes their account: its nick and
 // country. Anyone else who asked for the same page is refused.
 export async function give(c, id, who, nick) {
-  const P = await archivePlayer(c, id);
+  const P = await archivePlayer(c, id), own = nick || (P && await nickOf(c, P));
   if (!P || await c.db.one('SELECT 1 FROM claims WHERE player_id = ?', id)) fail('This old account already belongs to someone.', 409);
   await c.db.batch([
     ['INSERT INTO claims (player_id, user_id, created) VALUES (?, ?, ?)', id, who, c.now],
@@ -158,7 +158,7 @@ export async function give(c, id, who, nick) {
     ['UPDATE requests SET refused = 1 WHERE player_id = ?', id],
     ['DELETE FROM invites WHERE player_id = ?', id],
     ['UPDATE users SET created = ? WHERE ready = 0 AND id IN (SELECT user_id FROM requests WHERE player_id = ?)', c.now, id],
-    ['UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', String(nick || P.nick || 'player').slice(0, 32), P.country || null, who],
+    ['UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', String(own).slice(0, 32), P.country || null, who],
   ]);
   await inherit(c, id, who);
 }
@@ -183,7 +183,7 @@ export async function player(c) {
   if (!fresh && !PLAYER_ID.test(id)) fail('Unknown player.', 404);
   // Who has it, as part of the other questions, so they all go to the database at once: it can be far away
   const who = fresh ? '?' : '(SELECT x.user_id FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0)', key = fresh ? Number(fresh[1]) : id;
-  const [u, former, renamed, plays, added] = await Promise.all([
+  const [u, former, renamed, plays, added, called] = await Promise.all([
     c.db.one(`SELECT id, nick, country, ${fresh ? '(SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created LIMIT 1)' : 'NULL'} AS old FROM users WHERE id = ${who} AND banned = 0${fresh ? ' AND ready = 1' : ''}`, key),
     // The old clans they are no longer in: their page leaves those out
     fresh ? [] : c.db.all('SELECT clan_id FROM former WHERE player = ?', id),
@@ -191,10 +191,12 @@ export async function player(c) {
     c.db.all(`SELECT clan_id, nick FROM names WHERE player IN (?, 'user:' || ${who}) ORDER BY player LIKE 'user:%'`, id, key),
     c.db.all(`SELECT k.id, k.name, k.country, m.leader FROM members m JOIN clans k ON k.id = m.clan_id WHERE m.user_id = ${who} AND k.removed = 0 ORDER BY k.name COLLATE NOCASE`, key),
     fresh ? [] : c.db.all('SELECT k.id, k.name, k.country FROM added a JOIN clans k ON k.id = a.clan_id WHERE a.player = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', id),
+    fresh ? null : c.db.one('SELECT nick FROM renames WHERE player = ?', id),
   ]);
   return {
     user: u && { id: u.id, nick: u.nick, country: u.country }, old: u?.old || undefined, left: former.map((f) => f.clan_id), names: Object.fromEntries(renamed.map((n) => [n.clan_id, n.nick])),
     clans: u ? plays : added, // nobody's yet, but a clan can have put them in
+    nick: (!u && called?.nick) || undefined, // what the admin calls them, until the page is someone's
   };
 }
 
@@ -205,10 +207,11 @@ export async function claims(c) {
   return { claims: await c.db.all(`SELECT x.player_id, u.id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0 AND x.player_id IN (${ids.map(() => '?')})`, ...ids) };
 }
 
-// For the search page: the nick each old player who is back uses today, and the players who are new here
+// For the search page: the nick each old player who is back uses today, or the admin gave their page, and the players who are new here
 export async function nicks(c) {
   const [back, fresh] = await Promise.all([
-    c.db.all('SELECT x.player_id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0'),
+    c.db.all(`SELECT x.player_id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0
+      UNION ALL SELECT r.player, r.nick FROM renames r WHERE NOT EXISTS (SELECT 1 FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = r.player AND u.banned = 0)`),
     c.db.all(`SELECT id, nick, country, (SELECT count(*) FROM members m JOIN clans k ON k.id = m.clan_id WHERE m.user_id = users.id AND k.removed = 0) AS clans
       FROM users WHERE ready = 1 AND banned = 0 AND NOT EXISTS (SELECT 1 FROM claims WHERE user_id = users.id)`),
   ]);

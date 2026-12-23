@@ -817,7 +817,12 @@
       <div class="roster clans">${[clans.slice(0, half), clans.slice(half)].filter((l) => l.length).map((l) => `<ul>${l.map((c) =>
         `<li><span>${clanA(c.cid, c.clan)}</span>${c.nick && c.nick !== now ? `<span class="dim">as ${esc(c.nick)}</span>` : ''}</li>`).join('')}</ul>`).join('')}</div>` : '';
   };
-  const wireRename = (user) => app.querySelector('#rename')?.addEventListener('click', (e) => window.cbRename(e.target, user));
+  // Your own page, or with `player` any, for the admin: `old` when nobody has it
+  const wireRename = (user, player, nick, old) => {
+    app.querySelector('#rename')?.addEventListener('click', (e) => window.cbRename(e.target, user));
+    app.querySelector('#rename-any')?.addEventListener('click', (e) => window.cbRenamePlayer(e.target, player, nick, old));
+  };
+  const renameAny = '<button class="btn-ghost" id="rename-any">Rename</button>';
 
   // Someone who is new here, so without a page in the archive
   async function newPlayerPage(id) {
@@ -827,13 +832,13 @@
     const { nick, country } = R.user;
     document.title = `ClanBase — ${nick}`;
     app.innerHTML = `${frame({
-      actions: me?.user?.id === R.user.id ? '<button class="btn-ghost" id="rename">Change nick</button>' : '',
+      actions: me?.user?.id === R.user.id ? '<button class="btn-ghost" id="rename">Change nick</button>' : me?.user?.owner ? renameAny : '',
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
       title: `<h1>${esc(nick)}</h1>`,
       sub: [country && `${flag(country)}${esc(country)}`],
     })}
       ${clanHistory(R.clans.map((k) => ({ cid: k.id, clan: k.name, nick: R.names?.[k.id] })), nick)}`;
-    wireRename(me?.user);
+    wireRename(me?.user, id, nick);
   }
 
   async function playerPage() {
@@ -845,7 +850,7 @@
     if (P.moved) { location.replace(cbUrl.player(P.moved)); return; } // merged into another page
     const clans = P.clans.filter((c) => !back?.left?.includes(c.cid)); // without those they left here
     setGame((P.games || [])[0]);
-    const nick = back?.user?.nick || P.nick; // whoever has the account back can rename it
+    const nick = back?.user?.nick || back?.nick || P.nick; // whoever has the account back can rename it, and the admin every page
     // The clans they are in here and weren't in on ClanBase; also without an account: a clan's leader can put them in
     (back?.clans || []).forEach((k) => { if (!clans.some((c) => String(c.cid) === String(k.id))) clans.push({ cid: k.id, clan: k.name, nick }); });
     const aka = [P.nick, ...P.nicks].filter((n) => n !== nick);
@@ -858,7 +863,7 @@
     const asked = me?.requests?.find((q) => q.player_id === id);
     const claim = !me || invite ? '' : asked ? (asked.refused ? '' : '<span class="now">Waiting for the admin</span>') : `<a class="btn" href="/account#claim=${id}">This is me</a>`;
     app.innerHTML = `${frame({
-      actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : invite ? '<button class="btn" id="invite">Invite</button>' : claim,
+      actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim),
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
       title: `<h1>${esc(nick)}</h1>`,
       sub: [P.country && `${flag(P.country)}${esc(P.country)}`, gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${id.slice(4)}` : 'Membership record'],
@@ -868,8 +873,8 @@
       ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
       ${logBox('Find a clan…')}` : ''}`;
     if (log.length) drawLog(log, 25);
-    wireRename(viewer?.user);
-    app.querySelector('#invite')?.addEventListener('click', (e) => window.cbInvite(e.target, id, P.nick, (html) => {
+    wireRename(viewer?.user, id, nick, !back?.user);
+    app.querySelector('#invite')?.addEventListener('click', (e) => window.cbInvite(e.target, id, nick, (html) => {
       app.querySelector('.made')?.remove();
       app.querySelector('.pagetitle').insertAdjacentHTML('afterend', `<div class="form made" style="max-width:none;margin-top:14px">${html}</div>`);
       return app.querySelector('.made');
