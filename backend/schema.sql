@@ -13,6 +13,12 @@ CREATE TABLE users (
   created INTEGER NOT NULL             -- or when they last had to choose again; see tidy() in wars.js
 );
 
+-- When someone with a log in was last here, to about ten minutes; their page shows the day. Without a row: when they came.
+CREATE TABLE visits (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL
+);
+
 -- Only hashes of session and invite tokens are kept, so a leaked database can't log anyone in.
 CREATE TABLE sessions (
   token_hash TEXT PRIMARY KEY,

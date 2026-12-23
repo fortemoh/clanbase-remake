@@ -91,6 +91,7 @@ export async function me(c) {
     c.db.all('SELECT k.id, k.name, k.country, i.asked FROM invitations i JOIN clans k ON k.id = i.clan_id WHERE i.user_id = ? AND k.removed = 0 ORDER BY i.created', u.id),
     c.db.one('SELECT count(*) AS n FROM messages m JOIN users u ON u.id = m.sender WHERE m.receiver = ? AND m.seen = 0 AND u.ready = 1 AND u.banned = 0', u.id),
     c.owner ? c.db.one("SELECT (SELECT count(*) FROM requests WHERE refused = 0) + (SELECT count(*) FROM wars WHERE state = 'disputed') AS n") : null,
+    c.db.run('INSERT INTO visits (user_id, at) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET at = excluded.at WHERE at < excluded.at - 600', u.id, c.now), // every page asks for this one
   ]);
   return {
     user: { id: u.id, ready: !!u.ready, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner, todo: todo?.n, mail: mail.n },
@@ -122,6 +123,7 @@ export async function remove(c) {
     ['DELETE FROM names WHERE player = ?', `user:${c.user.id}`],
     ['DELETE FROM messages WHERE sender = ? OR receiver = ?', c.user.id, c.user.id],
     ['DELETE FROM blocks WHERE user_id = ? OR blocked = ?', c.user.id, c.user.id],
+    ['DELETE FROM visits WHERE user_id = ?', c.user.id],
     ['DELETE FROM users WHERE id = ?', c.user.id],
   ]);
   return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': setCookie(SESSION, '', 0) } });
@@ -187,7 +189,7 @@ export async function player(c) {
   // Who has it, as part of the other questions, so they all go to the database at once: it can be far away
   const who = fresh ? '?' : '(SELECT x.user_id FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0)', key = fresh ? Number(fresh[1]) : id;
   const [u, former, renamed, plays, added, called] = await Promise.all([
-    c.db.one(`SELECT id, nick, country, ${fresh ? '(SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created LIMIT 1)' : 'NULL'} AS old FROM users WHERE id = ${who} AND banned = 0${fresh ? ' AND ready = 1' : ''}`, key),
+    c.db.one(`SELECT id, nick, country, coalesce((SELECT at FROM visits WHERE user_id = users.id), created) AS seen, ${fresh ? '(SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created LIMIT 1)' : 'NULL'} AS old FROM users WHERE id = ${who} AND banned = 0${fresh ? ' AND ready = 1' : ''}`, key),
     // The old clans they are no longer in: their page leaves those out
     fresh ? [] : c.db.all('SELECT clan_id FROM former WHERE player = ?', id),
     // What they are called in a clan since a member renamed them there, or as they chose themselves, which goes first: {clan: nick}
@@ -197,7 +199,7 @@ export async function player(c) {
     fresh ? null : c.db.one('SELECT nick FROM renames WHERE player = ?', id),
   ]);
   return {
-    user: u && { id: u.id, nick: u.nick, country: u.country }, old: u?.old || undefined, left: former.map((f) => f.clan_id), names: Object.fromEntries(renamed.map((n) => [n.clan_id, n.nick])),
+    user: u && { id: u.id, nick: u.nick, country: u.country, seen: u.seen - (u.seen % 3600) }, old: u?.old || undefined, left: former.map((f) => f.clan_id), names: Object.fromEntries(renamed.map((n) => [n.clan_id, n.nick])),
     clans: u ? plays : added, // nobody's yet, but a clan can have put them in
     nick: (!u && called?.nick) || undefined, // what the admin calls them, until the page is someone's
   };

@@ -839,6 +839,12 @@
     app.querySelector('#rename-any')?.addEventListener('click', (e) => window.cbRenamePlayer(e.target, player, nick, old));
   };
   const renameAny = '<button class="btn-ghost" id="rename-any">Rename</button>';
+  // When whoever has the account was last here, by the day
+  const lastSeen = (user) => {
+    if (!user?.seen) return '';
+    const at = new Date(user.seen * 1000), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5);
+    return `Last seen ${days < 1 ? 'today' : days === 1 ? 'yesterday' : days < 31 ? `${days} days ago` : at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  };
   // For who has an account themselves, on the page of someone else who has one
   const writeTo = (viewer, user) => (viewer?.user?.ready && user && user.id !== viewer.user.id ? `<a class="btn mail-to" href="${cbUrl.messages(user.id)}" title="Send a message" aria-label="Send ${esc(user.nick)} a message">${window.cbMail}</a>` : '');
 
@@ -853,7 +859,7 @@
       actions: me?.user?.id === R.user.id ? '<button class="btn-ghost" id="rename">Change nick</button>' : `${me?.user?.owner ? renameAny : ''}${writeTo(me, R.user)}`,
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
       title: `<h1 class="nick">${flag(country)}<span>${esc(nick)}</span></h1>`,
-      sub: [country && esc(country)],
+      sub: [country && esc(country), lastSeen(R.user)],
     })}
       ${clanHistory(R.clans.map((k) => ({ cid: k.id, clan: k.name, nick: R.names?.[k.id] })), nick)}`;
     wireRename(me?.user, id, nick);
@@ -885,7 +891,7 @@
       actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user),
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
       title: `<h1 class="nick">${flag(P.country)}<span>${esc(nick)}</span></h1>`,
-      sub: [P.country && esc(P.country), gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${id.slice(4)}` : 'Membership record'],
+      sub: [P.country && esc(P.country), gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${id.slice(4)}` : 'Membership record', lastSeen(back?.user)],
     })}
       ${aka.length ? note(`Also known as ${esc(aka.slice(0, SHORT).join(', '))}${aka.length > SHORT ? `<button class="more-nicks">and ${aka.length - SHORT} more</button><span hidden>, ${esc(aka.slice(SHORT).join(', '))}</span>` : ''}`) : ''}
       ${clanHistory(clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick })), nick)}

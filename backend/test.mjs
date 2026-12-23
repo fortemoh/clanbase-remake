@@ -1319,6 +1319,28 @@ test('messages can be blocked, and nobody can write to everyone', async () => {
   assert.deepEqual([(await b.ok('me')).user.mail, (await b.ok('messages')).people], [0, []], 'whoever the admin blocks is gone here too');
 });
 
+test("a player's page says when they were last here", async () => {
+  const [admin, a] = [await login('11111'), await login('22222')];
+  await become(a, admin, PSTN);
+  const seen = async (id = PSTN) => (await (await call(`player?id=${id}`)).json()).user.seen;
+  const hour = (t) => t - (t % HOUR);
+  assert.equal(await seen(), hour(clock));
+  const visits = () => env.DB.sql.prepare('SELECT at FROM visits WHERE user_id = ?').get(a.id).at;
+  const first = visits();
+  clock += 300;
+  await a.ok('me');
+  assert.equal(visits(), first, 'not written down with every page');
+  clock += 3 * DAY;
+  await admin.ok('me');
+  assert.equal(await seen(), hour(first), 'someone else looking is no visit');
+  await a.ok('me');
+  assert.equal(await seen(), hour(clock));
+  assert.equal((await admin.ok('admin')).users.find((u) => u.id === a.id).seen, clock, 'the admin sees the time');
+  env.DB.sql.exec('DELETE FROM visits');
+  assert.ok(await seen() > 0, 'from before this was kept: when they came');
+  assert.equal((await (await call('player?id=hid:2612606')).json()).user, null);
+});
+
 // ---------- links shared on Discord
 const DISCORD = 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)';
 const shared = async (path, agent = DISCORD, headers = {}) => {
