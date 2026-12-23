@@ -828,11 +828,11 @@
   }
 
   // ---------- player
-  // Laid out like ClanBase's own player pages: the profile, and a table with the name in each clan. Next to the profile the
+  // Laid out like ClanBase's own player pages: the profile, and a table of the clans with the name in each. Next to the profile the
   // best awards of those clans. clans: [{cid, clan, nick, first, last}], without dates for one they are only in here
   async function playerBoxes({ nick, country, games, id, clans, user }) {
     const { countries = [], clans: facts = {}, awards = {} } = await window.cbFetch(window.cbDataUrl('clan-facts.json', '/')).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); // backend/extract.mjs
-    const year = (d) => (d || '').slice(0, 4), span = (a, b) => (a === b ? a : `${a}–${b > '2020' ? 'now' : b}`); // (Forte's own list is of today)
+    const year = (d) => (d || '').slice(0, 4), till = (y) => (y > '2020' ? 'now' : y), span = (a, b) => (till(a) === till(b) ? till(a) : `${a}–${till(b)}`); // (Forte's own list is of today)
     const seen = clans.flatMap((c) => [year(c.first), year(c.last)]).filter((y) => y && y <= '2013').sort(); // when ClanBase closed
     const profile = [['Nick', esc(nick)], ['Country', country && `${flag(country)}${esc(country)}`], [(games || []).length > 1 ? 'Games' : 'Game', games && gameList(games)],
       ['ClanBase ID', id.startsWith('hid') && id.slice(4)], ['On ClanBase', seen.length && span(seen[0], seen.at(-1))], ['Last seen', lastSeen(user)]].filter(([, v]) => v);
@@ -844,9 +844,9 @@
 
     // The ones of today first, then the latest; many of them in two tables next to each other
     const rows = [...clans].sort((a, b) => (year(b.last) || '9999').localeCompare(year(a.last) || '9999') || (year(b.first) || '9999').localeCompare(year(a.first) || '9999') || String(a.clan).localeCompare(b.clan))
-      .map((c) => { const [land = -1, played = 'a'] = facts[c.cid] || []; return [esc(c.nick || nick), `<span class="clan-cell">${flag(countries[land] || c.country)}${clanA(c.cid, c.clan)}</span>`,
+      .map((c) => { const [land = -1, played = 'a'] = facts[c.cid] || []; return [`<span class="clan-cell">${flag(countries[land] || c.country)}${clanA(c.cid, c.clan)}</span>`, esc(c.nick || nick),
         [...played].map((g) => gi(g === 's' ? 'sh' : 'aa')).join(''), c.first ? span(year(c.first), year(c.last)) : 'now']; });
-    const part = (some) => table([{ h: 'Name', cls: 'name' }, { h: 'Clan' }, { h: 'Game', cls: 'game', hide: 'xs' }, { h: 'Years', cls: 'years' }], some, 'compact theirs');
+    const part = (some) => table([{ h: 'Clan' }, { h: 'Name', cls: 'name' }, { h: 'Game', cls: 'game', hide: 'xs' }, { h: 'Years', cls: 'years' }], some, 'compact theirs');
     const half = rows.length > 12 ? Math.ceil(rows.length / 2) : rows.length;
     return `<div class="overview with-${won.length ? 1 : 0}"><section><h3 class="sec-h">Profile</h3>${kv(profile)}</section>
         ${won.length ? `<section><h3 class="sec-h">Awards <small>${won.length}</small>${won.length > room ? '<button class="r as-link" id="all-awards">All awards »</button>' : ''}</h3><ul class="facts">${list.join('')}</ul></section>` : ''}</div>
