@@ -497,7 +497,7 @@
     // Everyone can go by another nick in this clan only; the admin renames the others' accounts
     const nickOf = (m) => T.names[`user:${m.id}`] || m.nick;
     const memberRow = (m) => row(`${player({ ...m, nick: nickOf(m) })}${m.id === T.me ? pen('data-me="1"', nickOf(m)) : full && admin ? pen(`data-user="${m.id}"`, m.nick) : ''}`, !change || (!many && !admin) ? '' : !full ? (m.leader ? '' : kick(m)) : `
-      ${m.leader && leaders < 2 ? '' : `<button class="btn-ghost btn-xs member" data-user="${m.id}" data-do="${m.leader ? 'member' : 'leader'}">${m.leader ? 'Make member' : 'Make leader'}</button>`}
+      ${m.leader && leaders < 2 ? '' : `<button class="btn-ghost btn-xs member" data-user="${m.id}" data-do="${m.leader ? 'member' : 'leader'}">${m.leader ? 'Demote' : 'Make leader'}</button>`}
       ${kick(m)}`, `user:${m.id}`);
     const openRow = (m) => row(`${player(m)} <span class="${m.asked ? 'now' : 'dim'}">${m.asked ? 'wants to join' : 'invited'}</span>`, m.asked
       ? `<button class="btn btn-xs add" data-player="user:${m.id}">Accept</button><button class="btn-ghost btn-xs danger uninvite" data-user="${m.id}">Refuse</button>`
@@ -521,7 +521,7 @@
       return row(`${name}${now && now.nick !== p[1] ? `<span class="dim">now ${esc(now.nick)}</span>` : ''}`, [ // with an account or without, they are in the clan
         // A personal link gives the old account away without the admin, so members only make one for their clan's own old members
         !now && p[0] && ((T.role && own.has(p[0])) || me.user?.owner) ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Invite</button>` : '',
-        full && p[0] ? `<button class="btn-ghost btn-xs old-lead" data-player="${esc(p[0])}" data-nick="${esc(p[1])}" data-do="${heir ? 'member' : 'leader'}"${now ? ' data-back="1"' : ''}>${heir ? 'Make member' : 'Make leader'}</button>` : '',
+        full && p[0] ? `<button class="btn-ghost btn-xs old-lead" data-player="${esc(p[0])}" data-nick="${esc(p[1])}" data-do="${heir ? 'member' : 'leader'}"${now ? ' data-back="1"' : ''}>${heir ? 'Demote' : 'Make leader'}</button>` : '',
         !me.players?.includes(p[0]) && (full || (editing && !chief(p))) ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''), key(p));
     };
     // Leaders first, then everyone A to Z; signs before a nick don't count
