@@ -73,7 +73,7 @@ The layout and palette follow the original `cb_black_1024.css`: the black backgr
 
 In the mockups, all clans, players and matches are made up; `mockups/.assetsignore` keeps those pages off the live site. The archive shows ClanBase's own public competition data as the Wayback Machine saved it. This is a fan-made project, not affiliated with the original ClanBase or its owners. To have something about you or your work removed, [open an issue](https://github.com/fortemoh/clanbase-remake/issues/new?title=Removal%20request).
 
-The gold, silver and bronze cups next to clan names are ClanBase's award GIFs redrawn as SVG (`mockups/img/cb/smallcup*.svg`); the other award and log icons are ClanBase's own GIFs.
+The gold, silver and bronze cups and ladders next to clan names are ClanBase's award GIFs redrawn as SVG (`mockups/img/cb/smallcup*.svg`, `ladder*.svg`); the other award and log icons are ClanBase's own GIFs.
 
 Member lists don't show ClanBase's trustee asterisks, and nicknames are shown without ClanBase's "(wa)" suffix.
 

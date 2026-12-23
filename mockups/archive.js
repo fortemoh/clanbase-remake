@@ -567,7 +567,7 @@
     const about = [C.tag && `Tag ${esc(C.tag)}`, homepage && esc(homepage), C.irc && esc(C.irc), C.founded && `Founded ${esc(C.founded)}`, C.modified && `Last changed ${esc(C.modified.replace(/( at)? \d\d:\d\d$/, ''))}`];
     const top = (name, actions = '') => frame({
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › ${view === 'home' ? `<span>${esc(name)}</span>` : `<a href="${cbUrl.clan(id)}">${esc(name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
-      title: `<h1>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</h1>`,
+      title: `<h1><span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span></h1>`,
       sub: [C.country && `${flag(C.country)}${esc(C.country)}`, gameList(C.games), C.source && `From ${esc(C.source)}`, T?.clan.killed && 'No longer active', ...(view === 'home' ? about : [])],
       actions,
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
