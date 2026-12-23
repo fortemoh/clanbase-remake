@@ -458,7 +458,7 @@
   // the buttons it's given, C: the clan in the archive, if it's in it.
   // Everyone sees the same page. Edit clan adds the controls: a member gets those for the member list, a leader and the admin all of them.
   async function clanHome(me, page) {
-    const { T, C, head, drawn, sectionsOf } = page;
+    const { T, C, head, drawn, sectionsOf, bestAwards } = page;
     const id = T.clan.id;
     const k = T.clan, lead = T.role === 'leader', admin = !!me.user?.owner;
     const editing = (admin || !!T.role) && (page.editing ?? params.get('edit') === '1'), full = editing && (lead || admin);
@@ -555,12 +555,13 @@
     app.innerHTML = `${head(T, actions)}
       <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
       ${wars.length ? h3('Wars') + warList(wars, T.open, lead ? [id] : [], id) : ''}
-      <div id="ladders">${shown.length || alive ? h3('Ladders') : ''}
+      <div class="beside${full ? ' buttons' : ''}"><section id="ladders">${shown.length || alive ? h3('Ladders') : ''}
       ${shown.length ? table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(full ? [['', 'num']] : [])], shown.map((l) => {
         const s = standing.get(l);
         return [`<a href="${cbUrl.ladder(l)}">${esc(T.open[l].name)}</a>`, s ? `<span class="rating">${rating(s.rating)}</span>` : '', s ? wld(s) : '',
           ...(full ? [`<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
-      })) : alive ? note(`Not on any ladder.${lead ? ' Press Edit clan to join one.' : ''}`) : ''}</div>
+      })) : alive ? note(`Not on any ladder.${lead ? ' Press Edit clan to join one.' : ''}`) : ''}</section>
+      <section>${alive ? bestAwards(shown.length || lids.length) : ''}</section></div>
       ${k.killed ? '' : `<div id="members">${h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}</div>`}
       ${members}
       ${leaders || T.heirs.length || k.killed ? '' : note('Nobody runs this clan right now.')}

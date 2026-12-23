@@ -569,6 +569,21 @@
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
     const head = top(C.name);
+    // [icon, league, competition, lid, first seen]; by the name its cup or ladder has here, unless the saved one says which league it was
+    const awardA = (a) => (a[3] ? ladderA(a[3], (!/^\w+ league /.test(a[2]) && lname.get(a[3])) || a[2]) : esc(a[2]));
+    // The best n of them, for next to the ladders on Home: cups before ladders, gold before silver before bronze, the newest first,
+    // and the same one once. Those without a GIF are under Awards only
+    const PLACES = { 'smallcup.gif': '1st', 'smallcup_silver.gif': '2nd', 'smallcup_bronze.gif': '3rd', 'cup2.gif': '1st, second league', 'cup3.gif': '1st, third league',
+      'cup4.gif': '1st, fourth league', 'ladder1.gif': '1st', 'ladder2.gif': '2nd', 'ladder3.gif': '3rd' };
+    const bestAwards = (n) => {
+      const best = Object.keys(PLACES), won = C.awards.filter((a) => PLACES[a[0]]);
+      if (!won.length) return '';
+      won.sort((a, b) => best.indexOf(a[0]) - best.indexOf(b[0]) || (b[1] === 'Premier') - (a[1] === 'Premier') || String(b[4]).localeCompare(String(a[4])));
+      const rows = [...new Map(won.map((a) => [`${a[0]} ${awardA(a)}`, a])).entries()].map(([, a]) => a).slice(0, n);
+      return `<h3 class="sec-h">Awards <small>${C.awards.length}</small>${C.awards.length > rows.length ? `<a class="r" href="${cbUrl.clan(id, 'awards')}">All awards »</a>` : ''}</h3>
+        ${table([{ h: '', cls: 'c' }, { h: 'Award', cls: 'cut' }, { h: 'Place', cls: 'num' }],
+          rows.map((a) => [`<img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="">`, awardA(a), PLACES[a[0]]]), 'compact')}`;
+    };
     // An old clan nobody runs: its members can take it over
     const wayBack = (now = T) => { if (!fresh && !now?.members.some((m) => m.leader)) window.cbTakeOver?.(me, id, C, C.name, now).catch(() => {}); };
 
@@ -584,12 +599,11 @@
     }
 
     if (view === 'awards') {
-      // [icon, league, competition, lid, first seen]; by the name its cup or ladder has here, unless the saved one says which league it was
       app.innerHTML = `${head}
         <h3 class="sec-h">ClanBase Awards</h3>
         ${C.awards.length ? `${table([{ h: 'Rank', cls: 'c' }, { h: 'League' }, { h: 'Cup' }, { h: 'Date', cls: 'num' }],
           C.awards.map((a) => [a[0] ? `<img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="">` : '', esc(a[1]),
-            a[3] ? ladderA(a[3], (!/^\w+ league /.test(a[2]) && lname.get(a[3])) || a[2]) : esc(a[2]), day(a[4])]), 'compact awards')}
+            awardA(a), day(a[4])]), 'compact awards')}
           <p class="dim small">Dates are when a saved page first lists the award.</p>` : note('No awards recovered.')}`;
       wayBack();
       return;
@@ -689,7 +703,7 @@
 
     // Back, or new here: its members, ladders and wars of today (league.js), with what ClanBase saved around it
     if (T && (T.members.length || fresh || (me?.user?.owner && params.get('edit') === '1'))) {
-      await window.cbClanHome(me || {}, { T, C: A, sectionsOf, head: (K, actions) => top(K.clan.name, actions), drawn: wayBack });
+      await window.cbClanHome(me || {}, { T, C: A, sectionsOf, bestAwards, head: (K, actions) => top(K.clan.name, actions), drawn: wayBack });
       return;
     }
 
