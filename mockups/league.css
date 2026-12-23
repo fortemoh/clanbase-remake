@@ -85,10 +85,10 @@ button:disabled { opacity: .5; cursor: default; }
 .facts li > .of { flex: none; max-width: 40%; font-size: 10.5px; }
 .facts .of a { color: var(--muted); }
 .facts .of a:hover { color: var(--gold-hi); }
-/* A player's clans, in cells like a label's */
+/* A player's clans */
 .theirs .name { width: 26%; white-space: normal; overflow-wrap: anywhere; }
 @container main (max-width: 456px) { .theirs .name { width: 30%; } }
-.tbl.theirs td:first-child { background: #303034; }
+.theirs .clan-cell:not(:has(.flag)) { padding-left: 22px; } /* no flag: its name still under the others */
 .tbl.theirs td.name { color: #d2d2d7; }
 .tbl.theirs td.years { white-space: nowrap; }
 .theirs .game { width: 64px; }
