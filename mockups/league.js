@@ -326,8 +326,8 @@
     const others = cids.filter((id) => !back.get(id)?.removed), run = others.filter((id) => back.get(id)?.led), free = others.filter((id) => !back.get(id)?.led && !back.get(id)?.gone); // (once left, one nobody runs is only on its own page)
     const clanRow = (id, name, country, buttons) => `<li><span class="r-name">${flag(country)}<span class="nm">${clanA(id, name)}</span></span><span class="acts">${buttons}</span></li>`;
     const edit = (id) => `<a class="btn-ghost btn-xs" href="${cbUrl.clan(id)}?edit=1">Edit</a>`;
-    const take = (id) => `<button class="btn-ghost btn-xs take" data-id="${id}" data-name="${esc(names.get(id))}">Take over</button>`;
-    const mine = me.clans.map((k) => clanRow(k.id, k.name, k.country, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span>${edit(k.id)}${!k.leaders && k.id < NEW_CLAN && names.has(k.id) ? take(k.id) : ''}<button class="btn-ghost btn-xs danger leave" data-id="${k.id}">Leave</button>`))
+    const take = (id, name = names.get(id)) => `<button class="btn-ghost btn-xs take" data-id="${id}" data-name="${esc(name)}">Take over</button>`;
+    const mine = me.clans.map((k) => clanRow(k.id, k.name, k.country, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span>${edit(k.id)}${!k.leaders && k.id < NEW_CLAN ? take(k.id, k.name) : ''}<button class="btn-ghost btn-xs danger leave" data-id="${k.id}">Leave</button>`))
       .concat(run.map((id) => clanRow(id, names.get(id), from.get(id), back.get(id).gone ? `<button class="btn-ghost btn-xs rejoin" data-id="${id}">Ask to join</button>`
         : `<button class="btn-ghost btn-xs rejoin" data-id="${id}">Join</button><button class="btn-ghost btn-xs danger leave" data-id="${id}">Leave</button>`)),
         free.map((id) => clanRow(id, names.get(id), from.get(id), `<span class="dim">Member</span><button class="btn-ghost btn-xs edit" data-id="${id}">Edit</button>${take(id)}<button class="btn-ghost btn-xs danger leave" data-id="${id}">Leave</button>`)));
@@ -673,8 +673,8 @@
       show('<button class="btn-ghost" id="edit-old">Edit</button>');
       click('#edit-old', () => editOld(id));
     }
-    // Listed by the clan, or on their own page: a few old memberships are only in one of the two
-    const was = (C.roster || []).some((p) => me.players.includes(p[0])) || (await Promise.all(me.players.map(oldPlayer))).some((p) => p.clans.some((c) => c.cid === id));
+    // A member here, listed by the clan, or on their own page: a few old memberships are only in one of the two
+    const was = T?.role || (C.roster || []).some((p) => me.players.includes(p[0])) || (await Promise.all(me.players.map(oldPlayer))).some((p) => p.clans.some((c) => c.cid === id));
     if (!was || (await api(`clans?ids=${id}`)).clans.some((k) => k.removed)) return; // removed: closed by the admin
     if ($('#take')) return;
     const mayEdit = !$('#edit') && !$('#edit-old');

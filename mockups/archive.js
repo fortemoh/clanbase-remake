@@ -594,7 +594,7 @@
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
     const head = top(C.name);
-    // An old clan nobody runs: its old members can take it over
+    // An old clan nobody runs: its members can take it over
     const wayBack = (now = T) => { if (!fresh && !now?.members.some((m) => m.leader)) window.cbTakeOver?.(me, id, C, C.name, now).catch(() => {}); };
 
     if (view === 'log') {

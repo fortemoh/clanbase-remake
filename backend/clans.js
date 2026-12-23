@@ -153,7 +153,7 @@ async function gather(c, C) {
 }
 const NO_INVITATION = (id) => ['DELETE FROM invitations WHERE clan_id = ? AND user_id IN (SELECT user_id FROM members WHERE clan_id = ?)', id, id];
 
-// An old clan goes to the first old member who takes it over; its other old members with an account are in it too.
+// An old clan goes to the first member who takes it over, old or added since; its other old members with an account are in it too.
 // Puts it on every open ladder it played, unless a leader once took it off.
 export async function enrol(c, C) {
   await gather(c, C);
@@ -171,7 +171,7 @@ const openOld = (c, C) => ['INSERT OR IGNORE INTO clans (id, name, tag, country,
 async function oldClan(c, what) { // the old clan someone wants to take over or change
   const C = await archiveClan(c, int(c.body.id, 'The clan', 1, FIRST_CLAN - 1));
   if (!C) fail('Clan not found.', 404);
-  if (!await wasIn(c, C)) fail(`Only its old members can ${what} this clan.`, 403);
+  if (!await role(c, C.id) && !await wasIn(c, C)) fail(`Only its members can ${what} this clan.`, 403);
   const k = await c.db.one('SELECT removed FROM clans WHERE id = ?', C.id);
   if (k && k.removed) fail('The admin has closed this clan.', 403);
   return C;
@@ -201,7 +201,7 @@ export async function edit(c) {
 export async function take(c) {
   const C = await oldClan(c, 'take over');
   const [, joined] = await c.db.batch([openOld(c, C),
-    // Members the admin added don't run it, so it can still be taken over
+    // Its members without a leader don't run it, also those the admin added: the first of them, or of its old members, does
     [`INSERT INTO members (clan_id, user_id, leader, joined) SELECT ?, ?, 1, ? WHERE NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ? AND leader = 1)
       ON CONFLICT (clan_id, user_id) DO UPDATE SET leader = 1`, C.id, c.user.id, c.now, C.id],
   ]);
