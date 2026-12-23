@@ -179,7 +179,7 @@
   const footer = `
     <footer class="footer">
       <div class="wrap foot-in">
-        <div class="foot-brand">${emblem()}<p>An unofficial fan archive of ClanBase's Medal of Honor ladders and cups.<br>Not affiliated with ClanBase or its owners.<br><span class="dim">Want something about you or your work removed? <a href="https://github.com/fortemoh/clanbase-remake/issues/new?title=Removal%20request" target="_blank" rel="noopener">Ask on GitHub</a></span></p></div>
+        <div class="foot-brand">${emblem()}<p>An unofficial fan archive of ClanBase's Medal of Honor ladders and cups.<br>Not affiliated with ClanBase or its owners.<br><span class="dim">Want something about you or your work removed? <a href="https://mohaa.org" target="_blank" rel="noopener">Ask on Discord</a></span></p></div>
       </div>
     </footer>`;
 

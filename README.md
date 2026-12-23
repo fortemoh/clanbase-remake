@@ -36,7 +36,7 @@ The archive has gaps: rankings show the top 40, many clans have no saved profile
 
 ## Front page
 
-[`mockups/index.html`](mockups/index.html) opens with the launch post, the reclaimed clans (old ones someone runs again; only those with a cup or ladder award) and accounts (players who have their old one back), then ClanBase's own Medal of Honor announcements from 2002 to 2013: the original headline, author and date, a short summary in new words, and a link to the page as the Wayback Machine saved it (front pages and cup pages, which don't show visitors' comments, wherever the comments held IP addresses).
+[`mockups/index.html`](mockups/index.html) opens with the launch post, the reclaimed clans (old ones someone runs again; only those with a cup or ladder award) and accounts (players who have their old one back), then ClanBase's own Medal of Honor announcements from 2002 to 2013: the original headline, author and date, and a short summary in new words.
 
 ## The live league
 
