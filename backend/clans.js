@@ -213,7 +213,6 @@ export async function take(c) {
 
 export async function update(c, id) {
   await mustRun(c, id);
-  if (id < FIRST_CLAN && !c.owner) fail('Old clans keep their name.');
   const name = text(c.body.name, 'The clan name', 40, 2);
   await freeName(c, name, id);
   await c.db.run('UPDATE clans SET name = ?, tag = ?, country = ? WHERE id = ?', name, optional(c.body.tag, 'The tag', 12), country(c.body.country), id);

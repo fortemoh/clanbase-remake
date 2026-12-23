@@ -471,7 +471,10 @@ test('an old member takes over an old clan, with its old rating; others need its
   const s = await standing(a, 560, ICR);
   assert.ok(old, 'the archive ranks this clan');
   assert.deepEqual([s.rating, s.w, s.l, s.d], old.slice(5, 9));
-  await a.no(400, `clans/${ICR}`, { name: 'Other name' });
+  await b.no(403, `clans/${ICR}`, { name: 'Other name' });
+  await a.ok(`clans/${ICR}`, { name: 'Other name', tag: 'on', country: 'Belgium' });
+  assert.deepEqual((({ name, tag, country }) => [name, tag, country])((await b.ok(`clans/${ICR}`)).clan), ['Other name', 'on', 'Belgium'], 'its leader renames an old clan too');
+  assert.equal((await b.ok('clans')).clans.find((k) => k.id === ICR).name, 'Other name', 'everywhere');
 
   const link = (await a.ok(`clans/${ICR}`)).clan.join;
   assert.equal((await b.ok(`clans/${ICR}`)).clan.join, undefined, 'only leaders see the join link');

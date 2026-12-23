@@ -549,7 +549,7 @@
     }
     const [me, T] = await Promise.all([live('me'), asked]);
     if (!A && !T) return fail('Clan');
-    const C = A ? { ...A, ...(T ? { name: T.clan.name, tag: T.clan.tag, country: T.clan.country } : {}) } : { ...T.clan, // (the admin can rename an old one)
+    const C = A ? { ...A, ...(T ? { name: T.clan.name, tag: T.clan.tag, country: T.clan.country } : {}) } : { ...T.clan, // (its leaders can rename an old one)
       games: ['aa'], matches: [], awards: [], roster: [], ladders: [] };
     setGame((C.games || [])[0]);
     const lname = new Map(Object.entries(all).map(([lid, l]) => [Number(lid), l[0]]));
@@ -703,7 +703,7 @@
 
     const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) && C.home.replace(/^https?:\/\//i, '').replace(/\/$/, '');
     const facts = [
-      ['Full name', esc(C.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
+      ['Full name', esc(C.name)], ['Old name', A && A.name !== C.name && esc(A.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
       [(C.games || []).length > 1 ? 'Games' : 'Game', gameList(C.games)],
       ['Homepage', homepage && esc(homepage)], ['IRC', C.irc && esc(C.irc)],
       ['Country', C.country && `${flag(C.country)}${esc(C.country)}`], ['Last modified', C.modified && esc(C.modified)],
