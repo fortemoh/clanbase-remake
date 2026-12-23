@@ -611,6 +611,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 @media (max-width: 600px) {
   .launch { padding: 20px 18px 22px; }
   .launch h1 { font-size: 21px; }
+  .launch .btn-ghost { padding: 9px 10px; font-size: 12px; } /* both Discords on one line */
   .launch .emblem { display: none; }
   .news { padding: 2px 16px 18px; }
   .news section { grid-template-columns: minmax(0, 1fr); gap: 8px; }

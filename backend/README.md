@@ -61,7 +61,7 @@ Ratings are Elo on ClanBase's scale (K = 100, as in `tools/export_archive.py`); 
 
 ## Changing a clan
 
-A clan's page looks the same for everybody. Edit clan, for its members, its leader and the admin, adds the controls (`?edit=1` opens it with them); wars to answer and players who ask to join are there for a leader without it. My account only lists the clans: joining, taking over and leaving is done on their pages.
+A clan's page looks the same for everybody. Edit clan, for its members, its leader and the admin, adds the controls (`?edit=1` opens it with them); wars to answer and players who ask to join are there for a leader without it. My account lists all someone's clans in one list, whether anyone runs them or not: joining, taking over and leaving is done on their pages.
 
 ## Personal data
 
