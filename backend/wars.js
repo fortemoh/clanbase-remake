@@ -122,7 +122,8 @@ export async function answer(c, id) {
   }
 }
 
-// Declines or withdraws a challenge at once; an agreed war is off when both clans say so.
+// Declines or withdraws a challenge at once. Either clan can call an agreed war off: it's deleted, for both. Once it should have
+// started they both have to say so, or a clan could get out of one it lost.
 export async function cancel(c, id) {
   const w = await find(c, id);
   const mine = await side(c, w);
@@ -130,8 +131,12 @@ export async function cancel(c, id) {
     changed(await c.db.run("UPDATE wars SET state = ? WHERE id = ? AND state = 'challenge'", w.turn === mine ? 'declined' : 'cancelled', id));
   } else {
     must(w.state === 'accepted', 'This war can no longer be called off.');
-    const both = w.cancel_by && w.cancel_by !== mine;
-    changed(await c.db.run(`UPDATE wars SET ${both ? "state = 'cancelled', " : ''}cancel_by = ? WHERE id = ? AND state = 'accepted' AND cancel_by IS ?`, both ? w.cancel_by : mine, id, w.cancel_by));
+    if (c.now >= w.at && (!w.cancel_by || w.cancel_by === mine)) {
+      changed(await c.db.run("UPDATE wars SET cancel_by = ? WHERE id = ? AND state = 'accepted' AND cancel_by IS ?", mine, id, w.cancel_by));
+      return;
+    }
+    changed(await c.db.run("DELETE FROM wars WHERE id = ? AND state = 'accepted'", id));
+    return { gone: true };
   }
 }
 

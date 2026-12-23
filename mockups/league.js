@@ -762,8 +762,9 @@
         <p>${esc(other)} can confirm or dispute it. Without an answer it counts after 48 hours.</p></form>`);
     }
     if (mine && w.state === 'accepted') {
-      box.push(w.cancel_by === mine ? note(`You asked to call this war off. It stays on until ${esc(other)} agrees.`)
-        : `<div class="acts">${w.cancel_by ? `<span>${esc(other)} wants to call this war off.</span>` : ''}<button class="btn-ghost danger off" data-ask="Call this war off?">${w.cancel_by ? 'Agree' : 'Call it off'}</button></div>`);
+      const theirs = w.cancel_by && w.cancel_by !== mine; // before the war starts one clan is enough (backend/wars.js)
+      box.push(played && w.cancel_by === mine ? note(`You asked to call this war off. It stays on until ${esc(other)} agrees.`)
+        : `<div class="acts">${theirs ? `<span>${esc(other)} wants to call this war off.</span>` : ''}<button class="btn-ghost danger off" data-ask="${played && !theirs ? `Ask ${esc(other)} to call this war off?` : 'Call this war off? It is deleted, for both clans.'}">${theirs ? 'Agree' : 'Call it off'}</button></div>`);
     }
     if (mine && w.state === 'reported' && w.reported_by !== mine) {
       box.push(`<div class="form"><h4>${esc(other)} entered this result. Is it right?</h4><div class="acts"><button class="btn" id="confirm">Confirm</button><button class="btn-ghost danger" id="wrong">Dispute</button></div></div>
@@ -798,7 +799,9 @@
     submit('#answer', (v) => go(`wars/${id}/answer`, { map: v.map }));
     click('#other-time', async () => { $('#time').hidden = false; });
     click('#suggest', () => { const f = $('#answer'); return go(`wars/${id}/answer`, { map: f.map?.value, at: readInput(f.at.value) }); });
-    click('.off', async (b) => { if (confirm(b.dataset.ask)) await go(`wars/${id}/cancel`, {}); });
+    click('.off', async (b) => { if (!confirm(b.dataset.ask)) return;
+      if ((await api(`wars/${id}/cancel`, {})).gone) location.href = cbUrl.clan(mine); else await redraw();
+    });
     submit('#report', (v) => go(`wars/${id}/report`, { rounds: readRounds(v) }));
     click('#noshow', async () => { if (confirm(`Report that ${other} didn’t show up?`)) await go(`wars/${id}/report`, { noshow: true }); });
     click('#confirm', () => go(`wars/${id}/confirm`, { reported_at: w.reported_at }));

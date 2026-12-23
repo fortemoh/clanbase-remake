@@ -158,7 +158,7 @@ CREATE TABLE wars (
   note TEXT,
   state TEXT NOT NULL,
   turn INTEGER,                        -- in a challenge: the clan that has to answer
-  cancel_by INTEGER,                   -- the clan that asked to call an accepted war off
+  cancel_by INTEGER,                   -- the clan that asked to call an accepted war off after its start time
   reported_by INTEGER,
   reported_at INTEGER,
   a1 INTEGER, b1 INTEGER,              -- rounds on map1: c1, c2

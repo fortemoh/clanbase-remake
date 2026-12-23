@@ -1172,7 +1172,7 @@ test('challenges are checked', async () => {
   await a.no(409, 'wars', dare(A, B)); // one at a time
 });
 
-test('decline, withdraw, and calling off needs both clans', async () => {
+test('decline, withdraw, and call off: at once before the war, by both clans after its start', async () => {
   const { a, b, A, B } = await pair();
   let { id } = await a.ok('wars', dare(A, B));
   await b.ok(`wars/${id}/cancel`, {});
@@ -1182,11 +1182,21 @@ test('decline, withdraw, and calling off needs both clans', async () => {
   assert.equal((await a.ok(`wars/${id}`)).war.state, 'cancelled');
   ({ id } = await a.ok('wars', dare(A, B)));
   await b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
-  await a.no(400, `clans/${A}/ladder`, { lid: 595, on: false }); // can't slip out of a war
-  await a.ok(`wars/${id}/cancel`, {});
-  assert.equal((await a.ok(`wars/${id}`)).war.state, 'accepted');
-  await b.ok(`wars/${id}/cancel`, {});
-  assert.equal((await a.ok(`wars/${id}`)).war.state, 'cancelled');
+  await a.no(400, `clans/${A}/ladder`, { lid: 595, on: false }); // not with a war still on
+  assert.equal((await a.ok(`wars/${id}/cancel`, {})).gone, true);
+  await a.no(404, `wars/${id}`);
+  assert.ok(!(await b.ok(`clans/${B}`)).wars.some((w) => w.id === id && w.state === 'accepted'));
+  await a.ok(`clans/${A}/ladder`, { lid: 595, on: false });
+  await a.ok(`clans/${A}/ladder`, { lid: 595, on: true });
+  // One that should have started: both have to say so
+  ({ id } = await a.ok('wars', dare(A, B)));
+  await b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
+  clock += HOUR;
+  assert.equal((await a.ok(`wars/${id}/cancel`, {})).gone, undefined);
+  await a.ok(`wars/${id}/cancel`, {}); // asking again changes nothing
+  assert.equal((await b.ok(`wars/${id}`)).war.state, 'accepted');
+  assert.equal((await b.ok(`wars/${id}/cancel`, {})).gone, true);
+  await b.no(404, `wars/${id}`);
 });
 
 test('notes, usernames and open challenges stay between the two clans', async () => {
