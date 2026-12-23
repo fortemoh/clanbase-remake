@@ -75,16 +75,10 @@ button:disabled { opacity: .5; cursor: default; }
 /* Rankings: a clan that plays now */
 .on-now { display: inline-block; flex: none; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: var(--win); }
 .toolbar .on-now { margin: 0 1px 0 0; }
-/* A clan's General and Ladders side by side, where there is room for both */
-.clan-top > section { min-width: 0; }
-@container main (min-width: 740px) {
-  .clan-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; }
-  .clan-top .sec-h { margin-top: 10px; }
-  .clan-top > section:empty { display: none; }
-  .clan-top .kv { grid-template-columns: max-content minmax(0, 1fr); overflow-wrap: anywhere; }
-  .clan-top .tbl.compact th, .clan-top .tbl.compact td { padding: 6px 7px; }
-  .clan-top .tbl .btn-xs { padding: 1px 6px; }
-}
+/* A member's other buttons, behind the dots */
+.rest { display: inline-flex; gap: 5px; }
+.rest[hidden] { display: none; }
+.more[aria-expanded="true"] { border-color: var(--gold); }
 /* Members with buttons: two columns where they fit next to the names, else one below the other */
 .roster.wide, .roster.wider { grid-template-columns: minmax(0, 1fr); }
 .roster.wide ul + ul, .roster.wider ul + ul { border-left: 0; border-top: 1px solid var(--line-soft); }
@@ -115,3 +109,22 @@ button:disabled { opacity: .5; cursor: default; }
 .ghost { position: fixed; z-index: 99; top: 0; left: 0; padding: 6px 12px; border: 1px solid var(--gold); border-radius: 8px; background: var(--panel); font-size: 12px; pointer-events: none; white-space: nowrap; }
 .ghost .pen, .ghost .dim { display: none; }
 body.dragging, body.dragging * { cursor: grabbing !important; }
+/* Wars: one block for each, on phones over a few lines */
+.wars { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+.wars li { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto auto; gap: 2px 14px; align-items: center; min-height: 36px; padding: 6px 12px; border-top: 1px solid var(--line-soft); font-size: 11.5px; }
+.wars li:first-child { border-top: 0; }
+.wars time, .wars .state { color: var(--muted); }
+.wars .who a { font-weight: bold; }
+.wars small { margin-left: 8px; font-size: 11px; color: var(--muted); }
+.wars .state { text-align: right; }
+@container main (max-width: 560px) {
+  .wars li { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 10px 12px; font-size: 13px; }
+  .wars .who { grid-area: 1 / 1; }
+  .wars time { grid-area: 2 / 1; font-size: 12px; }
+  .wars small { display: block; margin: 2px 0 0; font-size: 12px; }
+  .wars .score { grid-area: 1 / 2; text-align: right; }
+  .wars .score:empty { display: none; }
+  .wars .score + * { grid-area: 2 / 2; justify-self: end; }
+  .wars .score:empty + * { grid-area: 1 / 2 / 3 / 2; align-self: center; }
+  .wars .state { max-width: 130px; }
+}
