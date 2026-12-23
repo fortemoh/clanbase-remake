@@ -538,7 +538,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 }
 
 @container main (max-width: 456px) { .hide-xs { display: none; } }
-@container main (min-width: 457px) { .tbl td:first-child .dim { white-space: nowrap; } } /* dates */
+@container main (min-width: 457px) { .tbl:not(.roomy) td:first-child .dim { white-space: nowrap; } } /* dates */
 
 /* Phones: the search gets its own row, and the menu is one box of short rows above the page, always in view */
 @media (max-width: 700px) {
@@ -704,7 +704,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .roster ul + ul { border-left: 1px solid var(--line-soft); }
 .roster.clans li { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; min-height: 37px; }
 .roster.clans li span { min-width: 0; overflow-wrap: anywhere; }
-.roster.clans li .dim { text-align: right; }
+.roster.clans li .dim { flex: none; max-width: 60%; text-align: right; }
 .roster.clans ul:only-child { grid-column: 1 / -1; }
 @media (min-width: 601px) { /* one column: the nick near its clan */
   .roster.clans ul:only-child li { display: grid; grid-template-columns: 3fr 2fr; }
