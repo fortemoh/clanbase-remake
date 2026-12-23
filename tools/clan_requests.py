@@ -5,12 +5,28 @@ tools/export_archive.py calls apply() as the last step of every export. Running 
 """
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
 # A clan's name, everywhere it is listed; its tag and what people wrote stay as they were: {clan: (name, name it becomes)}
-CLAN_RENAMES = {164499: ('NED', 'Team Netherlands'), 322463: ('SWE', 'Team Sweden'), 679494: ('UK', 'Team United Kingdom'), 669280: ('FRA', 'Team France'),
-                553089: ('BEL', 'Team Belgium'), 322250: ('HUN', 'Team Hungary'), 558937: ('DEN', 'Team Denmark')}
+CLAN_RENAMES = {
+    164499: ('NED', 'Team Netherlands'), 322463: ('SWE', 'Team Sweden'), 231157: ('SWE', 'Team Sweden'), 679494: ('UK', 'Team United Kingdom'),
+    1157078: ('UK', 'Team United Kingdom'), 1291745: ('UK', 'Team United Kingdom'), 1248261: ('UK', 'Team United Kingdom'),
+    669280: ('FRA', 'Team France'), 952100: ('FRA', 'Team France'), 553089: ('BEL', 'Team Belgium'), 730338: ('BEL', 'Team Belgium'),
+    378158: ('BEL', 'Team Belgium'), 322250: ('HUN', 'Team Hungary'), 558937: ('DEN', 'Team Denmark'), 759010: ('DK', 'Team Denmark'),
+    62424: ('GER', 'Team Germany'), 75739: ('FIN', 'Team Finland'), 322337: ('FIN', 'Team Finland'), 550434: ('POL', 'Team Poland'),
+    378159: ('POR', 'Team Portugal'), 1224052: ('POR', 'Team Portugal'), 378167: ('Portugal', 'Team Portugal'), 751886: ('at', 'Team Austria'),
+    163175: ('AUT', 'Team Austria'), 1077652: ('CZE', 'Team Czech Republic'), 910518: ('EST', 'Team Estonia'), 323593: ('GRE', 'Team Greece'),
+    558220: ('ISR', 'Team Israel'), 1209442: ('ISR', 'Team Israel'), 1356621: ('ISR', 'Team Israel'), 237558: ('ITA', 'Team Italy'),
+    755420: ('iTA', 'Team Italy'), 761659: ('Ita', 'Team Italy'), 575814: ('NOR', 'Team Norway'), 759602: ('Romania', 'Team Romania'),
+    163918: ('SLO', 'Team Slovenia'), 163162: ('ESP', 'Team Spain'), 236729: ('ESP', 'Team Spain'), 1234633: ('ESP', 'Team Spain'),
+    380445: ('SP', 'Team Spain'), 751822: ('Spain', 'Team Spain'), 319866: ('SUI', 'Team Switzerland'), 759589: ('CH', 'Team Switzerland'),
+    # ... and those with a full name of their own on ClanBase
+    760647: ('AUT', 'Team Austria MoHAA OBJ Realism'), 952099: ('FRA', 'Team France: MoHAA Objective'), 547250: ('IS', 'Team Iceland - MoH:AA'),
+    1161075: ('GER', 'Team Germany MoH:AA Default - NC X'), 1080806: ('GER', 'Team Germany MoH:AA Default'), 1093102: ('GER', 'Team Germany - MoH Realism'),
+    547149: ('GER', 'Realism Team Germany'), 796963: ('GER', 'Team Germany by Go2Host.de'), 553231: ('de', 'Team Germany MoH:AA'),
+    1017659: ('iL', 'Team Israel - MoH'), 910926: ('NOR', 'Team Norway Medal of Honor')}
 # National teams of every game on ClanBase: members who were in no other clan here never played Medal of Honor (the saved
 # list says which game each of them played). They are off the list, and their pages, with nothing else on them, go.
 ONLY_MOH_PLAYERS = {164499}
@@ -52,45 +68,54 @@ def dump(p, data):
     p.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
 
-def rename(out, cid, old, new):
+def rename(out, renames):
+    done = Counter()
+
+    def new_name(cid, name):
+        old, new = renames.get(cid, (None, None)) if type(cid) is int else (None, None)
+        if new and name == old:
+            done[cid] += 1
+            return new
+
     def walk(x):
-        n = 0
         if isinstance(x, dict):
             for a, b in (('cid', 'clan'), ('c1', 'n1'), ('c2', 'n2')):
-                if x.get(a) == cid and x.get(b) == old and 'players' not in x:  # not a line-up: that has the tag
+                if 'players' not in x and (new := new_name(x.get(a), x.get(b))):  # not a line-up: that has the tag
                     x[b] = new
-                    n += 1
-            return n + sum(map(walk, x.values()))
-        if isinstance(x, list):
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
             for i in range(len(x) - 1):  # rows of matches, rankings and the search: the clan's id, then its name
-                if type(x[i]) is int and x[i] == cid and x[i + 1] == old:
+                if new := new_name(x[i], x[i + 1]):
                     x[i + 1] = new
-                    n += 1
-            return n + sum(map(walk, x))
-        return 0
-    n = 0
+            for v in x:
+                walk(v)
+    ids = re.compile(rf'(?<!\d)(?:{"|".join(map(str, renames))})(?!\d)')
     for d in ('.', 'c', 'p', 'm', 'l', 'lm'):
         for f in (out / d).glob('*.json'):
             text = f.read_text(encoding='utf-8')
-            if not re.search(rf'(?<!\d){cid}(?!\d)', text):
+            if not ids.search(text):
                 continue
-            data = json.loads(text)
-            k = walk(data)
-            if d == 'c' and str(cid) in data and data[str(cid)].get('name') == old:
-                data[str(cid)]['name'] = new
-                k += 1
-            if d == 'c' and new in (data.get(str(cid)) or {}).get('names', []):  # it isn't a former name as well
-                data[str(cid)]['names'].remove(new)
-                k += 1
+            data, before = json.loads(text), done.total()
+            walk(data)
+            if d == 'c':
+                for cid in map(int, data):
+                    C = data[str(cid)]
+                    if new := new_name(cid, C.get('name')):
+                        C['name'] = new
+                    if cid in renames and renames[cid][1] in C.get('names', []):  # it isn't a former name as well
+                        C['names'].remove(renames[cid][1])
+                        done[cid] += 1
             for r in data if f.name == 'search-clans.json' else []:  # [clan, name, tag, country, matches, former names]
-                if r[0] == cid and r[5:] == [new]:
-                    del r[5:]
-                    k += 1
-            if k:
+                if r[0] in renames and r[5:]:
+                    left = ' | '.join(x for x in r[5].split(' | ') if x != renames[r[0]][1])
+                    if left != r[5]:
+                        r[5:] = [left] if left else []
+                        done[r[0]] += 1
+            if done.total() != before:
                 dump(f, data)
-                n += k
-    if n:
-        print(f'{old} ({cid}) is {new}: {n} places')
+    for cid, n in done.items():
+        print(f'{renames[cid][0]} ({cid}) is {renames[cid][1]}: {n} places')
 
 
 def only_moh_players(out, cid, listed=()):
@@ -212,8 +237,7 @@ def set_record(out, cid, lid, record):
 
 
 def apply(out=DATA):
-    for cid, (old, new) in CLAN_RENAMES.items():
-        rename(out, cid, old, new)
+    rename(out, CLAN_RENAMES)
     for cid in ONLY_MOH_PLAYERS:
         only_moh_players(out, cid)
     for cid, (sections, players) in ONE_LIST.items():
