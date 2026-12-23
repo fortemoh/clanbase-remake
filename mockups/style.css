@@ -210,7 +210,8 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 .launch h1 { font-size: 25px; line-height: 1.2; color: var(--gold); letter-spacing: -.01em; }
 .launch small { display: block; margin: 5px 0 14px; font-size: 11px; color: var(--muted); }
 .launch p { max-width: 66ch; margin-top: 10px; font-size: 13px; line-height: 1.6; color: #e2e2e6; }
-.launch .btn { margin-top: 18px; padding: 9px 18px; font-size: 12.5px; }
+.launch .acts { margin-top: 18px; }
+.launch .btn, .launch .btn-ghost { padding: 9px 18px; font-size: 12.5px; }
 .news { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 6px 24px 20px; }
 .news section { display: grid; grid-template-columns: 74px minmax(0, 1fr); padding-top: 18px; }
 .news h2 { font: 700 19px/1.15 var(--display); color: var(--amber); }

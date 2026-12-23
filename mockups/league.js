@@ -118,8 +118,6 @@
       el.hidden = !!me.user?.ready;
       if (me.user) el.textContent = me.requests.some((q) => !q.refused) ? 'See your request' : 'Choose your player';
     });
-    const welcome = document.querySelector('.launch'), back = document.getElementById('back');
-    if (welcome && back) welcome[me.user ? 'before' : 'after'](back); // who is in knows the welcome post
     if (!me.user) { box.innerHTML = `<a class="btn" href="${esc(loginUrl())}">Log in</a>`; return; }
     const dot = (n, title) => (n ? ` <span class="me-dot" title="${title}">${n}</span>` : '');
     const admin = me.user.owner ? `<a class="btn-ghost" href="/admin">Admin${dot(me.user.todo, 'Waiting for you')}</a>` : '';
@@ -143,16 +141,16 @@
       ${me.clans.length ? `<h4>My clans</h4>${me.clans.map((k) => `<a href="${cbUrl.clan(k.id)}"${k.id === here ? ' class="active"' : ''}>${esc(k.name)}${cup(k.id)}${dot(mine(k), 'Waiting for you')}</a>`).join('')}` : ''}</nav></section>`);
   }
 
-  // The front page: the clans and players that are back. Above the welcome post for who is logged in (header), under it for visitors
+  // The front page: the old clans someone runs again, those with a cup or ladder award, and the players who have their old account back
   async function homeBack() {
     const box = document.getElementById('back');
     if (!box) return;
     // Signs before a name don't count, as in the member lists
     const az = (s) => s.replace(/^[^\p{L}\p{N}]+/u, '') || s;
-    const list = (title, all, name, link) => (all.length ? `${h3(`${title} <small>${all.length}</small>`)}<ul class="is-back">${[...all].sort((a, b) => az(name(a)).localeCompare(az(name(b)), 'en', { numeric: true }))
+    const list = (title, all, name, link) => (all.length ? `${h3(title)}<ul class="is-back">${[...all].sort((a, b) => az(name(a)).localeCompare(az(name(b)), 'en', { numeric: true }))
       .map((x) => `<li>${flag(x.country)}${link(x)}</li>`).join('')}</ul>` : '');
-    await window.cbDraw('back', (B) => { if (B) box.innerHTML = list('Clans that are back', B.clans, (k) => k.name, (k) => clanA(k.id, k.name))
-      + list('Players who are back', B.players, (p) => p.nick, (p) => `<a href="${cbUrl.player(p.id)}">${esc(p.nick)}</a>`); });
+    await window.cbDraw('back', (B) => { if (B) box.innerHTML = list('Reclaimed clans', B.clans.filter((k) => cup(k.id)), (k) => k.name, (k) => clanA(k.id, k.name))
+      + list('Reclaimed accounts', B.players, (p) => p.nick, (p) => `<a href="${cbUrl.player(p.id)}">${esc(p.nick)}</a>`); });
   }
 
   // ---------- who you are: finding your old player
