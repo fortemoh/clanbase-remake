@@ -183,3 +183,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   .mails .who, .mails .say, .chat .say p { font-size: 14px; }
   .chat { max-height: 52vh; padding: 12px; }
 }
+
+/* Logged in, but not anyone yet */
+#step { display: flex; align-items: center; gap: 10px 18px; box-sizing: border-box; width: calc(100% - 36px); max-width: 1164px; margin-bottom: 14px; padding: 12px 18px; border: 1px solid var(--gold); border-radius: 12px; background: #2a2612; }
+#step p { flex: 1; margin: 0; line-height: 1.5; }
+#step .btn { flex: none; }
+.lead { max-width: 68ch; margin: 14px 0 12px; font-size: 13.5px; line-height: 1.6; color: #e2e2e6; }
+@media (max-width: 700px) { #step { flex-wrap: wrap; width: calc(100% - 24px); } #step p { flex-basis: 100%; } #step .btn { flex: 1; text-align: center; } .lead { font-size: 14.5px; } }

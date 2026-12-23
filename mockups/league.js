@@ -122,6 +122,11 @@
     const admin = me.user.owner ? `<a class="btn-ghost" href="/admin">Admin${dot(me.user.todo, 'Waiting for you')}</a>` : '';
     if (!me.user.ready) {
       const asked = me.requests.some((q) => !q.refused);
+      // Whoever hasn't said who they are gets that question first, wherever they go; only the pages to find yourself on stay open
+      if (!asked && !['account', 'admin'].includes(document.body.dataset.page)) {
+        if (!['player', 'clan', 'search'].includes(location.pathname.split('/')[1])) { location.replace('/account'); return; }
+        if (!document.getElementById('step')) document.querySelector('.layout')?.insertAdjacentHTML('beforebegin', `<div class="wrap" id="step"><p><b>One step left: which player were you?</b> Open your own page and press “This is me”, or find yourself by nickname.</p><a class="btn" href="/account">Choose your player</a></div>`);
+      }
       box.innerHTML = `${admin}<a class="${asked ? 'btn-ghost' : 'btn'}" href="/account">${asked ? esc(me.user.discord) : 'Choose your player'}</a>`;
       return;
     }
@@ -180,7 +185,7 @@
       const players = await Promise.all(rows.map(async (p) => (p[0].startsWith('user:') ? { nick: p[1], country: p[2], clans: [] } : { ...await oldPlayer(p[0]), nick: p[1] })));
       if (now !== turn) return; // typed on
       hits.innerHTML = rows.length ? table([['Player'], ['Clans'], ['', 'num']], rows.map((p, i) => [`${oldA(p[0], players[i])}${other(p) ? `<br><span class="dim">also ${esc(other(p))}</span>` : ''}`, players[i].clans.length ? clansOf(players[i]) : '<span class="dim">New here</span>',
-        status(p[0]) || `<button class="btn-ghost btn-xs pick" data-i="${i}">${button}</button>`]), 'roomy') + (found.length > rows.length ? note(`${found.length - rows.length} more. Type more of the nickname.`) : '')
+        status(p[0]) || `<button class="${button === 'This is me' ? 'btn' : 'btn-ghost'} btn-xs pick" data-i="${i}">${button}</button>`]), 'roomy') + (found.length > rows.length ? note(`${found.length - rows.length} more. Type more of the nickname.`) : '')
         : note(none);
       $$('.pick', hits).forEach((b) => b.addEventListener('click', () => { const p = rows[b.dataset.i]; pick(hits, p[0], players[b.dataset.i], other(p) || p[1], draw, b); }));
     };
@@ -300,13 +305,15 @@
 
     // Logged in, but not anyone yet: an old player or a new one
     if (!me.user.ready) {
-      app.innerHTML = `${title('Who are you?', 'Who are you?', [`Discord: ${esc(me.user.discord)}`], '<button class="btn-ghost" id="logout">Log out</button>')}
+      app.innerHTML = `${title('Who were you?', waiting.length ? 'Almost there' : 'Which player were you?', [`Discord: ${esc(me.user.discord)}`], '<button class="btn-ghost" id="logout">Log out</button>')}
         ${oops}${offer ? note(`${offer} First choose who you are, then open the link again.`) : ''}
         ${asked.filter((q) => q.refused).map((q) => note(`The admin did not approve <b>${esc(q.nick)}</b> for you.`)).join('')}
-        ${waiting.length ? `${h3('Your old account')}${table([['Player'], ['Clans'], ['', 'num']], waiting.map(waitRow), 'roomy')}${note('Come back later: once the admin approves it, this account is yours.')}${claim ? '<div id="old"></div>' : ''}` : `
-        ${h3('I played on ClanBase')}<div id="old"></div>
-        ${h3('I’m new here')}
-        <form class="form" id="create">
+        ${waiting.length ? `${h3('Your old account')}${table([['Player'], ['Clans'], ['', 'num']], waiting.map(waitRow), 'roomy')}${note('That’s all for now. The admin approves every old account by hand. Come back later: then it’s yours, and you can take over the clans you were in.')}${claim ? '<div id="old"></div>' : ''}` : `
+        <p class="lead">One step left. Type the nickname you played with on ClanBase and press <b>This is me</b>: that gives you your old account back, and the clans you were in.</p>
+        <div id="old"></div>
+        ${note('Can’t find it? <a href="/search">Look up your old clan</a>, open your name in its member list and press “This is me” there.')}
+        <div class="acts" style="margin-top:22px"><button class="btn-ghost" id="new-here">I never played on ClanBase</button></div>
+        <form class="form" id="create" style="margin-top:10px" hidden>
           ${field('Nick', '<input class="input" name="nick" maxlength="32" required>')}
           ${field('Country', countrySelect())}
           <div class="acts"><button class="btn">Create account</button></div>
@@ -316,6 +323,8 @@
       askForOld($('#old'), redraw);
       askClaimed($('#old'));
       if (waiting.length) return;
+      if (!claim) $('#old input').focus();
+      click('#new-here', async (b) => { b.closest('.acts').hidden = true; $('#create').hidden = false; $('#create').nick.focus(); });
       submit('#create', async (v) => {
         const same = (await archive('search-players.json')).some((p) => p[1].toLowerCase() === v.nick.trim().toLowerCase());
         if (same && !confirm(`There is an old player called ${v.nick.trim()}. If that is you, press Cancel and choose it above. Create a new account anyway?`)) return;
@@ -839,7 +848,7 @@
       ${A.clans.length ? h3('Clans') + table([['Clan'], ['Members', 'num'], ['', 'num']], A.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${k.removed ? `<span class="dim">${esc(k.name)}</span>` : clanA(k.id, k.name)}</span>`, k.members,
         `<button class="btn-ghost btn-xs${k.removed ? '' : ' danger'} clan" data-id="${k.id}" data-do="${k.removed ? 'open' : 'close'}" data-name="${esc(k.name)}">${k.removed ? 'Open again' : 'Close'}</button>`])) : ''}
       ${h3('Players')}
-      ${table([['Player'], ['Discord'], ['Last seen'], ['', 'num']], A.users.map((u) => [u.ready ? `${flag(u.country)}${esc(u.nick)}` : '<span class="dim">Still choosing</span>', `<span class="dim">${esc(u.discord)}</span>`, `<span class="dim">${day(u.seen)}</span>`,
+      ${table([['Player'], ['Discord'], ['Last seen'], ['', 'num']], A.users.map((u) => [u.ready ? `${flag(u.country)}${esc(u.nick)}` : A.requests.some((q) => q.user_id === u.id) ? '<span class="now">Waiting for you</span>' : '<span class="dim">Hasn’t chosen a player</span>', `<span class="dim">${esc(u.discord)}</span>`, `<span class="dim">${day(u.seen)}</span>`,
         u.id === me.user.id ? '' : `${u.ready ? `<button class="btn-ghost btn-xs nick" data-id="${u.id}" data-nick="${esc(u.nick)}">Change nick</button> ` : ''}<button class="btn-ghost btn-xs${u.banned ? '' : ' danger'} user" data-id="${u.id}" data-ban="${u.banned ? '' : 1}" data-name="${esc(u.discord)}">${u.banned ? 'Unblock' : 'Block'}</button>`]))}`;
 
     click('.answer', async (b) => {
