@@ -147,6 +147,7 @@ PLAYER_MERGES = {
     'pid:4925862': 'hid:2544644',  # chuck norris (UK)
     'pid:5974635': 'hid:2937806', 'pid:3815299': 'hid:2937806',  # Sir HaGi.uK^ in #UnforGiven (2007) and XL (2005)
     'pid:2069890': 'hid:2033314',  # Spurgu in Extreme Hippies (2003)
+    'pid:3696109': 'hid:2979034',  # tr4st` in non' ReaLiTy (2005): Thor (Germany), by request
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
