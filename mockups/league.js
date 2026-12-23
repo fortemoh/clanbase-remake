@@ -11,15 +11,16 @@
   // ---------- helpers
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const api = async (path, body) => {
-    const r = await fetch(`/api/${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-      .catch(() => { throw new Error('The site can’t be reached. Check your connection and try again.'); });
+    const r = await (body === undefined ? window.cbFetch(`/api/${path}`) : fetch(`/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }))
+      .catch(() => { throw new Error('The site can’t be reached. Check your connection and try again.'); })
+      .finally(() => { if (body !== undefined) window.cbForget(); }); // whatever the pages remember of the league (early.js) may be different now
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong. Try again.'), { status: r.status });
     return j;
   };
   const files = new Map();
   const archive = (path, dir = '/data/') => {
-    if (!files.has(path)) files.set(path, fetch(dir + path).then((r) => (r.ok ? r.json() : null)));
+    if (!files.has(path)) files.set(path, window.cbFetch(window.cbDataUrl(path, dir)).then((r) => (r.ok ? r.json() : null)));
     return files.get(path);
   };
   const oldPlayer = async (id) => {
@@ -140,9 +141,8 @@
   async function homeWars() {
     const box = document.getElementById('wars');
     if (!box) return;
-    const W = await api('wars');
-    box.innerHTML = `${W.next.length ? h3('Next wars') + warTable(W.next, W.ladders, []) : ''}${W.last.length ? h3('Last results') + warTable(W.last, W.ladders, []) : ''}
-      ${W.clans.length ? `${h3(`Clans that are back <small>${W.clans.length}</small>`)}<ul class="clans-back">${W.clans.map((k) => `<li>${flag(k.country)}${clanA(k.id, k.name)}</li>`).join('')}</ul>` : ''}`;
+    await window.cbDraw('wars', (W) => { if (W) box.innerHTML = `${W.next.length ? h3('Next wars') + warTable(W.next, W.ladders, []) : ''}${W.last.length ? h3('Last results') + warTable(W.last, W.ladders, []) : ''}
+      ${W.clans.length ? `${h3(`Clans that are back <small>${W.clans.length}</small>`)}<ul class="clans-back">${W.clans.map((k) => `<li>${flag(k.country)}${clanA(k.id, k.name)}</li>`).join('')}</ul>` : ''}`; });
   }
 
   // ---------- who you are: finding your old player
@@ -512,7 +512,7 @@
     const old = listed.concat(T.added.filter((p) => !own.has(p.player)).map((p) => [p.player, p.nick, p.country])).map((p) => (T.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p));
     const back = page.back || new Map(); // which of them have an account
     const ids = page.back ? [] : T.role || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
-    for (let i = 0; i < ids.length; i += 90) (await api(`claims?ids=${ids.slice(i, i + 90)}`)).claims.forEach((x) => back.set(x.player_id, x));
+    for (let i = 0; i < ids.length; i += 90) (await window.cbLive(`claims?ids=${ids.slice(i, i + 90)}`))?.claims.forEach((x) => back.set(x.player_id, x));
     const chief = (p) => !leaders && !!p[4]; // nobody runs it: the leader is still ClanBase's
     const oldRow = (p) => {
       const now = back.get(p[0]), heir = T.heirs.includes(p[0]);
@@ -662,8 +662,9 @@
   // The buttons on the page of an old clan nobody runs, next to its name
   window.cbTakeOver = async (me, id, C, name, T) => {
     if (!me || (me.user && !me.user.ready)) return; // the league isn't running here, or they're still choosing who they are
+    const drawn = $('.pagetitle');
     const show = (html) => {
-      if ($('#take')) return; // drawn again meanwhile
+      if ($('#take') || !drawn?.isConnected) return; // drawn again meanwhile
       if (!$('.pt-actions')) $('.pagetitle > div')?.insertAdjacentHTML('afterend', '<div class="pt-actions"></div>');
       $('.pt-actions')?.insertAdjacentHTML('beforeend', html);
     };
@@ -853,18 +854,24 @@
   // A link pasted into a tab that already shows this page only changes the part after the #
   if (document.body.dataset.page === 'account') addEventListener('hashchange', () => location.reload());
   const pages = { account: accountPage, war: warPage, admin: adminPage };
-  if (pages[document.body.dataset.page]) app.innerHTML = '<p class="dim loading">Loading…</p>';
-  const start = api('me');
-  window.cbMe = start.catch(() => null); // for archive.js; null where the backend isn't running
-  start.then(async (me) => {
+  const page = pages[document.body.dataset.page];
+  const open = () => document.querySelector('.mast-actions')?.classList.add('on'); // the league can't be reached: the log in button as it is
+  if (!page) { // the archive (archive.js) and the front page
+    window.cbDraw('me', async (me) => {
+      await window.cbCups;
+      if (me) header(me); else open();
+    });
+    window.cbCups.then(homeWars);
+    return;
+  }
+  app.innerHTML = '<p class="dim loading">Loading…</p>';
+  api('me').then(async (me) => {
     await window.cbCups;
     header(me);
-    const page = pages[document.body.dataset.page];
-    if (page) await page(me);
-    await homeWars();
+    await page(me);
   }).catch((e) => {
-    document.querySelector('.mast-actions')?.classList.add('on');
+    open();
     const what = e.status === 404 ? 'Not found' : 'Something went wrong';
-    if (pages[document.body.dataset.page]) app.innerHTML = `${title(what, what)}${note(esc(e.message))}`;
+    app.innerHTML = `${title(what, what)}${note(esc(e.message))}`;
   });
 })();

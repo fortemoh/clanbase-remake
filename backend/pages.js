@@ -11,6 +11,7 @@ const PAGES = [
   [/^\/thread\/[\w-]{1,40}$/, 'archive-thread'],
   [/^\/war\/\d{1,12}$/, 'war'],
   [/^\/account$/, 'account'],
+  [/^\/admin$/, 'admin'],
 ];
 export const pageFor = (path) => PAGES.find(([at]) => at.test(path))?.[1];
 

@@ -1544,20 +1544,10 @@ def main():
 
     clan_icons(OUT)
 
-    # Version every script, stylesheet and data link, so browsers fetch the new files after a push
-    # instead of the copies they cached (GitHub Pages lets browsers keep files for 10 minutes)
-    version = datetime.now().strftime('%Y%m%d%H%M')
-    for page in OUT.parent.glob('*.html'):
-        html = page.read_text()
-        new = re.sub(r'(href="/?(?:style|league)\.css|src="/?(?:partials|league|archive)\.js)(\?v=\w+)?"', rf'\1?v={version}"', html)
-        if new != html:
-            page.write_text(new)
-    js = OUT.parent / 'archive.js'
-    js.write_text(re.sub(r"const DATA_V = '\w*';", f"const DATA_V = '{version}';", js.read_text()))
-
     files = list(OUT.rglob('*.json'))
     size = sum(f.stat().st_size for f in files)
     print(f'wrote {len(files)} files, {size / 1e6:.1f} MB, to {OUT.relative_to(ROOT)}')
+    print('Now run: node backend/extract.mjs')  # its data version is what makes browsers fetch the new files
 
 
 if __name__ == '__main__':

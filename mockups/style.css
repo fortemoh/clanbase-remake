@@ -636,7 +636,8 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 
 .arch-note { margin: 10px 0; color: var(--muted); font-size: 11.5px; line-height: 1.6; } /* plain text, no box */
 .arch-note a { font-weight: bold; }
-.loading { padding: 40px 0; text-align: center; }
+.loading { padding: 40px 0; text-align: center; animation: late .2s .7s both; } /* only when it takes long */
+@keyframes late { from { visibility: hidden; } to { visibility: visible; } }
 .small { font-size: 10.5px; }
 .more-link { margin: 8px 0 0; font-size: 11.5px; text-align: right; }
 .input.sel { width: auto; max-width: 260px; border-radius: 999px; padding: 5px 12px; background-color: #18181b; color: var(--text); }

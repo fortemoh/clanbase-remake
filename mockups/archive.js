@@ -7,14 +7,14 @@
   const view = document.body.dataset.archive;
   const app = document.getElementById('app');
   const { cbUrl, cbParams: params, cbImg, cbCup: cup, cbCupGif: cupGif } = window; // partials.js
+  const live = window.cbLive; // early.js: what the live league (backend/) knows, or null where it isn't running
   const SHARDS = { c: 500, m: 1000, p: 200 };
-  const DATA_V = '202612222203'; // set by tools/export_archive.py on every export, so a push reaches browsers at once
 
   // ---------- helpers
   const cache = new Map();
   const get = (path) => {
     if (!cache.has(path)) {
-      cache.set(path, fetch(`/data/${path}${DATA_V ? `?v=${DATA_V}` : ''}`).then((r) => {
+      cache.set(path, window.cbFetch(window.cbDataUrl(path)).then((r) => {
         if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
         return r.json();
       }));
@@ -40,15 +40,13 @@
   const pct = (w, l, d) => { const n = (w || 0) + (l || 0) + (d || 0); return n ? `${Math.round((100 * (w || 0)) / n)}%` : '—'; };
 
   const flag = (c) => (c && window.cbFlags[c] ? `<img class="f flag" src="/img/flags/${window.cbFlags[c]}.svg" alt="" title="${esc(c)}">` : '');
-  // The live league (backend/): what it knows about a page, or null where it isn't running
-  const live = (path) => fetch(`/api/${path}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const NEW_CLAN = 10000000, NEW_WAR = 100000000; // ids of clans and wars made there start here
   const matchUrl = (wid) => (wid >= NEW_WAR ? cbUrl.war(wid) : cbUrl.match(wid));
   const warDate = (w) => { const t = new Date(w.at * 1000); return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' '); };
   const warScore = (w) => (w.noshow ? [w.result === 1 ? 1 : 0, w.result === 2 ? 1 : 0] : [w.a1 + w.a2, w.b1 + w.b2]);
   // Old clans go by the name they have now everywhere, also those nobody runs; only posts keep the name of their day (oldClanA)
   let clansNow = new Map();
-  const loadNames = live('clans').then((r) => { clansNow = new Map((r?.clans || []).map((k) => [k.id, k])); });
+  const loadNames = () => live('clans').then((r) => { clansNow = new Map((r?.clans || []).map((k) => [k.id, k])); });
   const nameNow = (cid, name) => clansNow.get(Number(cid))?.name || name;
   const clanA = (cid, name, ...rest) => oldClanA(cid, nameNow(cid, name), ...rest);
   const oldClanA = (cid, name, cls = '', gif = cup(cid)) => (cid ? `<a${cls ? ` class="${cls}"` : ''}${String(name || '').length > 28 ? ` title="${esc(name)}"` : ''} href="${cbUrl.clan(cid)}">${esc(name)}</a>${gif}` : esc(name));
@@ -145,7 +143,10 @@
   };
 
   const tabsNav = (defs) => `<nav class="tabs">${defs.map(([k, label, n]) => `<a href="#${k}" data-tab="${k}">${label}${n ? ` <em>${num(n)}</em>` : ''}</a>`).join('')}</nav>`;
+  let tabsOf; // the page drawn before this one no longer listens
   const wireTabs = (defs, onShow) => {
+    tabsOf?.abort();
+    tabsOf = new AbortController();
     const show = () => {
       const key = location.hash.slice(1);
       const cur = defs.some((d) => d[0] === key) ? key : defs[0][0];
@@ -153,7 +154,7 @@
       document.querySelectorAll('[data-pane]').forEach((s) => { s.hidden = s.dataset.pane !== cur; });
       if (onShow) onShow(cur);
     };
-    addEventListener('hashchange', show);
+    addEventListener('hashchange', show, { signal: tabsOf.signal });
     show();
   };
 
@@ -324,10 +325,10 @@
     setGame(L.game);
     document.title = `ClanBase — ${L.name}`;
     const cup = L.kind === 'cup';
-    const me = await window.cbMe;
-    if (me?.ladders?.[id]) addLive(L, await live(`ladders/${id}`));
+    const [me, now] = await Promise.all([live('me'), window.cbSite?.open.includes(id) ? live(`ladders/${id}`) : null]);
+    addLive(L, now);
     // A clan you lead on this ladder can challenge the others that play; with several, the form lets you pick
-    const own = L.now ? (me.clans || []).filter((c) => c.leader && L.now.has(c.id)) : [];
+    const own = L.now ? (me?.clans || []).filter((c) => c.leader && L.now.has(c.id)) : [];
     L.dare = own.length && ((cid) => {
       if (!L.now.has(cid) || own.some((k) => k.id === cid)) return '';
       const war = (k) => me.wars.find((x) => x.lid === id && [x.c1, x.c2].includes(cid) && [x.c1, x.c2].includes(k.id) && ['challenge', 'accepted'].includes(x.state));
@@ -563,13 +564,14 @@
     const id = Number(params.get('id'));
     const view = ['matches', 'awards', 'log'].includes(params.get('view')) ? params.get('view') : 'home';
     // T: the clan in the live league (backend/clans.js show), null when it isn't back
-    const asked = live(`clans/${id}`), fresh = id >= NEW_CLAN; // fresh: registered here, so never on ClanBase
+    const fresh = id >= NEW_CLAN; // registered here, so never on ClanBase
+    const asked = live(`clans/${id}`, fresh || clansNow.has(id) ? undefined : 'null'); // hardly any other clan is known there
     const [A, all] = await Promise.all([fresh ? null : clanShard(id), get('ladders.json')]); // all: lid -> [name, kind, game]
     if (A?.merged_into) { // an account merged into another clan: open that clan
       location.replace(`${cbUrl.clan(A.merged_into, view)}${params.get('ladder') ? `?ladder=${encodeURIComponent(params.get('ladder'))}` : ''}`);
       return;
     }
-    const [me, T] = await Promise.all([window.cbMe, asked]);
+    const [me, T] = await Promise.all([live('me'), asked]);
     if (!A && !T) return fail('Clan');
     const C = A ? { ...A, ...(T ? { name: T.clan.name, tag: T.clan.tag, country: T.clan.country } : {}) } : { ...T.clan, // (the admin can rename an old one)
       games: ['aa'], matches: [], awards: [], roster: [], ladders: [] };
@@ -836,7 +838,7 @@
 
   // Someone who is new here, so without a page in the archive
   async function newPlayerPage(id) {
-    const [R, me] = await Promise.all([live(`player?id=${id}`), window.cbMe]);
+    const [R, me] = await Promise.all([live(`player?id=${id}`), live('me')]);
     if (!R?.user) return fail('Player');
     if (R.old) { location.replace(cbUrl.player(R.old)); return; } // has an old page back since
     const { nick, country } = R.user;
@@ -858,7 +860,7 @@
     const id = params.get('id') || '';
     if (/^user:\d+$/.test(id)) return newPlayerPage(id);
     if (!/^(hid|pid):\d+$/.test(id)) return fail('Player');
-    const [P, back] = await Promise.all([playerShard(id), live(`player?id=${id}`)]);
+    const [P, back, visitor] = await Promise.all([playerShard(id), live(`player?id=${id}`), live('me')]);
     if (!P) return fail('Player');
     if (P.moved) { location.replace(cbUrl.player(P.moved)); return; } // merged into another page
     const clans = P.clans.filter((c) => !back?.left?.includes(c.cid)); // without those they left here
@@ -869,7 +871,7 @@
     const aka = [P.nick, ...P.nicks].filter((n) => n !== nick);
     document.title = `ClanBase — ${nick}`;
     // Theirs: they can rename it. Nobody's yet: the admin can invite them, anyone else can say it's them
-    const viewer = back && await window.cbMe, me = back?.user ? null : viewer;
+    const viewer = back && visitor, me = back?.user ? null : viewer;
     const log = P.log ? await get(`log/${id.replace(':', '-')}.json`) : []; // the clans they joined and left
     const mine = back?.user && viewer?.players?.includes(id);
     const invite = me?.user?.owner;
@@ -909,7 +911,7 @@
       </div>
       <div id="found"><p class="dim">Loading…</p></div>`;
     const input = app.querySelector('.toolbar .input'), found = app.querySelector('#found');
-    const [clans, saved, nicks, renamed] = await Promise.all([get('search-clans.json'), get('search-players.json'), fetch('/old-nicks.json').then((r) => (r.ok ? r.json() : {})), live('nicks')]);
+    const [clans, saved, nicks, renamed] = await Promise.all([get('search-clans.json'), get('search-players.json'), window.cbFetch(window.cbDataUrl('old-nicks.json', '/')).then((r) => (r.ok ? r.json() : {})), live('nicks')]);
     const now = new Map(renamed?.nicks); // players who are back go by the nick they use today, and are still found by the old one
     const split = (x) => (x ? x.split(' | ') : []);
     // [row, its name and tag, its other names]
@@ -1034,7 +1036,19 @@
   const pages = { home: homePage, ladder: ladderPage, clan: clanPage, match: matchPage, player: playerPage, search: searchPage, forum: forumPage, thread: threadPage };
   app.innerHTML = '<p class="dim loading">Loading the archive…</p>';
   const soon = new Promise((done) => setTimeout(done, 2000)); // the archive doesn't wait for a slow league
-  Promise.all([window.cbCups, Promise.race([loadNames, soon])]).then(() => (pages[view] || homePage)()).catch((e) => {
+  const draw = async () => {
+    await Promise.all([window.cbCups, Promise.race([loadNames(), soon])]);
+    await (pages[view] || homePage)();
+  };
+  draw().then(async () => {
+    if (!await window.cbNews()) return;
+    cache.clear(); // the pages change what they read
+    const field = app.querySelector('.toolbar .input[type="search"]'), typed = field?.value, busy = field && document.activeElement === field;
+    await draw();
+    const again = app.querySelector('.toolbar .input[type="search"]');
+    if (again && typed && again.value !== typed) { again.value = typed; again.dispatchEvent(new Event('input')); }
+    if (busy) again?.focus();
+  }).catch((e) => {
     console.error(e);
     app.innerHTML = note(`Couldn’t load the archive data (${esc(e.message)}).`);
   });

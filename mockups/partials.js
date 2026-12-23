@@ -62,7 +62,8 @@
   // once cbCups has loaded (the pages wait for it). The gold, silver and bronze cups are redrawn as SVG so they stay sharp.
   const v = (document.currentScript.src.match(/\?v=\w+/) || [''])[0];
   let cups = {};
-  window.cbCups = mockup ? Promise.resolve() : fetch(`/data/cups.json${v}`).then((r) => (r.ok ? r.json() : {})).then((x) => { cups = x; }).catch(() => {});
+  if (!mockup && !window.cbLive) document.write('<script src="/early.js"></' + 'script>'); // a page from just before a deploy, without it
+  window.cbCups = mockup ? Promise.resolve() : (window.cbFetch ? window.cbFetch(window.cbDataUrl('cups.json')) : fetch('/data/cups.json')).then((r) => (r.ok ? r.json() : {})).then((x) => { cups = x; }).catch(() => {});
   window.cbImg = (icon) => `/img/cb/${String(icon).replace(/^(smallcup(?:_silver|_bronze)?)\.gif$/, `$1.svg${v}`)}`;
   window.cbCupGif = (icon, title) => (icon && /^(smallcup(_silver|_bronze)?|ladder\d|cup\d)\.gif$/.test(icon)
     ? `<img class="cb-cup" src="${window.cbImg(icon)}" alt="" title="${String(title || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">` : '');

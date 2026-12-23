@@ -181,18 +181,20 @@ export async function player(c) {
   const id = c.url.searchParams.get('id') || '';
   const fresh = id.match(/^user:(\d{1,12})$/); // someone new here goes by their account, until they get an old page back
   if (!fresh && !PLAYER_ID.test(id)) fail('Unknown player.', 404);
-  const u = fresh ? await c.db.one('SELECT id, nick, country, (SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created LIMIT 1) AS old FROM users WHERE id = ? AND ready = 1 AND banned = 0', Number(fresh[1]))
-    : await c.db.one('SELECT u.id, u.nick, u.country FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0', id);
-  // The old clans they are no longer in: their page leaves those out
-  const left = fresh ? [] : (await c.db.all('SELECT clan_id FROM former WHERE player = ?', id)).map((f) => f.clan_id);
-  // What they are called in a clan since a member renamed them there, or as they chose themselves, which goes first: {clan: nick}
-  const names = Object.fromEntries((await c.db.all("SELECT clan_id, nick FROM names WHERE player IN (?, ?) ORDER BY player LIKE 'user:%'", id, u ? `user:${u.id}` : id)).map((n) => [n.clan_id, n.nick]));
-  if (!u) { // nobody's yet, but a clan can have put them in
-    return { user: null, left, names, clans: fresh ? [] : await c.db.all('SELECT k.id, k.name, k.country FROM added a JOIN clans k ON k.id = a.clan_id WHERE a.player = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', id) };
-  }
+  // Who has it, as part of the other questions, so they all go to the database at once: it can be far away
+  const who = fresh ? '?' : '(SELECT x.user_id FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0)', key = fresh ? Number(fresh[1]) : id;
+  const [u, former, renamed, plays, added] = await Promise.all([
+    c.db.one(`SELECT id, nick, country, ${fresh ? '(SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created LIMIT 1)' : 'NULL'} AS old FROM users WHERE id = ${who} AND banned = 0${fresh ? ' AND ready = 1' : ''}`, key),
+    // The old clans they are no longer in: their page leaves those out
+    fresh ? [] : c.db.all('SELECT clan_id FROM former WHERE player = ?', id),
+    // What they are called in a clan since a member renamed them there, or as they chose themselves, which goes first: {clan: nick}
+    c.db.all(`SELECT clan_id, nick FROM names WHERE player IN (?, 'user:' || ${who}) ORDER BY player LIKE 'user:%'`, id, key),
+    c.db.all(`SELECT k.id, k.name, k.country, m.leader FROM members m JOIN clans k ON k.id = m.clan_id WHERE m.user_id = ${who} AND k.removed = 0 ORDER BY k.name COLLATE NOCASE`, key),
+    fresh ? [] : c.db.all('SELECT k.id, k.name, k.country FROM added a JOIN clans k ON k.id = a.clan_id WHERE a.player = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', id),
+  ]);
   return {
-    user: { id: u.id, nick: u.nick, country: u.country }, old: u.old || undefined, left, names,
-    clans: await c.db.all('SELECT k.id, k.name, k.country, m.leader FROM members m JOIN clans k ON k.id = m.clan_id WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', u.id),
+    user: u && { id: u.id, nick: u.nick, country: u.country }, old: u?.old || undefined, left: former.map((f) => f.clan_id), names: Object.fromEntries(renamed.map((n) => [n.clan_id, n.nick])),
+    clans: u ? plays : added, // nobody's yet, but a clan can have put them in
   };
 }
 

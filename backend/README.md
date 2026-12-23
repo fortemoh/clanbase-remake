@@ -10,9 +10,11 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `wars.js` | Challenges, results, disputes, rating points |
 | `admin.js` | Approving old accounts, personal links, disputes, closing clans, blocking players |
 | `preview.js` | What a shared link shows on Discord: for apps that ask for a preview, the page gets a title, a few words and a picture |
+| `site.js` | Pages, scripts, stylesheets and data: what browsers may keep, and until when |
+| `version.js` | The version of the archive's data, written by `extract.mjs` |
 | `lib.js` | Input checks, database and archive access, the open ladders |
 | `schema.sql` | The tables |
-| `extract.mjs` | Writes `mockups/old-nicks.json` (the other nicknames people can find their old account by) `mockups/old-standings.json` (the archived ratings on the open ladders) and `mockups/sitemap.txt` (the pages for search engines). Run it after every new export of `mockups/data`; a test fails if they're out of date |
+| `extract.mjs` | Writes `mockups/old-nicks.json` (the other nicknames people can find their old account by) `mockups/old-standings.json` (the archived ratings on the open ladders), `mockups/sitemap.txt` (the pages for search engines) and `version.js`. Run it after every new export of `mockups/data`; a test fails if they're out of date |
 
 The pages are `account.html`, `war.html` and `admin.html` in `mockups/`, drawn by `mockups/league.js`. A clan has one page, `archive-clan.html`: `archive.js` draws it, and `league.js` its Home when the clan is back or new here. Every page has a short address, such as `/player/2647486`, `/clan/503584/matches` or `/ladder/560`: `pages.js` says which file it shows and leads the older ones (`/archive-player.html?id=…`) there; in the pages, `cbUrl` and `cbParams` (`mockups/partials.js`) make and read them.
 
@@ -34,11 +36,18 @@ node --test backend/test.mjs
 
 Logging in with Discord creates no account. You choose the old player you were (or press This is me on their page) and the admin approves it, or you create a new account. The admin can also make a personal link for an old player, with one click on their page: whoever opens it and logs in gets that account at once, without choosing or approval. It works once, for 30 days. More old accounts can be added later, each approved by the admin. Someone who logs in and never chooses is forgotten after a week.
 
+## How pages open fast
+
+- Browsers keep scripts, stylesheets and data for good, by the version in their address (`?v=`), and ask for the page itself every time. `site.js` puts the versions in, so nobody has to change them by hand: for scripts and stylesheets it's Cloudflare's mark of the file, for `mockups/data` the one in `version.js`. After any change to the data, run `node backend/extract.mjs`; a test fails when it's out of date. `mockups/_headers` is for the pictures and the font.
+- `mockups/early.js` goes into the page itself and asks at once for everything the page needs, before the other scripts are in, and for the next page when you point at its link. A page that starts to read another file or endpoint is worth adding there; without it, it still works, only later.
+- Pages are drawn at once with what `/api/` said last time in the same tab, and again when today's answer is different (`cbLive`, `cbNews`). Any change someone makes there (every POST) makes the tab forget it all.
+- The database can be far away (about 0.13 s for each question from another continent), so an endpoint asks its questions at once, not one after another.
+
 ## After a new export of the archive
 
 `tools/export_archive.py` merges the 2on2 and 3on3 ladders (`tools/merge_ladders.py`) and the players in `tools/merge_players.py`, and gives members known by their nick only a player page (`tools/add_players.py`), by itself. Then:
 
-1. `node backend/extract.mjs` rebuilds `mockups/old-nicks.json`, `mockups/old-standings.json` and `mockups/sitemap.txt`.
+1. `node backend/extract.mjs` rebuilds `mockups/old-nicks.json`, `mockups/old-standings.json`, `mockups/sitemap.txt` and `backend/version.js`.
 2. `node --test backend/test.mjs` fails if those are out of date, or if a clan or player the tests use has changed.
 3. If player pages moved (`{"moved": id}`), check the live `claims`, `requests`, `invites`, `former`, `heirs`, `names` and `added` tables for the old ids.
 

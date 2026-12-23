@@ -2,6 +2,7 @@
 // The site's files are served straight from mockups/; this answers everything under /api/.
 import { pageFor, shortAddress } from './pages.js';
 import { isPreviewer, preview } from './preview.js';
+import { file, isKept, page } from './site.js';
 import * as account from './account.js';
 import * as clans from './clans.js';
 import * as wars from './wars.js';
@@ -9,7 +10,7 @@ import * as admin from './admin.js';
 import { Fail, db, fail, hash, now } from './lib.js';
 
 // [method, path, who may call it, handler]. "login": logged in with Discord; "user": also has an account
-// (an old player the admin approved, or a new one). ":id" matches a number, passed to the handler.
+// (an old player the admin approved, or a new one); "all": the same answer for everyone, so who asks isn't looked up. ":id" matches a number, passed to the handler.
 const ROUTES = [
   ['GET', '/api/login', 'any', account.login],
   ['GET', '/api/callback', 'any', account.callback],
@@ -22,11 +23,11 @@ const ROUTES = [
   ['POST', '/api/request/withdraw', 'login', account.withdraw],
   ['POST', '/api/invite', 'login', account.useInvite],
   ['POST', '/api/invite/peek', 'any', account.peekInvite],
-  ['GET', '/api/player', 'any', account.player],
-  ['GET', '/api/nicks', 'any', account.nicks],
+  ['GET', '/api/player', 'all', account.player],
+  ['GET', '/api/nicks', 'all', account.nicks],
   ['GET', '/api/claims', 'user', account.claims],
 
-  ['GET', '/api/clans', 'any', clans.which],
+  ['GET', '/api/clans', 'all', clans.which],
   ['POST', '/api/clans', 'user', clans.create],
   ['POST', '/api/clans/take', 'user', clans.take],
   ['POST', '/api/clans/edit', 'user', clans.edit],
@@ -45,9 +46,9 @@ const ROUTES = [
   ['POST', '/api/clans/:id/section', 'user', clans.section],
   ['POST', '/api/clans/:id/link', 'user', clans.renewLink],
   ['POST', '/api/clans/:id/ladder', 'user', clans.ladder],
-  ['GET', '/api/ladders/:id', 'any', clans.ranking],
+  ['GET', '/api/ladders/:id', 'all', clans.ranking],
 
-  ['GET', '/api/wars', 'any', wars.latest],
+  ['GET', '/api/wars', 'all', wars.latest],
   ['POST', '/api/wars', 'user', wars.challenge],
   ['GET', '/api/wars/:id', 'any', wars.show],
   ['POST', '/api/wars/:id/answer', 'user', wars.answer],
@@ -74,8 +75,8 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 
 // A page with the menu around it for people, a few words for a missing file
 async function notFound(env, url) {
-  const res = /\.(?!html$)\w+$/.test(url.pathname) ? null : await env.ASSETS.fetch(new Request(new URL('/404', url)));
-  return res?.ok ? new Response(res.body, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } }) : new Response('Not found', { status: 404 });
+  const res = /\.(?!html$)\w+$/.test(url.pathname) ? null : await page(env, url, '404', 404);
+  return res?.status === 404 && res.headers.has('content-type') ? res : new Response('Not found', { status: 404 });
 }
 
 async function readBody(req, url) {
@@ -97,18 +98,17 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.href, 301);
     }
-    const page = !url.pathname.startsWith('/api/');
-    if (/^www\.|\.workers\.dev$/.test(url.hostname) && (page || url.pathname === '/api/login')) { // the site lives at one address, so one log in
+    const ours = !url.pathname.startsWith('/api/');
+    if (/^www\.|\.workers\.dev$/.test(url.hostname) && (ours || url.pathname === '/api/login')) { // the site lives at one address, so one log in
       return Response.redirect(`https://mohbase.com${url.pathname}${url.search}`, 302);
     }
-    if (page) {
-      const short = shortAddress(url), file = url.pathname === '/' ? '' : pageFor(url.pathname);
+    if (ours) {
+      if (isKept(url.pathname)) return file(env, req, url);
+      const short = shortAddress(url), name = url.pathname === '/' ? '' : pageFor(url.pathname);
       if (short) return Response.redirect(new URL(short, url).href, 302);
-      if (file == null) return notFound(env, url);
-      const at = new URL(`/${file}`, url);
-      if (!isPreviewer(req)) return env.ASSETS.fetch(new Request(at, req));
-      const res = await env.ASSETS.fetch(new Request(at)); // the whole page, also if they have it already
-      return new Response(await preview(env, url, await res.text()), { status: res.status, headers: { 'content-type': 'text/html; charset=utf-8' } });
+      if (name == null) return notFound(env, url);
+      const res = await page(env, url, name);
+      return isPreviewer(req) && res.ok ? new Response(await preview(env, url, await res.text()), res) : res;
     }
     try {
       const here = ROUTES.filter((r) => r.path.test(url.pathname));
@@ -116,13 +116,16 @@ export default {
       if (!route) fail(here.length ? 'Not allowed.' : 'Not found.', here.length ? 405 : 404);
 
       const c = { env, req, url, db: db(env), now: now(), user: null, session: null };
-      const cookie = account.readCookie(req, account.SESSION);
-      if (cookie) {
-        c.session = await hash(cookie);
-        c.user = await c.db.one('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ? AND u.banned = 0', c.session, c.now);
-      }
-      c.owner = isOwner(env, c.user);
-      if (route.who !== 'any' && !c.user) fail('Log in first.', 401);
+      c.login = async () => {
+        const cookie = account.readCookie(req, account.SESSION);
+        if (cookie) {
+          c.session = await hash(cookie);
+          c.user = await c.db.one('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ? AND u.banned = 0', c.session, c.now);
+        }
+        c.owner = isOwner(env, c.user);
+      };
+      if (route.who !== 'all') await c.login();
+      if (!['any', 'all'].includes(route.who) && !c.user) fail('Log in first.', 401);
       if (route.who === 'user' && !c.user.ready) fail('Choose your player first.', 403);
       if (route.who === 'owner' && !c.owner) fail('Only the admin can do this.', 403);
       c.body = req.method === 'POST' ? await readBody(req, url) : {};

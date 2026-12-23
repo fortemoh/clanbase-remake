@@ -60,6 +60,7 @@ export async function standings(c, where, ...args) {
 export async function which(c) { // ?ids=1,2,3: which of these clans are back, run by someone, and left by the player who asks
   // Without ids: the names old clans go by here, for the archive's own pages
   if (!c.url.searchParams.has('ids')) return { clans: await c.db.all('SELECT id, name, tag FROM clans WHERE id < ? AND removed = 0 ORDER BY id', FIRST_CLAN) };
+  await c.login();
   const ids = (c.url.searchParams.get('ids') || '').split(',').filter((x) => /^\d{1,12}$/.test(x)).slice(0, 50).map(Number);
   if (!ids.length) return { clans: [] };
   return { clans: await c.db.all(`SELECT k.id, k.name, EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id) AS taken,
@@ -69,16 +70,16 @@ export async function which(c) { // ?ids=1,2,3: which of these clans are back, r
 }
 
 export async function show(c, id) {
-  const k = await find(c, id, 2); // a killed clan still has its wars
-  const mine = await role(c, id);
-  const [members, ladders, wars, invitations, former, heirs, names, added, list] = await Promise.all([
+  const [k, mine, members, ladders, wars, invitations, former, heirs, names, added, list] = await Promise.all([ // all at once: the database can be far away
+    find(c, id, 2), // a killed clan still has its wars
+    role(c, id),
     c.db.all(`SELECT u.id, u.nick, u.country, m.leader, (SELECT group_concat(player_id) FROM claims x WHERE x.user_id = u.id) AS players
       FROM members m JOIN users u ON u.id = m.user_id WHERE m.clan_id = ? ORDER BY m.leader DESC, u.nick COLLATE NOCASE`, id),
     standings(c, 'clan_id', id),
     c.db.all(`${WAR} WHERE w.c1 = ? OR w.c2 = ? ORDER BY w.at DESC LIMIT 100`, id, id),
     c.user ? c.db.all('SELECT i.asked, u.id, u.nick, u.country FROM invitations i JOIN users u ON u.id = i.user_id WHERE i.clan_id = ? ORDER BY i.created', id) : [],
     c.db.all('SELECT player FROM former WHERE clan_id = ?', id),
-    mine || c.owner ? c.db.all('SELECT player FROM heirs WHERE clan_id = ?', id) : [],
+    c.user ? c.db.all('SELECT player FROM heirs WHERE clan_id = ?', id) : [],
     c.db.all('SELECT player, nick FROM names WHERE clan_id = ?', id),
     c.db.all('SELECT player, nick, country FROM added WHERE clan_id = ?', id),
     sections(c, id),
@@ -92,7 +93,7 @@ export async function show(c, id) {
     added, // old players without an account its members put in
     former: former.map((f) => f.player), // archived members who are no longer in the clan
     names: Object.fromEntries(names.map((n) => [n.player, n.nick])), // archived members its members renamed, and the nick of those with an account (user:<id>) who chose one for this clan
-    heirs: heirs.map((h) => h.player), // archived members who lead it once they are back
+    heirs: mine || c.owner ? heirs.map((h) => h.player) : [], // archived members who lead it once they are back
     mine: me ? (me.asked ? 'asked' : 'invited') : null, // you asked to join, or are invited
     invitations: mine?.leader || c.owner ? invitations : [],
     // Challenges are between the two clans; everyone sees agreed and played wars

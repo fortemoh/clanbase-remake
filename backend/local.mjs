@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { isKept } from './site.js';
 
 const SITE = fileURLToPath(new URL('../mockups/', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.gif': 'image/gif', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
@@ -37,10 +39,11 @@ export function openDb(file = ':memory:') {
 }
 
 // What the worker answers before the files, as run_worker_first in wrangler.toml
-export const workerFirst = (path) => path === '/' || path === '/account' || path.startsWith('/api/') || /^\/(archive(-.*)?|team|war)(\.html)?$/.test(path);
+export const workerFirst = (path) => isKept(path) || ['/', '/account', '/admin', '/404'].includes(path) || path.startsWith('/api/') || /^\/(archive(-.*)?|team|war)(\.html)?$/.test(path);
 
 const IGNORED = readFileSync(join(SITE, '.assetsignore'), 'utf8').split('\n').filter((l) => l && !l.startsWith('#')); // not on the live site
 export const assets = {
+  local: true,
   async fetch(req) {
     const url = new URL(req.url);
     let path = normalize(decodeURIComponent(url.pathname));
@@ -50,7 +53,8 @@ export const assets = {
     if (path.includes('..') || path.includes('/.')) return new Response('Not found', { status: 404 });
     if (IGNORED.includes(path.slice(1))) return new Response('Not found', { status: 404 });
     try {
-      return new Response(await readFile(join(SITE, path)), { headers: { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'cache-control': 'no-cache' } });
+      const body = await readFile(join(SITE, path)), etag = `"${createHash('sha256').update(body).digest('hex').slice(0, 32)}"`;
+      return new Response(body, { headers: { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'cache-control': 'no-cache', etag } });
     } catch { return new Response('Not found', { status: 404 }); }
   },
 };

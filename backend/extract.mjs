@@ -1,4 +1,4 @@
-// Writes three small files from mockups/data. Run it after every new export:
+// Writes four small files from mockups/data. Run it after every new export:
 //   node backend/extract.mjs
 // mockups/old-nicks.json: the other nicknames each old player used, as on their archive page, so people
 //   find their account by any of them.
@@ -6,6 +6,8 @@
 //   their "All clans" ranking. ClanBase hid the rating of the clan on rank 1: such a clan gets one point
 //   more than the next one below it there, which keeps its place. An unknown record stays null.
 // mockups/sitemap.txt: the pages search engines should know about; players' pages are left out on purpose.
+// backend/version.js: a mark of all of the data's contents. Browsers keep the data until it changes (site.js).
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { LADDERS } from './lib.js';
@@ -36,6 +38,15 @@ export function sitemap() {
   return `${['', 'allied-assault', 'spearhead', 'search', 'forum', 'forum/spearhead', ...ladders, ...clans].map((p) => `https://mohbase.com/${p}`).join('\n')}\n`;
 }
 
+// Of every file in mockups/data, and the nicknames made from it above
+export function dataVersion() {
+  const hash = createHash('sha256');
+  const dir = new URL('data/', SITE);
+  const files = readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.json')).sort();
+  [...files.map((f) => [f, new URL(f, dir)]), ['old-nicks', new URL('old-nicks.json', SITE)]].forEach(([f, at]) => hash.update(`${f}\n`).update(readFileSync(at)));
+  return hash.digest('hex').slice(0, 12);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const nicks = oldNicks();
   writeFileSync(new URL('old-nicks.json', SITE), JSON.stringify(nicks));
@@ -45,5 +56,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pages = sitemap();
   writeFileSync(new URL('sitemap.txt', SITE), pages);
   console.log(`${pages.split('\n').length - 1} pages in the sitemap`);
+  writeFileSync(new URL('version.js', import.meta.url), `// Written by extract.mjs, from mockups/data\nexport const DATA_V = '${dataVersion()}';\n`);
   console.log(Object.entries(standings).map(([lid, x]) => `${LADDERS[lid].name}: ${Object.keys(x).length} clans`).join(', '));
 }

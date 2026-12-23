@@ -1,0 +1,6 @@
+# For the files Cloudflare sends by itself; backend/site.js does the pages, scripts, stylesheets and data.
+# Pictures come from the browser's own copy at once; one that has changed is seen from the next page on.
+/fonts/*
+  Cache-Control: public, max-age=2592000
+/img/*
+  Cache-Control: public, max-age=300, stale-while-revalidate=2592000

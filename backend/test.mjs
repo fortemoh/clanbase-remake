@@ -6,7 +6,9 @@ import worker from './worker.js';
 import { points } from './wars.js';
 import { archiveClan, archiveStanding } from './lib.js';
 import { assets, openDb } from './local.mjs';
-import { oldNicks, oldStandings, sitemap } from './extract.mjs';
+import vm from 'node:vm';
+import { dataVersion, oldNicks, oldStandings, sitemap } from './extract.mjs';
+import { DATA_V } from './version.js';
 
 const SITE = 'https://cb.test';
 const HOUR = 3600, DAY = 86400;
@@ -401,6 +403,7 @@ test('the other nicknames people can search for are those of the current archive
   assert.deepEqual(file, oldNicks(), 'run: node backend/extract.mjs');
   assert.deepEqual(await (await assets.fetch(new Request(`${SITE}/old-standings.json`))).json(), JSON.parse(JSON.stringify(oldStandings())), 'run: node backend/extract.mjs');
   assert.equal(await (await assets.fetch(new Request(`${SITE}/sitemap.txt`))).text(), sitemap(), 'run: node backend/extract.mjs');
+  assert.equal(DATA_V, dataVersion(), 'the data has changed, run: node backend/extract.mjs');
   assert.ok(file[BOOMER].includes('boomeR'));
 });
 
@@ -1392,4 +1395,88 @@ test('deleting an account removes everything about the person, not the war resul
   assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM members WHERE user_id = ?').get(p.a.id).n, 0);
   assert.equal((await p.b.ok(`wars/${id}`)).war.state, 'final');
   await become(p.b, admin, PSTN); // free to be asked for again
+});
+
+// ---------- opening pages fast (site.js, mockups/early.js)
+const get = (path) => worker.fetch(new Request(SITE + path), env);
+const KEPT = /immutable/;
+
+test('browsers keep scripts, stylesheets and data by their version, and nothing else', async () => {
+  for (const path of ['/', '/clan/503584', '/account', '/admin', '/war/5', '/nothing-here']) {
+    const res = await get(path), html = await res.text();
+    assert.doesNotMatch(res.headers.get('cache-control'), KEPT);
+    assert.match(html, /<script>window\.cbSite=\{"v":"\w+","open":\[\d/, path);
+    assert.doesNotMatch(html, /src="\/early\.js"/);
+    const linked = [...html.matchAll(/(?:href|src)="(\/[a-z]+\.(?:css|js)[^"]*)"/g)].map((m) => m[1]);
+    assert.ok(linked.length >= 4, path);
+    for (const file of linked) {
+      assert.match(file, /\?v=\w{12}$/);
+      const r = await get(file);
+      assert.equal(r.status, 200);
+      assert.match(r.headers.get('cache-control'), KEPT, file);
+    }
+  }
+  assert.match((await get(`/data/ladders.json?v=${DATA_V}`)).headers.get('cache-control'), KEPT);
+  assert.match((await get(`/old-nicks.json?v=${DATA_V}`)).headers.get('cache-control'), KEPT);
+  // From another version of the site, just after a deploy, or without one
+  for (const path of ['/archive.js', '/archive.js?v=202612222018', `/archive.js?v=${DATA_V}`, '/data/ladders.json', '/data/ladders.json?v=older', '/data/none.json?v=' + DATA_V]) {
+    assert.doesNotMatch((await get(path)).headers.get('cache-control') || '', KEPT, path);
+  }
+});
+
+// Runs mockups/early.js as the page at `path` does
+function early(path, { answers = {}, kept = {} } = {}) {
+  const asked = [], on = {};
+  const store = Object.create({ getItem(k) { return Object.hasOwn(this, k) ? this[k] : null; }, setItem(k, v) { this[k] = v; }, removeItem(k) { delete this[k]; } });
+  Object.assign(store, kept);
+  const window = { cbSite: { v: 'x', open: [560] } };
+  vm.runInNewContext(readFileSync(new URL('../mockups/early.js', import.meta.url), 'utf8'), {
+    window, location: new URL(path, SITE), sessionStorage: store, navigator: {}, URL, setTimeout, clearTimeout,
+    document: { addEventListener: (type, run) => { on[type] = run; } },
+    fetch: async (url) => { asked.push(url); const a = answers[url]; return a === undefined ? new Response('', { status: 500 }) : new Response(a); },
+  });
+  return { window, asked, store, on };
+}
+
+test('a page asks at once for the files it reads', async () => {
+  const has = async (path, file, id) => {
+    const { asked } = early(path);
+    assert.ok(asked.includes(`/data/${file}?v=x`), `${path}: ${asked}`);
+    for (const url of asked.filter((x) => !x.startsWith('/api/'))) assert.equal((await assets.fetch(new Request(SITE + url))).status, 200, url);
+    if (id) assert.ok((await (await assets.fetch(new Request(`${SITE}/data/${file}`))).json())[id], `${id} in ${file}`);
+    return asked.filter((x) => x.startsWith('/api/')).join(' ');
+  };
+  assert.equal(await has('/clan/503584', 'c/84.json', 503584), '/api/me /api/clans /api/clans/503584');
+  assert.equal(await has('/clan/503584/matches', 'ladders.json'), '/api/me /api/clans /api/clans/503584');
+  assert.equal(await has('/player/2647486', 'p/86.json', PSTN), `/api/me /api/clans /api/player?id=${PSTN}`);
+  assert.match(await has('/player/p9000001', 'p/1.json', 'pid:9000001'), /id=pid:9000001$/);
+  assert.equal(await has('/ladder/560', 'l/560.json'), '/api/me /api/clans /api/ladders/560');
+  assert.equal(await has('/ladder/766', 'l/766.json'), '/api/me /api/clans');
+  assert.equal(await has('/match/1276001', 'm/1.json', 1276001), '/api/me /api/clans');
+  await has('/thread/00FF7DAB', 'forum/00FF7DAB.json');
+  await has('/forum', 'forum-index.json');
+  await has('/forum/spearhead', 'forum-index-sh.json');
+  await has('/allied-assault', 'index.json');
+  await has('/spearhead', 'index-sh.json');
+  assert.match(await has('/search', 'search-players.json'), /nicks$/);
+  assert.equal(await has('/', 'cups.json'), '/api/me /api/wars');
+  assert.deepEqual(early('/clan/10000001').asked.filter((x) => x.includes('/c/')), []); // new here
+});
+
+test('a page is drawn with the last answer of the league, and again when today\'s is another', async () => {
+  const names = '{"clans":[]}', renamed = '{"clans":[{"id":5}]}';
+  let { window: w, store } = early('/clan/5', { answers: { '/api/clans': renamed, '/api/me': '{"user":null}' }, kept: { 'cb clans': names } });
+  assert.equal(JSON.stringify(await w.cbLive('clans')), names);
+  assert.equal(await w.cbNews(), true);
+  assert.equal(JSON.stringify(await w.cbLive('clans')), renamed);
+  assert.equal(await w.cbNews(), false);
+  assert.equal(store['cb clans'], renamed);
+
+  ({ window: w, store } = early('/clan/5', { answers: { '/api/clans': names }, kept: { 'cb clans': names, 'cb clans/5': '{"clan":1}' } }));
+  await w.cbLive('clans');
+  assert.equal(JSON.stringify(await w.cbLive('clans/5')), '{"clan":1}');
+  assert.equal(await w.cbNews(), false); // the same, or no answer today
+  assert.equal(await w.cbLive('clans/6'), null);
+  w.cbForget();
+  assert.deepEqual(Object.keys(store), []);
 });
