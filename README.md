@@ -10,11 +10,11 @@ It has two parts: design mockups with made-up content, and an **archive** of the
 
 | Page | File | What it shows |
 | --- | --- | --- |
-| Archive home | [`mockups/archive.html`](mockups/archive.html) (`/allied-assault`, `/spearhead`) | Totals, matches per year, every ladder and cup of the game, most active clans |
-| Ladder or cup | [`mockups/archive-ladder.html?id=560`](mockups/archive-ladder.html) | "All clans" (every clan ever saved in the ladder, at its last saved rating, ranked together as if none were hibernating), then each saved ranking (or cup group standings), with each clan's award GIF; every match by year, rules, map pool, most played maps |
-| Clan | [`mockups/archive-clan.html?id=1412415`](mockups/archive-clan.html) | Laid out like ClanBase's own clan pages, with Home, Matches and Awards as separate pages: Home has General and the member list (flag and nick, the leader in bold) in the clan's squads ("1. Management", "2. Members"…); Matches lists the ladders and cups it played in, each opening its matches there; Awards is the "ClanBase Awards" table (rank icon, league, cup, date); a few clans also have their Log |
+| A game | [`mockups/archive.html`](mockups/archive.html) (`/allied-assault`, `/spearhead`) | Its ladders with the matches per year under them, its cups, most active clans |
+| Ladder or cup | [`mockups/archive-ladder.html?id=560`](mockups/archive-ladder.html) | "All clans" (every clan ever saved in the ladder, at its last saved rating, ranked together as if none were hibernating), then each saved ranking (or cup group standings), with each clan's award GIF; every match by year; under Info & rules the supervisors, map pool, rules and most played maps |
+| Clan | [`mockups/archive-clan.html?id=1412415`](mockups/archive-clan.html) | Laid out like ClanBase's own clan pages, with Home, Matches and Awards as separate pages: Home has the member list (flag and nick, the leader in bold), with what was under General in the line below the clan's name, in the clan's squads ("1. Management", "2. Members"…); Matches lists the ladders and cups it played in, each opening its matches there; Awards is the "ClanBase Awards" table (rank icon, league, cup, date); a few clans also have their Log |
 | Match | [`mockups/archive-match.html?id=1156049`](mockups/archive-match.html) | Scoreboard, rating points, match rules and ClanBase's result text where the match page was saved, head to head |
-| Player | [`mockups/archive-player.html?id=hid:1530977`](mockups/archive-player.html) | Nicknames, country, clan history |
+| Player | [`mockups/archive-player.html?id=hid:1530977`](mockups/archive-player.html) | Nicknames, country, clan history, with the nick of the time where it was another one |
 | Search | [`mockups/archive-search.html`](mockups/archive-search.html) (`/search`) | Clans (by name, tag or former name) and players (by any nickname), in one search |
 | Forum | [`mockups/archive-forum.html`](mockups/archive-forum.html), [`archive-thread.html`](mockups/archive-thread.html) | ClanBase's MoH: Allied Assault forum and MoH: Spearhead forum (`?game=sh`): every saved thread, each with all its posts on one page |
 
@@ -36,7 +36,7 @@ The archive has gaps: rankings show the top 40, many clans have no saved profile
 
 ## Front page
 
-[`mockups/index.html`](mockups/index.html) opens with the launch post, then ClanBase's own Medal of Honor announcements from 2002 to 2013: the original headline, author and date, a short summary in new words, and a link to the page as the Wayback Machine saved it (front pages and cup pages, which don't show visitors' comments, wherever the comments held IP addresses).
+[`mockups/index.html`](mockups/index.html) opens with the launch post, the old clans someone runs again and the players who have their old account back (these two first for who is logged in), then ClanBase's own Medal of Honor announcements from 2002 to 2013: the original headline, author and date, a short summary in new words, and a link to the page as the Wayback Machine saved it (front pages and cup pages, which don't show visitors' comments, wherever the comments held IP addresses).
 
 ## The live league
 
@@ -61,7 +61,7 @@ Then go to http://localhost:8790. More about it in [`backend/README.md`](backend
 
 ## What comes from the 2011 site
 
-The layout and palette follow the original `cb_black_1024.css`: the black background, gold `#ffcc00` links, orange headlines, grey side panels with gold uppercase headers and rounded dark title bars. The page has two columns (menu and competitions on the left); the sidebar always stays in view; on phones it is a few short rows above the page. The CB emblem and the CLANBASE wordmark are redrawn as vectors after the original logo.
+The layout and palette follow the original `cb_black_1024.css`: the black background, gold `#ffcc00` links, orange headlines, grey side panels with gold uppercase headers and rounded dark title bars. The page has two columns (menu and competitions on the left); the sidebar always stays in view; on phones it is one box of short rows above the page. The CB emblem and the CLANBASE wordmark are redrawn as vectors after the original logo.
 
 ## Assets
 

@@ -67,7 +67,7 @@
   const setGame = (g) => {
     game = GAMES[g] ? g : 'aa';
     icon = `<img class="t-icon" src="${GAMES[game].icon}" alt="">`;
-    crumbsBase = `<a href="${homeUrl(game)}">${GAMES[game].name} archive</a>`;
+    crumbsBase = `<a href="${homeUrl(game)}">${GAMES[game].name}</a>`;
     if (window.cbSetGame) window.cbSetGame(game);
   };
   setGame(params.get('game'));
@@ -208,25 +208,21 @@
     const span = [...years.map(([y]) => y), ...idx.ladders.flatMap((l) => [l.from, l.to])].filter(Boolean).sort(); // first to last year saved
     const max = Math.max(1, ...years.map(([, n]) => n));
     const tabs = [['ladders', 'Ladders', T.ladders], ...(T.cups ? [['cups', 'Cups', T.cups]] : []), ...(T.clans ? [['clans', 'Top clans']] : [])];
-    document.title = `ClanBase — ${G.name} archive`;
+    document.title = `ClanBase — ${G.name}`;
 
     app.innerHTML = `${frame({
-      crumbs: `<a href="/">Home</a> › <span>${G.name} archive</span>`,
-      title: `<h1>${icon}${G.name} archive</h1>`,
-      sub: [`ClanBase ${span[0] ? (span[0] === span[span.length - 1] ? span[0] : `${span[0]}–${span[span.length - 1]}`) : ''}`],
+      crumbs: `<a href="/">Home</a> › <span>${G.name}</span>`,
+      title: `<h1>${icon}${G.name}</h1>`,
+      sub: [span[0] && (span[0] === span[span.length - 1] ? span[0] : `${span[0]}–${span[span.length - 1]}`), plural(T.matches, 'match', 'matches'), plural(T.clans, 'clan'), plural(T.players, 'player')],
       tabs: tabsNav(tabs),
     })}
-      <div class="stats">
-        <div class="stat gold"><span>Matches</span><b>${num(T.matches)}</b></div>
-        <div class="stat"><span>Clans</span><b>${num(T.clans)}</b></div>
-        <div class="stat"><span>Ladders &amp; cups</span><b>${num(T.ladders + T.cups)}</b></div>
-        <div class="stat"><span>Players</span><b>${num(T.players)}</b></div>
-      </div>
-      ${years.length ? `<h3 class="sec-h">Matches per year</h3>
-      <figure class="yc" role="img" aria-label="Matches recovered per year: ${years.map(([y, n]) => `${y}: ${n}`).join(', ')}">
-        ${years.map(([y, n]) => `<div class="yc-col"><span class="yc-v">${num(n)}</span><i style="height:${Math.max(1.5, (100 * n) / max)}%"></i><span class="yc-y">${y}</span></div>`).join('')}
-      </figure>` : ''}
-      <section data-pane="ladders"></section>
+      <section data-pane="ladders">
+        <div class="list"></div>
+        ${years.length ? `<h3 class="sec-h">Matches per year</h3>
+        <figure class="yc" role="img" aria-label="Matches recovered per year: ${years.map(([y, n]) => `${y}: ${n}`).join(', ')}">
+          ${years.map(([y, n]) => `<div class="yc-col"><span class="yc-v">${num(n)}</span><i style="height:${Math.max(1.5, (100 * n) / max)}%"></i><span class="yc-y">${y}</span></div>`).join('')}
+        </figure>` : ''}
+      </section>
       <section data-pane="cups"></section>
       <section data-pane="clans">
         <h3 class="sec-h">Most matches recovered</h3>
@@ -282,38 +278,16 @@
       draw();
     };
 
-    const listPane = (kind) => {
-      const pane = app.querySelector(`[data-pane="${kind === 'ladder' ? 'ladders' : 'cups'}"]`);
-      const realism = (l) => (kind === 'ladder' && /Real/.test(l.name) ? 1 : 0); // Default ladders before Realism ones
-      const all = idx.ladders.filter((l) => l.kind === kind).sort((a, b) => realism(a) - realism(b) || b.matches - a.matches || b.snaps - a.snaps);
-      const regions = [...new Set(all.map((l) => l.region).filter(Boolean))].sort();
-      pane.innerHTML = `
-        <div class="toolbar">
-          <input class="input" type="search" placeholder="Filter ${kind}s…" aria-label="Filter ${kind}s">
-          ${regions.length > 1 ? `<select class="input sel" aria-label="Region"><option value="">All regions</option>${regions.map((r) => `<option>${esc(r)}</option>`).join('')}</select>` : ''}
-          <span class="r dim count"></span>
-        </div><div class="list"></div>`;
-      const input = pane.querySelector('input.input');
-      const sel = pane.querySelector('select') || { value: '', addEventListener() {} };
-      const cols = [{ h: kind === 'ladder' ? 'Ladder' : 'Cup' }, { h: 'Region', hide: 'xs' }, { h: 'Team size', hide: 'sm' },
-        { h: 'Years', cls: 'c', hide: 'sm' }, { h: 'Matches', cls: 'num' }, { h: 'Rankings', cls: 'num', hide: 'xs' }];
-      const draw = () => {
-        const rows = filterRows(all, input.value, (l) => [l.name, l.series]).filter((l) => !sel.value || l.region === sel.value);
-        pane.querySelector('.count').textContent = plural(rows.length, kind);
-        paged(pane.querySelector('.list'), cols, rows.map((l) => [
-          `${gi(game)}${ladderA(l.id, l.name)}`,
-          `${flag(l.region)}${esc(l.region || '—')}`, esc(l.size || '—'),
-          l.from ? (l.from === l.to ? l.from : `${l.from}–${l.to.slice(2)}`) : '—',
-          l.matches ? num(l.matches) : '<span class="dim">0</span>', l.snaps ? num(l.snaps) : '<span class="dim">0</span>',
-        ]), { per: 40, cls: 'compact' });
-      };
-      input.addEventListener('input', debounce(draw));
-      sel.addEventListener('change', draw);
-      draw();
-    };
-    listPane('ladder');
+    const realism = (l) => (/Real/.test(l.name) ? 1 : 0); // Default ladders before Realism ones
+    app.querySelector('[data-pane="ladders"] .list').innerHTML = table([{ h: 'Ladder' }, { h: 'Region', hide: 'xs' }, { h: 'Team size', hide: 'sm' },
+      { h: 'Years', cls: 'c', hide: 'sm' }, { h: 'Matches', cls: 'num' }, { h: 'Rankings', cls: 'num', hide: 'xs' }],
+    idx.ladders.filter((l) => l.kind === 'ladder').sort((a, b) => realism(a) - realism(b) || b.matches - a.matches || b.snaps - a.snaps).map((l) => [
+      `${gi(game)}${ladderA(l.id, l.name)}`, `${flag(l.region)}${esc(l.region || '—')}`, esc(l.size || '—'),
+      l.from ? (l.from === l.to ? l.from : `${l.from}–${l.to.slice(2)}`) : '—',
+      l.matches ? num(l.matches) : '<span class="dim">0</span>', l.snaps ? num(l.snaps) : '<span class="dim">0</span>',
+    ]), 'compact');
     cupsPane();
-    wireTabs(tabs);
+    wireTabs(tabs, (cur) => window.cbMarkList?.(game, cur));
   }
 
   // ---------- ladder or cup
@@ -325,6 +299,7 @@
     setGame(L.game);
     document.title = `ClanBase — ${L.name}`;
     const cup = L.kind === 'cup';
+    if (cup) window.cbMarkList?.(game, 'cups');
     const [me, now] = await Promise.all([live('me'), window.cbSite?.open.includes(id) ? live(`ladders/${id}`) : null]);
     addLive(L, now);
     // A clan you lead on this ladder can challenge the others that play; with several, the form lets you pick
@@ -335,7 +310,7 @@
       const free = own.find((k) => !war(k)), w = war(own[0]);
       return free ? `<a class="btn btn-xs" href="${cbUrl.clan(free.id)}?dare=${cid}&ladder=${id}">Challenge</a>` : `<a class="btn-ghost btn-xs" href="${matchUrl(w.id)}">${w.state === 'accepted' ? 'War planned' : 'Challenged'}</a>`;
     });
-    const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ['rules', 'Rules']];
+    const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ['rules', 'Info & rules']];
 
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › <a href="${homeUrl(game)}#${cup ? 'cups' : 'ladders'}">${cup ? 'Cups' : 'Ladders'}</a> › <span>${esc(L.name)}</span>`,
@@ -343,17 +318,7 @@
       sub: [L.region && `${flag(L.region)}${esc(L.region)}`, cup ? esc(L.series || 'Cup') : 'Ladder', L.platform && esc(L.platform), L.size && esc(L.size), L.started && `Started ${esc(L.started)}`],
       tabs: tabsNav(defs),
     })}
-      <section data-pane="ranking">
-        ${kv([
-          ['Clans', L.clans != null && `${num(L.clans)}${L.active != null ? ` <span class="dim">· ${num(L.active)} active when last saved</span>` : ''}`],
-          ['Supervisors', L.sups.length && L.sups.map((s) => esc(s.nick)).join(', ')],
-          ['Map pool', L.map_pool.length && esc(L.map_pool.join(', '))],
-          ['IRC', L.irc && esc(L.irc)],
-          ['Saved', L.first && `${day(L.first)} – ${day(L.last)}`],
-          ['Snapshots', L.snaps.length && plural(L.snaps.length, 'ranking page')],
-        ])}
-        <div id="ranking"></div>
-      </section>
+      <section data-pane="ranking"><div id="ranking"></div></section>
       <section data-pane="matches"><div id="matches"></div></section>
       <section data-pane="rules">${rulesPane(L)}</section>`;
 
@@ -521,7 +486,14 @@
   function rulesPane(L) {
     const chapters = Object.entries(L.chapters || {});
     const maxMap = L.top_maps.length ? L.top_maps[0][1] : 1;
-    const parts = [];
+    const info = [
+      ['Clans', L.clans != null && `${num(L.clans)}${L.active != null ? ` <span class="dim">· ${num(L.active)} active when last saved</span>` : ''}`],
+      ['Supervisors', L.sups.length && L.sups.map((s) => esc(s.nick)).join(', ')],
+      ['IRC', L.irc && esc(L.irc)],
+      ['Saved', L.first && `${day(L.first)} – ${day(L.last)}`],
+      ['Snapshots', L.snaps.length && plural(L.snaps.length, 'ranking page')],
+    ];
+    const parts = info.some(([, v]) => v) ? [kv(info)] : [];
     if (L.map_pool.length || L.settings.length || L.top_maps.length) {
       parts.push(`<div class="two-col">
         <section><h3 class="sec-h">Settings</h3>${kv([

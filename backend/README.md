@@ -59,6 +59,10 @@ Clans that are already back keep the starting rating stored when they came back,
 
 Ratings are Elo on ClanBase's scale (K = 100, as in `tools/export_archive.py`); a no-show moves 10 points, as on ClanBase.
 
+## Changing a clan
+
+A clan's page looks the same for everybody. Edit clan, for its members, its leader and the admin, adds the controls (`?edit=1` opens it with them); wars to answer and players who ask to join are there for a leader without it. My account only lists the clans: joining, taking over and leaving is done on their pages.
+
 ## Personal data
 
 Stored: Discord id and username, a nick, an optional country, notes to the admin, and hashes of session tokens. Not stored: e-mail, IP address, Discord's access token. Usernames, war notes and dispute texts are only shown to the two clans of a war and the admin. "Delete my account" removes the person at once; war results stay with their clans.

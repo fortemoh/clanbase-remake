@@ -139,7 +139,7 @@
     const here = document.body.dataset.archive === 'clan' ? Number(params.get('id')) : null;
     document.getElementById('site-menu')?.insertAdjacentHTML('afterbegin', `<section class="panel" id="my-menu">
       <h3 class="panel-h">My ClanBase</h3>
-      <nav class="panel-b menu"><a href="/account"${document.body.dataset.page === 'account' ? ' class="active"' : ''}>My account${dot(invited, 'Invitations')}</a>
+      <nav class="panel-b menu"><a href="/account" class="lg${document.body.dataset.page === 'account' ? ' active' : ''}">My account${dot(invited, 'Invitations')}</a>
       ${me.clans.length ? `<h4>My clans</h4>${me.clans.map((k) => `<a href="${cbUrl.clan(k.id)}"${k.id === here ? ' class="active"' : ''}>${esc(k.name)}${cup(k.id)}${dot(mine(k), 'Waiting for you')}</a>`).join('')}` : ''}</nav></section>`);
   }
 

@@ -78,7 +78,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .main:focus { outline: none; }
 .skip { position: absolute; left: 12px; top: -60px; z-index: 10; padding: 8px 14px; border-radius: 7px; background: var(--gold); color: #1d1400; font-weight: bold; }
 .skip:focus { top: 10px; color: #1d1400; }
-@media (min-width: 701px) { .sm { display: none !important; } }
 @media (max-width: 700px) { .lg { display: none !important; } }
 
 /* ---------- Side panels ---------- */
@@ -100,13 +99,12 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .panel-b { padding: 12px 14px; }
 
-.menu h4, .comp h4 { font-size: 13px; color: #fff; margin: 10px 0 3px; }
-.menu h4:first-child, .comp h4:first-child { margin-top: 0; }
-.menu h4 small, .comp h4 small { color: var(--dim); font-weight: normal; font-size: 10.5px; }
-.menu a, .comp a.lnk {
+.menu h4 { font-size: 13px; color: #fff; margin: 10px 0 3px; }
+.menu h4:first-child { margin-top: 0; }
+.menu a {
   display: block; padding: 2px 8px; margin: 0 -8px; border-radius: 5px; font-size: 11.5px;
 }
-.menu a:hover, .comp a.lnk:hover, .games a:hover { background: #2e2e33; }
+.menu a:hover, .games a:hover { background: #2e2e33; }
 .menu a.active, .games a.active {
   color: #fff;
   background: linear-gradient(90deg, rgba(255, 204, 0, .16), transparent);
@@ -116,8 +114,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .cup .tri { color: #e0453a; font-size: 8px; }
 .games { display: grid; gap: 1px; }
 .games a { display: flex; align-items: center; gap: 8px; padding: 3px 8px; margin: 0 -8px; border-radius: 5px; font-size: 11.5px; }
-.games .n { margin-left: auto; color: var(--dim); font-size: 10px; font-variant-numeric: tabular-nums; }
-.comp-foot { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-soft); font-size: 11px; color: var(--dim); }
 .gi {
   display: inline-grid; place-items: center; flex: none;
   min-width: 22px; height: 16px; padding: 0 3px; border-radius: 4px;
@@ -420,7 +416,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 
 /* ---------- Footer ---------- */
 .footer { margin-top: 30px; border-top: 1px solid #1d1d20; background: var(--bg); }
-.foot-in { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 24px; padding: 26px 18px; }
+.foot-in { padding: 22px 18px; }
 .footer h5 { margin: 0 0 8px; font: 700 11px var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
 .footer a { display: block; padding: 2px 0; font-size: 11.5px; }
 .foot-brand { display: flex; gap: 14px; align-items: flex-start; color: var(--muted); font-size: 11.5px; }
@@ -544,22 +540,26 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 @container main (max-width: 456px) { .hide-xs { display: none; } }
 @container main (min-width: 457px) { .tbl td:first-child .dim { white-space: nowrap; } } /* dates */
 
-/* Phones: the search gets its own row, and the menu is a few short rows above the page, always in view */
+/* Phones: the search gets its own row, and the menu is one box of short rows above the page, always in view */
 @media (max-width: 700px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .masthead { grid-template-columns: auto 1fr; }
   .masthead .mast-actions { justify-self: end; }
   .masthead > .search { grid-column: 1 / -1; grid-row: 2; max-width: none; }
+  .masthead > .search .btn, .crumbs { display: none; } /* the keyboard has a search key, the menu is in view */
+  [data-pane="ranking"] .toolbar { flex-wrap: nowrap; }
+  [data-pane="ranking"] .toolbar .input { flex: 1; width: auto; min-width: 0; }
+  [data-pane="ranking"] .toolbar .r { display: none; }
 
   #site-menu .panel-h, #site-menu .menu h4 { display: none; }
   .layout { padding-top: 4px; gap: 10px; }
-  #site-menu { display: grid; gap: 6px; }
-  #site-menu .panel { margin: 0; box-shadow: none; }
-  #site-menu .panel-b { padding: 3px 6px; }
-  .menu, .games .sub { display: flex; flex-wrap: wrap; }
-  .menu a, .games a, .games .sub a { margin: 0; padding: 7px 8px; font-size: 13px; }
+  #site-menu { display: flex; flex-wrap: wrap; padding: 2px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  #site-menu .panel, #site-menu .menu { display: contents; }
+  #site-menu .comp { flex: 1 0 100%; padding: 0; border-top: 1px solid var(--line-soft); }
+  #site-menu .me-dot, #my-menu ~ .panel .who { display: none; } /* your name on top has the number; and your clans need the room */
+  .games .sub { display: flex; flex-wrap: wrap; }
+  .menu a, .games a, .games .sub a { margin: 0; padding: 9px 7px; font-size: 13px; }
   .games { grid-template-columns: auto 1fr; align-items: center; gap: 0 2px; }
-  .games .n { display: none; }
   .games .sub { margin: 0; padding: 0; border: 0; }
   .menu a.active, .games a.active { box-shadow: inset 0 -2px 0 var(--gold); background: none; border-radius: 0; }
 }
@@ -568,8 +568,6 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .ladder-top, .two-col, .lineups { grid-template-columns: 1fr; }
   .stats, .cups { grid-template-columns: 1fr 1fr; }
   .shots { grid-template-columns: 1fr 1fr; }
-  .foot-in { grid-template-columns: 1fr 1fr; }
-  .foot-brand { grid-column: 1 / -1; }
   .toolbar { flex-wrap: wrap; }
   .toolbar .input { width: 100%; }
 }
@@ -818,3 +816,5 @@ p.back{margin:14px 0 -4px;font-size:13px}
   .tbl { font-size: 12px; }
   .tbl th, .tbl td, .tbl.compact th, .tbl.compact td { padding-left: 5px; padding-right: 5px; }
 }
+/* The first thing on a page, straight under its title bar */
+[data-pane="ladders"] { margin-top: 14px; }

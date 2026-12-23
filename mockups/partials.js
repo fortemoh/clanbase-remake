@@ -127,14 +127,13 @@
     </defs></svg>`;
 
   // Games: icons from fortemoh/moh-icons.
-  // Each links into the archive, with its main (Objective) ladders; n is its number of ladders.
+  // Each links to its page, with its main (Objective) ladders, all of them and its cups.
   const games = [
-    { key: 'aa', icon: `${img}mohaa.svg`, name: 'Allied Assault', n: 6, href: cbUrl.game('aa'),
+    { key: 'aa', icon: `${img}mohaa.svg`, name: 'Allied Assault', href: cbUrl.game('aa'),
       ladders: [[560, 'Default'], [595, 'Realism']] },
-    { key: 'sh', icon: `${img}mohaa-spearhead.svg`, name: 'Spearhead', n: 11, href: cbUrl.game('sh'),
+    { key: 'sh', icon: `${img}mohaa-spearhead.svg`, name: 'Spearhead', href: cbUrl.game('sh'),
       ladders: [[766, 'Default'], [902, 'Realism']] },
   ];
-  const cupsUrl = (g, t) => `${cbUrl.game(g)}${t ? `?cups=${t}` : ''}#cups`;
   const goSearch = `onsubmit="location.href=cbUrl.search(this.q.value);return false"`;
 
   const top = `
@@ -149,31 +148,27 @@
     </header>
     <div class="wrap"><div class="mast-line"></div></div>`;
 
-  // On phones the menu is a few short rows above the page (style.css): what only the full one has is marked
-  // lg, what only the short one has sm.
+  // On phones the menu is one box of short rows above the page (style.css): what only the full one has is marked lg.
   const left = `
     <aside class="col-left" id="site-menu">
       <section class="panel">
         <h3 class="panel-h">Menu</h3>
         <nav class="panel-b menu">
-          <a href="${at}"${on(page === 'home')}>News</a><a href="${cbUrl.forum()}"${on(arch === 'forum' || arch === 'thread')}>Forums</a><a href="${cbUrl.search()}"${on(find)}>Clans &amp; players</a>
+          <a href="${at}"${on(page === 'home')}>News</a><a href="${cbUrl.forum()}"${on(arch === 'forum' || arch === 'thread')}>Forums</a><a href="${cbUrl.search()}"${on(find)}>Clans<span class="who"> &amp; players</span></a>
         </nav>
       </section>
 
       <section class="panel">
         <h3 class="panel-h">Competitions</h3>
         <div class="panel-b comp">
-          <h4 class="lg">Ladders <small>Medal of Honor</small></h4>
           <div class="games">
             ${games.map((g) => `
               <a href="${g.href}" data-game="${g.key}"${on(gameActive && g.key === asked)}>
-                <img class="gicon" src="${g.icon}" alt="">${g.name}<span class="n">${g.n}</span>
+                <img class="gicon" src="${g.icon}" alt="">${g.name}
               </a>
-              ${g.ladders ? `<div class="sub">${g.ladders.map(([id, l]) =>
-                `<a href="${cbUrl.ladder(id)}"${id === curLadder ? ' class="on"' : ''}><span class="lg">Objective </span>${l}</a>`).join('')}${g.n > g.ladders.length ? `<a class="lg${arch === 'home' && g.key === asked ? ' on' : ''}" href="${g.href}#ladders">All ladders »</a>` : ''}<a class="sm" href="${g.href}#cups">Cups</a></div>` : ''}`).join('')}
+              <div class="sub">${g.ladders.map(([id, l]) =>
+                `<a href="${cbUrl.ladder(id)}"${id === curLadder ? ' class="on"' : ''}><span class="lg">Objective </span>${l}</a>`).join('')}<a class="lg" data-list="${g.key} ladders" href="${g.href}#ladders">All ladders</a><a data-list="${g.key} cups" href="${g.href}#cups">Cups</a></div>`).join('')}
           </div>
-          <h4 class="lg" style="margin-top:12px">Cups <small id="cups-game"></small></h4>
-          ${['EuroCup', 'OpenCup', 'NationsCup', 'SummerCup', ''].map((t) => `<a class="lnk lg" data-cups="${t}" href="${cupsUrl('aa', t)}">${t || 'All cups'}</a>`).join('\n          ')}
         </div>
       </section>
     </aside>`;
@@ -182,8 +177,6 @@
     <footer class="footer">
       <div class="wrap foot-in">
         <div class="foot-brand">${emblem()}<p>An unofficial fan archive of ClanBase's Medal of Honor ladders and cups.<br>Not affiliated with ClanBase or its owners.<br><span class="dim">Want something about you or your work removed? <a href="https://github.com/fortemoh/clanbase-remake/issues/new?title=Removal%20request" target="_blank" rel="noopener">Ask on GitHub</a></span></p></div>
-        <div><h5>Compete</h5><a href="${cbUrl.game()}#ladders">Ladders</a><a href="${cbUrl.game()}#cups">Cups</a><a href="${cbUrl.search()}">Clans &amp; players</a></div>
-        <div><h5>Community</h5><a href="${cbUrl.forum()}">Forums</a></div>
       </div>
     </footer>`;
 
@@ -201,14 +194,11 @@
   });
   window.cbEmblem = emblem; // archive pages draw their scoreboards after the data loads
 
-  // The game of the page shown: marked in the menu, whose cup links lead to its cups
+  // The game of the page shown, marked in the menu; and which of its lists (ladders, cups)
   window.cbSetGame = (key) => {
     document.querySelectorAll('#site-menu [data-game]').forEach((a) => a.classList.toggle('active', gameActive && a.dataset.game === key));
-    const cups = key === 'sh' ? 'sh' : 'aa';
-    document.querySelectorAll('#site-menu [data-cups]').forEach((a) => { a.href = cupsUrl(cups, a.dataset.cups); });
-    const label = document.getElementById('cups-game');
-    if (label) label.textContent = games.find((g) => g.key === cups).name;
   };
+  window.cbMarkList = (key, list) => document.querySelectorAll('#site-menu [data-list]').forEach((a) => a.classList.toggle('on', a.dataset.list === `${key} ${list}`));
   window.cbSetGame(asked);
 
   // Tables list their low-priority columns (1-based) in data-hide-sm / data-hide-xs.
