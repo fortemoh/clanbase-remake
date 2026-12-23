@@ -39,7 +39,7 @@ export function openDb(file = ':memory:') {
 }
 
 // What the worker answers before the files, as run_worker_first in wrangler.toml
-export const workerFirst = (path) => isKept(path) || ['/', '/account', '/admin', '/404'].includes(path) || path.startsWith('/api/') || /^\/(archive(-.*)?|team|war)(\.html)?$/.test(path);
+export const workerFirst = (path) => isKept(path) || ['/', '/account', '/messages', '/admin', '/404'].includes(path) || path.startsWith('/api/') || /^\/(archive(-.*)?|team|war)(\.html)?$/.test(path);
 
 const IGNORED = readFileSync(join(SITE, '.assetsignore'), 'utf8').split('\n').filter((l) => l && !l.startsWith('#')); // not on the live site
 export const assets = {

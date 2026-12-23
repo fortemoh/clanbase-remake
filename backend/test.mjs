@@ -196,6 +196,12 @@ test('every page has a short address, and the older ones lead there', async () =
   for (const f of readdirSync(dir).filter((x) => /\.(js|html)$/.test(x) && !mockups.includes(x))) {
     assert.doesNotMatch(readFileSync(new URL(f, dir), 'utf8'), /(href="|href = [`']|replace\([`'])(\.\/|[a-z-]+[?#"'`])/, f);
   }
+  // Cloudflare sends a page past the worker, so without versions (site.js), unless its address is in this list
+  const first = JSON.parse(readFileSync(new URL('./wrangler.toml', import.meta.url), 'utf8').match(/run_worker_first = (\[[^\]]*\])/)[1]);
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.html') && !mockups.includes(x) && x !== 'index.html')) {
+    const path = `/${f.slice(0, -5)}`;
+    assert.ok(first.some((x) => x === path || (x.endsWith('*') && path.startsWith(x.slice(0, -1)))), `${path} is not in run_worker_first`);
+  }
 });
 
 test('sessions end at log out and after 90 days', async () => {
