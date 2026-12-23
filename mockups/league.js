@@ -312,7 +312,7 @@
     }
 
     const old = await Promise.all(me.players.map(async (id) => ({ id, ...(await oldPlayer(id)) })));
-    // The clans on their old pages they aren't in, each once: those someone runs again can be joined or left, the others taken over
+    // The clans on their old pages without a row of theirs yet, each once. They are in the ones nobody runs, and can take those over
     const names = new Map(old.flatMap((p) => p.clans.map((c) => [c.cid, c.clan])));
     const from = new Map(); // their country; and the whole name, which a player's page can cut off
     if (names.size) for (const c of await archive('search-clans.json')) if (names.has(c[0])) { names.set(c[0], c[1]); from.set(c[0], c[3]); }
@@ -330,7 +330,7 @@
     const mine = me.clans.map((k) => clanRow(k.id, k.name, k.country, `<span class="dim">${k.leader ? 'Leader' : 'Member'}</span>${edit(k.id)}${!k.leaders && k.id < NEW_CLAN && names.has(k.id) ? take(k.id) : ''}<button class="btn-ghost btn-xs danger leave" data-id="${k.id}">Leave</button>`))
       .concat(run.map((id) => clanRow(id, names.get(id), from.get(id), back.get(id).gone ? `<button class="btn-ghost btn-xs rejoin" data-id="${id}">Ask to join</button>`
         : `<button class="btn-ghost btn-xs rejoin" data-id="${id}">Join</button><button class="btn-ghost btn-xs danger leave" data-id="${id}">Leave</button>`)),
-        free.map((id) => clanRow(id, names.get(id), from.get(id), `<button class="btn-ghost btn-xs edit" data-id="${id}">Edit</button>${take(id)}<button class="btn-ghost btn-xs danger leave" data-id="${id}">Leave</button>`)));
+        free.map((id) => clanRow(id, names.get(id), from.get(id), `<span class="dim">Member</span><button class="btn-ghost btn-xs edit" data-id="${id}">Edit</button>${take(id)}<button class="btn-ghost btn-xs danger leave" data-id="${id}">Leave</button>`)));
     const lead = me.clans.filter((k) => k.leader).map((k) => k.id);
 
     app.innerHTML = `${title('My account', `${flag(me.user.country)}${esc(me.user.nick)}`, [`Discord: ${esc(me.user.discord)}`, old.length && `Old account${old.length > 1 ? 's' : ''}: ${old.map((p) => `<a href="${cbUrl.player(p.id)}">${esc(p.nick)}</a>`).join(', ')}`], '<button class="btn-ghost" id="rename">Change nick</button><button class="btn-ghost" id="logout">Log out</button>')}
@@ -518,13 +518,12 @@
       const now = back.get(p[0]), heir = T.heirs.includes(p[0]);
       const nick = p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1]);
       const name = `${flag(p[2])}${chief(p) ? `<b title="Leader">${nick}</b>` : nick}${change && p[0] && !now ? pen(`data-player="${esc(p[0])}"`, p[1]) : ''}`;
-      return row(`${name}${now && now.nick !== p[1] ? `<span class="dim">now ${esc(now.nick)}</span>` : ''}`, [ // with an account they can join by themselves
-        change && now ? `<button class="btn btn-xs add" data-player="${esc(p[0])}">Add</button>` : '',
+      return row(`${name}${now && now.nick !== p[1] ? `<span class="dim">now ${esc(now.nick)}</span>` : ''}`, [ // with an account or without, they are in the clan
         // A personal link gives the old account away without the admin, so members only make one for their clan's own old members
         !now && p[0] && ((T.role && own.has(p[0])) || me.user?.owner) ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Invite</button>` : '',
         heir ? '<span class="dim">becomes leader after log in</span>' : '',
         full && p[0] ? `<button class="btn-ghost btn-xs old-lead" data-player="${esc(p[0])}" data-nick="${esc(p[1])}" data-do="${heir ? 'member' : 'leader'}"${now ? ' data-back="1"' : ''}>${heir ? 'Make member' : 'Make leader'}</button>` : '',
-        full || (editing && !heir && !chief(p)) ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''), key(p));
+        !me.players?.includes(p[0]) && (full || (editing && !heir && !chief(p))) ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''), key(p));
     };
     // Leaders first, then everyone A to Z; signs before a nick don't count
     const az = (nick) => String(nick || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(nick || '');
@@ -578,6 +577,7 @@
     const go = async (path, body = {}) => { await api(`clans/${id}/${path}`, body); await redraw(); };
     copy('.copy');
     click('#edit', async () => {
+      if (!editing && !T.role && !leaders && listedHere) return void await editOld(id); // the admin, in an old clan of their own
       history.replaceState(null, '', location.pathname);
       await clanHome(me, { ...page, editing: !editing });
       if (!editing) $('#members').scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -635,7 +635,7 @@
       return li.nextElementSibling;
     }, me.user?.owner ? 0 : id)));
     if (change) { // any player, old or new; they don't have to agree
-      const here = new Set([...T.members.flatMap((m) => [...m.players, `user:${m.id}`]), ...old.map(key).filter((x) => !back.has(x))]);
+      const here = new Set([...T.members.flatMap((m) => [...m.players, `user:${m.id}`]), ...old.map(key)]);
       oldPicker($('#add'), { placeholder: 'Add a member: type a nickname…', button: 'Add', everyone: true, none: `Nobody has this nickname.${full ? ' New to ClanBase? Send them the link below.' : ''}`,
         status: (x) => (here.has(x) ? '<span class="dim">Member</span>' : ''),
         pick: (hits, x, p, nick, again, b) => run(b, async () => { await go('add', { player: x }); $('#add input')?.focus(); }) }); // ready for the next one

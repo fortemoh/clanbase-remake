@@ -176,12 +176,16 @@ async function oldClan(c, what) { // the old clan someone wants to take over or 
   return C;
 }
 
-// An old clan nobody runs: an old member is in it again, as a member, and can change its member list. It stays
+// An old clan nobody runs: an old member with an account gets their row in it, and can change its member list. It stays
 // without a leader and off its ladders until someone takes it over.
 export async function edit(c) {
-  if (c.owner) { // changes it from outside
+  if (c.owner) { // changes it from outside, unless it is their own old clan and they never left it
     const C = (await archiveClan(c, int(c.body.id, 'The clan', 1, FIRST_CLAN - 1))) || fail('Clan not found.', 404);
     await byAdmin(c, C.id);
+    if (await wasIn(c, C)) {
+      await c.db.run(`INSERT OR IGNORE INTO members (clan_id, user_id, leader, joined) SELECT k.id, u.id, 0, ? FROM clans k, users u
+        WHERE k.id = ? AND u.id = ? AND NOT EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id AND m.leader = 1) AND ${STAYED}`, c.now, C.id, c.user.id);
+    }
     return { id: C.id };
   }
   const C = await oldClan(c, 'change');

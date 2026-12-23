@@ -774,6 +774,25 @@ test('the admin changes any clan without being in it, also an old one nobody run
   await admin.no(403, `clans/${A}/add`, { player: PSTN });
 });
 
+test('the admin is a member of their own old clans, like everyone else', async () => {
+  const [admin, b] = [await login('11111'), await login('33333')];
+  await admin.ok('request', { player: PSTN }); // needs nobody's approval
+  await become(b, admin, BOOMER);
+  const who = async () => (await b.ok(`clans/${ICR}`)).members.map((m) => [m.id, m.leader]);
+  await admin.ok('clans/edit', { id: MQ }); // was never in this one
+  assert.deepEqual((await b.ok(`clans/${MQ}`)).members, []);
+  await admin.ok('clans/edit', { id: ICR });
+  await admin.ok('clans/edit', { id: ICR });
+  assert.deepEqual(await who(), [[admin.id, 0]]);
+  await admin.ok(`clans/${ICR}/member`, { user: admin.id, do: 'rename', nick: 'pstN^' });
+  await admin.ok(`clans/${ICR}/leave`, {});
+  await admin.ok('clans/edit', { id: ICR });
+  assert.deepEqual(await who(), [], 'left it, so from outside');
+  await b.ok('clans/take', { id: ICR });
+  await admin.ok('clans/edit', { id: ICR });
+  assert.deepEqual(await who(), [[b.id, 1]]);
+});
+
 test('everyone sees the names old clans go by here, not the new or closed ones', async () => {
   const [admin, a] = [await login('11111'), await login('22222')];
   const list = async (q = '') => (await (await call(`clans${q}`)).json()).clans;
