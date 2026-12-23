@@ -95,12 +95,6 @@ button:disabled { opacity: .5; cursor: default; }
 .theirs .years { width: 82px; }
 .theirs td.years { color: var(--muted); }
 .theirs .i-game { margin-right: 4px; }
-.halves > * + * { margin-top: 10px; }
-@container main (min-width: 840px) {
-  .halves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; align-items: start; }
-  .halves > * + * { margin-top: 0; }
-}
-@container main (max-width: 839px) { .halves > * + * thead { display: none; } }
 @container main (min-width: 560px) {
   .overview:not(.with-0) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; }
   .pagetitle + .overview:not(.with-0), .form[hidden] + .overview:not(.with-0) { margin-top: -14px; } /* a grid's space doesn't melt into the title's */

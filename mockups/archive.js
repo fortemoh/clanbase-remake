@@ -842,15 +842,13 @@
       .sort((a, b) => best.indexOf(a[0]) - best.indexOf(b[0]) || b[3] - a[3] || b[4].localeCompare(a[4]));
     const list = won.map(([gif, name, lid, , , c], i) => `<li title="${PLACES[gif] || ''}"${i < room ? '' : ' hidden'}><img class="cb-icon" src="${esc(cbImg(gif))}" alt="${PLACES[gif] || ''}"><span>${lid ? ladderA(lid, name) : esc(name)}</span><span class="of">${oldClanA(c.cid, nameNow(c.cid, c.clan), '', '')}</span></li>`);
 
-    // The ones of today first, then the latest; many of them in two tables next to each other
+    // The ones of today first, then the latest
     const rows = [...clans].sort((a, b) => (year(b.last) || '9999').localeCompare(year(a.last) || '9999') || (year(b.first) || '9999').localeCompare(year(a.first) || '9999') || String(a.clan).localeCompare(b.clan))
       .map((c) => { const [land = -1, played = 'a'] = facts[c.cid] || []; return [`<span class="clan-cell">${flag(countries[land] || c.country)}${clanA(c.cid, c.clan)}</span>`, esc(c.nick || nick),
         [...played].map((g) => gi(g === 's' ? 'sh' : 'aa')).join(''), c.first ? span(year(c.first), year(c.last)) : 'now']; });
-    const part = (some) => table([{ h: 'Clan' }, { h: 'Name', cls: 'name' }, { h: 'Game', cls: 'game', hide: 'xs' }, { h: 'Years', cls: 'years' }], some, 'compact theirs');
-    const half = rows.length > 12 ? Math.ceil(rows.length / 2) : rows.length;
     return `<div class="overview with-${won.length ? 1 : 0}"><section><h3 class="sec-h">Profile</h3>${kv(profile)}</section>
         ${won.length ? `<section><h3 class="sec-h">Awards <small>${won.length}</small>${won.length > room ? '<button class="r as-link" id="all-awards">All awards »</button>' : ''}</h3><ul class="facts">${list.join('')}</ul></section>` : ''}</div>
-      ${rows.length ? `<h3 class="sec-h">Clans <small>${rows.length}</small></h3>${half < rows.length ? `<div class="halves">${part(rows.slice(0, half))}${part(rows.slice(half))}</div>` : part(rows)}` : ''}`;
+      ${rows.length ? `<h3 class="sec-h">Clans <small>${rows.length}</small></h3>${table([{ h: 'Clan' }, { h: 'Name', cls: 'name' }, { h: 'Game', cls: 'game', hide: 'xs' }, { h: 'Years', cls: 'years' }], rows, 'compact theirs')}` : ''}`;
   }
   const wireAwards = () => app.querySelector('#all-awards')?.addEventListener('click', (e) => { app.querySelectorAll('.facts [hidden]').forEach((li) => { li.hidden = false; }); e.target.remove(); });
   // Your own page, or with `player` any, for the admin: `old` when nobody has it
