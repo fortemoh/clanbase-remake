@@ -197,6 +197,7 @@ CLAN_NAMES = ROOT / 'data' / 'extra' / 'clan-names.json'
 CLAN_FLAGS = ROOT / 'data' / 'extra' / 'clan-countries.json'  # clans whose saved page has an older flag than their last ranking
 ROSTERS = ROOT / 'data' / 'extra' / 'rosters.json'  # member lists set before the Spearhead crawl: kept as they were
 CLAN_STATES = ROOT / 'data' / 'extra' / 'clan-states.json'
+SECTIONS = ROOT / 'data' / 'extra' / 'sections.json'  # who was in which section, for the lists put together again without them
 # ... and members of a combined state (clan_state.py --all) that are the same person as another entry
 SAME_PERSON = {428502: {'karma (wa)', "Syn'gy"}}  # Synergy's earlier memberships in kO; shown once, as Synergy
 # ... and members left off a clan's list by request
@@ -641,6 +642,26 @@ def clan_icons(out):
     for p in changed:
         dump(p, pages[p])
     dump(out / 'cups.json', dict(sorted(icons.items())))
+
+
+def old_sections(out):
+    """The member lists put together again (from a log, an older page or several pages) have their sections back
+    (scraper/old_sections.py). Sections come in ClanBase's order; who was in none is under Members."""
+    for cid, S in (json.loads(SECTIONS.read_text()) if SECTIONS.exists() else {}).items():
+        path = out / 'c' / f'{int(cid) % CLAN_SHARDS}.json'
+        page = json.loads(path.read_text())
+        roster, missing = page[cid]['roster'], set(S['of'])
+        for row in roster:
+            who = row[0] or f'nick:{row[1]}'
+            row[3], row[8] = S['of'].get(who), None
+            missing.discard(who)
+        own = {row[3] for row in roster if row[11]}
+        for row in roster:  # the clan page shows the sections of those on the list itself
+            row[11] = int(bool(row[11] or row[3] and row[3] not in own))
+        roster.sort(key=lambda row: S['order'].index(row[3]) if row[3] else len(S['order']))
+        dump(path, page)
+        if missing:
+            print(f'  sections of {cid}: not on its list any more: {sorted(missing)}')
 
 
 def main():
@@ -1132,14 +1153,14 @@ def main():
             for m in (clan_states.get(str(acc)) or {}).get('members', []):
                 pl = link_to(m.get('hid'), m.get('pid'))
                 day = clan_states[str(acc)]['captured'][:8]
-                clan['roster'].append([pl, nickname(pl, m['nick']), m.get('country'), None, 0, 'member', day, day, None, None, 0, 0])
+                clan['roster'].append([pl, nickname(pl, m['nick']), m.get('country'), squad_of(m.get('squad')), 0, 'member', day, day, m.get('squad_no'), None, 0, 0])
         shown = (clan_states.get(str(target)) or {}).get('captured', '')[:8]
         for acc in (a for a, t in MERGES.items() if t == target and shown):  # ... and on its own list, when that is the older one
             for x in sorted(roster.get(acc, []), key=lambda x: (x['pos'] is not None, x['pos'] or 0, (x['nick'] or '').lower())):
                 day = (x['last_seen'] or '')[:10]
                 if day and day.replace('-', '') < shown:
                     pl = link_to(x['hid'], x['pid'])
-                    clan['roster'].append([pl, nickname(pl, x['nick']), x['country'], None, 0, 'member', day, day, None, None, 0, 0])
+                    clan['roster'].append([pl, nickname(pl, x['nick']), x['country'], squad_of(x['squad']), 0, 'member', day, day, x['squad_no'], None, 0, 0])
         seen, kept = set(), []
         for row in sorted(clan['roster'], key=lambda row: -row[11]):  # everyone once; the current list wins
             keys = {k for k in (row[0], 'nick:' + (row[1] or '').strip().lower()) if k}
@@ -1519,6 +1540,7 @@ def main():
                                  for m in clan_states[str(cid)]['members'] if m['nick'] in names and link_to(m.get('hid'), m.get('pid'))}
     add_earlier_members(OUT, lambda cid, pl, nick: (cid, pl) in out_of or (nick or '').lower() in hidden.get(cid, ()))
     apply_clan_requests(OUT)  # clans' names and members changed by request
+    old_sections(OUT)
 
     clan_icons(OUT)
 
