@@ -36,6 +36,13 @@ export const text = (v, label, max, min = 1) => {
   if (s.length > max) fail(`${label} can have at most ${max} characters.`);
   return s;
 };
+// The same, but it may have several lines
+export const lines = (v, label, max) => {
+  const s = typeof v === 'string' ? v.split(/\r\n?|\n/).map((x) => x.replace(HIDDEN, ' ').replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim() : '';
+  if (!s) fail(`${label} is empty.`);
+  if (s.length > max) fail(`${label} can have at most ${max} characters.`);
+  return s;
+};
 export const optional = (v, label, max) => (v == null || v === '' ? null : text(v, label, max, 0) || null);
 export const country = (v) => {
   if (v == null || v === '') return null;

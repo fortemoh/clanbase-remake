@@ -25,8 +25,10 @@
     clan: (id, view) => `${at}clan/${id}${view && view !== 'home' ? `/${view}` : ''}`,
     player: (id) => `${at}player/${String(id).replace(/^hid:/, '').replace(/^pid:/, 'p').replace(/^user:/, 'u')}`,
     search: (q) => `${at}search${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+    messages: (id) => `${at}messages${id ? `/${id}` : ''}`, // with the player who has account `id`
     ...Object.fromEntries(['ladder', 'match', 'thread', 'war'].map((k) => [k, (id) => `${at}${k}/${id}`])),
   };
+  window.cbMail = '<svg viewBox="0 0 20 16" width="20" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="1.2" y="1.2" width="17.6" height="13.6" rx="2"/><path d="M1.8 2.6 10 9l8.2-6.4" stroke-linecap="round"/></svg>'; // the envelope
   const qs = window.cbParams = new URLSearchParams(search);
   if (!mockup) {
     const [kind, id, view] = pathname.slice(1).split('/');

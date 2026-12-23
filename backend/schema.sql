@@ -186,3 +186,22 @@ CREATE VIEW results AS
   SELECT id, lid, settled, c1 AS clan, points, result = 1 AS w, result = 2 AS l FROM wars WHERE state = 'final'
   UNION ALL
   SELECT id, lid, settled, c2, -points, result = 2, result = 1 FROM wars WHERE state = 'final';
+
+-- Private messages between two players with an account (messages.js). Gone with the account of either.
+CREATE TABLE messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sender INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  receiver INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  seen INTEGER NOT NULL DEFAULT 0,
+  sent INTEGER NOT NULL
+);
+CREATE INDEX messages_sender ON messages(sender, receiver);
+CREATE INDEX messages_receiver ON messages(receiver, seen);
+
+-- Who doesn't want messages from whom.
+CREATE TABLE blocks (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, blocked)
+);

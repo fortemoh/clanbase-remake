@@ -1,6 +1,6 @@
 // The live league: log in, my account, a war, the admin page, and what is live on a clan's page (archive.js
 // draws the rest of that one). Talks to /api/ (backend/).
-// <body data-page="account|war|admin"> picks the page; on every page it fills in the header's log in.
+// <body data-page="account|war|messages|admin"> picks the page; on every page it fills in the header's log in.
 (() => {
   if (window.cbMoved) return; // partials.js is sending this page to mohbase.com
   const app = document.getElementById('app');
@@ -129,7 +129,8 @@
     const mine = (k) => me.wars.filter((w) => waiting(w, k.leader ? [k.id] : [])[1]).length + k.asking; // wars to answer, players asking to join
     const invited = me.invitations.filter((i) => !i.asked).length;
     const n = me.wars.filter((w) => waiting(w, lead)[1]).length + invited + me.clans.reduce((sum, k) => sum + k.asking, 0);
-    box.innerHTML = `${admin}<a class="btn-ghost" href="/account">${esc(me.user.nick)}${dot(n, 'Waiting for you')}</a>`;
+    const mail = `<a class="mail" href="${cbUrl.messages()}" title="Messages" aria-label="Messages${me.user.mail ? `, ${me.user.mail} unread` : ''}">${window.cbMail}${me.user.mail ? `<span class="me-dot">${me.user.mail > 99 ? '99+' : me.user.mail}</span>` : ''}</a>`;
+    box.innerHTML = `${mail}${admin}<a class="btn-ghost" href="/account">${esc(me.user.nick)}${dot(n, 'Waiting for you')}</a>`;
 
     // Your clans, at the top of the menu
     document.getElementById('my-menu')?.remove();
@@ -381,7 +382,7 @@
     click('#rename', async () => { const f = $('#me-form'); f.hidden = !f.hidden; if (!f.hidden) f.nick.select(); });
     submit('#me-form', async (v) => { await api('me', v); await redraw(); });
     click('#delete', async () => {
-      if (!confirm('Delete your account? Your log in, old accounts and clan memberships are removed for good.')) return;
+      if (!confirm('Delete your account? Your log in, old accounts, clan memberships and messages are removed for good.')) return;
       await api('me/delete', {});
       location.href = '/';
     });
@@ -856,10 +857,63 @@
     click('.user', async (b) => { if (!b.dataset.ban || confirm(`Block ${b.dataset.name}? They leave their clans and can’t log in.`)) { await api('admin/user', { id: Number(b.dataset.id), banned: !!b.dataset.ban }); await redraw(); } });
   }
 
+  // ---------- messages
+  async function messagesPage(me) {
+    if (!me.user?.ready) {
+      app.innerHTML = `${title('Messages', 'Messages')}${note(me.user ? 'Choose your player first.' : 'Log in to read and write messages.')}<div class="acts" style="margin-top:14px">${me.user ? '<a class="btn" href="/account">Choose your player</a>' : loginButton()}</div>`;
+      return;
+    }
+    const id = Number(params.get('id'));
+    if (!id) {
+      const { people } = await api('messages');
+      app.innerHTML = `${title('Messages', 'Messages')}
+        ${people.length ? `<ul class="mails">${people.map((p) => `<li${p.unread ? ' class="new"' : ''}><a href="${cbUrl.messages(p.id)}"><span class="who">${flag(p.country)}${esc(p.nick)}${p.unread ? `<span class="me-dot">${p.unread}</span>` : ''}</span>
+          <span class="say">${p.mine ? 'You: ' : ''}${esc(p.text)}</span><time>${day(p.sent)}</time></a></li>`).join('')}</ul>`
+        : note(`No messages yet. To write to someone, <a href="${cbUrl.search()}">find their page</a> and press the envelope. It is there for everyone who has an account here.`)}`;
+      return;
+    }
+
+    // One conversation
+    let T = await api(`messages/${id}`);
+    const { who } = T;
+    app.innerHTML = `${title('Messages', `${flag(who.country)}<a href="${cbUrl.player(who.player || `user:${who.id}`)}">${esc(who.nick)}</a>`, [`<a href="${cbUrl.messages()}">All messages</a>`], `<button class="btn-ghost" id="block">${T.blocked ? 'Unblock' : 'Block'}</button>`)}
+      <div class="chat" tabindex="0" aria-label="Messages with ${esc(who.nick)}"></div>
+      ${T.blocked ? note('You blocked this player: they can’t write to you.') : `<form class="write"><textarea class="input" name="text" maxlength="1000" rows="2" required placeholder="Write a message…" aria-label="Message"></textarea><button class="btn">Send</button></form>`}`;
+    const chat = $('.chat');
+    const draw = async () => {
+      const low = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40; // stays at the newest, unless you scrolled up
+      chat.innerHTML = T.messages.length ? T.messages.map((m) => `<div class="say${m.mine ? ' mine' : ''}"><p>${esc(m.text)}</p><time>${day(m.sent)}</time></div>`).join('') : '<p class="none">No messages yet.</p>';
+      if (low) chat.scrollTop = chat.scrollHeight;
+      if (document.visibilityState !== 'visible' || !T.messages.some((m) => m.unread)) return;
+      await api(`messages/${id}/seen`, { last: T.messages.at(-1).id });
+      header(await api('me'));
+    };
+    const look = async () => {
+      const now = await api(`messages/${id}`).catch(() => null); // no connection: next time
+      if (!now || (JSON.stringify(now.messages) === JSON.stringify(T.messages) && !now.messages.some((m) => m.unread))) return;
+      T = now;
+      await draw();
+    };
+    await draw();
+    chat.scrollTop = chat.scrollHeight;
+    if ($('.write')?.getBoundingClientRect().bottom > innerHeight) $('.write').scrollIntoView({ block: 'end' }); // on a phone it's below the menu
+    submit('.write', async (v, f) => { await api(`messages/${id}`, { text: v.text }); f.reset(); await look(); chat.scrollTop = chat.scrollHeight; });
+    const box = $('.write textarea');
+    box?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); box.form.requestSubmit(); } });
+    click('#block', async () => {
+      if (!T.blocked && !confirm(`Block ${who.nick}? They can’t write to you any more.`)) return;
+      await api(`messages/${id}/block`, { on: !T.blocked });
+      location.reload();
+    });
+    // What comes in while you're looking
+    setInterval(() => { if (document.visibilityState === 'visible') look(); }, 20000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(); });
+  }
+
   // ---------- start
   // A link pasted into a tab that already shows this page only changes the part after the #
   if (document.body.dataset.page === 'account') addEventListener('hashchange', () => location.reload());
-  const pages = { account: accountPage, war: warPage, admin: adminPage };
+  const pages = { account: accountPage, war: warPage, messages: messagesPage, admin: adminPage };
   const page = pages[document.body.dataset.page];
   const open = () => document.querySelector('.mast-actions')?.classList.add('on'); // the league can't be reached: the log in button as it is
   if (!page) { // the archive (archive.js) and the front page

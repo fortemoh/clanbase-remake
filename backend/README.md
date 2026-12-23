@@ -8,6 +8,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `account.js` | Discord log in, sessions, choosing an old player or creating an account |
 | `clans.js` | Registering, taking over old clans, adding players, asking to join, kicking, killing a clan, ladders, rankings |
 | `wars.js` | Challenges, results, disputes, rating points |
+| `messages.js` | Private messages between two players with an account: at most 60 an hour, and 20 new people a day; anyone can block anyone |
 | `admin.js` | Approving old accounts, personal links, renaming any player page (table `renames` for those nobody has back), disputes, closing clans, blocking players |
 | `preview.js` | What a shared link shows on Discord: for apps that ask for a preview, the page gets a title, a few words and a picture (drawn by `tools/preview_images.py`) |
 | `site.js` | Pages, scripts, stylesheets and data: what browsers may keep, and until when |
@@ -65,4 +66,4 @@ A clan's page looks the same for everybody. Edit clan, for its members, its lead
 
 ## Personal data
 
-Stored: Discord id and username, a nick, an optional country, notes to the admin, and hashes of session tokens. Not stored: e-mail, IP address, Discord's access token. Usernames, war notes and dispute texts are only shown to the two clans of a war and the admin. "Delete my account" removes the person at once; war results stay with their clans.
+Stored: Discord id and username, a nick, an optional country, notes to the admin, private messages, and hashes of session tokens. Not stored: e-mail, IP address, Discord's access token. Usernames, war notes and dispute texts are only shown to the two clans of a war and the admin, private messages only to the two who wrote them (no page shows them to the admin, but they are plain text in the database). "Delete my account" removes the person at once, with all messages from and to them; war results stay with their clans.

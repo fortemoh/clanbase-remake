@@ -150,3 +150,36 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   .wars .score:empty + * { grid-area: 1 / 2 / 3 / 2; align-self: center; }
   .wars .state { max-width: 130px; }
 }
+
+/* Messages: the envelope on top and on a player's page, who you wrote with, and one conversation */
+.mail { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; }
+.mail:hover { background: #2e2e33; }
+.mail .me-dot { position: absolute; top: -3px; right: -5px; }
+.mail-to { display: inline-grid; place-items: center; min-height: 0; }
+.mail-to svg { width: 19px; height: 15px; margin: 1px 0; }
+.mails { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
+.mails li + li { border-top: 1px solid var(--line-soft); }
+.mails a { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 11px 16px; color: var(--muted); }
+.mails a:hover { background: #2a2a2e; }
+.mails .who { color: var(--gold); font-size: 12.5px; overflow-wrap: anywhere; }
+.mails .me-dot { margin-left: 7px; }
+.mails .say { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mails .new .say, .mails .new .who { font-weight: bold; }
+.mails .new .say { color: #fff; }
+.mails time, .chat time { font-size: 10.5px; color: var(--muted); }
+.chat { display: flex; flex-direction: column; gap: 8px; min-height: 160px; max-height: 58vh; padding: 14px 16px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.chat > :first-child { margin-top: auto; }
+.chat .say { align-self: flex-start; max-width: min(78%, 560px); }
+.chat .say p { margin: 0; padding: 8px 12px; border-radius: 12px 12px 12px 3px; background: #333338; color: #ececf0; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat .mine { align-self: flex-end; text-align: right; }
+.chat .mine p { border-radius: 12px 12px 3px 12px; background: #4a3c08; text-align: left; }
+.chat time { display: block; margin: 2px 4px 0; }
+.chat .none { margin: auto; color: var(--dim); }
+.write { scroll-margin-bottom: 14px; display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; }
+.write textarea { flex: 1; min-width: 0; min-height: 44px; resize: vertical; }
+@media (max-width: 700px) {
+  .mails a { grid-template-columns: minmax(0, 1fr) auto; }
+  .mails .say { grid-row: 2; grid-column: 1 / -1; }
+  .mails .who, .mails .say, .chat .say p { font-size: 14px; }
+  .chat { max-height: 52vh; padding: 12px; }
+}

@@ -14,7 +14,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 export function openDb(file = ':memory:') {
   const sql = new DatabaseSync(file);
   sql.exec('PRAGMA foreign_keys = ON');
-  if (!sql.prepare("SELECT 1 FROM sqlite_master WHERE name = 'users'").get()) sql.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+  sql.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8').replace(/^CREATE (TABLE|VIEW|TRIGGER|(?:UNIQUE )?INDEX) /gm, 'CREATE $1 IF NOT EXISTS ')); // an older copy gets the tables it misses
   const exec = (query, args) => {
     const st = sql.prepare(query);
     if (!st.columns().length) return { results: [], meta: { changes: Number(st.run(...args).changes) } };

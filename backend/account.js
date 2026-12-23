@@ -78,7 +78,7 @@ export async function logout(c) {
 export async function me(c) {
   if (!c.user) return { user: null, ladders: LADDERS };
   const u = c.user;
-  const [requests, players, clans, wars, invitations, todo] = await Promise.all([
+  const [requests, players, clans, wars, invitations, mail, todo] = await Promise.all([
     c.db.all('SELECT player_id, refused FROM requests WHERE user_id = ? ORDER BY created', u.id),
     c.db.all('SELECT player_id FROM claims WHERE user_id = ? ORDER BY created', u.id),
     c.db.all(`SELECT k.id, k.name, k.tag, k.country, m.leader,
@@ -89,10 +89,11 @@ export async function me(c) {
       WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE`, u.id),
     c.db.all(`${WAR} WHERE w.state IN (${OPEN}) AND (w.c1 IN (SELECT clan_id FROM members WHERE user_id = ?) OR w.c2 IN (SELECT clan_id FROM members WHERE user_id = ?)) ORDER BY w.at`, u.id, u.id),
     c.db.all('SELECT k.id, k.name, k.country, i.asked FROM invitations i JOIN clans k ON k.id = i.clan_id WHERE i.user_id = ? AND k.removed = 0 ORDER BY i.created', u.id),
+    c.db.one('SELECT count(*) AS n FROM messages m JOIN users u ON u.id = m.sender WHERE m.receiver = ? AND m.seen = 0 AND u.ready = 1 AND u.banned = 0', u.id),
     c.owner ? c.db.one("SELECT (SELECT count(*) FROM requests WHERE refused = 0) + (SELECT count(*) FROM wars WHERE state = 'disputed') AS n") : null,
   ]);
   return {
-    user: { id: u.id, ready: !!u.ready, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner, todo: todo?.n },
+    user: { id: u.id, ready: !!u.ready, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner, todo: todo?.n, mail: mail.n },
     requests, invitations, players: players.map((p) => p.player_id), clans: clans.map((k) => ({ ...k, lids: (k.lids || '').split(',').filter(Boolean).map(Number) })), wars: wars.map((w) => forViewer(w, true)), ladders: LADDERS,
   };
 }
@@ -119,6 +120,8 @@ export async function remove(c) {
     ['DELETE FROM invitations WHERE user_id = ?', c.user.id],
     ['DELETE FROM placed WHERE player = ?', `user:${c.user.id}`],
     ['DELETE FROM names WHERE player = ?', `user:${c.user.id}`],
+    ['DELETE FROM messages WHERE sender = ? OR receiver = ?', c.user.id, c.user.id],
+    ['DELETE FROM blocks WHERE user_id = ? OR blocked = ?', c.user.id, c.user.id],
     ['DELETE FROM users WHERE id = ?', c.user.id],
   ]);
   return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': setCookie(SESSION, '', 0) } });

@@ -839,6 +839,8 @@
     app.querySelector('#rename-any')?.addEventListener('click', (e) => window.cbRenamePlayer(e.target, player, nick, old));
   };
   const renameAny = '<button class="btn-ghost" id="rename-any">Rename</button>';
+  // For who has an account themselves, on the page of someone else who has one
+  const writeTo = (viewer, user) => (viewer?.user?.ready && user && user.id !== viewer.user.id ? `<a class="btn mail-to" href="${cbUrl.messages(user.id)}" title="Send a message" aria-label="Send ${esc(user.nick)} a message">${window.cbMail}</a>` : '');
 
   // Someone who is new here, so without a page in the archive
   async function newPlayerPage(id) {
@@ -848,7 +850,7 @@
     const { nick, country } = R.user;
     document.title = `ClanBase — ${nick}`;
     app.innerHTML = `${frame({
-      actions: me?.user?.id === R.user.id ? '<button class="btn-ghost" id="rename">Change nick</button>' : me?.user?.owner ? renameAny : '',
+      actions: me?.user?.id === R.user.id ? '<button class="btn-ghost" id="rename">Change nick</button>' : `${me?.user?.owner ? renameAny : ''}${writeTo(me, R.user)}`,
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
       title: `<h1 class="nick">${flag(country)}<span>${esc(nick)}</span></h1>`,
       sub: [country && esc(country)],
@@ -880,7 +882,7 @@
     const asked = me?.requests?.find((q) => q.player_id === id);
     const claim = !me || invite ? '' : asked ? (asked.refused ? '' : '<span class="now">Waiting for the admin</span>') : `<a class="btn" href="/account#claim=${id}">This is me</a>`;
     app.innerHTML = `${frame({
-      actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim),
+      actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user),
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
       title: `<h1 class="nick">${flag(P.country)}<span>${esc(nick)}</span></h1>`,
       sub: [P.country && esc(P.country), gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${id.slice(4)}` : 'Membership record'],

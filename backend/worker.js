@@ -6,6 +6,7 @@ import { file, isKept, page } from './site.js';
 import * as account from './account.js';
 import * as clans from './clans.js';
 import * as wars from './wars.js';
+import * as messages from './messages.js';
 import * as admin from './admin.js';
 import { Fail, db, fail, hash, now } from './lib.js';
 
@@ -56,6 +57,12 @@ const ROUTES = [
   ['POST', '/api/wars/:id/report', 'user', wars.report],
   ['POST', '/api/wars/:id/confirm', 'user', wars.confirm],
   ['POST', '/api/wars/:id/dispute', 'user', wars.dispute],
+
+  ['GET', '/api/messages', 'user', messages.list],
+  ['GET', '/api/messages/:id', 'user', messages.show],
+  ['POST', '/api/messages/:id', 'user', messages.send],
+  ['POST', '/api/messages/:id/seen', 'user', messages.seen],
+  ['POST', '/api/messages/:id/block', 'user', messages.block],
 
   ['GET', '/api/admin', 'owner', admin.overview],
   ['POST', '/api/admin/request', 'owner', admin.request],

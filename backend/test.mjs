@@ -169,7 +169,7 @@ test('every page has a short address, and the older ones lead there', async () =
   const at = (path, host = 'mohbase.com') => worker.fetch(new Request(`https://${host}${path}`), env);
   for (const [path, name] of Object.entries({
     '/': 'home', '/search': 'search', '/search?q=x': 'search', '/clan/5': 'clan', '/clan/5/matches': 'clan', '/player/5': 'player', '/player/p5': 'player', '/player/u5': 'player', '/ladder/560': 'ladder',
-    '/match/5': 'match', '/forum': 'forum', '/forum/spearhead': 'forum', '/thread/IyEwnzr_': 'thread', '/allied-assault': 'home', '/spearhead': 'home', '/war/5': 'war',
+    '/match/5': 'match', '/forum': 'forum', '/forum/spearhead': 'forum', '/thread/IyEwnzr_': 'thread', '/allied-assault': 'home', '/spearhead': 'home', '/war/5': 'war', '/messages': 'messages', '/messages/5': 'messages',
   })) {
     const res = await at(path);
     assert.equal(res.status, 200, path);
@@ -1250,6 +1250,64 @@ test('notes, usernames and open challenges stay between the two clans', async ()
     assert.ok(!seen.includes('discord'), path);
   }
   await x.no(403, `wars/${id}/cancel`, {});
+});
+
+// ---------- messages
+test('two players write to each other, and nobody else reads it', async () => {
+  const [a, b, x] = [await login('22222'), await login('33333'), await login('44444')];
+  const fresh = await login('55555', { fresh: true });
+  assert.equal((await call('messages')).status, 401);
+  await fresh.no(403, 'messages');
+  await a.no(404, `messages/${fresh.id || 999}`, { text: 'hi' });
+  await a.no(400, `messages/${a.id}`, { text: 'hi' });
+  await a.no(400, `messages/${b.id}`, { text: ' \n ' });
+  await a.no(400, `messages/${b.id}`, { text: 'x'.repeat(1001) });
+  await a.ok(`messages/${b.id}`, { text: '  Hello\u202e <b>you</b>\r\n\n\n\nsecond line ' });
+  clock += 5;
+  await a.ok(`messages/${b.id}`, { text: 'Still there?' });
+  assert.deepEqual([(await a.ok('me')).user.mail, (await b.ok('me')).user.mail, (await x.ok('me')).user.mail], [0, 2, 0]);
+  const T = await b.ok(`messages/${a.id}`);
+  assert.deepEqual(T.messages.map((m) => [m.text, m.mine, m.unread]), [['Hello <b>you</b>\n\nsecond line', false, true], ['Still there?', false, true]]);
+  assert.deepEqual([T.who.nick, T.blocked], ['user22222', false]);
+  assert.deepEqual(Object.keys(T.who), ['id', 'nick', 'country', 'player'], 'no Discord name');
+  assert.equal((await b.ok('me')).user.mail, 2, 'asking for them is not reading them');
+  await b.ok(`messages/${a.id}/seen`, { last: T.messages[0].id });
+  assert.equal((await b.ok('me')).user.mail, 1, 'only what was on the screen');
+  await a.ok(`messages/${b.id}/seen`, { last: T.messages[1].id });
+  assert.equal((await b.ok('me')).user.mail, 1, 'the sender cannot do that for them');
+  await b.ok(`messages/${a.id}/seen`, { last: T.messages[1].id });
+  await b.ok(`messages/${a.id}`, { text: 'Yes' });
+  await x.ok(`messages/${a.id}`, { text: 'Me too' });
+  assert.deepEqual((await a.ok('messages')).people.map((p) => [p.nick, p.text, p.mine, p.unread]), [['user44444', 'Me too', 0, 1], ['user33333', 'Yes', 0, 1]]);
+  assert.deepEqual((await x.ok(`messages/${b.id}`)).messages, []);
+  assert.deepEqual((await x.ok('messages')).people.map((p) => p.nick), ['user22222']);
+  await a.ok('me/delete', {});
+  assert.deepEqual([(await b.ok('messages')).people, env.DB.sql.prepare('SELECT count(*) n FROM messages').get().n], [[], 0], 'gone with the account');
+});
+
+test('messages can be blocked, and nobody can write to everyone', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+  await a.ok(`messages/${b.id}`, { text: 'one' });
+  await b.ok(`messages/${a.id}/block`, { on: true });
+  assert.equal((await b.ok(`messages/${a.id}`)).blocked, true);
+  await a.no(403, `messages/${b.id}`, { text: 'two' });
+  await b.no(403, `messages/${a.id}`, { text: 'three' });
+  assert.equal((await a.ok(`messages/${b.id}`)).blocked, false, 'they are not told before they write');
+  await b.ok(`messages/${a.id}/block`, { on: false });
+  await a.ok(`messages/${b.id}`, { text: 'four' });
+  for (let i = 0; i < 25; i++) env.DB.sql.exec(`INSERT INTO users (discord_id, discord_name, nick, ready, created) VALUES ('n${i}', 'n${i}', 'n${i}', 1, 1)`);
+  const others = env.DB.sql.prepare("SELECT id FROM users WHERE nick LIKE 'n%'").all().map((u) => u.id);
+  for (const id of others.slice(0, 19)) await a.ok(`messages/${id}`, { text: 'hi' });
+  await a.no(429, `messages/${others[19]}`, { text: 'hi' });
+  await a.ok(`messages/${b.id}`, { text: 'someone you wrote with before' });
+  await b.ok(`messages/${a.id}`, { text: 'an answer' });
+  await a.ok(`messages/${others[19]}`, { text: 'whoever answers no longer counts' });
+  for (let i = 0; i < 37; i++) await a.ok(`messages/${b.id}`, { text: `${i}` });
+  await a.no(429, `messages/${b.id}`, { text: 'too many' });
+  clock += HOUR + 1;
+  await a.ok(`messages/${b.id}`, { text: 'later' });
+  await admin.ok('admin/user', { id: a.id, banned: true });
+  assert.deepEqual([(await b.ok('me')).user.mail, (await b.ok('messages')).people], [0, []], 'whoever the admin blocks is gone here too');
 });
 
 // ---------- links shared on Discord
