@@ -559,13 +559,14 @@
     app.innerHTML = `${head(T, actions)}
       <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
       ${wars.length ? h3('Wars') + warList(wars, T.open, lead ? [id] : [], id) : ''}
-      <div class="beside${full ? ' buttons' : ''}"><section id="ladders">${shown.length || alive ? h3('Ladders') : ''}
-      ${shown.length ? table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(full ? [['', 'num']] : [])], shown.map((l) => {
+      ${shown.length ? `<div class="beside${full ? ' buttons' : ''}"><section id="ladders">${h3('Ladders')}
+      ${table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(full ? [['', 'num']] : [])], shown.map((l) => {
         const s = standing.get(l);
         return [`<a href="${cbUrl.ladder(l)}">${esc(T.open[l].name)}</a>`, s ? `<span class="rating">${rating(s.rating)}</span>` : '', s ? wld(s) : '',
           ...(full ? [`<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
-      })) : alive ? note(`Not on any ladder.${lead ? ' Press Edit clan to join one.' : ''}`) : ''}</section>
-      <section>${alive ? bestAwards(shown.length || lids.length) : ''}</section></div>
+      }))}</section>
+      <section>${alive ? bestAwards(shown.length) : ''}</section></div>`
+        : alive ? `<div class="beside-none">${bestAwards(8, true)}</div>${lead ? note('Not on any ladder. Press Edit clan to join one.') : ''}` : ''}
       ${k.killed ? '' : `<div id="members">${h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}</div>`}
       ${members}
       ${leaders || T.heirs.length || k.killed ? '' : note('Nobody runs this clan right now.')}

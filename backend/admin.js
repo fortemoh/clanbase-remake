@@ -1,7 +1,7 @@
 // The admin (OWNER_DISCORD_ID): who is which old player, disputes, and closing clans or players.
 import { DAY, FIRST_CLAN, PLAYER_ID, archiveClan, archivePlayer, fail, hash, int, optional, text, token } from './lib.js';
 import { freeNick, give } from './account.js';
-import { drop, role } from './clans.js';
+import { drop, enrol, role } from './clans.js';
 import { WAR, readResult, settle } from './wars.js';
 
 export async function overview(c) {
@@ -95,6 +95,7 @@ export async function clan(c) {
     const who = int(c.body.user, 'The player', 1, 1e12);
     if (!await c.db.one('SELECT 1 FROM members WHERE clan_id = ? AND user_id = ?', id, who)) fail('This player is not in the clan.');
     await c.db.run('UPDATE members SET leader = (user_id = ?) WHERE clan_id = ?', who, id);
+    if (id < FIRST_CLAN) await enrol(c, await archiveClan(c, id));
   } else fail('Unknown action.');
 }
 

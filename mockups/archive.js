@@ -579,14 +579,16 @@
     // and the same one once. Those without a GIF are under Awards only
     const PLACES = { 'smallcup.gif': '1st', 'smallcup_silver.gif': '2nd', 'smallcup_bronze.gif': '3rd', 'cup2.gif': '1st, second league', 'cup3.gif': '1st, third league',
       'cup4.gif': '1st, fourth league', 'ladder1.gif': '1st', 'ladder2.gif': '2nd', 'ladder3.gif': '3rd' };
-    const bestAwards = (n) => {
+    const bestAwards = (n, wide) => { // wide: there are no ladders next to them, so more than four are in two tables
       const best = Object.keys(PLACES), won = C.awards.filter((a) => PLACES[a[0]]);
       if (!won.length) return '';
       won.sort((a, b) => best.indexOf(a[0]) - best.indexOf(b[0]) || (b[1] === 'Premier') - (a[1] === 'Premier') || String(b[4]).localeCompare(String(a[4])));
       const rows = [...new Map(won.map((a) => [`${a[0]} ${awardA(a)}`, a])).entries()].map(([, a]) => a).slice(0, n);
+      const list = (some) => table([{ h: '', cls: 'c' }, { h: 'Award', cls: 'cut' }, { h: 'Place', cls: 'num' }],
+        some.map((a) => [`<img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="">`, awardA(a), PLACES[a[0]]]), 'compact');
+      const half = wide && rows.length > 4 ? Math.ceil(rows.length / 2) : rows.length;
       return `<h3 class="sec-h">Awards <small>${C.awards.length}</small>${C.awards.length > rows.length ? `<a class="r" href="${cbUrl.clan(id, 'awards')}">All awards »</a>` : ''}</h3>
-        ${table([{ h: '', cls: 'c' }, { h: 'Award', cls: 'cut' }, { h: 'Place', cls: 'num' }],
-          rows.map((a) => [`<img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="">`, awardA(a), PLACES[a[0]]]), 'compact')}`;
+        ${half < rows.length ? `<div class="beside two">${list(rows.slice(0, half))}${list(rows.slice(half))}</div>` : list(rows)}`;
     };
     // An old clan nobody runs: its members can take it over
     const wayBack = (now = T) => { if (!fresh && !now?.members.some((m) => m.leader)) window.cbTakeOver?.(me, id, C, C.name, now).catch(() => {}); };

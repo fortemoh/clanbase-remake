@@ -418,7 +418,7 @@ export async function member(c, id) {
   if (c.body.do === 'remove') await drop(c, id, who);
   else if (c.body.do === 'leader') {
     await c.db.run('UPDATE members SET leader = 1 WHERE clan_id = ? AND user_id = ?', id, who);
-    if (id < FIRST_CLAN) await gather(c, await archiveClan(c, id)); // it may be the clan's first
+    if (id < FIRST_CLAN) await enrol(c, await archiveClan(c, id)); // it may be the clan's first: then it's on its old ladders again
   }
   else if (c.body.do === 'member') {
     const done = await c.db.run('UPDATE members SET leader = 0 WHERE clan_id = ? AND user_id = ? AND (SELECT count(*) FROM members WHERE clan_id = ? AND leader = 1) > 1', id, who, id);

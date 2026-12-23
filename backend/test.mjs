@@ -774,6 +774,12 @@ test('the admin changes any clan without being in it, also an old one nobody run
   await admin.ok(`clans/${MQ}/add`, { player: `user:${x.id}` });
   await admin.ok(`clans/${MQ}/member`, { user: x.id, do: 'leader' });
   assert.equal((await x.ok(`clans/${MQ}`)).role, 'leader');
+  const back = (await x.ok(`clans/${MQ}`)).ladders.filter((l) => l.active).map((l) => l.lid);
+  assert.ok(back.length, 'its first leader, however they became one, puts it on its old ladders');
+  await x.ok(`clans/${MQ}/ladder`, { lid: back[0], on: false });
+  await admin.ok(`clans/${MQ}/add`, { player: `user:${a.id}` });
+  await x.ok(`clans/${MQ}/member`, { user: a.id, do: 'leader' });
+  assert.deepEqual((await x.ok(`clans/${MQ}`)).ladders.filter((l) => l.active).map((l) => l.lid), back.slice(1), 'another leader does not undo leaving one');
   await admin.no(404, 'clans/999999/add', { player: PSTN });
   const A = await clanOf(a, 'Alpha');
   await admin.ok(`clans/${A}/add`, { player: `user:${b.id}` });
