@@ -513,17 +513,16 @@
     const back = page.back || new Map(); // which of them have an account
     const ids = page.back ? [] : T.role || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
     for (let i = 0; i < ids.length; i += 90) (await window.cbLive(`claims?ids=${ids.slice(i, i + 90)}`))?.claims.forEach((x) => back.set(x.player_id, x));
-    const chief = (p) => !leaders && !!p[4]; // nobody runs it: the leader is still ClanBase's
+    const chief = (p) => T.heirs.includes(p[0]) || (!leaders && !!p[4]); // made leader here, back or not; or nobody runs it, and the leader is still ClanBase's
     const oldRow = (p) => {
       const now = back.get(p[0]), heir = T.heirs.includes(p[0]);
       const nick = p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1]);
-      const named = `${chief(p) ? `<b title="Leader">${nick}</b>` : nick}${change && p[0] && !now ? pen(`data-player="${esc(p[0])}"`, p[1]) : ''}`;
-      const name = `${flag(p[2])}${heir ? `<span class="heir"><span>${named}</span><span class="dim">leader after log in</span></span>` : named}`;
+      const name = `${flag(p[2])}${chief(p) ? `<b title="Leader">${nick}</b>` : nick}${change && p[0] && !now ? pen(`data-player="${esc(p[0])}"`, p[1]) : ''}`;
       return row(`${name}${now && now.nick !== p[1] ? `<span class="dim">now ${esc(now.nick)}</span>` : ''}`, [ // with an account or without, they are in the clan
         // A personal link gives the old account away without the admin, so members only make one for their clan's own old members
         !now && p[0] && ((T.role && own.has(p[0])) || me.user?.owner) ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Invite</button>` : '',
         full && p[0] ? `<button class="btn-ghost btn-xs old-lead" data-player="${esc(p[0])}" data-nick="${esc(p[1])}" data-do="${heir ? 'member' : 'leader'}"${now ? ' data-back="1"' : ''}>${heir ? 'Make member' : 'Make leader'}</button>` : '',
-        !me.players?.includes(p[0]) && (full || (editing && !heir && !chief(p))) ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''), key(p));
+        !me.players?.includes(p[0]) && (full || (editing && !chief(p))) ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''].join(''), key(p));
     };
     // Leaders first, then everyone A to Z; signs before a nick don't count
     const az = (nick) => String(nick || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(nick || '');
@@ -564,7 +563,7 @@
       })) : alive ? note('Not on any ladder.') : ''}</section></div>
       ${k.killed ? '' : `<div id="members">${h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}</div>`}
       ${members}
-      ${leaders || k.killed ? '' : note('Nobody runs this clan right now.')}
+      ${leaders || T.heirs.length || k.killed ? '' : note('Nobody runs this clan right now.')}
       ${change ? '<div id="add" style="margin-top:12px"></div><div class="acts" style="margin-top:10px"><button class="btn-ghost" id="new-section">Add a section</button></div>' : ''}
       ${full ? `${note('New to ClanBase? Send them this link:')}${linkRow(`${location.origin}/account#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>')}` : ''}
       ${full && (!k.old || admin) ? `${h3('Clan details')}<form class="form" id="clan-form">
@@ -625,7 +624,7 @@
       }
     });
     click('.old-lead', async (b) => {
-      if (b.dataset.do === 'leader' && !b.dataset.back && !confirm(`${b.dataset.nick} has no account yet. They become a leader as soon as they log in and get their old account back.`)) return;
+      if (b.dataset.do === 'leader' && !b.dataset.back && !confirm(`Make ${b.dataset.nick} a leader? They have no account yet, so they can run the clan once they log in and get their old one back.`)) return;
       await go('member', { player: b.dataset.player, do: b.dataset.do });
     });
     $$('.old-link').forEach((b) => b.addEventListener('click', () => createInvite(b, b.dataset.id, b.dataset.nick, (html) => {

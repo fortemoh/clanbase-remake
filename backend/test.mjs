@@ -616,7 +616,8 @@ test('a leader can make any old member leader, also one who is not back yet', as
   await a.no(400, `clans/${ICR}/member`, make('hid:1', 'leader'));
   await a.ok(`clans/${ICR}/member`, make(BOOMER, 'leader'));
   assert.deepEqual((await a.ok(`clans/${ICR}`)).heirs, [BOOMER]);
-  assert.deepEqual((await x.ok(`clans/${ICR}`)).heirs, [], 'only for its members');
+  assert.deepEqual((await x.ok(`clans/${ICR}`)).heirs, [BOOMER], 'everyone sees who leads it');
+  assert.deepEqual((await (await call(`clans/${ICR}`)).json()).heirs, [BOOMER], 'also without logging in');
   await a.ok(`clans/${ICR}/member`, make(BOOMER, 'member'));
   assert.deepEqual((await a.ok(`clans/${ICR}`)).heirs, [], 'taken back');
   await a.ok(`clans/${ICR}/member`, make(BOOMER, 'leader'));

@@ -53,9 +53,6 @@ button:disabled { opacity: .5; cursor: default; }
 }
 .people .r-name > span { margin-left: 7px; font-size: 11px; }
 .people .r-name > .nm { margin-left: 0; font-size: inherit; } /* keeps the GIF with the name's last word */
-.people .r-name > .heir { margin: -5.5px 0; font-size: inherit; } /* made leader, but not back yet: said under the name, in a row as high as the others */
-.heir > span { display: flex; align-items: center; }
-.heir > .dim { margin-top: -4px; font-size: 11px; white-space: nowrap; }
 .roster .people li.made { display: block; border-top: 0; padding-top: 0; font-size: 11px; }
 .made + .stats { margin-top: 14px; }
 .tbl .clan-cell .btn-xs { flex: none; display: inline-block; margin-left: 10px; white-space: nowrap; }

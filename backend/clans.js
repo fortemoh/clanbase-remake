@@ -79,7 +79,7 @@ export async function show(c, id) {
     c.db.all(`${WAR} WHERE w.c1 = ? OR w.c2 = ? ORDER BY w.at DESC LIMIT 100`, id, id),
     c.user ? c.db.all('SELECT i.asked, u.id, u.nick, u.country FROM invitations i JOIN users u ON u.id = i.user_id WHERE i.clan_id = ? ORDER BY i.created', id) : [],
     c.db.all('SELECT player FROM former WHERE clan_id = ?', id),
-    c.user ? c.db.all('SELECT player FROM heirs WHERE clan_id = ?', id) : [],
+    c.db.all('SELECT player FROM heirs WHERE clan_id = ?', id),
     c.db.all('SELECT player, nick FROM names WHERE clan_id = ?', id),
     c.db.all('SELECT player, nick, country FROM added WHERE clan_id = ?', id),
     sections(c, id),
@@ -93,7 +93,7 @@ export async function show(c, id) {
     added, // old players without an account its members put in
     former: former.map((f) => f.player), // archived members who are no longer in the clan
     names: Object.fromEntries(names.map((n) => [n.player, n.nick])), // archived members its members renamed, and the nick of those with an account (user:<id>) who chose one for this clan
-    heirs: mine || c.owner ? heirs.map((h) => h.player) : [], // archived members who lead it once they are back
+    heirs: heirs.map((h) => h.player), // archived members made leader: shown as one at once, and can run it once they are back
     mine: me ? (me.asked ? 'asked' : 'invited') : null, // you asked to join, or are invited
     invitations: mine?.leader || c.owner ? invitations : [],
     // Challenges are between the two clans; everyone sees agreed and played wars
