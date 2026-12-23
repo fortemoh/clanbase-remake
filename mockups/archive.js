@@ -577,11 +577,12 @@
     // [icon, league, competition, lid, first seen]; by the name its cup or ladder has here, unless the saved one says which league it was
     const awardA = (a, name = (n) => n) => { const n = name((a[3] && !/^\w+ league /.test(a[2]) && lname.get(a[3])) || a[2]); return a[3] ? ladderA(a[3], n) : esc(n); };
     const short = (n) => n.replace(/^MoHAA (?!Cup)/, ''); // on Home, where there is little room
-    // The best n of them, for on Home: cups before ladders, gold before silver before bronze, the newest first, and the same
+    // The best n of them, for on Home: those for Medal of Honor before other games' (national teams have those), cups before ladders, gold before silver before bronze, the newest first, and the same
     // one once. Those without a GIF are under Awards only
     const bestAwards = (n) => {
       const best = Object.keys(PLACES), won = C.awards.filter((a) => PLACES[a[0]]);
-      won.sort((a, b) => best.indexOf(a[0]) - best.indexOf(b[0]) || (b[1] === 'Premier') - (a[1] === 'Premier') || String(b[4]).localeCompare(String(a[4])));
+      const other = (a) => !a[3] && (!/MoH|Medal of Honor|\bObj|Deathmatch|\bTDM (Default|Realism)/i.test(a[2]) || /\b(UT|Q[234]|QL|CoD|CS|SoF|BF|DoD|HL)/i.test(a[2])); // as in backend/extract.mjs
+      won.sort((a, b) => other(a) - other(b) || best.indexOf(a[0]) - best.indexOf(b[0]) || (b[1] === 'Premier') - (a[1] === 'Premier') || String(b[4]).localeCompare(String(a[4])));
       const rows = [...new Map(won.map((a) => [`${a[0]} ${awardA(a)}`, a])).entries()].map(([, a]) => a).slice(0, n);
       return rows.length && `<h3 class="sec-h">Awards <small>${C.awards.length}</small>${C.awards.length > rows.length ? `<a class="r" href="${cbUrl.clan(id, 'awards')}">All awards »</a>` : ''}</h3>
         <ul class="facts">${rows.map((a) => `<li title="${PLACES[a[0]]}"><img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="${PLACES[a[0]]}"><span>${awardA(a, short)}</span></li>`).join('')}</ul>`;

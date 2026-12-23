@@ -9,7 +9,7 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
 # A clan's name, everywhere it is listed; its tag and what people wrote stay as they were: {clan: (name, name it becomes)}
-CLAN_RENAMES = {164499: ('NED', 'Team Netherlands')}
+CLAN_RENAMES = {164499: ('NED', 'Team Netherlands'), 322463: ('SWE', 'Team Sweden')}
 # National teams of every game on ClanBase: members who were in no other clan here never played Medal of Honor (the saved
 # list says which game each of them played). They are off the list, and their pages, with nothing else on them, go.
 ONLY_MOH_PLAYERS = {164499}
@@ -20,6 +20,18 @@ LEFT_OUT = {164499: [f'hid:{h}' for h in (
     2704921, 2745379, 2359900, 2085351, 883708, 2416265, 2761998, 1512741, 3086484, 2103738, 2937561, 3353001, 2922974,
     2868691, 2862125, 938692, 2894564, 2475213, 2660962, 1950102, 3086536, 2443793, 312527, 2845476, 2298731, 1949144,
     2821968, 2683967, 1600549, 2903466, 2222330, 2968513, 2677527)]}
+
+# Team Sweden: the member lists of its two accounts (2008, and 2013 for every game on ClanBase) as one: the players of their
+# Medal of Honor sections and those named here, everyone once. Whoever else was on them goes from the clan's history, as above.
+# {clan: ([section, in this order: the names it had], {member: the section they are in, or None})}
+ONE_LIST = {322463: (
+    [('Medal of Honor : Default', ('Medal Of Honor:AA Default',)), ('Medal of Honor : Realism', ('Medal Of Honor : Realism', 'Medal Of Honor:AA Realism')),
+     ('Medal of Honor : Spearhead', ('Spearhead', 'Spearhead RO')), ('Honorary', ()), ('Retired', ())],
+    {**{f'hid:{h}': 'Medal of Honor : Default' for h in (2761200, 2051202, 2515100)},  # punG-, zoorz, SmacK-: there in 2013
+     **{f'hid:{h}': 'Medal of Honor : Spearhead' for h in (2414702, 3097818,  # WishMasteR, nemesis: there in 2013
+                                                           2783983, 2756801)},  # TriZoX, Extreme: in its Spearhead cup line-ups
+     **{f'hid:{h}': 'Honorary' for h in (3084528, 2449599, 2145575)},  # keokje, Ryu, shin: honorary, and long in Medal of Honor clans
+     **{f'hid:{h}': None for h in (3217562, 3278923, 2778537)}})}  # aquiles, 100kgPUNG, Spooze: in no game's section, Medal of Honor players
 
 # A clan's record on a ladder, where ClanBase reset it but not the rating: the last one saved before that.
 # {(clan, ladder): (won, lost, drawn)}
@@ -61,6 +73,13 @@ def rename(out, cid, old, new):
             if d == 'c' and str(cid) in data and data[str(cid)].get('name') == old:
                 data[str(cid)]['name'] = new
                 k += 1
+            if d == 'c' and new in (data.get(str(cid)) or {}).get('names', []):  # it isn't a former name as well
+                data[str(cid)]['names'].remove(new)
+                k += 1
+            for r in data if f.name == 'search-clans.json' else []:  # [clan, name, tag, country, matches, former names]
+                if r[0] == cid and r[5:] == [new]:
+                    del r[5:]
+                    k += 1
             if k:
                 dump(f, data)
                 n += k
@@ -68,10 +87,10 @@ def rename(out, cid, old, new):
         print(f'{old} ({cid}) is {new}: {n} places')
 
 
-def only_moh_players(out, cid):
+def only_moh_players(out, cid, listed=()):
     pages = {f: load(f) for f in (out / 'p').glob('*.json')}
     gone = {pl: page for shard in pages.values() for pl, page in shard.items()
-            if page.get('clans') and all(c['cid'] == cid for c in page['clans'])}
+            if pl not in listed and page.get('clans') and all(c['cid'] == cid for c in page['clans'])}
     if not gone:
         return
     for f, shard in pages.items():
@@ -127,6 +146,26 @@ def leave_out(out, cid, players):
     print(f'{len(left)} members of {cid} left out')
 
 
+def one_list(out, cid, sections, players):
+    f = out / 'c' / f'{cid % 500}.json'
+    clans = load(f)
+    now = {old: name for name, others in sections for old in (name, *others)}
+    order = [name for name, _ in sections]
+    rows = []
+    for r in clans[str(cid)]['roster']:
+        if r[0] in players or r[3] in now and not (r[3] == 'Honorary' and r[0] not in players):
+            r[3], r[8], r[11] = players[r[0]] if r[0] in players else now[r[3]], None, 1
+            rows.append(r)
+    rows.sort(key=lambda r: order.index(r[3]) if r[3] else len(order))
+    if rows != clans[str(cid)]['roster']:
+        clans[str(cid)]['roster'] = rows
+        dump(f, clans)
+    listed = {r[0] for r in rows}
+    only_moh_players(out, cid, listed)
+    leave_out(out, cid, sorted(pl for f in (out / 'p').glob('*.json') for pl, page in load(f).items()
+                               if pl not in listed and any(c['cid'] == cid for c in page.get('clans') or [])))
+
+
 def set_record(out, cid, lid, record):
     """In the ladder's list of all clans and on the clan's page; the saved rankings stay as they were."""
     f = out / 'l' / f'{lid}.json'
@@ -148,6 +187,8 @@ def apply(out=DATA):
         rename(out, cid, old, new)
     for cid in ONLY_MOH_PLAYERS:
         only_moh_players(out, cid)
+    for cid, (sections, players) in ONE_LIST.items():
+        one_list(out, cid, sections, players)
     for cid, players in LEFT_OUT.items():
         leave_out(out, cid, players)
     for (cid, lid), record in RECORDS.items():

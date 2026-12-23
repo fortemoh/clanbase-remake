@@ -110,7 +110,8 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           2089789: 1594983, 1383485: 1594983,  # the fanatic's clan
           2095974: 2139745,  # TripniX
           1400299: 226918,  # Comandos (2007)
-          1704761: 1299221}  # last )2enaissance's 2009 account ("2", last )2enaissance - phoenix) into the one with the cup, by request
+          1704761: 1299221,  # last )2enaissance's 2009 account ("2", last )2enaissance - phoenix) into the one with the cup, by request
+          1487544: 322463}  # Team Sweden's 2008-2013 account, for every game on ClanBase, into the Medal of Honor one (tools/clan_requests.py)
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
