@@ -1,4 +1,5 @@
-// What a link to a page shows when it's shared, on Discord for one: a title, a few words and the CB emblem.
+// What a link to a page shows when it's shared, on Discord and Facebook for two: a title, a few words and a picture, which is
+// the banner for the front page and Log in, and the CB emblem for the others (both by tools/preview_images.py).
 // The pages are drawn in the browser, which those apps don't do, so they get the same page with these tags.
 // Only what everyone can see on the page itself goes in.
 import * as account from './account.js';
@@ -15,7 +16,10 @@ const count = (n, one, many = `${one}s`) => (n ? `${n.toLocaleString('en-GB')} $
 const dots = (...parts) => parts.filter(Boolean).join(' · ');
 const some = (names, max) => names.slice(0, max).join(', ') + (names.length > max ? ` and ${names.length - max} more` : '');
 
-const HOME = ['ClanBase for Medal of Honor', 'The old ladders, cups, clans and forums are back, in a fan-made remake. Log in with Discord, take back your old clan and play again.'];
+const HOME = ['ClanBase is back for Medal of Honor', 'Reclaim your old account and clans, and play ladder wars again. With the old ladders, cups, clans and forums of Allied Assault and Spearhead, 2002–2013.'];
+const PICTURES = 2; // raised when a picture changes: apps keep one by its address
+// First, second and third place, short; a lower league's keeps its words
+const medal = (line) => line.replace(/^(?:(Winner|Nr 1|1\.)|(Second place|Nr 2|2\.)|(?:Third place|Nr 3|3\.)) (?!(?:second|third|fourth) league)/, (_, first, second) => (first ? '🥇 ' : second ? '🥈 ' : '🥉 '));
 const FIXED = {
   '/': HOME,
   '/account': ['Log in to ClanBase', 'Log in with Discord, pick the player you were and take back your old clan, or start a new one.'],
@@ -97,12 +101,14 @@ export async function preview(env, url, html) {
   const c = { env, url, db: db(env), now: now(), user: null, owner: false }; // looks as someone who isn't logged in
   let found = FIXED[url.pathname];
   try { found ||= await PAGES[kind]?.(c, id, view); } catch { /* no such page, or not for everyone */ }
-  const [title, about] = found || HOME;
+  const [title, about] = found || HOME, lines = [about].flat().filter(Boolean).join('\n').split('\n');
+  const big = !found || ['/', '/account'].includes(url.pathname);
   const tags = {
     'og:site_name': 'ClanBase', 'og:type': 'website', 'og:url': url.origin + url.pathname, 'og:title': title,
-    'og:description': [about].flat().filter(Boolean).join('\n').slice(0, 300), 'og:image': `${url.origin}/img/clanbase.png`,
+    'og:description': lines.map(medal).join('\n').slice(0, 300), 'og:image': `${url.origin}/img/${big ? 'banner' : 'clanbase'}.png?v=${PICTURES}`,
+    'og:image:width': big ? 1200 : 512, 'og:image:height': big ? 630 : 512, 'og:image:alt': 'ClanBase',
   };
-  return html.replace(/<title>[^<]*<\/title>/, () => [`<title>${esc(title)}</title>`, '<meta name="theme-color" content="#e3a90f">', '<meta name="twitter:card" content="summary">',
-    `<meta name="description" content="${esc([about].flat().filter(Boolean).join('. ').replace(/\n/g, ', ').slice(0, 300))}">`, // for search engines
+  return html.replace(/<title>[^<]*<\/title>/, () => [`<title>${esc(title)}</title>`, '<meta name="theme-color" content="#ffcc00">', `<meta name="twitter:card" content="${big ? 'summary_large_image' : 'summary'}">`,
+    `<meta name="description" content="${esc(lines.join('. ').slice(0, 300))}">`, // for search engines
     ...Object.entries(tags).map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`)].join('\n  '));
 }

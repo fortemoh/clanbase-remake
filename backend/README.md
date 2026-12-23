@@ -9,7 +9,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `clans.js` | Registering, taking over old clans, adding players, asking to join, kicking, killing a clan, ladders, rankings |
 | `wars.js` | Challenges, results, disputes, rating points |
 | `admin.js` | Approving old accounts, personal links, renaming any player page (table `renames` for those nobody has back), disputes, closing clans, blocking players |
-| `preview.js` | What a shared link shows on Discord: for apps that ask for a preview, the page gets a title, a few words and a picture |
+| `preview.js` | What a shared link shows on Discord: for apps that ask for a preview, the page gets a title, a few words and a picture (drawn by `tools/preview_images.py`) |
 | `site.js` | Pages, scripts, stylesheets and data: what browsers may keep, and until when |
 | `version.js` | The version of the archive's data, written by `extract.mjs` |
 | `lib.js` | Input checks, database and archive access, the open ladders |

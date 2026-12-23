@@ -1277,11 +1277,22 @@ test('a shared link shows what the page is about', async () => {
   const player = await shared('/player/2612606');
   assert.equal(player.title, 'Inco^');
   assert.match(player.about, /^France · \d+ clans\nClans: /);
-  assert.equal(player.image, `${SITE}/img/clanbase.png`);
-  assert.equal((await assets.fetch(new Request(player.image))).headers.get('content-type'), 'image/png');
+  assert.match(player.image, /\/img\/clanbase\.png\?v=\d+$/);
+  assert.match(player.html, /"twitter:card" content="summary"/);
+  const home = await shared('/');
+  assert.match(home.image, /\/img\/banner\.png\?v=\d+$/, 'the front page has the big picture');
+  assert.match(home.html, /"twitter:card" content="summary_large_image"/);
+  for (const [{ html, image }, size] of [[player, '512x512'], [home, '1200x630']]) {
+    const r = await assets.fetch(new Request(image)), png = new DataView(await r.arrayBuffer());
+    assert.equal(r.headers.get('content-type'), 'image/png');
+    assert.equal(`${png.getUint32(16)}x${png.getUint32(20)}`, size);
+    assert.equal(['width', 'height'].map((k) => html.match(new RegExp(`og:image:${k}" content="(\\d+)"`))[1]).join('x'), size);
+  }
   assert.equal((await shared('/player/3014732')).title, 'SnideR', 'a page that moved');
-  assert.match((await shared('/clan/9000001')).about, /Winner MoHAA Cup 2021/);
-  assert.match((await shared('/ladder/595')).about, /open now.*\n1\. .+ \(1\.000\)/);
+  assert.match((await shared('/clan/9000001')).about, /🥇 MoHAA Cup 2021/);
+  assert.match((await shared('/clan/9000001')).html, /<meta name="description" content="[^"]*Winner MoHAA Cup 2021/, 'in words for search engines');
+  assert.match((await shared('/clan/1001236')).about, /Winner second league/, "a lower league's says so");
+  assert.match((await shared('/ladder/595')).about, /open now.*\n🥇 .+ \(1\.000\)/);
   assert.match((await shared(`/clan/${p.A}`)).about, /Belgium · 1 member\nObjective Realism: 1\.000/);
   assert.equal((await shared('/match/1291005')).title, 'FF 10–30 The Dalay Lamas Clan');
   assert.match((await shared('/')).title, /ClanBase/);
