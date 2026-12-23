@@ -845,11 +845,18 @@
         `<span class="dim">${when(i.expires)}</span>`, `<button class="btn-ghost btn-xs danger uninvite" data-id="${i.player_id}">Withdraw</button>`]))}</div>` : ''}
       ${A.disputes.length ? h3('Disputes') + warList(A.disputes, me.ladders, []) : ''}
       ${A.claims.length ? h3('Accounts given back') + table([['Old account'], ['Now'], ['', 'num']], A.claims.map((x) => [oldA(x.player_id, old.get(x.player_id)), `${esc(user.get(x.user_id)?.nick)} <span class="dim">(${esc(user.get(x.user_id)?.discord)})</span>`, `<button class="btn-ghost btn-xs danger unclaim" data-id="${x.player_id}">Take back</button>`])) : ''}
-      ${A.clans.length ? h3('Clans') + table([['Clan'], ['Members with an account', 'num'], ['', 'num']], A.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${k.removed ? `<span class="dim">${esc(k.name)}</span>` : clanA(k.id, k.name)}</span>`, k.members,
+      ${A.clans.length ? h3('Clans') + table([['Clan'], ['Members', 'num'], ['', 'num']], A.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${k.removed ? `<span class="dim">${esc(k.name)}</span>` : clanA(k.id, k.name)}</span>`, `<span data-count="${k.id}">${k.id < NEW_CLAN ? '…' : k.members + k.added.length}</span>`,
         `<button class="btn-ghost btn-xs${k.removed ? '' : ' danger'} clan" data-id="${k.id}" data-do="${k.removed ? 'open' : 'close'}" data-name="${esc(k.name)}">${k.removed ? 'Open again' : 'Close'}</button>`])) : ''}
       ${h3('Players')}
       ${table([['Player'], ['Discord'], ['Last seen'], ['', 'num']], A.users.map((u) => [u.ready ? `${flag(u.country)}${esc(u.nick)}` : A.requests.some((q) => q.user_id === u.id) ? '<span class="now">Waiting for you</span>' : '<span class="dim">Hasn’t chosen a player</span>', `<span class="dim">${esc(u.discord)}</span>`, `<span class="dim">${day(u.seen)}</span>`,
         u.id === me.user.id ? '' : `${u.ready ? `<button class="btn-ghost btn-xs nick" data-id="${u.id}" data-nick="${esc(u.nick)}">Change nick</button> ` : ''}<button class="btn-ghost btn-xs${u.banned ? '' : ' danger'} user" data-id="${u.id}" data-ban="${u.banned ? '' : 1}" data-name="${esc(u.discord)}">${u.banned ? 'Unblock' : 'Block'}</button>`]))}`;
+
+    // All its members, as on its page (clanHome): with an account, ClanBase's own list, and those put in here
+    A.clans.filter((k) => k.id < NEW_CLAN).forEach(async (k) => {
+      const list = new Set(((await archive(`c/${k.id % 500}.json`))?.[k.id]?.roster || []).map((p) => p[0] || `nick:${p[1]}`).filter((p) => !k.gone.includes(p)));
+      const box = $(`[data-count="${k.id}"]`);
+      if (box) box.textContent = k.members + list.size + k.added.filter((p) => !list.has(p)).length;
+    });
 
     click('.answer', async (b) => {
       await api('admin/request', { player: b.dataset.id, user: Number(b.dataset.user), approve: !!b.dataset.ok });
