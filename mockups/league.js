@@ -114,6 +114,8 @@
       el.hidden = !!me.user?.ready;
       if (me.user) el.textContent = me.requests.some((q) => !q.refused) ? 'See your request' : 'Choose your player';
     });
+    const welcome = document.querySelector('.launch'), back = document.getElementById('back');
+    if (welcome && back) welcome[me.user ? 'before' : 'after'](back); // who is in knows the welcome post
     if (!me.user) { box.innerHTML = `<a class="btn" href="${esc(loginUrl())}">Log in</a>`; return; }
     const dot = (n, title) => (n ? ` <span class="me-dot" title="${title}">${n}</span>` : '');
     const admin = me.user.owner ? `<a class="btn-ghost" href="/admin">Admin${dot(me.user.todo, 'Waiting for you')}</a>` : '';
@@ -137,12 +139,16 @@
       ${me.clans.length ? `<h4>My clans</h4>${me.clans.map((k) => `<a href="${cbUrl.clan(k.id)}"${k.id === here ? ' class="active"' : ''}>${esc(k.name)}${cup(k.id)}${dot(mine(k), 'Waiting for you')}</a>`).join('')}` : ''}</nav></section>`);
   }
 
-  // The front page: the next wars and last results, once there are any, and the clans that are back
-  async function homeWars() {
-    const box = document.getElementById('wars');
+  // The front page: the clans and players that are back. Above the welcome post for who is logged in (header), under it for visitors
+  async function homeBack() {
+    const box = document.getElementById('back');
     if (!box) return;
-    await window.cbDraw('wars', (W) => { if (W) box.innerHTML = `${W.next.length ? h3('Next wars') + warTable(W.next, W.ladders, []) : ''}${W.last.length ? h3('Last results') + warTable(W.last, W.ladders, []) : ''}
-      ${W.clans.length ? `${h3(`Clans that are back <small>${W.clans.length}</small>`)}<ul class="clans-back">${W.clans.map((k) => `<li>${flag(k.country)}${clanA(k.id, k.name)}</li>`).join('')}</ul>` : ''}`; });
+    // Signs before a name don't count, as in the member lists
+    const az = (s) => s.replace(/^[^\p{L}\p{N}]+/u, '') || s;
+    const list = (title, all, name, link) => (all.length ? `${h3(`${title} <small>${all.length}</small>`)}<ul class="is-back">${[...all].sort((a, b) => az(name(a)).localeCompare(az(name(b)), 'en', { numeric: true }))
+      .map((x) => `<li>${flag(x.country)}${link(x)}</li>`).join('')}</ul>` : '');
+    await window.cbDraw('back', (B) => { if (B) box.innerHTML = list('Clans that are back', B.clans, (k) => k.name, (k) => clanA(k.id, k.name))
+      + list('Players who are back', B.players, (p) => p.nick, (p) => `<a href="${cbUrl.player(p.id)}">${esc(p.nick)}</a>`); });
   }
 
   // ---------- who you are: finding your old player
@@ -863,7 +869,7 @@
       await window.cbCups;
       if (me) header(me); else open();
     });
-    window.cbCups.then(homeWars);
+    window.cbCups.then(homeBack);
     return;
   }
   app.innerHTML = '<p class="dim loading">Loading…</p>';

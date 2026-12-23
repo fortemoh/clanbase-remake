@@ -26,6 +26,7 @@ const ROUTES = [
   ['GET', '/api/player', 'all', account.player],
   ['GET', '/api/nicks', 'all', account.nicks],
   ['GET', '/api/claims', 'user', account.claims],
+  ['GET', '/api/back', 'all', account.returned],
 
   ['GET', '/api/clans', 'all', clans.which],
   ['POST', '/api/clans', 'user', clans.create],
@@ -48,7 +49,6 @@ const ROUTES = [
   ['POST', '/api/clans/:id/ladder', 'user', clans.ladder],
   ['GET', '/api/ladders/:id', 'all', clans.ranking],
 
-  ['GET', '/api/wars', 'all', wars.latest],
   ['POST', '/api/wars', 'user', wars.challenge],
   ['GET', '/api/wars/:id', 'any', wars.show],
   ['POST', '/api/wars/:id/answer', 'user', wars.answer],

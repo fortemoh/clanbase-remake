@@ -708,7 +708,7 @@ test('an old member changes a clan nobody runs without becoming its leader', asy
   await a.ok('clans/edit', { id: ICR });
   await a.ok('clans/edit', { id: ICR }); // once more changes nothing
   assert.deepEqual([await roles(), (await look()).ladders.filter((s) => s.active)], [[[a.id, 0]], []], 'a member, and off the ladders');
-  assert.deepEqual((await b.ok('wars')).clans, [], 'not back yet');
+  assert.deepEqual((await b.ok('back')).clans, [], 'not back yet');
 
   const C = JSON.parse(await (await assets.fetch(new Request(`${SITE}/data/c/${ICR % 500}.json`))).text())[ICR];
   const chief = C.roster.find((r) => r[0] && r[4]), other = C.roster.find((r) => r[0] && !r[4] && ![PSTN, BOOMER].includes(r[0]))[0];
@@ -1122,27 +1122,20 @@ test('a killed old clan goes back to the archive and can be taken over again', a
   assert.equal((await b.ok(`clans/${ICR}`)).role, 'leader');
 });
 
-test('everyone sees the next wars and last results, without notes', async () => {
-  const p = await pair();
-  const { id } = await p.a.ok('wars', dare(p.A, p.B));
-  assert.equal((await p.a.ok('wars')).next.length, 0, 'not before it is agreed');
-  await p.b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
-  const seen = await (await call('wars')).json();
-  assert.deepEqual([seen.next.length, seen.next[0].n1, seen.next[0].note], [1, 'Alpha', undefined]);
-  clock += 2 * HOUR;
-  await p.a.ok(`wars/${id}/report`, { rounds: [9, 5, 9, 5] });
-  await p.b.ok(`wars/${id}/confirm`, { reported_at: clock });
-  const after = await (await call('wars')).json();
-  assert.deepEqual([after.next.length, after.last[0].id], [0, id]);
-});
-
-test('the front page gets the clans someone runs, A to Z', async () => {
-  const p = await pair();
-  await clanOf(p.b, 'aardvarks', 0);
-  const names = async () => (await (await call('wars')).json()).clans.map((k) => k.name);
-  assert.deepEqual(await names(), ['aardvarks', 'Alpha', 'Bravo']);
-  await p.a.ok(`clans/${p.A}/leave`, {});
-  assert.deepEqual(await names(), ['aardvarks', 'Bravo']);
+test('the front page gets the old clans someone runs and the players who are back, once each', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+  const look = async () => { const r = await (await call('back')).json(); return [r.clans.map((k) => k.id), r.players.map((p) => p.id)]; };
+  assert.deepEqual(await look(), [[], []]);
+  await become(a, admin, PSTN);
+  await clanOf(b, 'New here', 0);
+  assert.deepEqual(await look(), [[], [PSTN]], 'new players and clans are not back');
+  await a.ok('clans/take', { id: ICR });
+  await a.ok('request', { player: BOOMER });
+  await admin.ok('admin/request', { player: BOOMER, user: a.id, approve: true });
+  assert.deepEqual(await look(), [[ICR], [PSTN]], 'someone with two old accounts is there once');
+  assert.deepEqual(Object.keys((await (await call('back')).json()).players[0]), ['id', 'nick', 'country'], 'no Discord name');
+  await a.ok(`clans/${ICR}/leave`, {});
+  assert.deepEqual((await look())[0], []);
 });
 
 // ---------- arranging wars
@@ -1478,7 +1471,7 @@ test('a page asks at once for the files it reads', async () => {
   await has('/allied-assault', 'index.json');
   await has('/spearhead', 'index-sh.json');
   assert.match(await has('/search', 'search-players.json'), /nicks$/);
-  assert.equal(await has('/', 'cups.json'), '/api/me /api/wars');
+  assert.equal(await has('/', 'cups.json'), '/api/me /api/back');
   assert.deepEqual(early('/clan/10000001').asked.filter((x) => x.includes('/c/')), []); // new here
 });
 

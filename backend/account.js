@@ -1,5 +1,5 @@
 // Logging in with Discord, the player's own account, and getting old player pages back.
-import { DAY, PLAYER_ID, archivePlayer, country, fail, hash, optional, seal, text, token, unseal, LADDERS } from './lib.js';
+import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, country, fail, hash, optional, seal, text, token, unseal, LADDERS } from './lib.js';
 import { drop, inherit } from './clans.js';
 import { OPEN, WAR, forViewer } from './wars.js';
 
@@ -213,4 +213,15 @@ export async function nicks(c) {
       FROM users WHERE ready = 1 AND banned = 0 AND NOT EXISTS (SELECT 1 FROM claims WHERE user_id = users.id)`),
   ]);
   return { nicks: back.map((r) => [r.player_id, r.nick]), fresh: fresh.map((r) => [`user:${r.id}`, r.nick, r.country, r.clans]) };
+}
+
+// For the front page: the old clans someone runs again, and the players who have their old account back, A to Z.
+// Whoever has several old accounts is there once, by the first one they got
+export async function returned(c) {
+  const [clans, players] = await Promise.all([
+    c.db.all('SELECT k.id, k.name, k.country FROM clans k WHERE k.id < ? AND k.removed = 0 AND EXISTS (SELECT 1 FROM members m WHERE m.clan_id = k.id AND m.leader = 1) ORDER BY k.name COLLATE NOCASE', FIRST_CLAN),
+    c.db.all(`SELECT (SELECT player_id FROM claims WHERE user_id = u.id ORDER BY created, player_id LIMIT 1) AS id, u.nick, u.country
+      FROM users u WHERE u.banned = 0 AND EXISTS (SELECT 1 FROM claims WHERE user_id = u.id) ORDER BY u.nick COLLATE NOCASE`),
+  ]);
+  return { clans, players };
 }
