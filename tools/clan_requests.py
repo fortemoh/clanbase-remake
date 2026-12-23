@@ -9,7 +9,8 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
 # A clan's name, everywhere it is listed; its tag and what people wrote stay as they were: {clan: (name, name it becomes)}
-CLAN_RENAMES = {164499: ('NED', 'Team Netherlands'), 322463: ('SWE', 'Team Sweden')}
+CLAN_RENAMES = {164499: ('NED', 'Team Netherlands'), 322463: ('SWE', 'Team Sweden'), 679494: ('UK', 'Team United Kingdom'), 669280: ('FRA', 'Team France'),
+                553089: ('BEL', 'Team Belgium'), 322250: ('HUN', 'Team Hungary'), 558937: ('DEN', 'Team Denmark')}
 # National teams of every game on ClanBase: members who were in no other clan here never played Medal of Honor (the saved
 # list says which game each of them played). They are off the list, and their pages, with nothing else on them, go.
 ONLY_MOH_PLAYERS = {164499}
@@ -32,6 +33,11 @@ ONE_LIST = {322463: (
                                                            2783983, 2756801)},  # TriZoX, Extreme: in its Spearhead cup line-ups
      **{f'hid:{h}': 'Honorary' for h in (3084528, 2449599, 2145575)},  # keokje, Ryu, shin: honorary, and long in Medal of Honor clans
      **{f'hid:{h}': None for h in (3217562, 3278923, 2778537)}})}  # aquiles, 100kgPUNG, Spooze: in no game's section, Medal of Honor players
+
+# Five more national teams: only the members listed in this file stay, those of Medal of Honor sections, cup line-ups and clans.
+# {clan: {player: nick}}
+NATIONAL_TEAMS = Path(__file__).resolve().parent / 'national_teams.json'
+SECTIONS = {(679494, 'hid:2988236'): 'MoH:AA'}  # revoltz: in its Medal of Honor cup line-up, listed under Call of Duty 2
 
 # A clan's record on a ladder, where ClanBase reset it but not the rating: the last one saved before that.
 # {(clan, ladder): (won, lost, drawn)}
@@ -149,6 +155,7 @@ def leave_out(out, cid, players):
 def one_list(out, cid, sections, players):
     f = out / 'c' / f'{cid % 500}.json'
     clans = load(f)
+    was = json.dumps(clans[str(cid)]['roster'])
     now = {old: name for name, others in sections for old in (name, *others)}
     order = [name for name, _ in sections]
     rows = []
@@ -157,10 +164,32 @@ def one_list(out, cid, sections, players):
             r[3], r[8], r[11] = players[r[0]] if r[0] in players else now[r[3]], None, 1
             rows.append(r)
     rows.sort(key=lambda r: order.index(r[3]) if r[3] else len(order))
-    if rows != clans[str(cid)]['roster']:
+    if json.dumps(rows) != was:
         clans[str(cid)]['roster'] = rows
         dump(f, clans)
-    listed = {r[0] for r in rows}
+    off_list(out, cid, {r[0] for r in rows})
+
+
+def keep_only(out, cid, listed):
+    f = out / 'c' / f'{cid % 500}.json'
+    clans = load(f)
+    was = json.dumps(clans[str(cid)]['roster'])
+    rows = [r for r in clans[str(cid)]['roster'] if r[0] in listed]
+    main = {r[3]: r[8] for r in rows}
+    for r in rows:
+        if (cid, r[0]) in SECTIONS:
+            r[3] = SECTIONS[cid, r[0]]
+            r[8] = main.get(r[3])
+        if r[3] in ('unassigned]', '- not specified'):  # in no section
+            r[3] = r[8] = None
+    if json.dumps(rows) != was:
+        clans[str(cid)]['roster'] = rows
+        dump(f, clans)
+    off_list(out, cid, listed)
+
+
+def off_list(out, cid, listed):
+    """Whoever isn't on the clan's list has it off their page too; with nothing else on it, the page goes."""
     only_moh_players(out, cid, listed)
     leave_out(out, cid, sorted(pl for f in (out / 'p').glob('*.json') for pl, page in load(f).items()
                                if pl not in listed and any(c['cid'] == cid for c in page.get('clans') or [])))
@@ -189,6 +218,8 @@ def apply(out=DATA):
         only_moh_players(out, cid)
     for cid, (sections, players) in ONE_LIST.items():
         one_list(out, cid, sections, players)
+    for cid, players in load(NATIONAL_TEAMS).items():
+        keep_only(out, int(cid), players)
     for cid, players in LEFT_OUT.items():
         leave_out(out, cid, players)
     for (cid, lid), record in RECORDS.items():
