@@ -30,7 +30,6 @@
   const NEW_CLAN = 10000000; // ids of clans registered here start here; below are ClanBase's own
   const rating = (n) => Number(n).toLocaleString('de-DE');
   const when = (t) => new Date(t * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const wld = (s) => `<span class="rec"><span class="w">${s.w}</span>–<span class="l">${s.l}</span>–${s.d}</span>`;
 
   // The countries to choose from, by the archive's names; their flags are in partials.js
   const COUNTRIES = 'Albania,Austria,Belarus,Belgium,Bosnia Herzegovina,Brazil,Bulgaria,Canada,Croatia,Cyprus,Czech Republic,Denmark,Egypt,Estonia,Europe,Finland,France,Germany,Greece,Hungary,Iceland,International,Ireland,Israel,Italy,Latvia,Lithuania,Luxembourg,Macedonia,Malta,Moldova,Morocco,Netherlands,Norway,Poland,Portugal,Romania,Russian Federation,Serbia,Slovak Republic,Slovenia,Spain,Sweden,Switzerland,Tunisia,Turkey,USA,Ukraine,United Kingdom'.split(',');
@@ -457,10 +456,10 @@
 
   // ---------- a clan
   // Home of a clan that is back or new here. archive.js draws the rest of the page: `head` makes its top, with
-  // the buttons it's given, `general` is what ClanBase saved about it. C: the clan in the archive, if it's in it.
+  // the buttons it's given, `overview` what ClanBase saved about it, with these ladders and its awards next to it. C: the clan in the archive, if it's in it.
   // Everyone sees the same page. Edit clan adds the controls: a member gets those for the member list, a leader and the admin all of them.
   async function clanHome(me, page) {
-    const { T, C, head, general, drawn, sectionsOf, bestAwards } = page;
+    const { T, C, head, overview, drawn, sectionsOf } = page;
     const id = T.clan.id;
     const k = T.clan, lead = T.role === 'leader', admin = !!me.user?.owner;
     const editing = (admin || !!T.role) && (page.editing ?? params.get('edit') === '1'), full = editing && (lead || admin);
@@ -554,18 +553,16 @@
     const soon = Date.now() / 1000 - 3 * 86400;
     const wars = [...T.wars.filter((w) => w.state !== 'final' && (!['declined', 'cancelled'].includes(w.state) || w.at > soon)), ...T.wars.filter((w) => w.state === 'final').slice(0, 5)];
 
+    // The ladders it's on; while nobody runs it, those it was on when ClanBase was last saved (overview's own)
+    const ladders = shown.length ? `${h3('Ladders')}<ul class="facts">${shown.map((l) => {
+      const s = standing.get(l);
+      return `<li${s ? ` title="${s.w}–${s.l}–${s.d}"` : ''}><span><a href="${cbUrl.ladder(l)}">${esc(T.open[l].name)}</a></span>${s ? `<b class="rating">${rating(s.rating)}</b>` : ''}${full ? `<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>` : ''}</li>`;
+    }).join('')}</ul>` : lead ? `${h3('Ladders')}${note('Not on any ladder. Press Edit clan to join one.')}` : leaders || k.killed ? '' : undefined;
+
     app.innerHTML = `${head(T, actions)}
       <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
       ${wars.length ? h3('Wars') + warList(wars, T.open, lead ? [id] : [], id) : ''}
-      ${general}
-      ${shown.length ? `<div class="beside${full ? ' buttons' : ''}"><section id="ladders">${h3('Ladders')}
-      ${table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(full ? [['', 'num']] : [])], shown.map((l) => {
-        const s = standing.get(l);
-        return [`<a href="${cbUrl.ladder(l)}">${esc(T.open[l].name)}</a>`, s ? `<span class="rating">${rating(s.rating)}</span>` : '', s ? wld(s) : '',
-          ...(full ? [`<button class="btn-ghost btn-xs ladder" data-lid="${l}" data-on="${s?.active ? '' : 1}">${s?.active ? 'Leave' : 'Join'}</button>`] : [])];
-      }))}</section>
-      <section>${alive ? bestAwards(shown.length) : ''}</section></div>`
-        : alive ? `<div class="beside-none">${bestAwards(8, true)}</div>${lead ? note('Not on any ladder. Press Edit clan to join one.') : ''}` : ''}
+      ${overview(ladders, full)}
       ${k.killed ? '' : `<div id="members">${h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}</div>`}
       ${members}
       ${leaders || T.heirs.length || k.killed ? '' : note('Nobody runs this clan right now.')}
@@ -585,7 +582,7 @@
       if (!editing && !T.role && !leaders && wasHere) return void await editOld(id); // the admin, in an old clan of their own
       history.replaceState(null, '', location.pathname);
       await clanHome(me, { ...page, editing: !editing });
-      if (editing) window.scrollTo({ top: 0 }); else $(lead ? '#ladders' : '#members').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (editing) window.scrollTo({ top: 0 }); else $(lead ? '.overview' : '#members').scrollIntoView({ block: 'start', behavior: 'smooth' });
       $('#edit')?.focus({ preventScroll: true });
     });
     click('#ask', () => go('ask'));

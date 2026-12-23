@@ -571,21 +571,18 @@
     });
     const head = top(C.name);
     // [icon, league, competition, lid, first seen]; by the name its cup or ladder has here, unless the saved one says which league it was
-    const awardA = (a) => (a[3] ? ladderA(a[3], (!/^\w+ league /.test(a[2]) && lname.get(a[3])) || a[2]) : esc(a[2]));
-    // The best n of them, for next to the ladders on Home: cups before ladders, gold before silver before bronze, the newest first,
-    // and the same one once. Those without a GIF are under Awards only
+    const awardA = (a, name = (n) => n) => { const n = name((a[3] && !/^\w+ league /.test(a[2]) && lname.get(a[3])) || a[2]); return a[3] ? ladderA(a[3], n) : esc(n); };
+    const short = (n) => n.replace(/^MoHAA (?!Cup)/, ''); // on Home, where there is little room
+    // The best n of them, for on Home: cups before ladders, gold before silver before bronze, the newest first, and the same
+    // one once. Those without a GIF are under Awards only
     const PLACES = { 'smallcup.gif': '1st', 'smallcup_silver.gif': '2nd', 'smallcup_bronze.gif': '3rd', 'cup2.gif': '1st, second league', 'cup3.gif': '1st, third league',
       'cup4.gif': '1st, fourth league', 'ladder1.gif': '1st', 'ladder2.gif': '2nd', 'ladder3.gif': '3rd' };
-    const bestAwards = (n, wide) => { // wide: there are no ladders next to them, so more than four are in two tables
+    const bestAwards = (n) => {
       const best = Object.keys(PLACES), won = C.awards.filter((a) => PLACES[a[0]]);
-      if (!won.length) return '';
       won.sort((a, b) => best.indexOf(a[0]) - best.indexOf(b[0]) || (b[1] === 'Premier') - (a[1] === 'Premier') || String(b[4]).localeCompare(String(a[4])));
       const rows = [...new Map(won.map((a) => [`${a[0]} ${awardA(a)}`, a])).entries()].map(([, a]) => a).slice(0, n);
-      const list = (some) => table([{ h: '', cls: 'c' }, { h: 'Award', cls: 'cut' }, { h: 'Place', cls: 'num' }],
-        some.map((a) => [`<img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="">`, awardA(a), PLACES[a[0]]]), 'compact');
-      const half = wide && rows.length > 4 ? Math.ceil(rows.length / 2) : rows.length;
-      return `<h3 class="sec-h">Awards <small>${C.awards.length}</small>${C.awards.length > rows.length ? `<a class="r" href="${cbUrl.clan(id, 'awards')}">All awards »</a>` : ''}</h3>
-        ${half < rows.length ? `<div class="beside two">${list(rows.slice(0, half))}${list(rows.slice(half))}</div>` : list(rows)}`;
+      return rows.length && `<h3 class="sec-h">Awards <small>${C.awards.length}</small>${C.awards.length > rows.length ? `<a class="r" href="${cbUrl.clan(id, 'awards')}">All awards »</a>` : ''}</h3>
+        <ul class="facts">${rows.map((a) => `<li title="${PLACES[a[0]]}"><img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="${PLACES[a[0]]}"><span>${awardA(a, short)}</span></li>`).join('')}</ul>`;
     };
     // An old clan nobody runs: its members can take it over
     const wayBack = (now = T) => { if (!fresh && !now?.members.some((m) => m.leader)) window.cbTakeOver?.(me, id, C, C.name, now).catch(() => {}); };
@@ -680,7 +677,7 @@
       return;
     }
 
-    // Home: General, then the member list in the clan's own sections
+    // Home: General, ladders and awards, then the member list in the clan's own sections
     // roster: [pid, nick, country, squad, leader, status, first, last, squadNo, since, trustee, onLatestPage];
     // without those who left here since, and with the names its members gave them (backend/clans.js)
     const people = C.roster.filter((p) => !T?.former.includes(p[0] || `nick:${p[1]}`)).map((p) => (T?.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p))
@@ -705,22 +702,32 @@
     const lists = squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${esc(sq.name)}</h4>`}${roster(sq.rows)}`).join('');
 
     const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) && C.home.replace(/^https?:\/\//i, '').replace(/\/$/, '');
-    const general = `<h3 class="sec-h">General</h3>
-      ${kv([
-        ['Full name', esc(C.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
-        [(C.games || []).length > 1 ? 'Games' : 'Game', gameList(C.games)],
-        ['Homepage', homepage && esc(homepage)], ['IRC', C.irc && esc(C.irc)],
-        ['Country', C.country && `${flag(C.country)}${esc(C.country)}`], ['Last modified on', C.modified && esc(C.modified)],
-      ])}`;
+    const facts = [
+      ['Full name', esc(C.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
+      [(C.games || []).length > 1 ? 'Games' : 'Game', gameList(C.games)],
+      ['Homepage', homepage && esc(homepage)], ['IRC', C.irc && esc(C.irc)],
+      ['Country', C.country && `${flag(C.country)}${esc(C.country)}`], ['Last modified', C.modified && esc(C.modified)],
+    ].filter(([, v]) => v);
+    // General with the clan's ladders and best awards next to it, as many rows each. `ladders`: those it's on now, by default
+    // the ones it was on when ClanBase was last saved, most played first
+    const wasOn = () => {
+      const played = (l) => (l[5] || 0) + (l[6] || 0) + (l[7] || 0);
+      const rows = C.ladders.filter((l) => l[4] != null && all[l[0]]?.[1] === 'ladder').sort((x, y) => played(y) - played(x)).slice(0, Math.max(4, facts.length));
+      return rows.length && `<h3 class="sec-h">Ladders</h3><ul class="facts">${rows.map((l) => `<li${l[5] == null ? '' : ` title="${l[5]}–${l[6]}–${l[7]}"`}><span>${ladderA(l[0], short(lname.get(l[0])))}</span><b class="rating">${rating(l[4])}</b></li>`).join('')}</ul>`;
+    };
+    const overview = (ladders = wasOn(), buttons) => {
+      const beside = [ladders, bestAwards(Math.max(4, facts.length))].filter(Boolean);
+      return `<div class="overview with-${beside.length}${buttons ? ' buttons' : ''}">${[`<h3 class="sec-h">General</h3>${kv(facts)}`, ...beside].map((x) => `<section>${x}</section>`).join('')}</div>`;
+    };
 
     // Back, or new here: its members, ladders and wars of today (league.js), with what ClanBase saved around it
     if (T && (T.members.length || fresh || (me?.user?.owner && params.get('edit') === '1'))) {
-      await window.cbClanHome(me || {}, { T, C: A, general, sectionsOf, bestAwards, head: (K, actions) => top(K.clan.name, actions), drawn: wayBack });
+      await window.cbClanHome(me || {}, { T, C: A, overview, sectionsOf, head: (K, actions) => top(K.clan.name, actions), drawn: wayBack });
       return;
     }
 
     app.innerHTML = `${head}
-      ${general}
+      ${overview()}
       <h3 class="sec-h">Members</h3>
       ${C.roster.length || people.length ? lists || note('Everyone has left this clan.')
         : note(C.profile ? 'No member list was on the saved page.' : 'No member list was saved for this clan.')}`;
