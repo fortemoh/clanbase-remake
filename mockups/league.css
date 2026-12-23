@@ -81,6 +81,24 @@ button:disabled { opacity: .5; cursor: default; }
 .facts li:first-child { min-height: 30px; border-top: 0; }
 .facts li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .facts .cb-icon { flex: none; width: 16px; height: 13px; object-fit: scale-down; } /* the names in one line below each other */
+.facts li[hidden] { display: none; }
+.facts li > .of { flex: none; max-width: 40%; font-size: 10.5px; }
+.facts .of a { color: var(--muted); }
+.facts .of a:hover { color: var(--gold-hi); }
+/* A player's clans: the name they had there in the darker cells of a label, as on ClanBase */
+.theirs .name { width: 24%; white-space: normal; overflow-wrap: anywhere; }
+.tbl.theirs td.name { background: #303034; color: #e6e6ea; }
+.tbl.theirs td.years { white-space: nowrap; }
+.theirs .game { width: 64px; }
+.theirs .years { width: 82px; }
+.theirs td.years { color: var(--muted); }
+.theirs .i-game { margin-right: 4px; }
+.halves > * + * { margin-top: 10px; }
+@container main (min-width: 840px) {
+  .halves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; align-items: start; }
+  .halves > * + * { margin-top: 0; }
+}
+@container main (max-width: 839px) { .halves > * + * thead { display: none; } }
 @container main (min-width: 560px) {
   .overview:not(.with-0) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; }
   .pagetitle + .overview:not(.with-0), .form[hidden] + .overview:not(.with-0) { margin-top: -14px; } /* a grid's space doesn't melt into the title's */

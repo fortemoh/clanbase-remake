@@ -20,7 +20,7 @@
     const [, kind, id = ''] = pathname.split('/');
     if (!Object.hasOwn(PAGES, kind)) return { files: [], league: kind === 'war' ? [`wars/${id}`] : kind === 'messages' ? [`messages${id && `/${id}`}`] : kind ? [] : ['back'] };
     const [files, league] = PAGES[kind](id, Number(id.replace(/^[pu]/, '')));
-    return { files: [...files.map((f) => dataUrl(f)), ...(kind === 'search' ? [dataUrl('old-nicks.json', '/')] : [])], league: ['clans', ...league] };
+    return { files: [...files.map((f) => dataUrl(f)), ...(kind === 'search' ? [dataUrl('old-nicks.json', '/')] : kind === 'player' ? [dataUrl('clan-facts.json', '/')] : [])], league: ['clans', ...league] };
   };
 
   const started = {}; // address -> its answer, on its way

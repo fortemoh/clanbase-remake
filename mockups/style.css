@@ -783,9 +783,8 @@ img.flag { display: inline-block; flex: none; width: 16px; height: 12px; object-
 /* On top of a clan's or player's page: the flag in front of the name, as in the lists, and big */
 .pagetitle h1 .flag { width: 28px; height: 21px; margin: 0; border-radius: 3px; }
 .pagetitle h1 > span { min-width: 0; overflow-wrap: anywhere; }
-.more-nicks { padding: 0; border: 0; background: none; color: var(--gold); font: inherit; cursor: pointer; }
-.more-nicks::before { content: "\00a0"; }
-.more-nicks:hover { color: var(--gold-hi); }
+.as-link { padding: 0; border: 0; background: none; color: var(--gold); font: inherit; cursor: pointer; }
+.as-link:hover { color: var(--gold-hi); }
 
 /* clan Matches: back to the ladder list */
 p.back{margin:14px 0 -4px;font-size:13px}

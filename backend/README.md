@@ -15,7 +15,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `version.js` | The version of the archive's data, written by `extract.mjs` |
 | `lib.js` | Input checks, database and archive access, the open ladders |
 | `schema.sql` | The tables |
-| `extract.mjs` | Writes `mockups/old-nicks.json` (the other nicknames people can find their old account by) `mockups/old-standings.json` (the archived ratings on the open ladders), `mockups/sitemap.txt` (the pages for search engines) and `version.js`. Run it after every new export of `mockups/data`; a test fails if they're out of date |
+| `extract.mjs` | Writes `mockups/old-nicks.json` (the other nicknames people can find their old account by), `mockups/clan-facts.json` (every clan's flag, games and Medal of Honor awards, for the players' pages), `mockups/old-standings.json` (the archived ratings on the open ladders), `mockups/sitemap.txt` (the pages for search engines) and `version.js`. Run it after every new export of `mockups/data`; a test fails if they're out of date |
 
 The pages are `account.html`, `war.html` and `admin.html` in `mockups/`, drawn by `mockups/league.js`. A clan has one page, `archive-clan.html`: `archive.js` draws it, and `league.js` its Home when the clan is back or new here. Every page has a short address, such as `/player/2647486`, `/clan/503584/matches` or `/ladder/560`: `pages.js` says which file it shows and leads the older ones (`/archive-player.html?id=…`) there; in the pages, `cbUrl` and `cbParams` (`mockups/partials.js`) make and read them.
 
@@ -48,7 +48,7 @@ Logging in with Discord creates no account. You choose the old player you were (
 
 `tools/export_archive.py` merges the 2on2 and 3on3 ladders (`tools/merge_ladders.py`) and the players in `tools/merge_players.py`, and gives members known by their nick only a player page (`tools/add_players.py`), by itself. Then:
 
-1. `node backend/extract.mjs` rebuilds `mockups/old-nicks.json`, `mockups/old-standings.json`, `mockups/sitemap.txt` and `backend/version.js`.
+1. `node backend/extract.mjs` rebuilds `mockups/old-nicks.json`, `mockups/clan-facts.json`, `mockups/old-standings.json`, `mockups/sitemap.txt` and `backend/version.js`.
 2. `node --test backend/test.mjs` fails if those are out of date, or if a clan or player the tests use has changed.
 3. If player pages moved (`{"moved": id}`), check the live `claims`, `requests`, `invites`, `former`, `heirs`, `names`, `added` and `renames` tables for the old ids.
 

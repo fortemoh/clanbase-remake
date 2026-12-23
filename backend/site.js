@@ -6,7 +6,7 @@ import { DATA_V } from './version.js'; // written by extract.mjs
 import { LADDERS } from './lib.js';
 
 const LINKED = ['/style.css', '/league.css', '/partials.js', '/league.js', '/archive.js']; // by the pages
-export const isKept = (path) => LINKED.includes(path) || path.startsWith('/data/') || path === '/old-nicks.json';
+export const isKept = (path) => LINKED.includes(path) || path.startsWith('/data/') || path === '/old-nicks.json' || path === '/clan-facts.json';
 
 const mark = (res) => (res.headers.get('etag') || '').replace(/^W\/|"/g, '').slice(0, 12);
 

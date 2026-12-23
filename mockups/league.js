@@ -117,6 +117,7 @@
       el.hidden = !!me.user?.ready;
       if (me.user) el.textContent = me.requests.some((q) => !q.refused) ? 'See your request' : 'Choose your player';
     });
+    document.getElementById('my-menu')?.remove();
     if (!me.user) { box.innerHTML = `<a class="btn" href="${esc(loginUrl())}">Log in</a>`; return; }
     const dot = (n, title) => (n ? ` <span class="me-dot" title="${title}">${n}</span>` : '');
     const admin = me.user.owner ? `<a class="btn-ghost" href="/admin">Admin${dot(me.user.todo, 'Waiting for you')}</a>` : '';
@@ -138,7 +139,6 @@
     box.innerHTML = `${mail}${admin}<a class="btn-ghost" href="/account">${esc(me.user.nick)}${dot(n, 'Waiting for you')}</a>`;
 
     // Your clans, at the top of the menu
-    document.getElementById('my-menu')?.remove();
     const here = document.body.dataset.archive === 'clan' ? Number(params.get('id')) : null;
     document.getElementById('site-menu')?.insertAdjacentHTML('afterbegin', `<section class="panel" id="my-menu">
       <h3 class="panel-h">My ClanBase</h3>

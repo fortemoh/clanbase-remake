@@ -7,7 +7,7 @@ import { points } from './wars.js';
 import { archiveClan, archiveStanding } from './lib.js';
 import { assets, openDb } from './local.mjs';
 import vm from 'node:vm';
-import { dataVersion, oldNicks, oldStandings, sitemap } from './extract.mjs';
+import { clanFacts, dataVersion, oldNicks, oldStandings, sitemap } from './extract.mjs';
 import { DATA_V } from './version.js';
 
 const SITE = 'https://cb.test';
@@ -407,6 +407,9 @@ test('the admin gets an old account at once, and can take accounts back', async 
 test('the other nicknames people can search for are those of the current archive', async () => {
   const file = await (await assets.fetch(new Request(`${SITE}/old-nicks.json`))).json();
   assert.deepEqual(file, oldNicks(), 'run: node backend/extract.mjs');
+  const facts = await (await assets.fetch(new Request(`${SITE}/clan-facts.json`))).json();
+  assert.deepEqual(facts, clanFacts(), 'run: node backend/extract.mjs');
+  assert.ok(facts.awards[164499].length > 5 && facts.awards[164499].every((a) => /MoH|Objective|Deathmatch|TDM/i.test(a[1])), 'no awards for other games on a player\'s page');
   assert.deepEqual(await (await assets.fetch(new Request(`${SITE}/old-standings.json`))).json(), JSON.parse(JSON.stringify(oldStandings())), 'run: node backend/extract.mjs');
   assert.equal(await (await assets.fetch(new Request(`${SITE}/sitemap.txt`))).text(), sitemap(), 'run: node backend/extract.mjs');
   assert.equal(DATA_V, dataVersion(), 'the data has changed, run: node backend/extract.mjs');

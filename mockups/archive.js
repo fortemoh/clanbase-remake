@@ -534,6 +534,10 @@
     } };
   };
 
+  // The awards with a GIF, best first
+  const PLACES = { 'smallcup.gif': '1st', 'smallcup_silver.gif': '2nd', 'smallcup_bronze.gif': '3rd', 'cup2.gif': '1st, second league', 'cup3.gif': '1st, third league',
+    'cup4.gif': '1st, fourth league', 'ladder1.gif': '1st', 'ladder2.gif': '2nd', 'ladder3.gif': '3rd' };
+
   // ---------- clan: laid out like ClanBase's own clan pages (claninfo.php), where Home,
   // Matches and Awards were separate pages
   async function clanPage() {
@@ -575,8 +579,6 @@
     const short = (n) => n.replace(/^MoHAA (?!Cup)/, ''); // on Home, where there is little room
     // The best n of them, for on Home: cups before ladders, gold before silver before bronze, the newest first, and the same
     // one once. Those without a GIF are under Awards only
-    const PLACES = { 'smallcup.gif': '1st', 'smallcup_silver.gif': '2nd', 'smallcup_bronze.gif': '3rd', 'cup2.gif': '1st, second league', 'cup3.gif': '1st, third league',
-      'cup4.gif': '1st, fourth league', 'ladder1.gif': '1st', 'ladder2.gif': '2nd', 'ladder3.gif': '3rd' };
     const bestAwards = (n) => {
       const best = Object.keys(PLACES), won = C.awards.filter((a) => PLACES[a[0]]);
       won.sort((a, b) => best.indexOf(a[0]) - best.indexOf(b[0]) || (b[1] === 'Premier') - (a[1] === 'Premier') || String(b[4]).localeCompare(String(a[4])));
@@ -826,13 +828,31 @@
   }
 
   // ---------- player
-  // In two columns when there are more than ten: [{cid, clan, nick}]
-  const clanHistory = (clans, now) => { // with the nick they had there, when it's not the one on top of the page
-    const half = clans.length > 10 ? Math.ceil(clans.length / 2) : clans.length;
-    return clans.length ? `<h3 class="sec-h">Clan history</h3>
-      <div class="roster clans">${[clans.slice(0, half), clans.slice(half)].filter((l) => l.length).map((l) => `<ul>${l.map((c) =>
-        `<li><span>${clanA(c.cid, c.clan)}</span>${c.nick && c.nick !== now ? `<span class="dim">as ${esc(c.nick)}</span>` : ''}</li>`).join('')}</ul>`).join('')}</div>` : '';
-  };
+  // Laid out like ClanBase's own player pages: the profile, and a table with the name in each clan. Next to the profile the
+  // best awards of those clans. clans: [{cid, clan, nick, first, last}], without dates for one they are only in here
+  async function playerBoxes({ nick, country, games, id, clans, user }) {
+    const { countries = [], clans: facts = {}, awards = {} } = await window.cbFetch(window.cbDataUrl('clan-facts.json', '/')).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); // backend/extract.mjs
+    const year = (d) => (d || '').slice(0, 4), span = (a, b) => (a === b ? a : `${a}–${b > '2020' ? 'now' : b}`); // (Forte's own list is of today)
+    const seen = clans.flatMap((c) => [year(c.first), year(c.last)]).filter((y) => y && y <= '2013').sort(); // when ClanBase closed
+    const profile = [['Nick', esc(nick)], ['Country', country && `${flag(country)}${esc(country)}`], [(games || []).length > 1 ? 'Games' : 'Game', games && gameList(games)],
+      ['ClanBase ID', id.startsWith('hid') && id.slice(4)], ['On ClanBase', seen.length && span(seen[0], seen.at(-1))], ['Last seen', lastSeen(user)]].filter(([, v]) => v);
+
+    const best = Object.keys(PLACES), room = Math.max(4, profile.length);
+    const won = clans.flatMap((c) => (awards[c.cid] || []).map((a) => [...a, c])) // [GIF, name, ladder or cup, 1: first league, date, clan]
+      .sort((a, b) => best.indexOf(a[0]) - best.indexOf(b[0]) || b[3] - a[3] || b[4].localeCompare(a[4]));
+    const list = won.map(([gif, name, lid, , , c], i) => `<li title="${PLACES[gif] || ''}"${i < room ? '' : ' hidden'}><img class="cb-icon" src="${esc(cbImg(gif))}" alt="${PLACES[gif] || ''}"><span>${lid ? ladderA(lid, name) : esc(name)}</span><span class="of">${oldClanA(c.cid, nameNow(c.cid, c.clan), '', '')}</span></li>`);
+
+    // The ones of today first, then the latest; many of them in two tables next to each other
+    const rows = [...clans].sort((a, b) => (year(b.last) || '9999').localeCompare(year(a.last) || '9999') || (year(b.first) || '9999').localeCompare(year(a.first) || '9999') || String(a.clan).localeCompare(b.clan))
+      .map((c) => { const [land = -1, played = 'a'] = facts[c.cid] || []; return [esc(c.nick || nick), `<span class="clan-cell">${flag(countries[land] || c.country)}${clanA(c.cid, c.clan)}</span>`,
+        [...played].map((g) => gi(g === 's' ? 'sh' : 'aa')).join(''), c.first ? span(year(c.first), year(c.last)) : 'now']; });
+    const part = (some) => table([{ h: 'Name', cls: 'name' }, { h: 'Clan' }, { h: 'Game', cls: 'game', hide: 'xs' }, { h: 'Years', cls: 'years' }], some, 'compact theirs');
+    const half = rows.length > 12 ? Math.ceil(rows.length / 2) : rows.length;
+    return `<div class="overview with-${won.length ? 1 : 0}"><section><h3 class="sec-h">Profile</h3>${kv(profile)}</section>
+        ${won.length ? `<section><h3 class="sec-h">Awards <small>${won.length}</small>${won.length > room ? '<button class="r as-link" id="all-awards">All awards »</button>' : ''}</h3><ul class="facts">${list.join('')}</ul></section>` : ''}</div>
+      ${rows.length ? `<h3 class="sec-h">Clans <small>${rows.length}</small></h3>${half < rows.length ? `<div class="halves">${part(rows.slice(0, half))}${part(rows.slice(half))}</div>` : part(rows)}` : ''}`;
+  }
+  const wireAwards = () => app.querySelector('#all-awards')?.addEventListener('click', (e) => { app.querySelectorAll('.facts [hidden]').forEach((li) => { li.hidden = false; }); e.target.remove(); });
   // Your own page, or with `player` any, for the admin: `old` when nobody has it
   const wireRename = (user, player, nick, old) => {
     app.querySelector('#rename')?.addEventListener('click', (e) => window.cbRename(e.target, user));
@@ -843,7 +863,7 @@
   const lastSeen = (user) => {
     if (!user?.seen) return '';
     const at = new Date(user.seen * 1000), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5);
-    return `Last seen ${days < 1 ? 'today' : days === 1 ? 'yesterday' : days < 31 ? `${days} days ago` : at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    return `${days < 1 ? 'Today' : days === 1 ? 'Yesterday' : days < 31 ? `${days} days ago` : at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
   };
   // For who has an account themselves, on the page of someone else who has one
   const writeTo = (viewer, user) => (viewer?.user?.ready && user && user.id !== viewer.user.id ? `<a class="btn mail-to" href="${cbUrl.messages(user.id)}" title="Send a message" aria-label="Send ${esc(user.nick)} a message">${window.cbMail}</a>` : '');
@@ -854,14 +874,16 @@
     if (!R?.user) return fail('Player');
     if (R.old) { location.replace(cbUrl.player(R.old)); return; } // has an old page back since
     const { nick, country } = R.user;
+    const boxes = await playerBoxes({ nick, country, id, user: R.user, clans: R.clans.map((k) => ({ cid: k.id, clan: k.name, country: k.country, nick: R.names?.[k.id] })) });
     document.title = `ClanBase — ${nick}`;
     app.innerHTML = `${frame({
       actions: me?.user?.id === R.user.id ? '<button class="btn-ghost" id="rename">Change nick</button>' : `${me?.user?.owner ? renameAny : ''}${writeTo(me, R.user)}`,
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
       title: `<h1 class="nick">${flag(country)}<span>${esc(nick)}</span></h1>`,
-      sub: [country && esc(country), lastSeen(R.user)],
+      sub: [country && esc(country)],
     })}
-      ${clanHistory(R.clans.map((k) => ({ cid: k.id, clan: k.name, nick: R.names?.[k.id] })), nick)}`;
+      ${boxes}`;
+    wireAwards();
     wireRename(me?.user, id, nick);
   }
 
@@ -876,9 +898,8 @@
     setGame((P.games || [])[0]);
     const nick = back?.user?.nick || back?.nick || P.nick; // whoever has the account back can rename it, and the admin every page
     // The clans they are in here and weren't in on ClanBase; also without an account: a clan's leader can put them in
-    (back?.clans || []).forEach((k) => { if (!clans.some((c) => String(c.cid) === String(k.id))) clans.push({ cid: k.id, clan: k.name, nick }); });
-    // Their other nicks, each once whatever its capitals: the first few, and all of them on a click
-    const said = new Set([nick.toLowerCase()]), aka = [P.nick, ...P.nicks].filter((n) => n && !said.has(n.toLowerCase()) && said.add(n.toLowerCase())), SHORT = 6;
+    (back?.clans || []).forEach((k) => { if (!clans.some((c) => String(c.cid) === String(k.id))) clans.push({ cid: k.id, clan: k.name, country: k.country, nick }); });
+    const boxes = await playerBoxes({ nick, country: P.country, games: P.games, id, user: back?.user, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick })) });
     document.title = `ClanBase — ${nick}`;
     // Theirs: they can rename it. Nobody's yet: the admin can invite them, anyone else can say it's them
     const viewer = back && visitor, me = back?.user ? null : viewer;
@@ -891,13 +912,12 @@
       actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user),
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
       title: `<h1 class="nick">${flag(P.country)}<span>${esc(nick)}</span></h1>`,
-      sub: [P.country && esc(P.country), gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${id.slice(4)}` : 'Membership record', lastSeen(back?.user)],
+      sub: [P.country && esc(P.country), gameList(P.games)],
     })}
-      ${aka.length ? note(`Also known as ${esc(aka.slice(0, SHORT).join(', '))}${aka.length > SHORT ? `<button class="more-nicks">and ${aka.length - SHORT} more</button><span hidden>, ${esc(aka.slice(SHORT).join(', '))}</span>` : ''}`) : ''}
-      ${clanHistory(clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick })), nick)}
+      ${boxes}
       ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
       ${logBox('Find a clan…')}` : ''}`;
-    app.querySelector('.more-nicks')?.addEventListener('click', (e) => { e.target.nextElementSibling.hidden = false; e.target.remove(); });
+    wireAwards();
     if (log.length) drawLog(log, 25);
     wireRename(viewer?.user, id, nick, !back?.user);
     app.querySelector('#invite')?.addEventListener('click', (e) => window.cbInvite(e.target, id, nick, (html) => {
