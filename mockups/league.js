@@ -457,10 +457,10 @@
 
   // ---------- a clan
   // Home of a clan that is back or new here. archive.js draws the rest of the page: `head` makes its top, with
-  // the buttons it's given, C: the clan in the archive, if it's in it.
+  // the buttons it's given, `general` is what ClanBase saved about it. C: the clan in the archive, if it's in it.
   // Everyone sees the same page. Edit clan adds the controls: a member gets those for the member list, a leader and the admin all of them.
   async function clanHome(me, page) {
-    const { T, C, head, drawn, sectionsOf, bestAwards } = page;
+    const { T, C, head, general, drawn, sectionsOf, bestAwards } = page;
     const id = T.clan.id;
     const k = T.clan, lead = T.role === 'leader', admin = !!me.user?.owner;
     const editing = (admin || !!T.role) && (page.editing ?? params.get('edit') === '1'), full = editing && (lead || admin);
@@ -557,6 +557,7 @@
     app.innerHTML = `${head(T, actions)}
       <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
       ${wars.length ? h3('Wars') + warList(wars, T.open, lead ? [id] : [], id) : ''}
+      ${general}
       ${shown.length ? `<div class="beside${full ? ' buttons' : ''}"><section id="ladders">${h3('Ladders')}
       ${table([['Ladder'], ['Rating', 'num'], ['W–L–D', 'c'], ...(full ? [['', 'num']] : [])], shown.map((l) => {
         const s = standing.get(l);

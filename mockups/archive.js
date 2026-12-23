@@ -562,13 +562,10 @@
     }).concat(C.matches);
     document.title = `ClanBase — ${C.name}${view === 'home' ? '' : ` ${view}`}`;
     const tab = (v, label, n) => `<a href="${cbUrl.clan(id, v)}"${v === view ? ' class="on"' : ''}>${label}${n ? ` <em>${num(n)}</em>` : ''}</a>`;
-    // The rest of what ClanBase's own page had under General
-    const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) && C.home.replace(/^https?:\/\//i, '').replace(/\/$/, '');
-    const about = [C.tag && `Tag ${esc(C.tag)}`, homepage && esc(homepage), C.irc && esc(C.irc), C.founded && `Founded ${esc(C.founded)}`, C.modified && `Last changed ${esc(C.modified.replace(/( at)? \d\d:\d\d$/, ''))}`];
     const top = (name, actions = '') => frame({
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › ${view === 'home' ? `<span>${esc(name)}</span>` : `<a href="${cbUrl.clan(id)}">${esc(name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
-      title: `<h1><span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span></h1>`,
-      sub: [C.country && `${flag(C.country)}${esc(C.country)}`, gameList(C.games), C.source && `From ${esc(C.source)}`, T?.clan.killed && 'No longer active', ...(view === 'home' ? about : [])],
+      title: `<h1>${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span></h1>`,
+      sub: [C.country && esc(C.country), gameList(C.games), C.source && `From ${esc(C.source)}`, T?.clan.killed && 'No longer active'],
       actions,
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
@@ -683,7 +680,7 @@
       return;
     }
 
-    // Home: the member list in the clan's own sections
+    // Home: General, then the member list in the clan's own sections
     // roster: [pid, nick, country, squad, leader, status, first, last, squadNo, since, trustee, onLatestPage];
     // without those who left here since, and with the names its members gave them (backend/clans.js)
     const people = C.roster.filter((p) => !T?.former.includes(p[0] || `nick:${p[1]}`)).map((p) => (T?.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p))
@@ -707,13 +704,23 @@
     const oneList = squads.length === 1 && !squads[0].key;
     const lists = squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${esc(sq.name)}</h4>`}${roster(sq.rows)}`).join('');
 
+    const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) && C.home.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+    const general = `<h3 class="sec-h">General</h3>
+      ${kv([
+        ['Full name', esc(C.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
+        [(C.games || []).length > 1 ? 'Games' : 'Game', gameList(C.games)],
+        ['Homepage', homepage && esc(homepage)], ['IRC', C.irc && esc(C.irc)],
+        ['Country', C.country && `${flag(C.country)}${esc(C.country)}`], ['Last modified on', C.modified && esc(C.modified)],
+      ])}`;
+
     // Back, or new here: its members, ladders and wars of today (league.js), with what ClanBase saved around it
     if (T && (T.members.length || fresh || (me?.user?.owner && params.get('edit') === '1'))) {
-      await window.cbClanHome(me || {}, { T, C: A, sectionsOf, bestAwards, head: (K, actions) => top(K.clan.name, actions), drawn: wayBack });
+      await window.cbClanHome(me || {}, { T, C: A, general, sectionsOf, bestAwards, head: (K, actions) => top(K.clan.name, actions), drawn: wayBack });
       return;
     }
 
     app.innerHTML = `${head}
+      ${general}
       <h3 class="sec-h">Members</h3>
       ${C.roster.length || people.length ? lists || note('Everyone has left this clan.')
         : note(C.profile ? 'No member list was on the saved page.' : 'No member list was saved for this clan.')}`;
@@ -836,8 +843,8 @@
     app.innerHTML = `${frame({
       actions: me?.user?.id === R.user.id ? '<button class="btn-ghost" id="rename">Change nick</button>' : me?.user?.owner ? renameAny : '',
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
-      title: `<h1>${esc(nick)}</h1>`,
-      sub: [country && `${flag(country)}${esc(country)}`],
+      title: `<h1 class="nick">${flag(country)}<span>${esc(nick)}</span></h1>`,
+      sub: [country && esc(country)],
     })}
       ${clanHistory(R.clans.map((k) => ({ cid: k.id, clan: k.name, nick: R.names?.[k.id] })), nick)}`;
     wireRename(me?.user, id, nick);
@@ -855,7 +862,8 @@
     const nick = back?.user?.nick || back?.nick || P.nick; // whoever has the account back can rename it, and the admin every page
     // The clans they are in here and weren't in on ClanBase; also without an account: a clan's leader can put them in
     (back?.clans || []).forEach((k) => { if (!clans.some((c) => String(c.cid) === String(k.id))) clans.push({ cid: k.id, clan: k.name, nick }); });
-    const aka = [P.nick, ...P.nicks].filter((n) => n !== nick);
+    // Their other nicks, each once whatever its capitals: the first few, and all of them on a click
+    const said = new Set([nick.toLowerCase()]), aka = [P.nick, ...P.nicks].filter((n) => n && !said.has(n.toLowerCase()) && said.add(n.toLowerCase())), SHORT = 6;
     document.title = `ClanBase — ${nick}`;
     // Theirs: they can rename it. Nobody's yet: the admin can invite them, anyone else can say it's them
     const viewer = back && visitor, me = back?.user ? null : viewer;
@@ -867,13 +875,14 @@
     app.innerHTML = `${frame({
       actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim),
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
-      title: `<h1>${esc(nick)}</h1>`,
-      sub: [P.country && `${flag(P.country)}${esc(P.country)}`, gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${id.slice(4)}` : 'Membership record'],
+      title: `<h1 class="nick">${flag(P.country)}<span>${esc(nick)}</span></h1>`,
+      sub: [P.country && esc(P.country), gameList(P.games), id.startsWith('hid') ? `ClanBase ID ${id.slice(4)}` : 'Membership record'],
     })}
-      ${aka.length ? note(`Also known as ${esc(aka.join(', '))}`) : ''}
+      ${aka.length ? note(`Also known as ${esc(aka.slice(0, SHORT).join(', '))}${aka.length > SHORT ? `<button class="more-nicks">and ${aka.length - SHORT} more</button><span hidden>, ${esc(aka.slice(SHORT).join(', '))}</span>` : ''}`) : ''}
       ${clanHistory(clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick })), nick)}
       ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
       ${logBox('Find a clan…')}` : ''}`;
+    app.querySelector('.more-nicks')?.addEventListener('click', (e) => { e.target.nextElementSibling.hidden = false; e.target.remove(); });
     if (log.length) drawLog(log, 25);
     wireRename(viewer?.user, id, nick, !back?.user);
     app.querySelector('#invite')?.addEventListener('click', (e) => window.cbInvite(e.target, id, nick, (html) => {
