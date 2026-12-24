@@ -282,6 +282,7 @@ LEFT_OUT_MEMBERS = {(1682407, 'hid:2647486')}  # pstN in Team Gold . Sports
 PLAYER_COUNTRIES = {pl: 'Belgium' for pl in ('hid:2206564', 'pid:5460912', 'pid:5708977', 'pid:4321402')}  # Gr1m-
 PLAYER_COUNTRIES['hid:3014732'] = 'Spain'  # SnideR, listed as Dutch in his 2008 clans
 PLAYER_COUNTRIES['pid:2375950'] = 'United Kingdom'  # T|2aiNee, listed as Albanian in 4seasons (2005)
+PLAYER_COUNTRIES['hid:2298041'] = 'France'  # S3B <3, listed under Tibet in Paragon (2008)
 PLAYER_COUNTRIES.update({pl: 'Netherlands' for pl in ('hid:1011719', 'pid:2373202', 'pid:2710853', 'pid:9000159')})  # TiTaN, also listed as South African
 PLAYER_COUNTRIES.update({'hid:2033314': 'Finland', 'pid:5114074': 'Finland',  # spurgu, once listed as Dutch
                          'hid:2937806': 'United Kingdom', 'pid:5807117': 'United Kingdom',  # Sir HaGi.uK^, once listed as Faroese
