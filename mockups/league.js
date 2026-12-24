@@ -690,16 +690,17 @@
       $('.pt-actions')?.insertAdjacentHTML('beforeend', html);
     };
     if (!me.user) { show('<a class="btn-ghost" href="/account">This was my clan</a>'); return; }
-    if (me.user.owner && !$('#edit') && !$('#edit-old')) { // the admin can change any clan
+    const killed = T?.clan.killed; // an old member can bring it back, but there is nothing to change or leave until then
+    if (me.user.owner && !killed && !$('#edit') && !$('#edit-old')) { // the admin can change any clan
       show('<button class="btn-ghost" id="edit-old">Edit clan</button>');
       click('#edit-old', () => editOld(id));
     }
     // A member here, listed by the clan, or on their own page: a few old memberships are only in one of the two
     const was = T?.role || (C.roster || []).some((p) => me.players.includes(p[0])) || (await Promise.all(me.players.map(oldPlayer))).some((p) => p.clans.some((c) => c.cid === id));
-    if (!was || (await api(`clans?ids=${id}`)).clans.some((k) => k.removed)) return; // removed: closed by the admin
+    if (!was || (await api(`clans?ids=${id}`)).clans.some((k) => k.removed === 1)) return; // closed by the admin
     if ($('#take')) return;
-    const mayEdit = !$('#edit') && !$('#edit-old');
-    show(`${!mayEdit ? '' : '<button class="btn-ghost" id="edit-old">Edit clan</button>'}<button class="btn" id="take">Take over</button>${T?.role || me.players.some((x) => T?.former.includes(x)) ? '' : '<button class="btn-ghost danger" id="leave-old">Leave</button>'}`);
+    const mayEdit = !killed && !$('#edit') && !$('#edit-old');
+    show(`${!mayEdit ? '' : '<button class="btn-ghost" id="edit-old">Edit clan</button>'}<button class="btn" id="take">Take over</button>${killed || T?.role || me.players.some((x) => T?.former.includes(x)) ? '' : '<button class="btn-ghost danger" id="leave-old">Leave</button>'}`);
     if (mayEdit) click('#edit-old', () => editOld(id));
     click('#leave-old', async () => { if (await leave({ id, name })) location.reload(); });
     click('#take', async () => {

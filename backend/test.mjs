@@ -752,9 +752,9 @@ test('an old member leaves a clan nobody runs, and can come back', async () => {
   await b.ok('clans/take', { id: ICR });
   assert.deepEqual((await b.ok(`clans/${ICR}`)).former, [PSTN], 'still out when someone else takes it over');
   await b.ok(`clans/${ICR}/kill`, {});
-  await a.ok(`clans/${ICR}/leave`, {});
+  await a.no(400, `clans/${ICR}/leave`, {}); // nobody is in it any more
   await a.ok('clans/take', { id: ICR });
-  assert.deepEqual((await a.ok(`clans/${ICR}`)).former, []);
+  assert.deepEqual((await a.ok(`clans/${ICR}`)).former, [BOOMER], 'only who killed it is still out');
 });
 
 test("a player's page knows which old clans they left", async () => {
@@ -1129,15 +1129,30 @@ test('a leader kills a clan: everyone is out and planned wars are off, reported 
   await p.a.ok('clans', { name: 'Alpha' }); // the name is free again
 });
 
-test('a killed old clan goes back to the archive and can be taken over again', async () => {
-  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+test('a killed old clan is no longer active, whoever killed it is out, and an old member can bring it back', async () => {
+  const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333'), await login('44444')];
   await become(a, admin, PSTN);
   await become(b, admin, BOOMER);
   await a.ok('clans/take', { id: ICR });
+  assert.equal((await b.ok(`clans/${ICR}`)).role, 'member');
   await a.ok(`clans/${ICR}/kill`, {});
-  assert.equal((await b.ok(`clans?ids=${ICR}`)).clans[0].taken, 0);
+  const dead = await b.ok(`clans/${ICR}`);
+  assert.deepEqual([dead.clan.killed, dead.members, dead.former, dead.role, dead.ladders.some((s) => s.active)], [true, [], [PSTN], null, false]);
+  assert.deepEqual([(await a.ok('me')).clans, (await b.ok('me')).clans], [[], []]);
+  assert.deepEqual([(await a.ok(`player?id=${PSTN}`)).left, (await b.ok(`player?id=${BOOMER}`)).left], [[ICR], []], 'gone from the page of who killed it only');
+  assert.deepEqual([(await a.ok('clans')).clans, (await a.ok('back')).clans], [[], []]);
+  await b.no(403, 'clans/edit', { id: ICR });
+  await admin.no(403, 'clans/edit', { id: ICR });
+  await b.no(400, `clans/${ICR}/leave`, {});
+  await x.no(403, 'clans/take', { id: ICR });
   await b.ok('clans/take', { id: ICR });
-  assert.equal((await b.ok(`clans/${ICR}`)).role, 'leader');
+  const again = await b.ok(`clans/${ICR}`);
+  assert.deepEqual([again.clan.killed, again.role, again.members.map((m) => m.id), again.ladders.some((s) => s.active)], [false, 'leader', [b.id], true]);
+  await b.ok(`clans/${ICR}/kill`, {});
+  await a.ok('clans/take', { id: ICR }); // also who left it
+  assert.equal((await a.ok(`clans/${ICR}`)).role, 'leader');
+  await admin.ok('admin/clan', { id: ICR, do: 'close' });
+  await b.no(403, 'clans/take', { id: ICR });
 });
 
 test('a player\'s page says which clans they lead', async () => {

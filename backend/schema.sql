@@ -65,7 +65,7 @@ CREATE TABLE clans (
   tag TEXT,
   country TEXT,
   join_token TEXT NOT NULL UNIQUE,     -- the join link leaders share; they can renew it
-  removed INTEGER NOT NULL DEFAULT 0,  -- 1: closed by the admin, 2: a new clan killed by its leader
+  removed INTEGER NOT NULL DEFAULT 0,  -- 1: closed by the admin, 2: killed by its leader; an old one can be taken over again
   created INTEGER NOT NULL
 );
 

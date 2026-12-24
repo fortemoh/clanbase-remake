@@ -176,7 +176,8 @@ async function oldClan(c, what) { // the old clan someone wants to take over or 
   if (!C) fail('Clan not found.', 404);
   if (!await role(c, C.id) && !await wasIn(c, C)) fail(`Only its members can ${what} this clan.`, 403);
   const k = await c.db.one('SELECT removed FROM clans WHERE id = ?', C.id);
-  if (k && k.removed) fail('The admin has closed this clan.', 403);
+  if (k?.removed === 1) fail('The admin has closed this clan.', 403);
+  if (k?.removed && what === 'change') fail('This clan was killed. Take it over first.', 403);
   return C;
 }
 
@@ -203,7 +204,8 @@ export async function edit(c) {
 
 export async function take(c) {
   const C = await oldClan(c, 'take over');
-  const [, joined] = await c.db.batch([openOld(c, C),
+  const [, , joined] = await c.db.batch([openOld(c, C),
+    ['UPDATE clans SET removed = 0 WHERE id = ? AND removed = 2', C.id], // killed: back again
     // Its members without a leader don't run it, also those the admin added: the first of them, or of its old members, does
     [`INSERT INTO members (clan_id, user_id, leader, joined) SELECT ?, ?, 1, ? WHERE NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ? AND leader = 1)
       ON CONFLICT (clan_id, user_id) DO UPDATE SET leader = 1`, C.id, c.user.id, c.now, C.id],
@@ -324,8 +326,8 @@ export async function leave(c, id) {
 }
 
 // Ends a clan: everyone is out, it leaves its ladders and its planned wars are off. Reported results
-// still count. An old clan goes back to the archive, where an old member can take it over again; a new
-// one is gone for good (the admin can open it again).
+// still count. Its page says so. An old member can bring an old one back by taking it over, and whoever killed
+// it has left it; a new one is gone for good (the admin can open it again).
 export async function kill(c, id) {
   await mustRun(c, id);
   await c.db.batch([
@@ -333,12 +335,13 @@ export async function kill(c, id) {
     ['UPDATE standings SET active = 2 WHERE clan_id = ? AND active = 1', id],
     ['DELETE FROM invitations WHERE clan_id = ?', id],
     ['DELETE FROM former WHERE clan_id = ?', id],
+    ['INSERT OR IGNORE INTO former (clan_id, player) SELECT m.clan_id, x.player_id FROM members m JOIN claims x ON x.user_id = m.user_id WHERE m.clan_id = ? AND m.user_id = ? AND m.clan_id < ?', id, c.user.id, FIRST_CLAN],
     ['DELETE FROM added WHERE clan_id = ?', id],
     ['DELETE FROM heirs WHERE clan_id = ?', id],
     ['DELETE FROM sections WHERE clan_id = ?', id],
     ['DELETE FROM placed WHERE clan_id = ?', id],
     ['DELETE FROM members WHERE clan_id = ?', id],
-    ['UPDATE clans SET removed = 2 WHERE id = ? AND id >= ?', id, FIRST_CLAN],
+    ['UPDATE clans SET removed = 2 WHERE id = ?', id],
   ]);
 }
 

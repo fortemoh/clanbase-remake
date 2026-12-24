@@ -683,8 +683,9 @@
 
     // Home: General, ladders and awards, then the member list in the clan's own sections
     // roster: [pid, nick, country, squad, leader, status, first, last, squadNo, since, trustee, onLatestPage];
-    // without those who left here since, and with the names its members gave them (backend/clans.js)
-    const people = C.roster.filter((p) => !T?.former.includes(p[0] || `nick:${p[1]}`)).map((p) => (T?.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p))
+    // without those who left here since, and with the names its members gave them (backend/clans.js). A killed clan has nobody any more: they all were
+    const killed = T?.clan.killed;
+    const people = C.roster.filter((p) => killed || !T?.former.includes(p[0] || `nick:${p[1]}`)).map((p) => (T?.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p))
       .concat((T?.added || []).filter((p) => !C.roster.some((r) => r[0] === p.player)).map((p) => [p.player, T.names[p.player] || p.nick, p.country]));
     // In the clan's sections; for those on older saved pages only, or in none, see sectionsOf
     const S = sectionsOf(C, T);
@@ -725,14 +726,14 @@
     };
 
     // Back, or new here: its members, ladders and wars of today (league.js), with what ClanBase saved around it
-    if (T && (T.members.length || fresh || (me?.user?.owner && params.get('edit') === '1'))) {
+    if (T && (T.members.length || fresh || (me?.user?.owner && params.get('edit') === '1' && !killed))) {
       await window.cbClanHome(me || {}, { T, C: A, overview, sectionsOf, head: (K, actions) => top(K.clan.name, actions), drawn: wayBack });
       return;
     }
 
     app.innerHTML = `${head}
       ${overview()}
-      <h3 class="sec-h">Members</h3>
+      <h3 class="sec-h">${killed ? 'Former members' : 'Members'}</h3>
       ${C.roster.length || people.length ? lists || note('Everyone has left this clan.')
         : note(C.profile ? 'No member list was on the saved page.' : 'No member list was saved for this clan.')}`;
     wayBack();
