@@ -63,6 +63,7 @@ PAGE_NICKS = {'hid:2612606': 'Inco^',  # was (-o-) Ectoplasma #094, only used in
               'hid:2729922': 'MoffenMoller'}  # was piet friet; also mrcl
 NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy', 503584: 'Sixth Sense^',
                   301285: 'GODLIKE!',  # saved as '_______] .: GODLIKE! :. [_______'
+                  336562: "Vaasa's Shiftys Ambushers",  # by request: as it was in 2003, with its Finnish players, before it became aeNergy
                   # As they were called here before the pages of North America's clans gave them another of their names
                   281699: '78th', 804311: 'fcger:', 976601: '#In$ømn¡a™', 1111016: 'DEUTSCH', 1338778: 'vR!', 1421821: 'amatörgaming'}
 
@@ -283,7 +284,8 @@ PLAYER_COUNTRIES.update({'hid:2033314': 'Finland', 'pid:5114074': 'Finland',  # 
                          'hid:2937806': 'United Kingdom', 'pid:5807117': 'United Kingdom',  # Sir HaGi.uK^, once listed as Faroese
                          **{pl: 'Germany' for pl in ('hid:2104143', 'pid:3914935', 'pid:4963306', 'pid:2926297', 'pid:2998751')}})  # Sleepy (Russian on their own ClanBase page)
 # ... and clans' countries set by request
-CLAN_COUNTRIES = {428502: 'United Kingdom'}  # Team KnockOut | Area51 (ClanBase: Europe)
+CLAN_COUNTRIES = {428502: 'United Kingdom',  # Team KnockOut | Area51 (ClanBase: Europe)
+                  336562: 'Finland'}  # Vaasa's Shiftys Ambushers (later Dutch, as aeNergy)
 # ... and ladder ratings set by request: (clan, ladder) -> rating
 # ... and matches taken off the site by request (the overview's totals still count them)
 REMOVED_MATCHES = {10158953}  # kO's 11-17 loss to mouZe in Objective Default, 29 June 2010
@@ -302,6 +304,8 @@ RATING_FIXES = {(161074, 560): 1718,  # 27th Rifle Regiment: its best saved rati
 # ... and clans ranked by the best rating any of their accounts ever had in a ladder, not the last one, by request
 BEST_RATINGS = {754091}  # The pers0wnages Clan
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
+# ... and clans that list only the members of the page they are shown as, by request: nobody from their other years under Earlier members
+PAGE_MEMBERS_ONLY = {336562}  # Vaasa's Shiftys Ambushers: its 2003 Finnish players, not aeNergy's (2007-2008)
 # ... and clan tags taken off members' nicks by request (member list and player clan history)
 TAG_STRIP = {428502: re.compile(r'^ko\.\s*|\s*\.ko$', re.I)}
 
@@ -1594,7 +1598,7 @@ def main():
               for cid, names in {**HIDE_MEMBERS, **SAME_PERSON}.items()}
     out_of = LEFT_OUT_MEMBERS | {(cid, now(OUT, link_to(m.get('hid'), m.get('pid')))) for cid, names in HIDE_MEMBERS.items()
                                  for m in clan_states[str(cid)]['members'] if m['nick'] in names and link_to(m.get('hid'), m.get('pid'))}
-    add_earlier_members(OUT, lambda cid, pl, nick: (cid, pl) in out_of or (nick or '').lower() in hidden.get(cid, ()))
+    add_earlier_members(OUT, lambda cid, pl, nick: cid in PAGE_MEMBERS_ONLY or (cid, pl) in out_of or (nick or '').lower() in hidden.get(cid, ()))
     apply_clan_requests(OUT)  # clans' names and members changed by request
     old_sections(OUT)
 
