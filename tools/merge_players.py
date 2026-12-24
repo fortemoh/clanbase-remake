@@ -67,6 +67,7 @@ PLAYER_MERGES = {
     'pid:3731477': 'pid:3491955', 'pid:3437040': 'pid:3491955', 'pid:3725985': 'pid:3491955', 'hid:3051566': 'pid:3491955',
     # T|2aiNee (UK), by request: into the page Forte's member list goes by (t|2aiNee, also in Team KnockOut | Area51)
     'pid:2496248': 'pid:3403420', 'pid:2672977': 'pid:3403420', 'pid:3342539': 'pid:3403420',  # nO! (2003), Kineser (2003), MyGspot Gaming (2004)
+    'pid:2375950': 'pid:3403420',  # 4s^T|2ainee in 4s^_-( #4seasons )-_^4s (2005), listed as Albanian
     # Same nick, written the same, in the same clan and the same country: one person with a page per membership.
     # Found by search, merged by request (69 sets); a page someone holds on the site, or a ClanBase account, stays.
     'hid:3289616': 'hid:2500633',  # $eba
