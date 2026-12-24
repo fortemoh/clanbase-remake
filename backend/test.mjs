@@ -1293,7 +1293,7 @@ test('two players write to each other, and nobody else reads it', async () => {
   assert.deepEqual([(await a.ok('me')).user.mail, (await b.ok('me')).user.mail, (await x.ok('me')).user.mail], [0, 2, 0]);
   const T = await b.ok(`messages/${a.id}`);
   assert.deepEqual(T.messages.map((m) => [m.text, m.mine, m.unread]), [['Hello <b>you</b>\n\nsecond line', false, true], ['Still there?', false, true]]);
-  assert.deepEqual([T.who.nick, T.blocked], ['user22222', false]);
+  assert.equal(T.who.nick, 'user22222');
   assert.deepEqual(Object.keys(T.who), ['id', 'nick', 'country', 'player'], 'no Discord name');
   assert.equal((await b.ok('me')).user.mail, 2, 'asking for them is not reading them');
   await b.ok(`messages/${a.id}/seen`, { last: T.messages[0].id });
@@ -1310,16 +1310,10 @@ test('two players write to each other, and nobody else reads it', async () => {
   assert.deepEqual([(await b.ok('messages')).people, env.DB.sql.prepare('SELECT count(*) n FROM messages').get().n], [[], 0], 'gone with the account');
 });
 
-test('messages can be blocked, and nobody can write to everyone', async () => {
+test('nobody can write to everyone', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await a.ok(`messages/${b.id}`, { text: 'one' });
-  await b.ok(`messages/${a.id}/block`, { on: true });
-  assert.equal((await b.ok(`messages/${a.id}`)).blocked, true);
-  await a.no(403, `messages/${b.id}`, { text: 'two' });
-  await b.no(403, `messages/${a.id}`, { text: 'three' });
-  assert.equal((await a.ok(`messages/${b.id}`)).blocked, false, 'they are not told before they write');
-  await b.ok(`messages/${a.id}/block`, { on: false });
-  await a.ok(`messages/${b.id}`, { text: 'four' });
+  await a.ok(`messages/${b.id}`, { text: 'two' });
   for (let i = 0; i < 25; i++) env.DB.sql.exec(`INSERT INTO users (discord_id, discord_name, nick, ready, created) VALUES ('n${i}', 'n${i}', 'n${i}', 1, 1)`);
   const others = env.DB.sql.prepare("SELECT id FROM users WHERE nick LIKE 'n%'").all().map((u) => u.id);
   for (const id of others.slice(0, 19)) await a.ok(`messages/${id}`, { text: 'hi' });

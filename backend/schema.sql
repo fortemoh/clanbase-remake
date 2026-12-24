@@ -204,10 +204,3 @@ CREATE TABLE messages (
 );
 CREATE INDEX messages_sender ON messages(sender, receiver);
 CREATE INDEX messages_receiver ON messages(receiver, seen);
-
--- Who doesn't want messages from whom.
-CREATE TABLE blocks (
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  blocked INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  PRIMARY KEY (user_id, blocked)
-);

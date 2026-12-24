@@ -62,7 +62,6 @@ const ROUTES = [
   ['GET', '/api/messages/:id', 'user', messages.show],
   ['POST', '/api/messages/:id', 'user', messages.send],
   ['POST', '/api/messages/:id/seen', 'user', messages.seen],
-  ['POST', '/api/messages/:id/block', 'user', messages.block],
 
   ['GET', '/api/admin', 'owner', admin.overview],
   ['POST', '/api/admin/request', 'owner', admin.request],

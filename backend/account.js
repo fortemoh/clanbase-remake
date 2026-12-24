@@ -122,7 +122,6 @@ export async function remove(c) {
     ['DELETE FROM placed WHERE player = ?', `user:${c.user.id}`],
     ['DELETE FROM names WHERE player = ?', `user:${c.user.id}`],
     ['DELETE FROM messages WHERE sender = ? OR receiver = ?', c.user.id, c.user.id],
-    ['DELETE FROM blocks WHERE user_id = ? OR blocked = ?', c.user.id, c.user.id],
     ['DELETE FROM visits WHERE user_id = ?', c.user.id],
     ['DELETE FROM users WHERE id = ?', c.user.id],
   ]);

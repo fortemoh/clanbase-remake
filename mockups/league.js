@@ -894,9 +894,9 @@
     // One conversation
     let T = await api(`messages/${id}`);
     const { who } = T;
-    app.innerHTML = `${title('Messages', `${flag(who.country)}<a href="${cbUrl.player(who.player || `user:${who.id}`)}">${esc(who.nick)}</a>`, [`<a href="${cbUrl.messages()}">All messages</a>`], `<button class="btn-ghost" id="block">${T.blocked ? 'Unblock' : 'Block'}</button>`)}
+    app.innerHTML = `${title('Messages', `${flag(who.country)}<a href="${cbUrl.player(who.player || `user:${who.id}`)}">${esc(who.nick)}</a>`, [`<a href="${cbUrl.messages()}">All messages</a>`])}
       <div class="chat" tabindex="0" aria-label="Messages with ${esc(who.nick)}"></div>
-      ${T.blocked ? note('You blocked this player: they can’t write to you.') : `<form class="write"><textarea class="input" name="text" maxlength="1000" rows="2" required placeholder="Write a message…" aria-label="Message"></textarea><button class="btn">Send</button></form>`}`;
+      <form class="write"><textarea class="input" name="text" maxlength="1000" rows="2" required placeholder="Write a message…" aria-label="Message"></textarea><button class="btn">Send</button></form>`;
     const chat = $('.chat');
     const draw = async () => {
       const low = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40; // stays at the newest, unless you scrolled up
@@ -914,15 +914,10 @@
     };
     await draw();
     chat.scrollTop = chat.scrollHeight;
-    if ($('.write')?.getBoundingClientRect().bottom > innerHeight) $('.write').scrollIntoView({ block: 'end' }); // on a phone it's below the menu
+    if ($('.write').getBoundingClientRect().bottom > innerHeight) $('.write').scrollIntoView({ block: 'end' }); // on a phone it's below the menu
     submit('.write', async (v, f) => { await api(`messages/${id}`, { text: v.text }); f.reset(); await look(); chat.scrollTop = chat.scrollHeight; });
     const box = $('.write textarea');
-    box?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); box.form.requestSubmit(); } });
-    click('#block', async () => {
-      if (!T.blocked && !confirm(`Block ${who.nick}? They can’t write to you any more.`)) return;
-      await api(`messages/${id}/block`, { on: !T.blocked });
-      location.reload();
-    });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); box.form.requestSubmit(); } });
     // What comes in while you're looking
     setInterval(() => { if (document.visibilityState === 'visible') look(); }, 20000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(); });
