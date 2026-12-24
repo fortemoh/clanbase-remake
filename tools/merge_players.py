@@ -202,6 +202,7 @@ PLAYER_MERGES = {
     'hid:2103378': 'hid:1500922',  # bassie (RavenstijN, 2004-2008) into bassie, both on one account on the live site, by request
     'pid:6007425': 'hid:2735754',  # snizzle (Sexy Generation Gaming, 2007), both on one account on the live site, by request
     'hid:2170329': 'hid:3126776',  # Extrakt^|PuK=- into extract^, both on one account on the live site, by request
+    'pid:5226054': 'hid:2145575', 'pid:5056428': 'hid:2781576',  # shin and Toffs^: twice in Old Skool once its two accounts are one
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {

@@ -134,7 +134,8 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           323593: 236967,  # Team Greece
           304224: 164475,  # FOH (Apr 2003 on, once Forces Of Honor) into FORCES OF HONOR (until Jan 2003), by request
           1147540: 1437091,  # Blackened (2006) into Blackened (2007-2009), both led by Princey^, by request
-          1520462: 1131930, 1690083: 1131930}  # #UnforGiven (2008-2009) and #UnforGiven Multigaming (2009-2012) into the one of 2006-2007, by request
+          1520462: 1131930, 1690083: 1131930,  # #UnforGiven (2008-2009) and #UnforGiven Multigaming (2009-2012) into the one of 2006-2007, by request
+          884050: 1546782}  # Old Skool (2005-2006), killed by ClanBase on 9 Oct 2006 with MyGspot's, into Old Skool (2008-2010), by request
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
