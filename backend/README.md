@@ -36,7 +36,7 @@ node --test backend/test.mjs
 
 ## Who you are
 
-Logging in with Discord creates no account. You choose the old player you were (or press This is me on their page) and the admin approves it, or you create a new account. The admin can also make a personal link for an old player, with one click on their page: whoever opens it and logs in gets that account at once, without choosing or approval. It works once, for 30 days. More old accounts can be added later, each approved by the admin. Someone who logs in and never chooses is forgotten after a week. Until you have chosen, every page leads to that question, except the players', the clans' and the search, where you can find yourself.
+Logging in with Discord creates no account. You choose the old player you were (or press This is me on their page) and the admin approves it, or you create a new account. The admin can also make a personal link for an old player, with one click on their page: whoever opens it and logs in gets that account at once, without choosing or approval. It works once, for 30 days. More old accounts can be added later, each approved by the admin. Someone's old accounts are one player on the site: the first they got stands for all, with the clans of every one of them, the other pages lead to it, and the search finds it by all their names. Taking one back on the admin page splits it off again. Someone who logs in and never chooses is forgotten after a week. Until you have chosen, every page leads to that question, except the players', the clans' and the search, where you can find yourself.
 
 ## How pages open fast
 

@@ -170,6 +170,15 @@
     return `<span class="dim">${names.slice(0, 4).join(', ')}${names.length > 4 ? ` and ${names.length - 4} more` : ''}</span>`;
   };
 
+  // Someone's old pages are one player, by the first they got: that one has the clans of all and is found by every name
+  const joinPages = window.cbJoinPages = (saved, nicks, today) => { // the search's players, their other names, /api/nicks
+    const to = new Map((today?.joined || []).flatMap(([main, , others]) => others.map((x) => [x, main]))), clans = new Map((today?.joined || []).map(([main, n]) => [main, n]));
+    if (!to.size) return [saved, nicks];
+    const names = { ...nicks };
+    saved.forEach((p) => { const main = to.get(p[0]); if (main) names[main] = [...(names[main] || []), p[1], ...(p[4] ? p[4].split(' | ') : []), ...(nicks[p[0]] || [])]; });
+    return [saved.filter((p) => !to.has(p[0])).map((p) => (clans.has(p[0]) ? Object.assign([...p], { 3: clans.get(p[0]) }) : p)), names];
+  };
+
   // A search for old players. `pick` draws what comes after choosing one: (box, id, player, nick, back, button);
   // `status` can say why a player can't be chosen. With `everyone` also the players who are new here, and those
   // who are back by the nick they use now; `none` is what to say when nobody is found.
@@ -181,7 +190,8 @@
       const q = input.value.trim().toLowerCase();
       const now = ++turn;
       if (q.length < 2) { hits.innerHTML = ''; return; }
-      const [saved, nicks, today] = await Promise.all([archive('search-players.json'), archive('old-nicks.json', '/'), everyone ? api('nicks') : null]);
+      const today = everyone ? await api('nicks') : null;
+      const [saved, nicks] = joinPages(...await Promise.all([archive('search-players.json'), archive('old-nicks.json', '/')]), today);
       const back = new Map(today?.nicks); // [id, nick, country, clans, other nicks]
       const all = !today ? saved : saved.map((p) => (back.has(p[0]) && back.get(p[0]) !== p[1] ? [p[0], back.get(p[0]), p[2], p[3], p[1]] : p)).concat(today.fresh);
       const other = (p) => (p[1].toLowerCase().includes(q) ? '' : [...(p[4] || '').split(' | '), ...(nicks[p[0]] || [])].find((n) => n.toLowerCase().includes(q)) || '');
@@ -513,9 +523,9 @@
     const kick = (m) => (m.id === T.me ? '' : `<button class="btn-ghost btn-xs danger member" data-user="${m.id}" data-do="remove" data-nick="${esc(m.nick)}">Kick</button>`);
     const icon = (path) => `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
     const pen = (who, nick) => `<button class="pen nick" ${who} data-nick="${esc(nick)}" title="Rename" aria-label="Rename ${esc(nick)}">${icon('M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')}</button>`;
-    // Everyone can go by another nick in this clan only; the admin renames the others' accounts
-    const nickOf = (m) => T.names[`user:${m.id}`] || m.nick;
-    const memberRow = (m) => row(`${player({ ...m, nick: nickOf(m) })}${!editing ? '' : m.id === T.me ? pen('data-me="1"', nickOf(m)) : full && admin ? pen(`data-user="${m.id}"`, m.nick) : ''}`, !editing || (!many && !admin) ? '' : !full ? (m.leader ? '' : kick(m))
+    // Everyone can go by another nick in this clan only, and the admin can give them one; or it's what the clan called them before they had an account
+    const nickOf = (m) => T.names[`user:${m.id}`] || m.players.map((x) => T.names[x]).find(Boolean) || m.nick;
+    const memberRow = (m) => row(`${player({ ...m, nick: nickOf(m) })}${!editing ? '' : m.id === T.me ? pen('data-me="1"', nickOf(m)) : full && admin ? pen(`data-user="${m.id}"`, nickOf(m)) : ''}`, !editing || (!many && !admin) ? '' : !full ? (m.leader ? '' : kick(m))
       : more(nickOf(m), '', m.leader && leaders < 2 ? '' : `<button class="btn-ghost btn-xs member" data-user="${m.id}" data-do="${m.leader ? 'member' : 'leader'}">${m.leader ? 'Demote' : 'Make leader'}</button>`, kick(m)), `user:${m.id}`);
     const openRow = (m) => row(`${player(m)} <span class="${m.asked ? 'now' : 'dim'}">${m.asked ? 'wants to join' : 'invited'}</span>`, m.asked
       ? `<button class="btn btn-xs add" data-player="user:${m.id}">Accept</button><button class="btn-ghost btn-xs danger uninvite" data-user="${m.id}">Refuse</button>`
@@ -614,16 +624,10 @@
     click('.uninvite', (b) => go('uninvite', { user: Number(b.dataset.user) }));
     click('.old-kick', async (b) => { if (confirm(`Kick ${b.dataset.nick} from the clan?`)) await go('member', { player: b.dataset.player, do: 'remove' }); });
     click('.pen.nick', async (b) => {
-      if (b.dataset.user) { // the admin renames an account, everywhere
-        const nick = prompt('New nick', b.dataset.nick);
-        if (nick == null || nick.trim() === b.dataset.nick) return;
-        await api('admin/user', { id: Number(b.dataset.user), nick });
-        return void await redraw();
-      }
-      const own = !!b.dataset.me;
-      const nick = prompt(own ? 'Your nick in this clan only. Leave it empty for the one of your account.' : 'New nick in this clan. Leave it empty for the original one.', b.dataset.nick);
+      const own = !!b.dataset.me, user = own ? T.me : Number(b.dataset.user); // (the admin renames a whole account on the player's page)
+      const nick = prompt(own ? 'Your nick in this clan only. Leave it empty for the one of your account.' : user ? 'New nick in this clan only. Leave it empty for the one of their account.' : 'New nick in this clan. Leave it empty for the original one.', b.dataset.nick);
       if (nick == null || nick.trim() === b.dataset.nick) return;
-      if (own) return void await go('member', { user: T.me, do: 'rename', nick: nick.trim() });
+      if (user) return void await go('member', { user, do: 'rename', nick: nick.trim() });
       await go('member', { player: b.dataset.player, do: 'rename', nick });
     });
     // Sections: the answer has the new ones, so nothing else is asked again

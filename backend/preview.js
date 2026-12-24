@@ -49,9 +49,11 @@ const PAGES = {
   async player(c, id) {
     const old = id[0] !== 'u' && await archivePlayer(c, id[0] === 'p' ? `pid:${id.slice(1)}` : `hid:${id}`);
     if (!old && id[0] !== 'u') return null;
-    const { user, clans: today, left, nick } = await account.player({ ...c, url: new URL(`/?id=${old ? old.id : `user:${id.slice(1)}`}`, c.url) });
+    const { user, clans: today, left, nick, also, moved } = await account.player({ ...c, url: new URL(`/?id=${old ? old.id : `user:${id.slice(1)}`}`, c.url) });
+    if (moved) return this.player(c, moved.replace('hid:', '').replace('pid:', 'p')); // one of several old pages of the same player
     if (!old && !user) return null;
-    const were = old ? old.clans.filter((k) => !left.includes(k.cid)) : [];
+    const more = await Promise.all((also || []).map(async (x) => ((await archivePlayer(c, x.id))?.clans || []).filter((k) => !x.left.includes(k.cid))));
+    const were = old ? [...new Map([...old.clans.filter((k) => !left.includes(k.cid)), ...more.flat()].map((k) => [k.cid, k])).values()] : [];
     return [user?.nick || nick || old.nick, [
       dots(user?.country || old?.country, old && count(were.length, 'clan')),
       today?.length && `Plays for ${some(today.map((k) => k.name), 3)}`,

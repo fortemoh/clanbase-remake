@@ -692,12 +692,13 @@ test('everyone with an account can go by another nick in one clan', async () => 
   await become(b, admin, BOOMER); // a member now
   const nick = (await b.ok('me')).user.nick;
   await b.ok(path, { user: b.id, do: 'rename', nick: ' b00m ' });
-  assert.deepEqual(await names(), { [BOOMER]: 'Boom', [`user:${b.id}`]: 'b00m' });
-  assert.deepEqual(await page(BOOMER), { [ICR]: 'b00m' }, 'their own choice goes first');
+  assert.deepEqual(await names(), { [`user:${b.id}`]: 'b00m' }, 'instead of what the clan called them');
+  assert.deepEqual(await page(BOOMER), { [ICR]: 'b00m' });
   assert.equal((await b.ok('me')).user.nick, nick, 'the account keeps its nick');
 
   await a.no(403, path, { user: b.id, do: 'rename', nick: 'Other' });
-  await admin.no(403, path, { user: b.id, do: 'rename', nick: 'Other' });
+  await admin.ok(path, { user: b.id, do: 'rename', nick: 'iCr.b00m' }); // the admin can, and it stays in this clan
+  assert.deepEqual([await names(), await page(BOOMER), (await b.ok('me')).user.nick], [{ [`user:${b.id}`]: 'iCr.b00m' }, { [ICR]: 'iCr.b00m' }, nick]);
   await x.no(403, path, { user: x.id, do: 'rename', nick: 'Other' });
   await b.no(409, path, { user: b.id, do: 'rename', nick: (await a.ok('me')).user.nick.toUpperCase() });
   await b.no(400, path, { user: b.id, do: 'rename', nick: 'x'.repeat(33) });
@@ -1199,6 +1200,34 @@ test('the admin renames any player page, also one nobody has back', async () => 
   await admin.ok('admin/rename', { player: `user:${b.id}`, nick: 'Newbie' });
   assert.equal((await see(`user:${b.id}`)).user.nick, 'Newbie');
   await admin.no(409, 'admin/rename', { player: BOOMER, nick: 'newbie' });
+});
+
+test('the old accounts of one player are one: the first they got stands for all, until one is taken back', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+  const page = async (id) => (await call(`player?id=${id}`)).json(), joined = async () => (await (await call('nicks')).json()).joined;
+  const clansOf = (id) => JSON.parse(readFileSync(new URL(`../mockups/data/p/${Number(id.slice(4)) % 200}.json`, import.meta.url)))[id].clans.map((k) => k.cid);
+  await become(a, admin, PSTN);
+  assert.deepEqual([(await page(PSTN)).also, (await page(PSTN)).moved, await joined()], [undefined, undefined, []]);
+  clock += 60;
+  await become(a, admin, BOOMER);
+  await become(b, admin, 'hid:2160278');
+  assert.deepEqual(await page(BOOMER), { moved: PSTN });
+  assert.deepEqual((await page(PSTN)).also, [{ id: BOOMER, left: [] }]);
+  assert.deepEqual(await joined(), [[PSTN, new Set([...clansOf(PSTN), ...clansOf(BOOMER)]).size, [BOOMER]]]);
+  assert.deepEqual([(await page('hid:2160278')).moved, (await page('hid:2160278')).also], [undefined, undefined]);
+  // Both were in this clan: they are in it once, by the page that stands for them, and leave it with both
+  await a.ok('clans/take', { id: ICR });
+  assert.deepEqual((await b.ok(`clans/${ICR}`)).members.find((m) => m.id === a.id).players, [PSTN, BOOMER]);
+  const one = await shared('/player/3047641'), same = await shared('/player/2647486');
+  assert.deepEqual([one.title, one.about], [same.title, same.about], 'a shared link too');
+  await a.ok(`clans/${ICR}/leave`, {});
+  const now = await page(PSTN);
+  assert.deepEqual([now.left, now.also], [[ICR], [{ id: BOOMER, left: [ICR] }]]);
+  // Taken back: apart again
+  await admin.ok('admin/unclaim', { player: PSTN });
+  assert.deepEqual([(await page(BOOMER)).moved, (await page(BOOMER)).also, (await page(PSTN)).user, await joined()], [undefined, undefined, null, []]);
+  await admin.ok('admin/user', { id: a.id, banned: true });
+  assert.equal((await page(BOOMER)).moved, undefined);
 });
 
 test('the front page gets the old clans someone runs and the players who are back, once each', async () => {

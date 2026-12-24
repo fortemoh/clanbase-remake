@@ -76,7 +76,7 @@ export async function show(c, id) {
   const [k, mine, members, ladders, wars, invitations, former, heirs, names, added, list] = await Promise.all([ // all at once: the database can be far away
     find(c, id, 2), // a killed clan still has its wars
     role(c, id),
-    c.db.all(`SELECT u.id, u.nick, u.country, m.leader, (SELECT group_concat(player_id) FROM claims x WHERE x.user_id = u.id) AS players
+    c.db.all(`SELECT u.id, u.nick, u.country, m.leader, (SELECT group_concat(player_id) FROM (SELECT player_id FROM claims x WHERE x.user_id = u.id ORDER BY x.created, x.player_id)) AS players
       FROM members m JOIN users u ON u.id = m.user_id WHERE m.clan_id = ? ORDER BY m.leader DESC, u.nick COLLATE NOCASE`, id),
     standings(c, 'clan_id', id),
     c.db.all(`${WAR} WHERE w.c1 = ? OR w.c2 = ? ORDER BY w.at DESC LIMIT 100`, id, id),
@@ -412,11 +412,13 @@ export async function member(c, id) {
   }
   const who = int(c.body.user, 'The player', 1, 1e12);
   const m = (await c.db.one('SELECT leader FROM members WHERE clan_id = ? AND user_id = ?', id, who)) || fail('This player is not in the clan.');
-  if (c.body.do === 'rename') { // their own nick, in this clan only
-    if (who !== c.user.id) fail('This player has an account and chooses their own nick.', 403);
+  if (c.body.do === 'rename') { // the nick they go by in this clan only: chosen by themselves, or by the admin
+    if (who !== c.user.id && !c.owner) fail('This player has an account and chooses their own nick.', 403);
     const nick = c.body.nick ? await freeNick(c, c.body.nick, who) : '';
-    if (nick && nick !== c.user.nick) await c.db.run('INSERT OR REPLACE INTO names (clan_id, player, nick) VALUES (?, ?, ?)', id, `user:${who}`, nick);
-    else await c.db.run('DELETE FROM names WHERE clan_id = ? AND player = ?', id, `user:${who}`); // the account's again
+    await c.db.batch([ // nothing: the account's again, not what the clan called them before they had one
+      ['DELETE FROM names WHERE clan_id = ? AND (player = ? OR player IN (SELECT player_id FROM claims WHERE user_id = ?))', id, `user:${who}`, who],
+      ["INSERT INTO names (clan_id, player, nick) SELECT ?, ?, ? FROM users WHERE id = ? AND ? NOT IN ('', nick)", id, `user:${who}`, nick, who, nick],
+    ]);
     return;
   }
   if (m.leader) spare();

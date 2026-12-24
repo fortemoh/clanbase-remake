@@ -895,8 +895,16 @@
     if (!/^(hid|pid):\d+$/.test(id)) return fail('Player');
     const [P, back, visitor] = await Promise.all([playerShard(id), live(`player?id=${id}`), live('me')]);
     if (!P) return fail('Player');
-    if (P.moved) { location.replace(cbUrl.player(P.moved)); return; } // merged into another page
-    const clans = P.clans.filter((c) => !back?.left?.includes(c.cid)); // without those they left here
+    if (P.moved || back?.moved) { location.replace(cbUrl.player(P.moved || back.moved)); return; } // merged into another page, or whoever has it goes by another one
+    // Their other old pages too, as one: each clan once, without those they left here
+    const page = async (x) => { const Q = await playerShard(x); return Q?.moved ? page(Q.moved) : Q; };
+    const more = (await Promise.all((back?.also || []).map(async (x) => ({ id: x.id, left: x.left, ...await page(x.id) })))).filter((x) => x.clans);
+    const pages = [{ ...P, id, left: back?.left || [] }, ...more], was = new Map();
+    pages.forEach((x) => x.clans.filter((c) => !x.left.includes(c.cid)).forEach((c) => {
+      const had = was.get(c.cid), days = [had?.first, had?.last, c.first, c.last].filter(Boolean).sort();
+      was.set(c.cid, had ? { ...had, first: days[0], last: days.at(-1), leader: had.leader || c.leader } : { ...c });
+    }));
+    const clans = [...was.values()], games = ['aa', 'sh'].filter((g) => pages.some((x) => x.games?.includes(g)));
     setGame((P.games || [])[0]);
     const nick = back?.user?.nick || back?.nick || P.nick; // whoever has the account back can rename it, and the admin every page
     // The clans they are in here and weren't in on ClanBase; also without an account: a clan's leader can put them in
@@ -906,11 +914,11 @@
       const here = back?.user && back.clans.find((k) => String(k.id) === String(c.cid));
       return here ? !!here.leader : back?.leads?.includes(Number(c.cid)) || (!!c.leader && !clansNow.get(Number(c.cid))?.led);
     };
-    const boxes = await playerBoxes({ nick, country: P.country, games: P.games, id, user: back?.user, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c) })) });
+    const boxes = await playerBoxes({ nick, country: P.country, games, id, user: back?.user, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c) })) });
     document.title = `ClanBase — ${nick}`;
     // Theirs: they can rename it. Nobody's yet: the admin can invite them, anyone else can say it's them
     const viewer = back && visitor, me = back?.user ? null : viewer;
-    const log = P.log ? await get(`log/${id.replace(':', '-')}.json`) : []; // the clans they joined and left
+    const log = (await Promise.all(pages.filter((x) => x.log).map((x) => get(`log/${x.id.replace(':', '-')}.json`)))).flat().sort((a, b) => b[0].localeCompare(a[0])); // the clans they joined and left
     const mine = back?.user && viewer?.players?.includes(id);
     const invite = me?.user?.owner;
     const asked = me?.requests?.find((q) => q.player_id === id);
@@ -919,7 +927,7 @@
       actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user),
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
       title: `<h1 class="nick">${flag(P.country)}<span>${esc(nick)}</span></h1>`,
-      sub: [P.country && esc(P.country), gameList(P.games)],
+      sub: [P.country && esc(P.country), gameList(games)],
     })}
       ${boxes}
       ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
@@ -947,7 +955,8 @@
       </div>
       <div id="found"><p class="dim">Loading…</p></div>`;
     const input = app.querySelector('.toolbar .input'), found = app.querySelector('#found');
-    const [clans, saved, nicks, renamed] = await Promise.all([get('search-clans.json'), get('search-players.json'), window.cbFetch(window.cbDataUrl('old-nicks.json', '/')).then((r) => (r.ok ? r.json() : {})), live('nicks')]);
+    const [clans, players, aka, renamed] = await Promise.all([get('search-clans.json'), get('search-players.json'), window.cbFetch(window.cbDataUrl('old-nicks.json', '/')).then((r) => (r.ok ? r.json() : {})), live('nicks')]);
+    const [saved, nicks] = window.cbJoinPages(players, aka, renamed);
     const now = new Map(renamed?.nicks); // players who are back go by the nick they use today, and are still found by the old one
     const split = (x) => (x ? x.split(' | ') : []);
     // [row, its name and tag, its other names]
