@@ -111,7 +111,27 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           2095974: 2139745,  # TripniX
           1400299: 226918,  # Comandos (2007)
           1704761: 1299221,  # last )2enaissance's 2009 account ("2", last )2enaissance - phoenix) into the one with the cup, by request
-          1487544: 322463}  # Team Sweden's 2008-2013 account, for every game on ClanBase, into the Medal of Honor one (tools/clan_requests.py)
+          1487544: 322463,  # Team Sweden's 2008-2013 account, for every game on ClanBase, into the Medal of Honor one (tools/clan_requests.py)
+          # A country's national teams, by request: one page each, with the members in tools/national_teams.json
+          1161075: 62424, 796963: 62424, 1080644: 62424, 899843: 62424, 1080806: 62424,  # Team Germany
+          1093102: 62424, 547149: 62424, 909489: 62424, 754835: 62424, 553231: 62424,
+          236729: 163162, 751822: 163162, 380445: 163162, 1234633: 163162,  # Team Spain
+          558220: 1356621, 547141: 1356621, 1209442: 1356621, 1017659: 1356621, 612181: 1356621,  # Team Israel
+          1157078: 679494, 1291745: 679494, 1248261: 679494,  # Team United Kingdom
+          952100: 669280, 952099: 669280, 952104: 669280, 430467: 669280,  # Team France
+          759010: 558937, 606773: 558937,  # Team Denmark
+          730338: 553089, 378158: 553089,  # Team Belgium
+          910926: 575814, 910927: 575814,  # Team Norway
+          755420: 237558, 761659: 237558,  # Team Italy
+          751886: 760647, 163175: 760647,  # Team Austria
+          1224052: 378159, 378167: 378159,  # Team Portugal
+          756133: 608783, 759589: 608783, 319866: 608783,  # Team Switzerland
+          231157: 322463,  # Team Sweden
+          910518: 1485285,  # Team Estonia
+          759602: 1084513,  # Team Romania
+          276686: 163918,  # Team Slovenia
+          322337: 75739,  # Team Finland
+          323593: 236967}  # Team Greece
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off

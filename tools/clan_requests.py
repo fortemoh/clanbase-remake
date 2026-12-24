@@ -11,22 +11,13 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
 # A clan's name, everywhere it is listed; its tag and what people wrote stay as they were: {clan: (name, name it becomes)}
 CLAN_RENAMES = {
-    164499: ('NED', 'Team Netherlands'), 322463: ('SWE', 'Team Sweden'), 231157: ('SWE', 'Team Sweden'), 679494: ('UK', 'Team United Kingdom'),
-    1157078: ('UK', 'Team United Kingdom'), 1291745: ('UK', 'Team United Kingdom'), 1248261: ('UK', 'Team United Kingdom'),
-    669280: ('FRA', 'Team France'), 952100: ('FRA', 'Team France'), 553089: ('BEL', 'Team Belgium'), 730338: ('BEL', 'Team Belgium'),
-    378158: ('BEL', 'Team Belgium'), 322250: ('HUN', 'Team Hungary'), 558937: ('DEN', 'Team Denmark'), 759010: ('DK', 'Team Denmark'),
-    62424: ('GER', 'Team Germany'), 75739: ('FIN', 'Team Finland'), 322337: ('FIN', 'Team Finland'), 550434: ('POL', 'Team Poland'),
-    378159: ('POR', 'Team Portugal'), 1224052: ('POR', 'Team Portugal'), 378167: ('Portugal', 'Team Portugal'), 751886: ('at', 'Team Austria'),
-    163175: ('AUT', 'Team Austria'), 1077652: ('CZE', 'Team Czech Republic'), 910518: ('EST', 'Team Estonia'), 323593: ('GRE', 'Team Greece'),
-    558220: ('ISR', 'Team Israel'), 1209442: ('ISR', 'Team Israel'), 1356621: ('ISR', 'Team Israel'), 237558: ('ITA', 'Team Italy'),
-    755420: ('iTA', 'Team Italy'), 761659: ('Ita', 'Team Italy'), 575814: ('NOR', 'Team Norway'), 759602: ('Romania', 'Team Romania'),
-    163918: ('SLO', 'Team Slovenia'), 163162: ('ESP', 'Team Spain'), 236729: ('ESP', 'Team Spain'), 1234633: ('ESP', 'Team Spain'),
-    380445: ('SP', 'Team Spain'), 751822: ('Spain', 'Team Spain'), 319866: ('SUI', 'Team Switzerland'), 759589: ('CH', 'Team Switzerland'),
-    # ... and those with a full name of their own on ClanBase
-    760647: ('AUT', 'Team Austria MoHAA OBJ Realism'), 952099: ('FRA', 'Team France: MoHAA Objective'), 547250: ('IS', 'Team Iceland - MoH:AA'),
-    1161075: ('GER', 'Team Germany MoH:AA Default - NC X'), 1080806: ('GER', 'Team Germany MoH:AA Default'), 1093102: ('GER', 'Team Germany - MoH Realism'),
-    547149: ('GER', 'Realism Team Germany'), 796963: ('GER', 'Team Germany by Go2Host.de'), 553231: ('de', 'Team Germany MoH:AA'),
-    1017659: ('iL', 'Team Israel - MoH'), 910926: ('NOR', 'Team Norway Medal of Honor')}
+    164499: ('NED', 'Team Netherlands'), 322463: ('SWE', 'Team Sweden'), 679494: ('UK', 'Team United Kingdom'),
+    669280: ('FRA', 'Team France'), 553089: ('BEL', 'Team Belgium'), 322250: ('HUN', 'Team Hungary'),
+    558937: ('DEN', 'Team Denmark'), 62424: ('GER', 'Team Germany'), 75739: ('FIN', 'Team Finland'),
+    550434: ('POL', 'Team Poland'), 378159: ('POR', 'Team Portugal'), 1077652: ('CZE', 'Team Czech Republic'),
+    1356621: ('ISR', 'Team Israel'), 237558: ('ITA', 'Team Italy'), 575814: ('NOR', 'Team Norway'),
+    163918: ('SLO', 'Team Slovenia'), 163162: ('ESP', 'Team Spain'), 760647: ('AUT', 'Team Austria'),
+    547250: ('IS', 'Team Iceland - MoH:AA'), 236967: ('National Team Hellas', 'Team Greece'), 608783: ('Team Switzerland | MOH:AA SH', 'Team Switzerland')}
 # National teams of every game on ClanBase: members who were in no other clan here never played Medal of Honor (the saved
 # list says which game each of them played). They are off the list, and their pages, with nothing else on them, go.
 ONLY_MOH_PLAYERS = {164499}
@@ -38,26 +29,16 @@ LEFT_OUT = {164499: [f'hid:{h}' for h in (
     2868691, 2862125, 938692, 2894564, 2475213, 2660962, 1950102, 3086536, 2443793, 312527, 2845476, 2298731, 1949144,
     2821968, 2683967, 1600549, 2903466, 2222330, 2968513, 2677527)]}
 
-# Team Sweden: the member lists of its two accounts (2008, and 2013 for every game on ClanBase) as one: the players of their
-# Medal of Honor sections and those named here, everyone once. Whoever else was on them goes from the clan's history, as above.
-# {clan: ([section, in this order: the names it had], {member: the section they are in, or None})}
-ONE_LIST = {322463: (
-    [('Medal of Honor : Default', ('Medal Of Honor:AA Default',)), ('Medal of Honor : Realism', ('Medal Of Honor : Realism', 'Medal Of Honor:AA Realism')),
-     ('Medal of Honor : Spearhead', ('Spearhead', 'Spearhead RO')), ('Honorary', ()), ('Retired', ())],
-    {**{f'hid:{h}': 'Medal of Honor : Default' for h in (2761200, 2051202, 2515100)},  # punG-, zoorz, SmacK-: there in 2013
-     **{f'hid:{h}': 'Medal of Honor : Spearhead' for h in (2414702, 3097818,  # WishMasteR, nemesis: there in 2013
-                                                           2783983, 2756801)},  # TriZoX, Extreme: in its Spearhead cup line-ups
-     **{f'hid:{h}': 'Honorary' for h in (3084528, 2449599, 2145575)},  # keokje, Ryu, shin: honorary, and long in Medal of Honor clans
-     **{f'hid:{h}': None for h in (3217562, 3278923, 2778537)}})}  # aquiles, 100kgPUNG, Spooze: in no game's section, Medal of Honor players
-
-# Five more national teams: only the members listed in this file stay, those of Medal of Honor sections, cup line-ups and clans.
-# {clan: {player: nick}}
+# The other national teams: the members they have here, those of Medal of Honor sections, cup line-ups and clans. Most had several
+# accounts, merged in export_archive.py. "also": a second page of someone listed, which keeps the team in its history.
+# "leaders": those of the account that stayed, not every captain of the others.
+# {clan: {team, leaders: [player], also: [player], members: {player: [nick, country, section]}}}
 NATIONAL_TEAMS = Path(__file__).resolve().parent / 'national_teams.json'
-SECTIONS = {(679494, 'hid:2988236'): 'MoH:AA'}  # revoltz: in its Medal of Honor cup line-up, listed under Call of Duty 2
 
 # A clan's record on a ladder, where ClanBase reset it but not the rating: the last one saved before that.
 # {(clan, ladder): (won, lost, drawn)}
 RECORDS = {(258319, 560): (10, 5, 1)}  # Instant Defeat, as Late Night Fraggers on 7 Feb 2003; then 1735 points with 0-1-0
+NOT_NAMES = {669280: 'Dead'}  # a merged account's tag, once it had stopped; no former name of the team
 
 
 def load(p):
@@ -103,12 +84,12 @@ def rename(out, renames):
                     C = data[str(cid)]
                     if new := new_name(cid, C.get('name')):
                         C['name'] = new
-                    if cid in renames and renames[cid][1] in C.get('names', []):  # it isn't a former name as well
-                        C['names'].remove(renames[cid][1])
+                    for name in {renames[cid][1], NOT_NAMES.get(cid)} & set(C.get('names', [])) if cid in renames else ():
+                        C['names'].remove(name)  # the new name isn't a former one as well
                         done[cid] += 1
             for r in data if f.name == 'search-clans.json' else []:  # [clan, name, tag, country, matches, former names]
                 if r[0] in renames and r[5:]:
-                    left = ' | '.join(x for x in r[5].split(' | ') if x != renames[r[0]][1])
+                    left = ' | '.join(x for x in r[5].split(' | ') if x not in (renames[r[0]][1], NOT_NAMES.get(r[0])))
                     if left != r[5]:
                         r[5:] = [left] if left else []
                         done[r[0]] += 1
@@ -177,40 +158,23 @@ def leave_out(out, cid, players):
     print(f'{len(left)} members of {cid} left out')
 
 
-def one_list(out, cid, sections, players):
+def member_list(out, cid, members, also, leaders):
+    pages = {f: load(f) for f in (out / 'p').glob('*.json')}
+    moved = {pl: page['moved'] for shard in pages.values() for pl, page in shard.items() if page.get('moved')}  # joined with another page since
     f = out / 'c' / f'{cid % 500}.json'
     clans = load(f)
     was = json.dumps(clans[str(cid)]['roster'])
-    now = {old: name for name, others in sections for old in (name, *others)}
-    order = [name for name, _ in sections]
-    rows = []
-    for r in clans[str(cid)]['roster']:
-        if r[0] in players or r[3] in now and not (r[3] == 'Honorary' and r[0] not in players):
-            r[3], r[8], r[11] = players[r[0]] if r[0] in players else now[r[3]], None, 1
-            rows.append(r)
-    rows.sort(key=lambda r: order.index(r[3]) if r[3] else len(order))
-    if json.dumps(rows) != was:
-        clans[str(cid)]['roster'] = rows
+    now = {r[0]: r for r in clans[str(cid)]['roster']}
+    rows = {}
+    for pl, (nick, country, section) in members.items():
+        pl = moved.get(pl, pl)
+        r = now.get(pl) or [pl, nick, country, section, 0, 'member', None, None, None, None, 0, 1]
+        r[3], r[4], r[8], r[11] = section, int(pl in {moved.get(x, x) for x in leaders}), None, 1
+        rows.setdefault(pl, r)
+    clans[str(cid)]['roster'] = list(rows.values())
+    if json.dumps(clans[str(cid)]['roster']) != was:
         dump(f, clans)
-    off_list(out, cid, {r[0] for r in rows})
-
-
-def keep_only(out, cid, listed):
-    f = out / 'c' / f'{cid % 500}.json'
-    clans = load(f)
-    was = json.dumps(clans[str(cid)]['roster'])
-    rows = [r for r in clans[str(cid)]['roster'] if r[0] in listed]
-    main = {r[3]: r[8] for r in rows}
-    for r in rows:
-        if (cid, r[0]) in SECTIONS:
-            r[3] = SECTIONS[cid, r[0]]
-            r[8] = main.get(r[3])
-        if r[3] in ('unassigned]', '- not specified'):  # in no section
-            r[3] = r[8] = None
-    if json.dumps(rows) != was:
-        clans[str(cid)]['roster'] = rows
-        dump(f, clans)
-    off_list(out, cid, listed)
+    off_list(out, cid, {*rows, *(moved.get(pl, pl) for pl in also)})
 
 
 def off_list(out, cid, listed):
@@ -240,10 +204,8 @@ def apply(out=DATA):
     rename(out, CLAN_RENAMES)
     for cid in ONLY_MOH_PLAYERS:
         only_moh_players(out, cid)
-    for cid, (sections, players) in ONE_LIST.items():
-        one_list(out, cid, sections, players)
-    for cid, players in load(NATIONAL_TEAMS).items():
-        keep_only(out, int(cid), players)
+    for cid, team in load(NATIONAL_TEAMS).items():
+        member_list(out, int(cid), team['members'], team['also'], team['leaders'])
     for cid, players in LEFT_OUT.items():
         leave_out(out, cid, players)
     for (cid, lid), record in RECORDS.items():
