@@ -1625,7 +1625,7 @@ def flags_from_pages(out):
     one has a flag: the same flag as on their page, instead of none."""
     src = (ROOT / 'mockups' / 'partials.js').read_text(encoding='utf-8')
     block = src[src.index('window.cbFlags = {'):]
-    flags = {a or b for a, b in re.findall(r"(?:'([^']+)'|(\w+))\s*:\s*'[a-z]{2}'", block[:block.index('};')])}
+    flags = {a or b for a, b in re.findall(r"(?:'([^']+)'|(\w+))\s*:\s*'[a-z][a-z-]*'", block[:block.index('};')])}
     country = {pl: P['country'] for f in (out / 'p').glob('*.json') for pl, P in json.loads(f.read_text(encoding='utf-8')).items()
                if P.get('country') in flags}
     fixed = 0
