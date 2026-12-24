@@ -289,6 +289,8 @@ CLAN_COUNTRIES = {428502: 'United Kingdom',  # Team KnockOut | Area51 (ClanBase:
 # ... and ladder ratings set by request: (clan, ladder) -> rating
 # ... and matches taken off the site by request (the overview's totals still count them)
 REMOVED_MATCHES = {10158953}  # kO's 11-17 loss to mouZe in Objective Default, 29 June 2010
+# ... and matches left off one clan's own page from a day on, by request: they stay on the other clan's page and the ladder's
+OWN_MATCHES_BEFORE = {336562: '2007-01-01'}  # Vaasa's Shiftys Ambushers: not those of aeNergy (2007-2008), which it became
 # ... with the record without them: (clan, ladder) -> W, L, D. The 99 points kO lost there go back onto its own account's last
 # rating (1.248 -> 1.347); merged with Who Dares Wins, the clan had the higher account's, 1.782 (see RATING_FIXES).
 RECORD_FIXES = {(428502, 560): (157, 21, 14)}
@@ -1126,6 +1128,8 @@ def main():
         for m in sorted((m for a in accounts for m in by_clan.get(a, [])), key=lambda m: (m['date'] or '', m['wid']), reverse=True):
             if m['wid'] in seen_wids or canon(m['clan1_cid']) == canon(m['clan2_cid']):
                 continue  # a match between merged accounts would be the clan playing itself
+            if cid in OWN_MATCHES_BEFORE and (m['date'] or '') >= OWN_MATCHES_BEFORE[cid]:
+                continue
             seen_wids.add(m['wid'])
             mine = canon(m['clan1_cid']) == cid
             side = m['clan1_cid'] if mine else m['clan2_cid']
