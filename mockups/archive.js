@@ -543,7 +543,6 @@
   // Matches and Awards were separate pages
   async function clanPage() {
     const id = Number(params.get('id'));
-    if (clansGone.has(id)) return fail('Clan');
     const view = ['matches', 'awards', 'log'].includes(params.get('view')) ? params.get('view') : 'home';
     // T: the clan in the live league (backend/clans.js show), null when it isn't back
     const fresh = id >= NEW_CLAN; // registered here, so never on ClanBase
@@ -553,6 +552,7 @@
       location.replace(`${cbUrl.clan(A.merged_into, view)}${params.get('ladder') ? `?ladder=${encodeURIComponent(params.get('ladder'))}` : ''}`);
       return;
     }
+    if (clansGone.has(id)) return fail('Clan'); // the admin killed it (an account merged into another clan still opens that one)
     const [me, T] = await Promise.all([live('me'), asked]);
     if (!A && !T) return fail('Clan');
     const C = A ? { ...A, ...(T ? { name: T.clan.name, tag: T.clan.tag, country: T.clan.country } : {}) } : { ...T.clan, // (its leaders can rename an old one)
