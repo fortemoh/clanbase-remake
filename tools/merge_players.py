@@ -16,6 +16,9 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
 # page that goes -> page that stays
 PLAYER_MERGES = {
+    # fcuk:'s own old lists (the pages of North America's clans) name two people it already had
+    'pid:2709569': 'hid:2881488',  # fcuk:king'moo
+    'pid:3120622': 'hid:2240763',  # fcuk:sinister
     'hid:3273584': 'hid:2363860',  # Reyalz (illskillz^, GHANDI) into reyalz (scotty)
     # Four Swedes who played together in SCRiNiUM and luRkisar!, each with a page per clan
     'pid:4144602': 'hid:1495430', 'pid:1707257': 'hid:1495430',  # OrSLA

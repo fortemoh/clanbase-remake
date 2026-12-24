@@ -62,7 +62,9 @@ HIDE_OLD_NICKS = {'hid:2400337'}
 PAGE_NICKS = {'hid:2612606': 'Inco^',  # was (-o-) Ectoplasma #094, only used in (-o-) Pokemon
               'hid:2729922': 'MoffenMoller'}  # was piet friet; also mrcl
 NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy', 503584: 'Sixth Sense^',
-                  301285: 'GODLIKE!'}  # saved as '_______] .: GODLIKE! :. [_______'
+                  301285: 'GODLIKE!',  # saved as '_______] .: GODLIKE! :. [_______'
+                  # As they were called here before the pages of North America's clans gave them another of their names
+                  281699: '78th', 804311: 'fcger:', 976601: '#In$ømn¡a™', 1111016: 'DEUTSCH', 1338778: 'vR!', 1421821: 'amatörgaming'}
 
 
 def tidy_names(names, name, tag):
@@ -598,6 +600,8 @@ LEFT_OUT_LADDER_IDS = {1275, 2276, 2216, 2278, 1550, 9308, 9309, 12583,
                        9550}  # Spearhead's 4on4 seasonal ladder: closed without clans or matches
 # ... and Spearhead's of the same kinds
 LEFT_OUT_SH = re.compile(r'\bRO\b|Rifle|Sniper|Custom Maps|Rapid', re.I)
+# North America's Spearhead ladders, by request: the only ones outside Europe
+NORTH_AMERICA = {1071, 1481}
 LADDER_NAMES = {1426: 'MoH:SH Objective Realism 2on2',  # "2v2-5v5" only at the very end
                 972: 'MoH:SH Objective Realism SDR'}  # "Objective SDR Realism", last listed as just "Objective SDR"
 
@@ -610,13 +614,15 @@ def default_name(name):
 
 
 def covered(r, e):
-    """The site keeps the Europe ladders and the international cups ClanBase ran itself
+    """The site keeps the Europe ladders, two of North America's (NORTH_AMERICA) and the international cups ClanBase ran itself
     (EuroCup, OpenCup, NationsCup, SummerCup); national ladders and hosted cups are left out,
     and so are the 1on1, roundbased, 2on2 deathmatch and capture-the-flag ladders, and #1275,
     whose name was never saved. A few 2013 cups have no series name; those with a hosted-style
     short name ("MoH 5on5") are treated as hosted."""
     if game_of(e) not in GAME_TAGS:
         return False
+    if r['lid'] in NORTH_AMERICA:
+        return True
     if r['kind'] == 'ladder':
         return (r['region'] == 'Europe' and not LEFT_OUT_LADDERS.search(r['name'] or '') and r['lid'] not in LEFT_OUT_LADDER_IDS
                 and not (game_of(e) != 'aa' and LEFT_OUT_SH.search(r['name'] or '')))
@@ -804,7 +810,7 @@ def main():
     dropped = {lid: v for lid, v in ladders.items() if not covered(v[0], v[1])}
     ladders = {lid: v for lid, v in ladders.items() if lid not in dropped}
     raw_name = {lid: v[2] for lid, v in ladders.items()}  # ClanBase's own name, which awards refer to
-    ladders = {lid: (r, e, default_name(name) if r['kind'] == 'ladder' else cup_name(r, e)) for lid, (r, e, name) in ladders.items()}
+    ladders = {lid: (r, e, default_name(name) + (' North America' if lid in NORTH_AMERICA else '') if r['kind'] == 'ladder' else cup_name(r, e)) for lid, (r, e, name) in ladders.items()}
     dropped_cups = {v[0]['name'].lower() for v in dropped.values() if v[0]['kind'] == 'cup'} | {
         f"{re.sub(r'^MoH:?AA ', '', v[0]['name'] or '')} ({v[0]['region']}) ladder".lower()
         for v in dropped.values() if v[0]['kind'] == 'ladder' and v[0]['region'] == 'Europe'}
@@ -855,7 +861,7 @@ def main():
             return False
         region = re.search(r'\(([^)]+)\) ladder$', name or '')
         key = (name or '').lower()
-        return not ('(hosted)' in (title or '').lower() or (region and region.group(1) != 'Europe')
+        return not ('(hosted)' in (title or '').lower() or (region and region.group(1) != 'Europe' and key not in award_lid)
                     or key in dropped_cups or re.sub(r'^moh:?aa ', '', key) in dropped_cups)
 
     def award_row(a, played, matches):
@@ -999,7 +1005,7 @@ def main():
         my = Counter(m['date'][:4] for m in lm if m['date'])
         snaps = snapshots.get(lid, [])
         span = sorted(set(my) | {s['t'][:4] for s in snaps})
-        region = r['region'] or ('International' if r['kind'] == 'cup' else None)
+        region = 'North America' if lid in NORTH_AMERICA else r['region'] or ('International' if r['kind'] == 'cup' else None)
         index_ladders.append({
             'id': lid, 'name': name, 'game': game_of(e), 'kind': r['kind'], 'region': region,
             'series': r['cup_series'], 'size': r['team_size'],
