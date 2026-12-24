@@ -136,7 +136,18 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           1147540: 1437091,  # Blackened (2006) into Blackened (2007-2009), both led by Princey^, by request
           1520462: 1131930, 1690083: 1131930,  # #UnforGiven (2008-2009) and #UnforGiven Multigaming (2009-2012) into the one of 2006-2007, by request
           884050: 1546782,  # Old Skool (2005-2006), killed by ClanBase on 9 Oct 2006 with MyGspot's, into Old Skool (2008-2010), by request
-          1237635: 1546782}  # Old Skool (2006-2008, last called "dead"), started the day the first one was killed, into the same, by request
+          1237635: 1546782,  # Old Skool (2006-2008, last called "dead"), started the day the first one was killed, into the same, by request
+          # Clans that carried on under a second account when the first one stopped, by request: into the one with most matches
+          362273: 1010894,  # fight club:united kingdom (2003-2005) into fcuk: (2005-2006), which is run on the live site
+          1219260: 434107,  # 3xF (2006-2011) into 3xFclan (2004-2006)
+          1180622: 1621546,  # The Fighting Spirit (2007-2008) into The Fighting Spirit ™ (2008-2009)
+          562434: 1156929,  # Werewolves Oƒ Apocalypse (2004-2006) into the one of 2006-2009
+          1487362: 1186022,  # Team ReturnzEr0 eSports (2008) into Team ReturnzEr0 (2006-2008)
+          1525162: 1281717,  # Esq > Gaming (2008) into the one of 2007-2008
+          266025: 348931,  # Veni Vidi Vici (2003-2004) into the one of 2004-2006
+          823796: 985227,  # Leaders Of The Death Row (2005) into the one of 2005-2006
+          1462232: 1225364,  # UfC (late 2007) into the one of 2007
+          284459: 326400}  # iO (May 2003) into the one of 2003-2004
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
@@ -281,7 +292,8 @@ SKIPPED_SNAPSHOTS = {(lid, t) for t, lids in {'2012-11-18T12:57:02Z': (560,), '2
 RATING_FIXES = {(161074, 560): 1718,  # 27th Rifle Regiment: its best saved rating (December 2005, rank 3), not its last (1.053)
                 (808074, 560): 1585,  # Machinae Supremacy: the points lost in its last four Objective Default losses given back
                 (428502, 560): 1800,  # Team KnockOut | Area51: raised by request to rank 2, just above MyGspot Gaming (1.799)
-                (164475, 560): 1117}  # FORCES OF HONOR: as its page had it (Oct 2002) before FOH was merged into it, not its last (1.026)
+                (164475, 560): 1117,  # FORCES OF HONOR: as its page had it (Oct 2002) before FOH was merged into it, not its last (1.026)
+                (434107, 1426): 1261}  # 3xFclan: as 3xF's page had it (Apr 2007) before it was merged in
 # ... and clans ranked by the best rating any of their accounts ever had in a ladder, not the last one, by request
 BEST_RATINGS = {754091}  # The pers0wnages Clan
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
@@ -1196,7 +1208,7 @@ def main():
         seen, kept = set(), []
         for row in sorted(clan['roster'], key=lambda row: -row[11]):  # everyone once; the current list wins
             keys = {k for k in (row[0], 'nick:' + (row[1] or '').strip().lower()) if k}
-            if not keys & seen:
+            if not keys & seen or row[11] and row[0] and row[0] not in seen:  # two people of one nick on the current list are two
                 kept.append(row)
             seen |= keys
         clan['roster'] = kept

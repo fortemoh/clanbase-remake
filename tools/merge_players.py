@@ -221,6 +221,13 @@ PLAYER_MERGES = {
     'pid:3799783': 'pid:5062201',  # Threshy, a page from each of the two
     'pid:2834689': 'pid:3279628',  # Ub4h$l3t^, taken off and put back on 25 May 2004
     'pid:2735077': 'hid:1500922',  # H@ppY^BuLLeT, renamed Balou and put back as Balou on 11 June 2004: bassie
+    # In both accounts of a clan that are one now (tools/export_archive.py, MERGES), with the same nick and flag
+    'pid:2773574': 'hid:2302775', 'pid:4349408': 'hid:2555273', 'pid:3429410': 'hid:2374313',  # 3xF: eddie-trooper, Starfish, wapdavi
+    'hid:2602129': 'hid:2404895',  # Werewolves: Gaia
+    'pid:2305161': 'hid:1506949', 'pid:2211042': 'pid:3239929', 'pid:1712768': 'pid:2306004',  # Veni Vidi Vici: Apocalypse, Cypher, Des
+    'pid:1712795': 'pid:2306023', 'pid:1848847': 'pid:2306036',  # Qwiet, Vampire
+    'pid:4142646': 'hid:2678641',  # Leaders of the Death Row: Woody^
+    'pid:1838669': 'pid:3022960', 'pid:1836025': 'pid:3021818', 'pid:1838668': 'pid:3024119',  # iO: Dakon, Furos, Storm
     # Found by search, by request (345 players): the same name on every page, in the same clan more than once, or a rare one with
     # the same flag in clans that other people were in both as well
     'pid:5136416': 'pid:5208848',  # 'A'gget
