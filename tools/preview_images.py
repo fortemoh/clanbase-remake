@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""The two pictures a shared link shows (backend/preview.js), drawn from the emblem in mockups/partials.js:
+"""The two pictures a shared link shows (backend/preview.js), drawn from the emblem in mockups/partials.js, and favicon.ico:
 
 mockups/img/banner.png    1200x630, for the front page and Log in
 mockups/img/clanbase.png  512x512, the emblem alone on a transparent background, for a clan, a player, a ladder and the rest
+mockups/favicon.ico       16, 32 and 48 pixels, of mockups/img/icon.svg, for what can't read that one
 
 Needs Firefox and Pillow. After changing them, raise PICTURES in backend/preview.js: apps keep a picture by its address.
 """
@@ -61,3 +62,8 @@ if __name__ == '__main__':
     shot(BANNER, 1200, 630).save(SITE / 'img' / 'banner.png', optimize=True)
     logo = f'{DEFS}<style>.emblem {{ position: absolute; left: 6px; top: 156px; width: 500px; }}</style>{EMBLEM}'
     see_through(logo, 512, 512).save(SITE / 'img' / 'clanbase.png', optimize=True)
+    icon = (SITE / 'img' / 'icon.svg').read_text(encoding='utf-8')
+    # Drawn eight times as large and made smaller; without its own rule for sizes, which would see the large ones
+    sizes = {n: re.sub(r'<style>.*?</style>', f'<style>.{"large" if n < 40 else "small"} {{ display: none }}</style>', icon, flags=re.S) for n in (16, 32, 48)}
+    small = [see_through(code.replace('<svg ', f'<svg width="{n * 8}" height="{n * 8}" style="display:block" ', 1), n * 8, n * 8).convert('RGBa').resize((n, n), Image.LANCZOS).convert('RGBA') for n, code in sizes.items()]
+    small[-1].save(SITE / 'favicon.ico', sizes=[(n, n) for n in sizes], append_images=small[:-1])
