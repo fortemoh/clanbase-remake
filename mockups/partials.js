@@ -54,7 +54,7 @@
     Singapore: 'sg', 'Slovak Republic': 'sk', Slovenia: 'si', 'South Africa': 'za', Spain: 'es', 'Sri Lanka': 'lk',
     Suriname: 'sr', Sweden: 'se', Switzerland: 'ch', Syria: 'sy', Thailand: 'th', Tonga: 'to', Tunisia: 'tn',
     Turkey: 'tr', USA: 'us', Ukraine: 'ua', 'United Arab Emirates': 'ae', 'United Kingdom': 'gb', Uruguay: 'uy',
-    Uzbekistan: 'uz', Venezuela: 've', Vietnam: 'vn', Belarus: 'by', Georgia: 'ge', Armenia: 'am', India: 'in',
+    Uzbekistan: 'uz', Venezuela: 've', Vietnam: 'vn', Belarus: 'by', 'Belarus Republic': 'by', Georgia: 'ge', Armenia: 'am', India: 'in',
     Indonesia: 'id', 'Korea, Republic of': 'kr', Greenland: 'gl', Andorra: 'ad', Monaco: 'mc', Gibraltar: 'gi',
     Benelux: 'eu', Scandinavia: 'eu', Skandinavia: 'eu', 'Baltic states': 'eu', 'Eastern Europe': 'eu',
     'Iberian Peninsula': 'eu', _i: 'un', at: 'at', ca: 'ca', ch: 'ch', co: 'co', cz: 'cz', ie: 'ie', iq: 'iq',

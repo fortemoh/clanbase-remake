@@ -61,7 +61,8 @@ HIDE_OLD_NICKS = {'hid:2400337'}
 # Players whose page goes by another of their nicks, by request; clans still list them as they were there
 PAGE_NICKS = {'hid:2612606': 'Inco^',  # was (-o-) Ectoplasma #094, only used in (-o-) Pokemon
               'hid:2729922': 'MoffenMoller',  # was piet friet; also mrcl
-              'pid:3403420': 'T|2aiNee'}  # as on his other pages; t|2aiNee in Team KnockOut | Area51
+              'pid:3403420': 'T|2aiNee',  # as on his other pages; t|2aiNee in Team KnockOut | Area51
+              'pid:3975080': 'V@rj0'}  # .machinae.V@rj0 in Machinae Supremacy (2005), V@rj0 in Vaasa's Shiftys Ambushers (2003)
 NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy', 503584: 'Sixth Sense^',
                   301285: 'GODLIKE!',  # saved as '_______] .: GODLIKE! :. [_______'
                   336562: "Vaasa's Shiftys Ambushers",  # by request: as it was in 2003, with its Finnish players, before it became aeNergy
@@ -1607,6 +1608,7 @@ def main():
     add_earlier_members(OUT, lambda cid, pl, nick: cid in PAGE_MEMBERS_ONLY or (cid, pl) in out_of or (nick or '').lower() in hidden.get(cid, ()))
     apply_clan_requests(OUT)  # clans' names and members changed by request
     old_sections(OUT)
+    flags_from_pages(OUT)
 
     clan_icons(OUT)
 
@@ -1614,6 +1616,28 @@ def main():
     size = sum(f.stat().st_size for f in files)
     print(f'wrote {len(files)} files, {size / 1e6:.1f} MB, to {OUT.relative_to(ROOT)}')
     print('Now run: node backend/extract.mjs')  # its data version is what makes browsers fetch the new files
+
+
+
+def flags_from_pages(out):
+    """A member listed under a country the site has no flag for (Tibet, Taiwan...) gets the one of their own page, when that
+    one has a flag: the same flag as on their page, instead of none."""
+    src = (ROOT / 'mockups' / 'partials.js').read_text(encoding='utf-8')
+    block = src[src.index('window.cbFlags = {'):]
+    flags = {a or b for a, b in re.findall(r"(?:'([^']+)'|(\w+))\s*:\s*'[a-z]{2}'", block[:block.index('};')])}
+    country = {pl: P['country'] for f in (out / 'p').glob('*.json') for pl, P in json.loads(f.read_text(encoding='utf-8')).items()
+               if P.get('country') in flags}
+    fixed = 0
+    for f in (out / 'c').glob('*.json'):
+        shard, changed = json.loads(f.read_text(encoding='utf-8')), False
+        for C in shard.values():
+            for row in C.get('roster') or [] if isinstance(C, dict) else []:
+                if row[2] not in flags and row[0] in country:
+                    row[2], changed = country[row[0]], True
+                    fixed += 1
+        if changed:
+            f.write_text(json.dumps(shard, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    print(f'{fixed} members without a flag on a clan list get the one of their page')
 
 
 if __name__ == '__main__':

@@ -68,6 +68,8 @@ PLAYER_MERGES = {
     # T|2aiNee (UK), by request: into the page Forte's member list goes by (t|2aiNee, also in Team KnockOut | Area51)
     'pid:2496248': 'pid:3403420', 'pid:2672977': 'pid:3403420', 'pid:3342539': 'pid:3403420',  # nO! (2003), Kineser (2003), MyGspot Gaming (2004)
     'pid:2375950': 'pid:3403420',  # 4s^T|2ainee in 4s^_-( #4seasons )-_^4s (2005), listed as Albanian
+    # V@rj0 (Finland), by request: Vaasa's Shiftys Ambushers (2003) into his Machinae Supremacy page (2005)
+    'pid:9000199': 'pid:3975080',
     # Same nick, written the same, in the same clan and the same country: one person with a page per membership.
     # Found by search, merged by request (69 sets); a page someone holds on the site, or a ClanBase account, stays.
     'hid:3289616': 'hid:2500633',  # $eba
@@ -582,6 +584,171 @@ PLAYER_MERGES = {
     'pid:5069129': 'pid:5093433',  # zHeiZMaN|>
     'pid:5218548': 'hid:2695817',  # Ñg$hZz®™
     'pid:3984425': 'pid:4657574',  # ‡G£ïNÐ€®‡™ >»
+    # The same nick on pages in different clans, the same country, nobody of another country with that nick, and at least
+    # two teammates in common (from clans of 40 members or fewer; or three for a nick written with a clan tag): one person.
+    # Found by search, merged by request (162 sets, 24 Dec 2026); a page someone holds on the site, or with live rows, stays.
+    'pid:4813266': 'hid:2356138',  # #DiCe - H@rry (Netherlands): BUB - 3Solutions.NL, DICECREAM, •FM•
+    'pid:3898386': 'hid:1968222',  # #eyez on | reccy (United Kingdom): - All Eyez On -, [ =.FH.= FoxHound ] :: Sponsored by #Game-Serve, TeamPing and 1 more
+    'hid:2917917': 'hid:3053744',  # #nother. r3ppy (Israel): #cryptic-6 |, #Im, * Mystery™ moh;AA Clan |israel and 9 more
+    'hid:3117560': 'hid:2588844',  # mx (France): #duo, .seriaL > 0wneRs in peRfect:on °, @showtime and 14 more
+    'pid:3329773': 'hid:1951126',  # (.)(.).nl >Slettebak (Netherlands): [NL]-[MESTREECH] [HQ], iMmortal Fun, NLM
+    'pid:6059987': 'hid:1188766',  # (V)aver!ck (Netherlands): D!, Defiance!, Extreme Legends and 9 more
+    'pid:3692662': 'hid:2300550', 'pid:4204073': 'hid:2300550',  # -=[BAD]=-Ceddeh (France): =Elite=Bad Mutha Fuckers(SLEEPING), Bad Mutha Fuckers | (SLEEPING), BMFReg3 and 2 more
+    'pid:1883972': 'pid:1831239',  # -=I*H*C=-1st|Charlie2 (United Kingdom): IHC1st, IHCF
+    'pid:1927182': 'pid:1882327',  # -=I*H*C=-1st|Tango1 (United Kingdom): IHC1st, IHCF
+    'pid:4202358': 'hid:2553586',  # -InsanE> (United Kingdom): =Elite=Bad Mutha Fuckers(SLEEPING), [ Murder death kill ] [ NxGaming.co.uk ], Angels of Death and 1 more
+    'hid:2761200': 'pid:4924289',  # punG- (Sweden): 666, Blondes ->, infected ™ and 4 more
+    'pid:5950996': 'hid:2983550',  # Tita tbh (France): #, #dT, #replay and 29 more
+    'pid:4720161': 'pid:3396664',  # -{RME}-Father (Sweden): Red Meat Eaters, Red Meat Eaters [ReBoRn]
+    'pid:3906990': 'hid:2397186',  # -{RME}-Pablo (United Kingdom): Red Meat Eaters, Red Meat Eaters [ReBoRn]
+    'pid:5028674': 'pid:3488953',  # -|FAT|-Skoedje (Netherlands): clan Pritt, Fuckerz Aus Tirol
+    'pid:3557200': 'pid:2784933',  # -|FAT|-|Nintendo| (Netherlands): clan Pritt, Fuckerz Aus Tirol
+    'pid:5896113': 'hid:2018597',  # /< mA$E (Portugal): Comandos, k1ck, MadKillers (>) and 4 more
+    'pid:3242151': 'hid:2453881',  # <=666=>Rocky (Sweden): <=666=> Triple Six Clan
+    'pid:4492131': 'pid:4093739',  # <|SK|> (-)iBB$ (United Kingdom): FO, Spetsnaz Kommandos
+    'pid:4490162': 'pid:4056344',  # <|SK|> Sirus (United Kingdom): FO, Spetsnaz Kommandos
+    'pid:4145500': 'hid:2213108',  # =CCat= Guti (Spain): Fraktals Klan, Hordas Exterminadoras Listas para Luchar, nextlevel e-Sports Club
+    'pid:5921777': 'hid:2743646',  # alkic1 (Slovenia): Lakers, Team Slovenia, The pretty owners ™ and 2 more
+    'pid:5922663': 'hid:3127926',  # [ pO ] grave. (Slovenia): Lakers, The pretty owners ™
+    'pid:3986014': 'hid:2022644',  # [.:|XTL|:.]HypeRioN[TS] (Netherlands): fcuk:, fight club:united kingdom | Bravo Squad, Xtreme True Legends [TS]
+    'pid:2519355': 'hid:1518992', 'pid:4235442': 'hid:1518992',  # [BMF] Cat (United Kingdom): =Elite=Bad Mutha Fuckers(SLEEPING), Bad Mutha Fuckers | (SLEEPING), BMFReg3
+    'pid:3805641': 'pid:3257597',  # [CCDK]SGT.BetteAis (Denmark): CombatClanDenmark [P1], CombatClanDenmark [P2]
+    'pid:3804052': 'pid:3264360',  # [CCDK]SGT.CyrusTheVirus (Denmark): CombatClanDenmark [P1], CombatClanDenmark [P2]
+    'pid:1741283': 'pid:1723592',  # [R]itchie (United Kingdom): Saturdays & Sundays 1st Div, Saturdays & Sundays 2nd Div
+    'hid:2833815': 'hid:2916006',  # abk <lfc> (Poland): Death, HEAD HUNTERS, The Fallen Lords and 1 more
+    'pid:4648183': 'hid:2791591',  # Alci (France): Angels, Post Tenebras Lux
+    'pid:3934601': 'hid:2454444',  # Ali B.. (Brazil): Klima, LeGend Team, MJCOM POLAND since 2005 and 3 more
+    'pid:3809932': 'hid:1751682',  # alive (Sweden): Bunch of old Mofos, PhoeniX Clan
+    'hid:3317008': 'hid:2792592',  # andrez (Portugal): careless, Friends Clan, no one eSports [MOH Series] and 1 more
+    'hid:2367528': 'hid:2944196', 'hid:3060772': 'hid:2944196',  # ANGERANT (United Kingdom): #predator, ., afterShocks and 22 more
+    'pid:5911796': 'hid:2948000',  # Artist (Netherlands): Assassins Greed, BaC, cLONES and 11 more
+    'pid:5894357': 'pid:5812679',  # bad karma (Netherlands): ape, evolution
+    'hid:3045620': 'hid:2722305',  # Balazs (Hungary): [Drunks Old Men], eQ, Her0es of the dark War and 2 more
+    'pid:3355832': 'hid:1541188',  # BIG SHOW (Germany): Demolition Recon Squad, eSports Crew, Original and 2 more
+    'hid:1801736': 'hid:3095498', 'hid:3168283': 'hid:3095498',  # |F| bio (Portugal): Comandos, Dead, evil nations and 5 more
+    'pid:4008857': 'hid:2461865', 'pid:4486318': 'hid:2461865',  # Biz (United Kingdom): FO, Spetsnaz Kommandos, the Fallen Prophets
+    'pid:2496270': 'pid:1707246',  # bM|bates (Sweden): bad Mongos, nO!
+    'pid:2496284': 'pid:1707250',  # bM|massacre (Sweden): bad Mongos, nO!
+    'pid:2496287': 'pid:1707254',  # bM|spook (Sweden): bad Mongos, nO!
+    'pid:2496289': 'pid:1707248',  # bM|zune (Sweden): bad Mongos, nO!
+    'pid:5865515': 'hid:2118562',  # BOLD1E (Netherlands): #Restricted Team, -move Quickly!-, Anarchy.98 > Mohaa and 14 more
+    'hid:2251984': 'hid:2902999',  # |F| boo (Portugal): Comandos, HITMAKERS, KOREA and 8 more
+    'hid:2572512': 'hid:2731179',  # riceplokker (Finland): #tbtfi, #UnforGiven Multigaming, 3N and 13 more
+    'hid:3105517': 'hid:3084017',  # brta (France): Anarchy.98 > Mohaa, Anarchy98, Team France and 1 more
+    'hid:2223177': 'pid:5174208',  # buddha (Netherlands): #|R->| Reloaded ™, biocyte|, DynP and 4 more
+    'hid:2852770': 'hid:3306783',  # cabalerO (Portugal): 35 gaming, bl2a1n err0r !, deleters ™ and 5 more
+    'pid:5529685': 'hid:2636679',  # Cefario (Italy): Deep Black, Just Friends thanks for these years of fun., Rapid Reaction Force Èlite Team and 2 more
+    'pid:5927148': 'pid:5927142',  # celes (Belgium): compLexity Legend, Revers
+    'hid:3303648': 'hid:2565925',  # celestials ' Eduard' (Belgium): ^Magi©, downsideup, Pro Gaming Squad and 2 more
+    'pid:3933840': 'hid:2552360',  # CHU|Eagle (Belgium): CHUTS, Cool Handjobbing Users
+    'pid:3933497': 'hid:2519354',  # CHU|EkkO (United Kingdom): CHUTS, Cool Handjobbing Users
+    'hid:2797352': 'hid:2805703',  # DeIkHebVoorrangKid (Netherlands): Frontiers of Freedom, Out of Control, Source of Quality
+    'pid:3986202': 'pid:2292064',  # D-GamerZ| Confusius |R| (Netherlands): DGamerzROF, Dutch GamerZ, Dutch Hell Division Fun Rulezzzz Forever
+    'hid:3181019': 'hid:2641111',  # dArkrazorr (Netherlands): knockout Gaming !, WE SLAP YOU KNOCKOUT!!!
+    'hid:3183317': 'hid:2930132',  # Darrow! (Netherlands): BaC, laddies elation, Out of Control and 5 more
+    'pid:2334769': 'hid:2010397',  # |R|duma (Finland): 27th Rifle Regiment, 70s, |R|enegades
+    'pid:4188228': 'hid:1819034',  # Elmo^ (Netherlands): Hollowpoint | DWhosting.nl, HollowPoint| Sponserd By Directgameservers.nl
+    'pid:5140069': 'hid:2109021',  # Ensong (Denmark): Danes + Taking Over - 2on2 & TDM, Distinguished Service Cross, fca and 2 more
+    'pid:4159938': 'hid:2399444',  # EnZy (Netherlands): #LethaL.MoH, >-Faces CoD fun squad-< #faces.clan, blacklight. and 4 more
+    'hid:3195922': 'hid:2962770', 'hid:3432738': 'hid:2962770',  # eQ.Infra (Hungary): amnesia gaming zZz, Anape, earthQuake ♥♥♥ and 4 more
+    'pid:1542597': 'hid:2325273',  # Errand (Sweden): Regulators, Trained To Kill
+    'hid:3390007': 'hid:3077700',  # exe. pussy (Poland): elite, Executable, Executable (2009) and 1 more
+    'pid:2363479': 'hid:2756801',  # Extreme (Sweden): AtLeast We Try, Blood & Honour, Bubbles and 8 more
+    'hid:2568177': 'hid:3080763',  # superman (United Kingdom): #-Xclusive-Skillz0rz->, murder death kill # mdk gaming, Qmark ? and 3 more
+    'pid:3899604': 'hid:1671080',  # eo.fenny (United Kingdom): - All Eyez On -, [ =.FH.= FoxHound ] :: Sponsored by #Game-Serve, TeamPing and 1 more
+    'hid:3428861': 'hid:2973308',  # Foober.zZz (Belgium): graphix, mindcontrollers, painless and 8 more
+    'hid:3257264': 'hid:2730421',  # Fred (Netherlands): Esq > Gaming, SEAL clan, WE SLAP YOU KNOCKOUT!!! and 1 more
+    'hid:3125905': 'hid:2136582',  # vanessa (Belgium): CONTIGO e-Sports, Elite Hunting, fragzone! and 6 more
+    'pid:3643671': 'hid:2163477',  # God's Son (United Kingdom): aces, booonz, bulldog and 6 more
+    'hid:2074303': 'hid:2508667',  # GodSpeed (Netherlands): BloodPack, Insomnia, Intellect Supremacy and 4 more
+    'pid:4539988': 'hid:2429891',  # Grolsch (Netherlands): #A98, .naughtyGirls > 2004 / 2006, Anarchy.98 > Mohaa and 5 more
+    'hid:2532562': 'hid:2969886',  # OwNeR! (Poland): # OfensywA, - The Chosens of Destiny -, Army of Rage Elite Soldiers and 10 more
+    'hid:3180776': 'hid:878069',  # katzu (United Kingdom): -move Quickly!-, .naughtyGirls > Clan, <*(((-< and 19 more
+    'pid:2519758': 'hid:2714911',  # HaraS (United Kingdom): Drunken War Dudes
+    'hid:2268965': 'hid:3184501', 'pid:4294494': 'hid:3184501',  # Hawk3ye (Hungary): _, Anape, dltsq and 7 more
+    'hid:2971367': 'hid:2900757',  # stb. mindooor (United Kingdom): #my-frag gaming | Legends |, Agility* >, BaC and 11 more
+    'pid:4897650': 'hid:2568215',  # I X U S J E U H (Sweden): [Heartbreakers], brainless, is gone in 60 seconds and 8 more
+    'pid:2709028': 'hid:3081289',  # |AoW| Icey (Netherlands): #, Art of War, aW and 1 more
+    'hid:2513396': 'hid:2391954',  # iV. | shakey (United Kingdom): iV. | InnerVision | MoH
+    'pid:3549478': 'pid:3418430',  # JAHrda (Portugal): D, Warlords!
+    'hid:1933137': 'hid:2713268',  # Zohan (Israel): #Im, #predator, .naughtyGirls > Clan and 23 more
+    'pid:4762390': 'hid:2190829',  # pm3000 (Netherlands): # Supreme Killing Squad # back #, =]Accept*Defeat[=, []D.[].[]V[].[]D. and 2 more
+    'hid:2789567': 'hid:2378220',  # SAiK (Sweden): -move Quickly!-, [Heartbreakers], BaC and 25 more
+    'hid:3241648': 'hid:2331020',  # zppi (Finland): -, 2w1n, _ and 13 more
+    'pid:2104740': 'hid:1762821',  # kba (United Kingdom): Full Metal Jacket, fullmj | Call Of Duty Squad
+    'pid:4804735': 'pid:4383757',  # Kenta (Hungary): Hungária SS, InCorrect
+    'pid:3530433': 'hid:2432832',  # THE ROCK (Germany): Demolition Recon Squad, eSports Crew, Team Germany and 1 more
+    'hid:3101049': 'hid:2466104',  # KoXaMan (Hungary): #team.trauma | TcfC Multigaming, $niperFReaks > [Vitinetwork], -=MB=- and 3 more
+    'hid:3143831': 'hid:1976883',  # L!oN He@rT (Israel): assault squad™ - Fun Clan, Freelancers United!, Team Israel and 1 more
+    'pid:5027684': 'hid:2669677',  # Lars (Netherlands): -=|Cotufas O Arroscas|=-, BloodPack, deeppain and 1 more
+    'pid:4675460': 'hid:2778497',  # Lupo (Italy): Deep Black, Rapid Reaction Force Èlite Team, Rapid Reaction Forces - Black Team and 1 more
+    'hid:3206980': 'hid:2933834',  # Lytos (Hungary): .rEflex ', Catch us if U Can, IdiotaGerand and 6 more
+    'hid:3405337': 'hid:2863322',  # M.Owen (Hungary): 18th Airborne Corps | Skydragons, 506 | P.I.R, [a] hegyr'o'L and 1 more
+    'pid:952762': 'pid:2230786',  # Mantagon (Netherlands): InterPro's, STS
+    'hid:2903494': 'hid:3134258',  # Marco Polo (United Kingdom): ^, dpuk, L and 2 more
+    'pid:4918096': 'hid:2667139',  # mariss (Spain): BBC, Gudaria, Pr
+    'pid:5710267': 'hid:2422680',  # mato- (Italy): #UnforGiven, #UnforGiven Multigaming, A.S. explosionC4 Multigaming and 20 more
+    'pid:4569500': 'hid:1681040',  # MaunoMansikka (Finland): 27th Rifle Regiment, [Heartbreakers], b l i n g * and 6 more
+    'pid:3741034': 'pid:3479988',  # Max0r #6th-Army (Netherlands): #6th-Army Fun Squad ©, -{6th-Army}-
+    'hid:2316388': 'hid:2466329',  # le0n!das^ (Hungary): Dont forget my balls, Drunkies ™, E! and 2 more
+    'pid:3505698': 'hid:1011719',  # TiTaN (Netherlands): #reality, #|R->| Reloaded ™, Hollowpoint | DWhosting.nl and 2 more
+    'pid:5122689': 'hid:2466898',  # morgan (Spain): Gudaria, Pr
+    'pid:5142850': 'hid:2787750',  # murder (Belgium): #, #GG, :o Dangerous Ghosts :o and 9 more
+    'pid:3377613': 'hid:2267087',  # Muro (Belgium): EØSfun, Post Tenebras Lux
+    'pid:3785415': 'pid:3785199',  # naNo #6th-Army (Spain): #6th-Army Fun Squad ©, -{6th-Army}-
+    'hid:3007798': 'hid:2555864',  # Nightje (Portugal): #p00r! Clan, After Hours Assault Squad, Be! and 9 more
+    'pid:4178072': 'pid:3629853',  # nimrod. (United Kingdom): #pg, sjB
+    'hid:3321552': 'hid:3050380',  # Nonzydu (Netherlands): .rebinked > clan, H, iGN and 4 more
+    'hid:2154401': 'hid:2553845',  # sopis (Netherlands): !nc, -move Quickly!-, CB MoH and 12 more
+    'pid:4113225': 'hid:2570114',  # OpTicaL (Portugal): sA, Spetsnaz Kommandos, the Fallen Prophets
+    'pid:5397860': 'hid:2232913',  # orange- (Netherlands): #|R->| Reloaded ™, [DF] Dutch Fubar, inCredible Gaming and 4 more
+    'pid:5108213': 'hid:2467341',  # Outeiral (Spain): BBC, Gudaria, Pr
+    'pid:5449828': 'hid:2092618',  # lt.w00x (Netherlands): !nc, #UnforGiven Multigaming, #|R->| Reloaded ™ and 22 more
+    'hid:2430321': 'hid:2978846',  # [ pO ] Patos (Slovenia): Gs, Lakers, pwn and 3 more
+    'pid:2456462': 'hid:2323395', 'pid:3522513': 'hid:2323395',  # PikkOn (United Kingdom): #reality, #|R->| Reloaded ™, Forte and 2 more
+    'pid:3900467': 'hid:1875406',  # popup (Norway): The BS Clan, Why we won't die
+    'hid:2849889': 'hid:2900395',  # Pris0wneR! (Netherlands): #Syndicate. sponsored by www.pl, Athena. eSports, BaC and 12 more
+    'hid:2949300': 'hid:2792402',  # psy > (Germany): -aTix Gaming, Ban or Kick!, BonanZa and 11 more
+    'pid:3614443': 'hid:2551303',  # PuNi$HeR #6th-Army (Netherlands): #6th-Army Fun Squad ©, -{6th-Army}-
+    'pid:1347675': 'hid:1185449',  # Raiden (United Kingdom): Saturdays & Sundays 1st Div, Saturdays & Sundays 2nd Div
+    'hid:3231100': 'hid:2909978',  # [iS] bazIquE- (Belgium): #UnforGiven, 300 eSports, ? and 7 more
+    'hid:2097035': 'hid:1962164',  # RedLight (Portugal): #incognitos - www.hiq-pc.net, #Paranoids, Aces and 3 more
+    'hid:3152728': 'hid:2809953',  # outeR^ (Spain): #my-frag gaming | Legends |, #UnforGiven, #UnforGiven Multigaming and 18 more
+    'hid:3094404': 'hid:3141541',  # roach (Netherlands): Die Laughing, dutch offensive, OxO
+    'pid:3596168': 'hid:1831014',  # teknokebab (Finland): Enemy from hell, Idiots with Attitude, Jehovan todistajat
+    'pid:4480735': 'pid:4063661',  # Rynth (United Kingdom): FO, Spetsnaz Kommandos
+    'pid:2073047': 'pid:2073043',  # Shitkid (Norway):  EF 1, EliteFish Norway
+    'hid:3093612': 'hid:2950848',  # Siwy (Poland): fear us, Global Extermination, Impact Gaming and 3 more
+    'pid:1953856': 'hid:1702667',  # snarf (Netherlands): Die|Fun, Storm Knights
+    'pid:2791523': 'hid:2309605',  # spraduke (United Kingdom): Full Metal Jacket, fullmj | Call Of Duty Squad, fullmjMulti
+    'pid:4176586': 'pid:3631793',  # SteelFist (United Kingdom): #pg, sjB
+    'hid:3102045': 'hid:2605660',  # Steelzy (Netherlands): #tlb, 3N, holy and 5 more
+    'hid:3136058': 'hid:2091170',  # SubZeRo (Spain): `goe clan - guiri's nightmare´, energy, InetCoffee Klan and 1 more
+    'pid:1835708': 'hid:391175',  # Sukka (Finland): 69th Oral Infantry, SF
+    'pid:3834471': 'hid:2307169',  # Susu (Hungary): Medal Of honoR Rangers, SeS::©
+    'hid:3287069': 'hid:2973354',  # swoopy (Netherlands): #GG, $icK Per$0n$, 'Legendary slayers claN' and 24 more
+    'pid:4014854': 'hid:991354',  # Syx (United Kingdom): Spetsnaz Kommandos, the Fallen Prophets
+    'pid:4172647': 'hid:2287798',  # Tréfi (Hungary): #GZhu, -=MB=-, 82nd Airborne Division and 7 more
+    'hid:839737': 'hid:2252461',  # s|n (United Kingdom): cock, Spawn An Spank, Spawn And Spank
+    'pid:3877829': 'hid:2496699',  # TheSwede (Sweden): Away From Keyboard, El Niño, Spank The Monkey and 1 more
+    'pid:4014883': 'hid:2592288',  # tiny.nl (Netherlands): Spetsnaz Kommandos, the Fallen Prophets
+    'hid:3141791': 'hid:2752531',  # tommeh (United Kingdom): bubbles, EZ, g y p s i s and 10 more
+    'pid:5806726': 'hid:2938122',  # tRiPeiRo>> (Portugal): #diGital, be, bubbles and 11 more
+    'pid:5861526': 'hid:2548630',  # tyto (Netherlands): #perrocallejero, [DF] Dutch Fubar, Defiance! and 11 more
+    'hid:3437192': 'hid:2182240',  # vsln (Finland): Enemy from hell, EXITUS, homokeikarit valtaa laddun! and 2 more
+    'pid:4622566': 'hid:2783493',  # zawisza.pl (Netherlands): # Supreme Killing Squad # back #, #db-gaming, aqui tranquillo and 12 more
+    'hid:2904752': 'hid:2330947',  # W4zNi4k (Poland): =[ SmUrF's AtTaCk ]=, YoUnG^SmUrFs
+    'pid:3823323': 'hid:2606441',  # vitunhullu (Finland): b l i n g *, EXITUS, homokeikarit valtaa laddun! and 6 more
+    'pid:4341878': 'pid:1618131',  # Wzd (United Kingdom): [ =.FH.= FoxHound ] :: Sponsored by #Game-Serve, Bad Mutha Fuckers | (SLEEPING)
+    'pid:5485205': 'hid:1850590',  # |=BHC=|#Elmo^ (Netherlands): !, BioHazardClan AI-Hosting.nl, clan0witz and 8 more
+    'pid:5115944': 'hid:2881033',  # Xavious (France): Angels, Post Tenebras Lux
+    'hid:3116830': 'hid:2334794',  # xray^ (Netherlands): Frontiers of Freedom, Out of Control, Source of Quality
+    'hid:3437012': 'hid:3010291',  # ZeLa (Hungary): #downstrike since 2oo6-, #WaRiOrs, 0wnS and 6 more
+    'pid:4516161': 'hid:2325191',  # zjd (Finland): 27th Rifle Regiment, [Heartbreakers], biocyte| and 6 more
+    'pid:4804775': 'hid:2583789',  # Zolee (Hungary): Hungária SS, InCorrect
+    'pid:1603171': 'pid:1232148',  # {TDB}Killer (Netherlands): TDB, TDB Elite
+    'pid:1598322': 'pid:1239613',  # {TDB}richie (United Kingdom): TDB, TDB Elite
+    'pid:3858281': 'hid:2222652',  # ÜberLame (Belgium): Belgian Skilled Veterans, Conspiracy of Independent Assassins
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
