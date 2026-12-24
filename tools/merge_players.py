@@ -70,6 +70,8 @@ PLAYER_MERGES = {
     'pid:2375950': 'pid:3403420',  # 4s^T|2ainee in 4s^_-( #4seasons )-_^4s (2005), listed as Albanian
     # V@rj0 (Finland), by request: Vaasa's Shiftys Ambushers (2003) into his Machinae Supremacy page (2005)
     'pid:9000199': 'pid:3975080',
+    # Slip (UK), by request: in Style |S| (2003, added by request) and on NpG's 2004 list, the clan made after it
+    'pid:9000220': 'pid:9000215',
     # Same nick, written the same, in the same clan and the same country: one person with a page per membership.
     # Found by search, merged by request (69 sets); a page someone holds on the site, or a ClanBase account, stays.
     'hid:3289616': 'hid:2500633',  # $eba

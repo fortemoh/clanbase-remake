@@ -28,6 +28,8 @@ MEMBERS = {
     633569: [('pid:3491955', 'daNny (>)', 'United Kingdom', True)],  # our little farm, by request
     151004: [('hid:2041916', 'illusioN', 'Portugal', True)],  # Stormtroopers Of Death, by request: its leader
     1103488: [('hid:2682399', 'L', 'Portugal')],  # like.no.others, by request
+    279079: [('pid:2078832', 'Funk', 'United Kingdom', True), (None, 'Slip', 'United Kingdom')],  # Slip's page joins his NpG one (merge_players.py)  # Style |S| (2003), by request: its saved pages
+            # have no member list; both are on NpG's later ones (318627, the clan they made after it)
 }  # also e.g. 806868: [('pid:4144602', 'OrSLA', 'Sweden'), (None, 'dimy', 'Greece')]
 
 

@@ -65,7 +65,8 @@ PAGE_NICKS = {'hid:2612606': 'Inco^',  # was (-o-) Ectoplasma #094, only used in
               'pid:3975080': 'V@rj0'}  # .machinae.V@rj0 in Machinae Supremacy (2005), V@rj0 in Vaasa's Shiftys Ambushers (2003)
 NAME_OVERRIDES = {428502: 'Team KnockOut | Area51', 808074: 'Machinae Supremacy', 503584: 'Sixth Sense^',
                   301285: 'GODLIKE!',  # saved as '_______] .: GODLIKE! :. [_______'
-                  336562: "Vaasa's Shiftys Ambushers",  # by request: as it was in 2003, with its Finnish players, before it became aeNergy
+                  336562: "Vaasa's Shiftys Ambushers",
+                  279079: 'Style',  # as its pages had it (an older list gave its tag, S), by request  # by request: as it was in 2003, with its Finnish players, before it became aeNergy
                   # As they were called here before the pages of North America's clans gave them another of their names
                   281699: '78th', 804311: 'fcger:', 976601: '#In$ømn¡a™', 1111016: 'DEUTSCH', 1338778: 'vR!', 1421821: 'amatörgaming'}
 
@@ -287,6 +288,8 @@ PLAYER_COUNTRIES.update({pl: 'Netherlands' for pl in ('hid:1011719', 'pid:237320
 PLAYER_COUNTRIES.update({'hid:2033314': 'Finland', 'pid:5114074': 'Finland',  # spurgu, once listed as Dutch
                          'hid:2937806': 'United Kingdom', 'pid:5807117': 'United Kingdom',  # Sir HaGi.uK^, once listed as Faroese
                          **{pl: 'Germany' for pl in ('hid:2104143', 'pid:3914935', 'pid:4963306', 'pid:2926297', 'pid:2998751')}})  # Sleepy (Russian on their own ClanBase page)
+# ... and clans' tags set by request
+CLAN_TAGS = {279079: '|S|'}  # Style: as in its notes ("|S|Style clan server"), by request
 # ... and clans' countries set by request
 CLAN_COUNTRIES = {428502: 'United Kingdom',  # Team KnockOut | Area51 (ClanBase: Europe)
                   336562: 'Finland',  # Vaasa's Shiftys Ambushers (later Dutch, as aeNergy)
@@ -769,6 +772,8 @@ def main():
     flags = {int(k): v for k, v in json.loads(CLAN_FLAGS.read_text()).items()} if CLAN_FLAGS.exists() else {}
     for cid, country in {**flags, **CLAN_COUNTRIES}.items():
         clan_rows[cid] = {**dict(clan_rows[cid]), 'country': country}
+    for cid, tag in CLAN_TAGS.items():
+        clan_rows[cid] = {**dict(clan_rows[cid]), 'tag': tag}
     clan_extra = {cid: json.loads(r['extra'] or '{}') for cid, r in clan_rows.items()}
 
     # A few captures were error pages whose title the scraper took as the clan name:
@@ -954,7 +959,7 @@ def main():
             st['w'], st['l'], st['d'] = wld
 
     def rank_row(x):
-        return [x['rank'], canon(x['cid']), clan_label(x['cid'], x['clan_name']), x['tag'], CLAN_COUNTRIES.get(canon(x['cid']), x['country']),
+        return [x['rank'], canon(x['cid']), clan_label(x['cid'], x['clan_name']), CLAN_TAGS.get(canon(x['cid']), x['tag']), CLAN_COUNTRIES.get(canon(x['cid']), x['country']),
                 x['rating'], x['wins'], x['losses'], x['draws'], x['streak'], x['activity_30d'],
                 x['nr1_since'] if x['rank'] == 1 else None,  # page-2 parses put another date here
                 x['cup_group'], x['rounds'],
@@ -1626,11 +1631,11 @@ def flags_from_pages(out):
     """A member listed under a country the site has no flag for (Tibet, Taiwan...) gets the one of their own page, when that
     one has a flag: the same flag as on their page, instead of none. Members whose page has no flag either (mostly people
     known by their nick only, from a clan's log or an old list without flags) get their clan's, by request, when that is a
-    country's and not a region's ("Europe"); and so does their page, when their clans agree on it."""
+    country's, or Europe's (the EU flag), not another region's; and so does their page, when their clans agree on it."""
     src = (ROOT / 'mockups' / 'partials.js').read_text(encoding='utf-8')
     block = src[src.index('window.cbFlags = {'):]
     flags = {a or b for a, b in re.findall(r"(?:'([^']+)'|(\w+))\s*:\s*'[a-z][a-z-]*'", block[:block.index('};')])}
-    regions = {'Europe', 'International', 'North America', 'N.America'}
+    regions = {'International', 'North America', 'N.America'}  # "Europe": the EU flag, by request
     pages = {f: json.loads(f.read_text(encoding='utf-8')) for f in (out / 'p').glob('*.json')}
     country = {pl: P['country'] for shard in pages.values() for pl, P in shard.items() if P.get('country') in flags}
     fixed, from_clan, clan_of = 0, 0, defaultdict(set)
