@@ -1329,6 +1329,107 @@ test('nobody can write to everyone', async () => {
   assert.deepEqual([(await b.ok('me')).user.mail, (await b.ok('messages')).people], [0, []], 'whoever the admin blocks is gone here too');
 });
 
+// ---------- forums
+const OLD_THREAD = '00FF7DAB';
+const threads = async (who, game = 'aa') => (await who.ok(`forum?game=${game}`)).threads;
+const rows = (t) => env.DB.sql.prepare(`SELECT count(*) n FROM ${t}`).get().n;
+
+test('a new thread, answers and answers to those, for everyone to read', async () => {
+  const [a, b, fresh] = [await login('22222'), await login('33333'), await login('44444', { fresh: true })];
+  assert.equal((await call('forum', { body: { game: 'aa', title: 'Hi', text: 'x' } })).status, 401);
+  await fresh.no(403, 'forum', { game: 'aa', title: 'Hi', text: 'x' });
+  for (const bad of [{ game: 'cod' }, { title: ' ' }, { text: '\n' }, { title: 'x'.repeat(101) }, { text: 'x'.repeat(4001) }]) await a.no(400, 'forum', { game: 'aa', title: 'Hi', text: 'x', ...bad });
+  const { id } = await a.ok('forum', { game: 'aa', title: 'Who still\nplays?', text: ' One <b>two</b>\r\n\n\n\nthree\u202e ' });
+  clock += 60;
+  const first = (await a.ok(`thread?id=${id}`)).posts[0].id;
+  const r1 = (await b.ok('thread', { id: String(id), parent: first, text: 'Me' })).id;
+  await a.ok('thread', { id, parent: r1, text: 'Good' });
+  for (const parent of [r1 + 9, -1]) await b.no(404, 'thread', { id, parent, text: 'x' });
+  for (const parent of [null, 0, 'x']) await b.no(400, 'thread', { id, parent, text: 'x' });
+  await b.no(404, 'thread', { id: id + 5, parent: first, text: 'x' });
+  const T = await (await call(`thread?id=${id}`)).json();
+  assert.deepEqual([T.game, T.title, T.posts.map((p) => [p.parent, p.nick, p.text])], ['aa', 'Who still plays?', [[null, 'user22222', 'One <b>two</b>\n\nthree'], [first, 'user33333', 'Me'], [r1, 'user22222', 'Good']]]);
+  assert.ok(!JSON.stringify(T).includes('discord'));
+  assert.deepEqual(await threads(a), [{ id, title: 'Who still plays?', replies: 2, starter: 'user22222', first: clock - 60, last: clock, by: 'user22222' }]);
+  assert.deepEqual(await threads(a, 'sh'), []);
+  for (const x of [id + 1, '0', 'x', '']) await a.no(404, `thread?id=${x}`);
+});
+
+test("ClanBase's old threads can be answered, and stay as they are", async () => {
+  const [a, b, admin] = [await login('22222'), await login('33333'), await login('11111')];
+  assert.deepEqual((await a.ok(`thread?id=${OLD_THREAD}`)).posts, []);
+  const T = JSON.parse(readFileSync(new URL(`../mockups/data/forum/${OLD_THREAD}.json`, import.meta.url)));
+  await a.no(404, 'thread', { id: OLD_THREAD, parent: -(T.posts.length + 1), text: 'x' });
+  await a.no(404, 'thread', { id: '00FFFFFF', parent: -1, text: 'x' });
+  assert.equal(rows('threads'), 0);
+  const x = (await a.ok('thread', { id: OLD_THREAD, parent: -T.posts.length, text: 'Years later' })).id;
+  await b.ok('thread', { id: OLD_THREAD, parent: x, text: 'Indeed' });
+  const [t, ...more] = await threads(a, T.game);
+  assert.deepEqual([t.id, t.title, t.replies, t.starter, t.by, more.length, rows('threads')], [OLD_THREAD, T.title, 2, null, 'user33333', 0, 1]);
+  await a.no(404, 'thread?id=1'); // it has one address
+  await admin.ok(`posts/${x}/delete`, {}); // only that post
+  assert.deepEqual((await a.ok(`thread?id=${OLD_THREAD}`)).posts.map((p) => [p.parent, p.nick, p.text]), [[-T.posts.length, null, ''], [x, 'user33333', 'Indeed']]);
+});
+
+test('your own posts can be changed and deleted, by the admin everyone\'s', async () => {
+  const [a, b, admin] = [await login('22222'), await login('33333'), await login('11111')];
+  const { id } = await a.ok('forum', { game: 'sh', title: 'Tpyo', text: 'one' });
+  const see = async () => (await a.ok(`thread?id=${id}`)).posts;
+  const first = (await see())[0].id, r = (await b.ok('thread', { id, parent: first, text: 'two' })).id;
+  await b.no(403, `posts/${first}`, { title: 'Mine', text: 'x' });
+  await admin.no(403, `posts/${first}`, { title: 'Mine', text: 'x' });
+  await b.no(403, `posts/${first}/delete`, {});
+  await a.no(400, `posts/${first}`, { text: 'no title' });
+  await a.ok(`posts/${first}`, { title: 'Typo', text: 'one' });
+  assert.deepEqual([(await a.ok(`thread?id=${id}`)).title, (await see())[0].edited], ['Typo', null], 'only the title changed');
+  await b.ok(`posts/${r}`, { title: 'not theirs to change', text: 'two!' });
+  assert.deepEqual([(await a.ok(`thread?id=${id}`)).title, (await see())[1].text, (await see())[1].edited], ['Typo', 'two!', clock]);
+
+  await a.ok(`posts/${first}/delete`, {}); // answered: the answer stays
+  assert.deepEqual((await see()).map((p) => [p.nick, p.text, p.user]), [[null, '', null], ['user33333', 'two!', b.id]]);
+  assert.deepEqual((await threads(a, 'sh')).map((t) => [t.starter, t.replies]), [[null, 1]]);
+  await a.no(404, 'thread', { id, parent: first, text: 'to nobody' });
+  await b.ok(`posts/${r}/delete`, {}); // the last one: nothing is left of the thread
+  assert.deepEqual([rows('threads'), rows('posts')], [0, 0]);
+  await b.no(404, `posts/${r}/delete`, {});
+
+  const next = await a.ok('forum', { game: 'sh', title: 'Spam', text: 'one' });
+  assert.ok(next.id > id, 'an address is never used twice');
+  const p = (await a.ok(`thread?id=${next.id}`)).posts[0].id;
+  await b.ok('thread', { id: next.id, parent: p, text: 'two' });
+  await admin.ok(`posts/${p}/delete`, {}); // with every answer
+  assert.deepEqual([rows('threads'), rows('posts')], [0, 0]);
+});
+
+test('the posts of who is blocked or has left are gone, others\' stay', async () => {
+  const [a, b, admin] = [await login('22222'), await login('33333'), await login('11111')];
+  const { id } = await a.ok('forum', { game: 'aa', title: 'Mine', text: 'one' });
+  const { id: alone } = await a.ok('forum', { game: 'aa', title: 'Nobody answers', text: 'one' });
+  const first = (await a.ok(`thread?id=${id}`)).posts[0].id;
+  await b.ok('thread', { id, parent: first, text: 'two' });
+  await admin.ok('admin/user', { id: a.id, banned: true });
+  assert.deepEqual((await threads(b)).map((t) => [t.id, t.starter, t.replies]), [[id, null, 1]]);
+  assert.deepEqual((await b.ok(`thread?id=${id}`)).posts.map((p) => [p.nick, p.text]), [[null, ''], ['user33333', 'two']]);
+  await b.no(404, `thread?id=${alone}`);
+  await admin.ok('admin/user', { id: a.id, banned: false });
+  assert.equal((await threads(b)).length, 2, 'back with them');
+  await (await login('22222')).ok('me/delete', {});
+  assert.deepEqual(env.DB.sql.prepare('SELECT user_id, text FROM posts ORDER BY id').all().map((p) => [p.user_id, p.text]), [[null, ''], [b.id, 'two']]);
+  assert.deepEqual((await threads(b)).map((t) => t.id), [id]);
+});
+
+test('nobody can fill the forums', async () => {
+  const a = await login('22222');
+  let id;
+  for (let i = 0; i < 5; i++) ({ id } = await a.ok('forum', { game: 'aa', title: `${i}`, text: 'x' }));
+  await a.no(429, 'forum', { game: 'aa', title: 'six', text: 'x' });
+  const parent = (await a.ok(`thread?id=${id}`)).posts[0].id;
+  for (let i = 0; i < 15; i++) await a.ok('thread', { id, parent, text: 'x' });
+  await a.no(429, 'thread', { id, parent, text: 'x' });
+  clock += HOUR + 1;
+  await a.ok('thread', { id, parent, text: 'x' });
+});
+
 test("a player's page says when they were last here", async () => {
   const [admin, a] = [await login('11111'), await login('22222')];
   await become(a, admin, PSTN);
@@ -1396,6 +1497,9 @@ test('a shared link shows what the page is about', async () => {
   assert.equal((await shared('/match/1291005')).title, 'FF 10–30 The Dalay Lamas Clan');
   assert.match((await shared('/')).title, /ClanBase/);
   assert.match((await shared('/account')).title, /Log in/);
+  const { id } = await p.a.ok('forum', { game: 'sh', title: 'Who plays?', text: 'x' });
+  assert.deepEqual([(await shared(`/thread/${id}`)).title, (await shared(`/thread/${id}`)).about], ['Who plays?', 'Spearhead forum · by user22222 · 15 Jan 2027']);
+  assert.notEqual((await shared('/thread/00FF7DAB')).title, (await shared('/')).title);
   assert.match((await shared('/player/2612606')).html, /<meta name="description" content="France · \d+ clans\. Clans: /);
   for (const path of ['/player/999', '/clan/3', '/war/3', '/thread/x', '/ladder/3', '/match/3']) assert.equal((await shared(path)).title, (await shared('/')).title, path);
 });
@@ -1608,9 +1712,10 @@ test('a page asks at once for the files it reads', async () => {
   assert.equal(await has('/ladder/560', 'l/560.json'), '/api/me /api/clans /api/ladders/560');
   assert.equal(await has('/ladder/766', 'l/766.json'), '/api/me /api/clans');
   assert.equal(await has('/match/1276001', 'm/1.json', 1276001), '/api/me /api/clans');
-  await has('/thread/00FF7DAB', 'forum/00FF7DAB.json');
-  await has('/forum', 'forum-index.json');
-  await has('/forum/spearhead', 'forum-index-sh.json');
+  assert.match(await has('/thread/00FF7DAB', 'forum/00FF7DAB.json'), /thread\?id=00FF7DAB$/);
+  assert.match(await has('/forum', 'forum-index.json'), /forum\?game=aa$/);
+  assert.match(await has('/forum/spearhead', 'forum-index-sh.json'), /forum\?game=sh$/);
+  assert.deepEqual(early('/thread/5').asked.filter((x) => x.includes('/forum/') || x.includes('thread')), ['/api/thread?id=5']); // started here
   await has('/allied-assault', 'index.json');
   await has('/spearhead', 'index-sh.json');
   assert.match(await has('/search', 'search-players.json'), /nicks$/);

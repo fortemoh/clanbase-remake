@@ -204,3 +204,25 @@ CREATE TABLE messages (
 );
 CREATE INDEX messages_sender ON messages(sender, receiver);
 CREATE INDEX messages_receiver ON messages(receiver, seen);
+
+-- Threads of the forums (forum.js): those started here, and ClanBase's own once someone answered one here. The old
+-- posts of those stay in the archive.
+CREATE TABLE threads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  old TEXT UNIQUE,                     -- ClanBase's own: its id in the archive
+  game TEXT NOT NULL,                  -- aa or sh
+  title TEXT NOT NULL
+);
+
+CREATE TABLE posts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  thread INTEGER NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
+  parent INTEGER,                      -- the post it answers; -n: the nth of an old thread; NULL: it starts the thread
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, -- NULL: deleted, but others answered it
+  text TEXT NOT NULL,
+  sent INTEGER NOT NULL,
+  edited INTEGER
+);
+CREATE INDEX posts_thread ON posts(thread);
+CREATE INDEX posts_parent ON posts(parent);
+CREATE INDEX posts_user ON posts(user_id, sent);

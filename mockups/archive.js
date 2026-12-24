@@ -42,7 +42,8 @@
   const flag = (c) => (c && window.cbFlags[c] ? `<img class="f flag" src="/img/flags/${window.cbFlags[c]}.svg" alt="" title="${esc(c)}">` : '');
   const NEW_CLAN = 10000000, NEW_WAR = 100000000; // ids of clans and wars made there start here
   const matchUrl = (wid) => (wid >= NEW_WAR ? cbUrl.war(wid) : cbUrl.match(wid));
-  const warDate = (w) => { const t = new Date(w.at * 1000); return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' '); };
+  const stamp = (at) => { const t = new Date(at * 1000); return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' '); }; // as the archive's dates
+  const warDate = (w) => stamp(w.at);
   const warScore = (w) => (w.noshow ? [w.result === 1 ? 1 : 0, w.result === 2 ? 1 : 0] : [w.a1 + w.a2, w.b1 + w.b2]);
   // Old clans go by the name they have now everywhere, also those nobody runs; only posts keep the name of their day (oldClanA)
   let clansNow = new Map();
@@ -978,26 +979,60 @@
     draw();
   }
 
-  // ---------- forums: ClanBase's MoH: Allied Assault and MoH: Spearhead forums, every saved thread
+  // ---------- forums: ClanBase's MoH: Allied Assault and MoH: Spearhead forums, every saved thread, and what is posted here
+  // (backend/forum.js): new threads, and answers in all of them
   const posterA = (nick, pl, country) => `${flag(country)}${pl ? `<a href="${cbUrl.player(pl)}">${esc(nick)}</a>` : esc(nick || 'Unknown')}`;
+  const postText = (s) => s.split(/(https?:\/\/[^\s<>"]*[^\s<>".,:;!?')\]])/).map((x, i) => (i % 2 ? `<a href="${esc(x)}" target="_blank" rel="nofollow ugc noopener">${esc(x)}</a>` : esc(x))).join('');
+  const canPost = (me) => !!me?.user?.ready;
+  // What someone without an account sees where the others write; nothing while the league can't be reached
+  const toPost = (me, what) => (!me || canPost(me) ? '' : me.user ? '<a class="btn-ghost" href="/account">Choose your player to post</a>' : `<a class="btn-ghost" href="${esc(window.cbSend.loginUrl())}">Log in to ${what}</a>`);
+  const postForm = (button, { title, text = '', cancel = true, label = 'Write a reply…' } = {}) => `<form class="compose">
+    ${title == null ? '' : `<input class="input" name="title" maxlength="100" required placeholder="Title" aria-label="Title" value="${esc(title)}">`}
+    <textarea class="input" name="text" maxlength="4000" rows="${title == null ? 3 : 6}" required placeholder="${label}" aria-label="${label.replace('…', '')}">${esc(text)}</textarea>
+    <div class="acts"><button class="btn">${button}</button>${cancel ? '<button type="button" class="btn-ghost cancel">Cancel</button>' : ''}</div></form>`;
+  const wireForm = (form, send, close) => {
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      window.cbSend.run(form, () => send(Object.fromEntries(new FormData(form))));
+    });
+    form.querySelector('.cancel')?.addEventListener('click', () => { if (form.nextElementSibling?.matches('.msg')) form.nextElementSibling.remove(); close(); });
+  };
+  const writing = () => [...app.querySelectorAll('.compose .input')].some((el) => el.value !== el.defaultValue);
 
   async function forumPage() {
     if (!GAMES[game].forum) setGame('aa');
-    const idx = await get(GAMES[game].forum); // [id, title, starter, starterId, first, last, posts, lastNick]
+    const [old, now, me] = await Promise.all([get(GAMES[game].forum), live(`forum?game=${game}`), live('me')]);
+    // [id, title, starter, starterId, first, last, posts, lastNick], the last answered first
+    const was = new Map(old.map((t) => [t[0], t]));
+    const today = (now?.threads || []).map((t) => {
+      const o = was.get(t.id);
+      return o ? [...o.slice(0, 5), stamp(t.last), o[6] + t.replies, t.by] : [t.id, t.title, t.starter, null, stamp(t.first), stamp(t.last), t.replies + 1, t.by];
+    });
+    const again = new Set(today.map((t) => t[0]));
+    const idx = [...today, ...old.filter((t) => !again.has(t[0]))];
     const posts = idx.reduce((n, t) => n + t[6], 0);
-    const years = idx.map((t) => (t[4] || '').slice(0, 4)).filter(Boolean).sort();
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › <span>Forum</span>`,
       title: `<h1>${icon}MoH: ${GAMES[game].name} forum</h1>`,
-      sub: [plural(idx.length, 'thread'), plural(posts, 'post'), years.length ? `${years[0]}–${years[years.length - 1]}` : '', 'Read-only'],
+      sub: [plural(idx.length, 'thread'), plural(posts, 'post')],
+      actions: canPost(me) ? '<button class="btn" id="new-thread">New thread</button>' : toPost(me, 'post'),
       tabs: `<nav class="tabs">${['aa', 'sh'].map((g) => `<a href="${cbUrl.forum(g)}"${g === game ? ' class="on"' : ''}>${GAMES[g].name}</a>`).join('')}</nav>`,
     })}
+      <div id="compose" hidden></div>
       <div class="toolbar">
         <input class="input wide" type="search" placeholder="Search titles and authors…" aria-label="Search the forum">
         <span class="seg sort"><a href="#" data-sort="last" class="on">Latest</a><a href="#" data-sort="posts">Most replies</a></span>
         <span class="r dim count"></span>
       </div>
       <div class="threads"></div>`;
+    const box = app.querySelector('#compose');
+    app.querySelector('#new-thread')?.addEventListener('click', () => {
+      if (!box.hidden) { box.querySelector('.input').focus(); return; }
+      box.innerHTML = postForm('Post', { title: '', label: 'What do you want to say?' });
+      box.hidden = false;
+      wireForm(box.firstElementChild, async (v) => { location.href = cbUrl.thread((await window.cbSend.api('forum', { game, ...v })).id); }, () => { box.hidden = true; box.innerHTML = ''; });
+      box.querySelector('.input').focus();
+    });
     const input = app.querySelector('.toolbar .input');
     let sort = 'last';
     let page = 0;
@@ -1030,41 +1065,92 @@
   }
 
   async function threadPage() {
-    const id = params.get('id') || '';
+    const id = params.get('id') || '', fresh = /^[1-9]\d*$/.test(id); // started here, not on ClanBase
     if (!/^\w+$/.test(id)) return fail('Thread');
-    let T;
-    try { T = await get(`forum/${id}.json`); } catch { return fail('Thread'); }
-    setGame(T.game);
-    document.title = `ClanBase — ${T.title}`;
-    // posts: [nick, playerId, country, clan, cid, crew, date, subject, html, depth], each reply after the
-    // post it answers, one deeper; shown nested, like the comments on Reddit
-    const first = T.posts[0];
-    const by = (p) => `<span class="p-author">${posterA(p[0], p[1], p[2])}${p[5] ? '<span class="crew-tag">Crew</span>' : ''}</span>
-      ${p[3] ? `<span class="p-clan">${p[4] ? oldClanA(p[4], p[3]) : esc(p[3])}</span>` : ''}<time>${day(p[6], true)}</time>`;
-    const said = (p) => `${p[7] ? `<b class="c-subject">${esc(p[7])}</b>` : ''}<div class="p-body">${p[8] || (p[7] ? '' : '<span class="dim">(empty)</span>')}</div>`;
-    let at = 1;
-    const replies = (depth) => {
-      let out = '';
-      while (at < T.posts.length && T.posts[at][9] >= depth) {
-        const p = T.posts[at];
-        at += 1;
-        const kids = replies(p[9] + 1);
-        out += `<div class="cmt"><header>${by(p)}</header>${said(p)}${kids ? `<div class="kids${p[9] > 6 ? ' deep' : ''}">${kids}</div>` : ''}</div>`;
-      }
-      return out;
+    const [T, now, me] = await Promise.all([fresh ? null : get(`forum/${id}.json`).catch(() => null), live(`thread?id=${id}`), live('me')]);
+    if (fresh ? !now : !T) return fail('Thread');
+    const { game: g, title } = T || now;
+    setGame(g);
+    document.title = `ClanBase — ${title}`;
+
+    // Every post with its answers, shown nested, like the comments on Reddit. The archive's are [nick, playerId, country,
+    // clan, cid, crew, date, subject, html, depth], each after the one it answers, one deeper. `key` is what an answer
+    // here names as its parent: -n for the nth of those, or the id of one posted here
+    const all = new Map(), at = [];
+    (T?.posts || []).forEach((p, i) => {
+      const node = { key: -(i + 1), old: p, kids: [] }, up = i ? at.slice(0, Math.max(1, p[9])).findLast(Boolean) : null;
+      up?.kids.push(node);
+      at.length = i ? Math.max(1, p[9]) : 0;
+      at[i ? Math.max(1, p[9]) : 0] = node;
+      all.set(node.key, node);
+    });
+    (now?.posts || []).forEach((p) => {
+      const node = { key: p.id, post: p, kids: [] };
+      if (all.size) (all.get(p.parent) || all.values().next().value).kids.push(node);
+      all.set(node.key, node);
+    });
+    const first = all.values().next().value;
+
+    const mine = (p) => canPost(me) && p.user === me.user.id;
+    const head = ({ old: p, post }) => (p ? `<span class="p-author">${posterA(p[0], p[1], p[2])}${p[5] ? '<span class="crew-tag">Crew</span>' : ''}</span>
+      ${p[3] ? `<span class="p-clan">${p[4] ? oldClanA(p[4], p[3]) : esc(p[3])}</span>` : ''}<time>${day(p[6], true)}</time>`
+      : `<span class="p-author">${post.user ? posterA(post.nick, post.player || `user:${post.user}`, post.country) : '<span class="dim">Deleted</span>'}</span><time>${day(stamp(post.sent), true)}${post.edited ? ' · edited' : ''}</time>`);
+    const said = ({ old: p, post }) => (p ? `${p[7] ? `<b class="c-subject">${esc(p[7])}</b>` : ''}<div class="p-body">${p[8] || (p[7] ? '' : '<span class="dim">(empty)</span>')}</div>`
+      : post.user ? `<div class="p-body new">${postText(post.text)}</div>` : '');
+    const acts = (n) => {
+      const p = n.post, out = [];
+      if (canPost(me) && (!p || p.user)) out.push('<button data-do="reply">Reply</button>');
+      if (p && mine(p)) out.push('<button data-do="edit">Edit</button>');
+      if (p?.user && (mine(p) || me?.user?.owner)) out.push('<button data-do="delete">Delete</button>');
+      return out.length ? `<div class="p-acts">${out.join('')}</div>` : '';
     };
+    const inside = (n) => `<header>${head(n)}</header>${said(n)}${acts(n)}`;
+    const comments = (n, depth = 1) => n.kids.map((k) => `<div class="cmt" data-key="${k.key}">${inside(k)}${k.kids.length ? `<div class="kids${depth > 6 ? ' deep' : ''}">${comments(k, depth + 1)}</div>` : ''}</div>`).join('');
+    const starter = first.old ? first.old[0] || 'Unknown' : first.post.nick;
     app.innerHTML = `${frame({
-      crumbs: `${crumbsBase} › <a href="${cbUrl.forum(game)}">Forum</a> › <span>${esc(T.title)}</span>`,
-      title: `<h1>${esc(T.title)}</h1>`,
-      sub: [`Started by ${esc(first[0] || 'Unknown')}`, day(first[6])],
+      crumbs: `${crumbsBase} › <a href="${cbUrl.forum(game)}">Forum</a> › <span>${esc(title)}</span>`,
+      title: `<h1>${esc(title)}</h1>`,
+      sub: [starter && `Started by ${esc(starter)}`, day(first.old ? first.old[6] : stamp(first.post.sent))],
     })}
-      <article class="c-op"><header>${by(first)}</header>${said(first)}</article>
-      ${T.posts.length > 1 ? `<div class="comments">${replies(1)}</div>` : ''}
+      <article class="c-op" data-key="${first.key}">${inside(first)}</article>
+      ${first.kids.length ? `<div class="comments">${comments(first)}</div>` : ''}
+      ${canPost(me) ? `<div id="answer">${postForm('Reply', { cancel: false })}</div>` : me ? `<div class="acts" id="answer">${toPost(me, 'reply')}</div>` : ''}
       <nav class="thread-nav">
-        ${T.newer ? `<a class="btn-ghost" href="${cbUrl.thread(T.newer)}">← Newer thread</a>` : '<span></span>'}
+        ${T?.newer ? `<a class="btn-ghost" href="${cbUrl.thread(T.newer)}">← Newer thread</a>` : '<span></span>'}
         <a class="btn-ghost" href="${cbUrl.forum(game)}">All threads</a>
-        ${T.older ? `<a class="btn-ghost" href="${cbUrl.thread(T.older)}">Older thread →</a>` : '<span></span>'}
+        ${T?.older ? `<a class="btn-ghost" href="${cbUrl.thread(T.older)}">Older thread →</a>` : '<span></span>'}
       </nav>`;
+    if (!canPost(me)) return;
+
+    const { api, run } = window.cbSend;
+    const answer = async (parent, v) => { // and shows it
+      const { id: key } = await api('thread', { id, parent, ...v });
+      await threadPage();
+      app.querySelector(`[data-key="${key}"]`)?.scrollIntoView({ block: 'center' });
+    };
+    const main = app.querySelector('#answer form');
+    // With the opening post gone, an answer goes under the first one that is still there
+    wireForm(main, (v) => answer(first.old || first.post.user ? first.key : [...all.values()].find((n) => n.post?.user)?.key, v));
+    app.querySelectorAll('.p-acts button').forEach((b) => b.addEventListener('click', async () => {
+      const el = b.closest('[data-key]'), n = all.get(Number(el.dataset.key)), bar = b.parentElement;
+      if (b.dataset.do === 'delete') {
+        const whole = n === first && (me.user.owner || !n.kids.length);
+        if (!confirm(whole ? `Delete this thread${n.kids.length ? ', with every reply' : ''}?` : 'Delete this post?')) return;
+        await run(b, async () => {
+          await api(`posts/${n.key}/delete`, {});
+          if (whole) location.href = cbUrl.forum(game); else await threadPage();
+        });
+        return;
+      }
+      if (n === first && b.dataset.do === 'reply') { main.scrollIntoView({ block: 'center' }); main.text.focus({ preventScroll: true }); return; }
+      // The form comes where the buttons are; for an edit, instead of the text
+      const edit = b.dataset.do === 'edit', body = edit && el.querySelector(':scope > .p-body');
+      bar.insertAdjacentHTML('afterend', edit ? postForm('Save', { text: n.post.text, title: n === first ? title : null }) : postForm('Reply'));
+      const form = bar.nextElementSibling, hide = (yes) => { bar.hidden = yes; if (body) body.hidden = yes; };
+      hide(true);
+      wireForm(form, edit ? async (v) => { await api(`posts/${n.key}`, v); await threadPage(); } : (v) => answer(n.key, v), () => { form.remove(); hide(false); });
+      form.text.focus();
+    }));
   }
 
   const pages = { home: homePage, ladder: ladderPage, clan: clanPage, match: matchPage, player: playerPage, search: searchPage, forum: forumPage, thread: threadPage };
@@ -1075,7 +1161,7 @@
     await (pages[view] || homePage)();
   };
   draw().then(async () => {
-    if (!await window.cbNews()) return;
+    if (!await window.cbNews() || writing()) return; // not while you're writing in the forum
     cache.clear(); // the pages change what they read
     const field = app.querySelector('.toolbar .input[type="search"]'), typed = field?.value, busy = field && document.activeElement === field;
     await draw();

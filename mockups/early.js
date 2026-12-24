@@ -10,8 +10,8 @@
     player: (id, n) => [id[0] === 'u' ? [] : [`p/${n % 200}.json`], [`player?id=${{ p: 'pid', u: 'user' }[id[0]] || 'hid'}:${n}`]],
     ladder: (id, n) => [[`l/${n}.json`], open.includes(n) ? [`ladders/${n}`] : []],
     match: (id, n) => [[`m/${n % 1000}.json`], []],
-    thread: (id) => [[`forum/${id}.json`], []],
-    forum: (id) => [[id ? 'forum-index-sh.json' : 'forum-index.json'], []],
+    thread: (id) => [/^[1-9]/.test(id) ? [] : [`forum/${id}.json`], [`thread?id=${id}`]], // started here, or ClanBase's own
+    forum: (id) => [[id ? 'forum-index-sh.json' : 'forum-index.json'], [`forum?game=${id ? 'sh' : 'aa'}`]],
     'allied-assault': () => [['index.json'], []],
     spearhead: () => [['index-sh.json'], []],
     search: () => [['search-clans.json', 'search-players.json'], ['nicks']],

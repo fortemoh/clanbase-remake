@@ -219,6 +219,7 @@
     $$('.copy', box).forEach((b) => b.addEventListener('click', () => run(b, async () => { await navigator.clipboard.writeText(got.link); b.textContent = 'Copied'; })));
   });
   window.cbInvite = createInvite; // for the old player pages, archive.js
+  window.cbSend = { api, run, loginUrl }; // for the forums, archive.js
   window.cbRename = (button, user) => run(button, async () => {
     const nick = prompt('New nick', user.nick);
     if (nick == null || nick.trim() === user.nick) return;
@@ -391,7 +392,7 @@
     click('#rename', async () => { const f = $('#me-form'); f.hidden = !f.hidden; if (!f.hidden) f.nick.select(); });
     submit('#me-form', async (v) => { await api('me', v); await redraw(); });
     click('#delete', async () => {
-      if (!confirm('Delete your account? Your log in, old accounts, clan memberships and messages are removed for good.')) return;
+      if (!confirm('Delete your account? Your log in, old accounts, clan memberships, messages and forum posts are removed for good.')) return;
       await api('me/delete', {});
       location.href = '/';
     });

@@ -7,6 +7,7 @@ import * as account from './account.js';
 import * as clans from './clans.js';
 import * as wars from './wars.js';
 import * as messages from './messages.js';
+import * as forum from './forum.js';
 import * as admin from './admin.js';
 import { Fail, db, fail, hash, now } from './lib.js';
 
@@ -63,6 +64,13 @@ const ROUTES = [
   ['POST', '/api/messages/:id', 'user', messages.send],
   ['POST', '/api/messages/:id/seen', 'user', messages.seen],
 
+  ['GET', '/api/forum', 'all', forum.list],
+  ['POST', '/api/forum', 'user', forum.create],
+  ['GET', '/api/thread', 'all', forum.show],
+  ['POST', '/api/thread', 'user', forum.reply],
+  ['POST', '/api/posts/:id', 'user', forum.edit],
+  ['POST', '/api/posts/:id/delete', 'user', forum.remove],
+
   ['GET', '/api/admin', 'owner', admin.overview],
   ['POST', '/api/admin/request', 'owner', admin.request],
   ['POST', '/api/admin/invite', 'owner', admin.invite],
@@ -90,7 +98,7 @@ async function readBody(req, url) {
   // Only our own pages may change anything: browsers always send Origin with a POST.
   if (req.headers.get('origin') !== url.origin) fail('This request did not come from the site.', 403);
   const raw = await req.text();
-  if (raw.length > 5000) fail('That is too much text.', 413);
+  if (raw.length > 10000) fail('That is too much text.', 413);
   try {
     const body = JSON.parse(raw || '{}');
     if (body && typeof body === 'object' && !Array.isArray(body)) return body;

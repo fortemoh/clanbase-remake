@@ -2,6 +2,7 @@
 import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, country, fail, hash, nickOf, optional, seal, text, token, unseal, LADDERS } from './lib.js';
 import { drop, inherit } from './clans.js';
 import { OPEN, WAR, forViewer } from './wars.js';
+import { wipe } from './forum.js';
 
 export const SESSION = '__Host-cb';
 const STATE = '__Host-cb-login';
@@ -114,6 +115,7 @@ export async function update(c) {
 // about this person. Wars belong to clans, so they stay.
 export async function remove(c) {
   for (const m of await c.db.all('SELECT clan_id FROM members WHERE user_id = ?', c.user.id)) await drop(c, m.clan_id, c.user.id, true);
+  await wipe(c, 'user_id = ?', c.user.id); // their posts
   await c.db.batch([
     ['DELETE FROM sessions WHERE user_id = ?', c.user.id],
     ['DELETE FROM claims WHERE user_id = ?', c.user.id],

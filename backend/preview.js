@@ -4,6 +4,7 @@
 // Only what everyone can see on the page itself goes in.
 import * as account from './account.js';
 import * as clans from './clans.js';
+import * as forum from './forum.js';
 import * as wars from './wars.js';
 import { LADDERS, archiveClan, archivePlayer, archiveData, db, now } from './lib.js';
 
@@ -26,8 +27,8 @@ const FIXED = {
   '/allied-assault': ['Allied Assault', 'Ladders and cups on ClanBase.'],
   '/spearhead': ['Spearhead', 'Ladders and cups on ClanBase.'],
   '/search': ['Clans and players', 'Find a clan or a player from Allied Assault or Spearhead.'],
-  '/forum': ['Allied Assault forum', 'The old ClanBase forum.'],
-  '/forum/spearhead': ['Spearhead forum', 'The old ClanBase forum.'],
+  '/forum': ['Allied Assault forum', 'The old ClanBase forum, open again.'],
+  '/forum/spearhead': ['Spearhead forum', 'The old ClanBase forum, open again.'],
 };
 
 // A clan that is back, or new here
@@ -88,6 +89,10 @@ const PAGES = {
     return [`${w.n1} ${score} ${w.n2}`, [dots(ladder.name, day(new Date(w.at * 1000).toISOString())), [w.map1, w.map2].filter(Boolean).join(', ')]];
   },
   async thread(c, id) {
+    if (/^[1-9]/.test(id)) { // started here
+      const { game, title, posts: [p] } = await forum.show({ ...c, url: new URL(`/?id=${id}`, c.url) });
+      return [title, [dots(`${GAMES[game]} forum`, p.nick && `by ${p.nick}`, day(new Date(p.sent * 1000).toISOString()))]];
+    }
     const T = await archiveData(c, `forum/${id}.json`);
     const first = T?.posts[0];
     return T && [T.title, [dots(`${GAMES[T.game]} forum`, first && `by ${first[0]}`, first && day(first[6]))]];
