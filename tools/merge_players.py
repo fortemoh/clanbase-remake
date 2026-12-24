@@ -195,6 +195,10 @@ PLAYER_MERGES = {
     'pid:3344415': 'hid:2206564', 'pid:5460912': 'hid:2206564', 'pid:5708977': 'hid:2206564', 'pid:5465882': 'hid:2206564',
     'pid:5061029': 'hid:2532270',  # Princey ^ into eo.frog, both on one account on the live site, by request
     'pid:5080670': 'hid:2833549',  # Code ^ into Code^: twice in Blackened once its two accounts are one
+    # Twice in #UnforGiven Multigaming once its accounts are one, with the same nick and country: Texas.nl, Daan, Knightey-,
+    # snelle basis (rp), reno (KEES), mato-
+    'pid:5029790': 'hid:2592706', 'pid:6022423': 'hid:2458935', 'pid:4996422': 'hid:2616358', 'pid:5561149': 'hid:2930424',
+    'pid:6000554': 'hid:2976775', 'pid:5542622': 'hid:2422680',
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
