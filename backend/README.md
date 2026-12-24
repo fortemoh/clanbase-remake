@@ -8,7 +8,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `account.js` | Discord log in, sessions, choosing an old player or creating an account |
 | `clans.js` | Registering, taking over old clans, adding players, asking to join, kicking, killing a clan, ladders, rankings |
 | `wars.js` | Challenges, results, disputes, rating points |
-| `messages.js` | Private messages between two players with an account: at most 60 an hour, and 20 new people a day |
+| `messages.js` | Private messages between two players with an account: at most 60 an hour, and 20 new people a day, except for the admin |
 | `forum.js` | The forums: new threads, and answers in those and in ClanBase's old ones: at most 20 posts an hour, and 5 new threads a day |
 | `admin.js` | Approving old accounts, personal links, renaming any player page (table `renames` for those nobody has back), disputes, closing clans, blocking players |
 | `preview.js` | What a shared link shows on Discord: for apps that ask for a preview, the page gets a title, a few words and a picture (drawn by `tools/preview_images.py`) |

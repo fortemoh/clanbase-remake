@@ -1361,7 +1361,7 @@ test('two players write to each other, and nobody else reads it', async () => {
   assert.deepEqual([(await b.ok('messages')).people, env.DB.sql.prepare('SELECT count(*) n FROM messages').get().n], [[], 0], 'gone with the account');
 });
 
-test('nobody can write to everyone', async () => {
+test('nobody can write to everyone, except the admin', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await a.ok(`messages/${b.id}`, { text: 'one' });
   await a.ok(`messages/${b.id}`, { text: 'two' });
@@ -1376,6 +1376,9 @@ test('nobody can write to everyone', async () => {
   await a.no(429, `messages/${b.id}`, { text: 'too many' });
   clock += HOUR + 1;
   await a.ok(`messages/${b.id}`, { text: 'later' });
+  for (const id of others) await admin.ok(`messages/${id}`, { text: 'hi' });
+  for (let i = 0; i < 40; i++) await admin.ok(`messages/${others[0]}`, { text: `${i}` });
+  await admin.no(400, `messages/${others[0]}`, { text: 'x'.repeat(1001) });
   await admin.ok('admin/user', { id: a.id, banned: true });
   assert.deepEqual([(await b.ok('me')).user.mail, (await b.ok('messages')).people], [0, []], 'whoever the admin blocks is gone here too');
 });

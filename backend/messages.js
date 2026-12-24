@@ -2,7 +2,7 @@
 import { DAY, fail, lines } from './lib.js';
 
 const SHOWN = 200; // the last ones of a conversation
-const MAX_HOUR = 60, MAX_NEW = 20; // messages an hour, and people a day who never wrote to you
+const MAX_HOUR = 60, MAX_NEW = 20; // messages an hour, and people a day who never wrote to you; not for the admin
 
 const other = async (c, id) => {
   if (id === c.user.id) fail('That is you.');
@@ -33,7 +33,7 @@ export async function show(c, id) {
 export async function send(c, id) {
   const words = lines(c.body.text, 'The message', 1000);
   await other(c, id);
-  const n = await c.db.one(`SELECT
+  const n = c.owner ? { hour: 0, known: 1 } : await c.db.one(`SELECT
     (SELECT count(*) FROM messages WHERE sender = ?1 AND sent > ?3 - 3600) AS hour,
     (SELECT count(*) FROM messages WHERE (sender = ?1 AND receiver = ?2) OR (sender = ?2 AND receiver = ?1)) AS known,
     (SELECT count(DISTINCT receiver) FROM messages m WHERE sender = ?1 AND sent > ?3 - ${DAY}
