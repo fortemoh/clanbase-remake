@@ -203,6 +203,19 @@ PLAYER_MERGES = {
     'pid:6007425': 'hid:2735754',  # snizzle (Sexy Generation Gaming, 2007), both on one account on the live site, by request
     'hid:2170329': 'hid:3126776',  # Extrakt^|PuK=- into extract^, both on one account on the live site, by request
     'pid:5226054': 'hid:2145575', 'pid:5056428': 'hid:2781576',  # shin and Toffs^: twice in Old Skool once its two accounts are one
+    # listed twice in Old Skool or MyGspot Gaming, by request: the same nick and country in the same clan, or renamed in the clan's log
+    'pid:5178816': 'hid:2200913',  # PiNGU
+    'pid:5209719': 'hid:2955906', 'pid:5136656': 'hid:2955906', 'pid:3260302': 'hid:2955906',  # JimmaH, with a British flag in 2004 and a Brazilian one in 2006
+    'pid:4367197': 'hid:2096517', 'pid:3100702': 'hid:2096517',  # CurZed
+    'pid:2908743': 'hid:2274453',  # [O]rb!t@|
+    'pid:3438388': 'hid:2270096',  # Killer Vedder
+    'pid:2816277': 'hid:2253081',  # NoiseMaker
+    'pid:4999150': 'hid:2409511',  # Tay (France)
+    'hid:2501271': 'hid:1956380',  # RelaX, both also in Reality
+    'pid:3758628': 'hid:2400337',  # Sco)2pioN
+    'pid:3356181': 'pid:3638473',  # b[!]ertje
+    'pid:2834689': 'pid:3279628',  # Ub4h$l3t^, taken off and put back on 25 May 2004
+    'pid:2735077': 'hid:1500922',  # H@ppY^BuLLeT, renamed Balou and put back as Balou on 11 June 2004: bassie
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
