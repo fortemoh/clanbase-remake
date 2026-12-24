@@ -1,7 +1,7 @@
 // The first script of every page: asks for what the page needs before the other scripts are in. backend/worker.js
 // puts it into the page itself, after cbSite: { v: the version of the archive's data, open: the open ladders }.
 (() => {
-  const { v = '', open = [] } = window.cbSite || {};
+  const { v = '', open = [], lean } = window.cbSite || {}; // lean: nothing is asked for before you press a link
   const dataUrl = (path, dir = '/data/') => `${dir}${path}${v ? `?v=${v}` : ''}`; // with its version a file stays in the browser for good
 
   // What each page reads: files of the archive (sizes of the shards as in tools/export_archive.py), and what it asks the live league
@@ -83,8 +83,8 @@
   };
   let pointing;
   const linkAt = (e) => e.target.closest?.('a[href]');
-  document.addEventListener('pointerover', (e) => { clearTimeout(pointing); const a = linkAt(e); if (a && !a.pathname.startsWith('/search')) pointing = setTimeout(warm, 80, a); }, { passive: true });
+  document.addEventListener('pointerover', (e) => { clearTimeout(pointing); const a = linkAt(e); if (a && !lean && !a.pathname.startsWith('/search')) pointing = setTimeout(warm, 80, a); }, { passive: true });
   document.addEventListener('pointerdown', (e) => { const a = linkAt(e); if (a) warm(a); }, { passive: true });
-  document.addEventListener('focusin', (e) => { if (e.target.matches?.('.masthead .search input')) warm(new URL('/search', location)); }); // its files are the big ones
+  document.addEventListener('focusin', (e) => { if (!lean && e.target.matches?.('.masthead .search input')) warm(new URL('/search', location)); }); // its files are the big ones
   document.addEventListener('click', (e) => { if (linkAt(e)?.pathname.startsWith('/api/')) window.cbForget(); }); // to log in
 })();

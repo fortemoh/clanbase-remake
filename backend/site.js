@@ -26,7 +26,7 @@ async function readParts(env, url) {
     env.ASSETS.fetch(new Request(new URL('/early.js', url))).then((r) => (r.ok ? r.text() : '')),
     ...LINKED.map((path) => env.ASSETS.fetch(new Request(new URL(path, url), { method: 'HEAD' })).then(mark)),
   ]);
-  const site = JSON.stringify({ v: DATA_V, open: Object.keys(LADDERS).map(Number) });
+  const site = JSON.stringify({ v: DATA_V, open: Object.keys(LADDERS).map(Number), ...(env.LEAN ? { lean: 1 } : {}) }); // LEAN: see the README
   return { v: new Map(LINKED.map((path, i) => [path, marks[i]])), early: early && `<script>window.cbSite=${site};\n${early.replace(/^\s*\/\/.*\n/gm, '')}</script>` };
 }
 

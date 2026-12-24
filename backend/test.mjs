@@ -1,6 +1,7 @@
 // node --test backend/test.mjs
 import { beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import worker from './worker.js';
 import { points } from './wars.js';
@@ -1796,11 +1797,11 @@ test('browsers keep scripts, stylesheets and data by their version, and nothing 
 });
 
 // Runs mockups/early.js as the page at `path` does
-function early(path, { answers = {}, kept = {} } = {}) {
+function early(path, { answers = {}, kept = {}, site = { v: 'x', open: [560] } } = {}) {
   const asked = [], on = {};
   const store = Object.create({ getItem(k) { return Object.hasOwn(this, k) ? this[k] : null; }, setItem(k, v) { this[k] = v; }, removeItem(k) { delete this[k]; } });
   Object.assign(store, kept);
-  const window = { cbSite: { v: 'x', open: [560] } };
+  const window = { cbSite: site };
   vm.runInNewContext(readFileSync(new URL('../mockups/early.js', import.meta.url), 'utf8'), {
     window, location: new URL(path, SITE), sessionStorage: store, navigator: {}, URL, setTimeout, clearTimeout,
     document: { addEventListener: (type, run) => { on[type] = run; } },
@@ -1833,6 +1834,22 @@ test('a page asks at once for the files it reads', async () => {
   assert.match(await has('/search', 'search-players.json'), /nicks$/);
   assert.equal(await has('/', 'cups.json'), '/api/me /api/back');
   assert.deepEqual(early('/clan/10000001').asked.filter((x) => x.includes('/c/')), []); // new here
+});
+
+test('the lighter way: files without the worker, and nothing ahead of time', async () => {
+  const toml = execFileSync('sh', [new URL('./lean.sh', import.meta.url).pathname], { encoding: 'utf8' });
+  const first = JSON.parse(toml.match(/^run_worker_first = (\[[^\]]*\])/m)[1].replace(/,\s*\]$/, ']'));
+  assert.deepEqual([first.includes('/'), first.includes('/account'), first.some((x) => /data|\.js$|\.css$|\.json$/.test(x))], [true, true, false]);
+  assert.match(toml, /^\[vars\]\nLEAN = "1"\nDISCORD_CLIENT_ID/m);
+  const point = async (cbSite) => {
+    const { asked, on } = early('/', { site: cbSite }), a = { origin: SITE, pathname: '/clan/5' }, n = asked.length;
+    on.pointerover({ target: { closest: () => a } });
+    await new Promise((done) => setTimeout(done, 120));
+    const pointed = asked.length - n;
+    on.pointerdown({ target: { closest: () => a } });
+    return [pointed > 0, asked.length > n];
+  };
+  assert.deepEqual([await point({ v: 'x', open: [560] }), await point({ v: 'x', open: [560], lean: 1 })], [[true, true], [false, true]]);
 });
 
 test('a page is drawn with the last answer of the league, and again when today\'s is another', async () => {

@@ -51,6 +51,7 @@ Cloudflare's free plan lets the database read 5 million rows a day; after that e
 
 - A question that looks for something needs an index that starts with it (`schema.sql`).
 - The lists that are the same for everyone (clan names, the front page's, nicks, rankings, the forums: "kept" in `worker.js`) stay at Cloudflare until something changes. Every change raises `stamp`, which is part of their address there. After changing the live database by hand, run `UPDATE stamp SET n = n + 1`, or wait ten minutes.
+- It also allows 100,000 requests a day that reach the worker; after that visitors get an error page. The lighter way of running cuts those: the files then come straight from Cloudflare, which is free but makes the browser ask each time whether they changed, and nothing is loaded ahead when you point at a link. `backend/lean.sh` prints the settings for it: write them to `backend/wrangler.lean.toml` and deploy with that file; deploying with `wrangler.toml` goes back.
 - `wrangler d1 insights clanbase --sort-by=reads --sort-type=sum` shows which questions read the most.
 
 ## After a new export of the archive
