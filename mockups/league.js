@@ -184,7 +184,7 @@
       const rows = found.sort((a, b) => (b[1].toLowerCase() === q) - (a[1].toLowerCase() === q) || !other(b) - !other(a) || b[3] - a[3]).slice(0, 10);
       const players = await Promise.all(rows.map(async (p) => (p[0].startsWith('user:') ? { nick: p[1], country: p[2], clans: [] } : { ...await oldPlayer(p[0]), nick: p[1] })));
       if (now !== turn) return; // typed on
-      hits.innerHTML = rows.length ? table([['Player'], ['Clans'], ['', 'num']], rows.map((p, i) => [`${oldA(p[0], players[i])}${other(p) ? `<br><span class="dim">also ${esc(other(p))}</span>` : ''}`, players[i].clans.length ? clansOf(players[i]) : '<span class="dim">New here</span>',
+      hits.innerHTML = rows.length ? table([['Player'], ['Clans'], ['', 'num']], rows.map((p, i) => [`${oldA(p[0], players[i])}${other(p) && !(back.has(p[0]) && other(p) === p[4]) ? `<br><span class="dim">also ${esc(other(p))}</span>` : ''}`, players[i].clans.length ? clansOf(players[i]) : '<span class="dim">New here</span>',
         status(p[0]) || `<button class="${button === 'This is me' ? 'btn' : 'btn-ghost'} btn-xs pick" data-i="${i}">${button}</button>`]), 'roomy') + (found.length > rows.length ? note(`${found.length - rows.length} more. Type more of the nickname.`) : '')
         : note(none);
       $$('.pick', hits).forEach((b) => b.addEventListener('click', () => { const p = rows[b.dataset.i]; pick(hits, p[0], players[b.dataset.i], other(p) || p[1], draw, b); }));
@@ -526,11 +526,13 @@
     const ids = page.back ? [] : T.role || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
     for (let i = 0; i < ids.length; i += 90) (await window.cbLive(`claims?ids=${ids.slice(i, i + 90)}`))?.claims.forEach((x) => back.set(x.player_id, x));
     const chief = (p) => T.heirs.includes(p[0]) || (!leaders && !!p[4]); // made leader here, back or not; or nobody runs it, and the leader is still ClanBase's
+    // Whoever has an account goes by today's nick, unless they have one for this clan
+    const today = (p) => { const now = back.get(p[0]); return now && !T.names[p[0]] ? Object.assign([...p], { 1: T.names[`user:${now.id}`] || now.nick }) : p; };
     const oldRow = (p) => {
       const now = back.get(p[0]), heir = T.heirs.includes(p[0]);
       const nick = p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1]);
       const name = `${flag(p[2])}${chief(p) ? `<b title="Leader">${nick}</b>` : nick}${editing && p[0] && !now ? pen(`data-player="${esc(p[0])}"`, p[1]) : ''}`;
-      return row(`${name}${now && now.nick !== p[1] ? `<span class="dim">now ${esc(now.nick)}</span>` : ''}`, !editing ? '' : more(p[1], // with an account or without, they are in the clan
+      return row(name, !editing ? '' : more(p[1], // with an account or without, they are in the clan
         // A personal link gives the old account away without the admin, so members only make one for their clan's own old members
         !now && p[0] && ((T.role && own.has(p[0])) || me.user?.owner) ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Invite</button>` : '',
         full && p[0] ? `<button class="btn-ghost btn-xs old-lead" data-player="${esc(p[0])}" data-nick="${esc(p[1])}" data-do="${heir ? 'member' : 'leader'}"${now ? ' data-back="1"' : ''}>${heir ? 'Demote' : 'Make leader'}</button>` : '',
@@ -538,7 +540,7 @@
     };
     // Leaders first, then everyone A to Z; signs before a nick don't count
     const az = (nick) => String(nick || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(nick || '');
-    const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, nickOf(m), memberRow(m), S.of([`user:${m.id}`, ...m.players])]), ...old.map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p), S.of([key(p)])])]
+    const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, nickOf(m), memberRow(m), S.of([`user:${m.id}`, ...m.players])]), ...old.map(today).map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p), S.of([key(p)])])]
       .sort((a, b) => a[0] - b[0] || az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true }));
     const [asking, invited] = [invitations.filter((m) => m.asked).map(openRow), invitations.filter((m) => !m.asked).map(openRow)]; // who wants to join comes first
     const rowsIn = (section) => everyone.filter((x) => x[3] === section).map((x) => x[2]);

@@ -706,7 +706,7 @@
 
     const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) && C.home.replace(/^https?:\/\//i, '').replace(/\/$/, '');
     const facts = [
-      ['Full name', esc(C.name)], ['Old name', A && A.name !== C.name && esc(A.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
+      ['Full name', esc(C.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
       [(C.games || []).length > 1 ? 'Games' : 'Game', gameList(C.games)],
       ['Homepage', homepage && esc(homepage)], ['IRC', C.irc && esc(C.irc)],
       ['Country', C.country && `${flag(C.country)}${esc(C.country)}`], ['Last modified', C.modified && esc(C.modified)],
@@ -969,7 +969,7 @@
         const at = names.map((n) => n.toLowerCase());
         if (at.some((n) => n.includes(q))) return [r, names, '', place(at, q)];
         const aka = other.find((n) => n.toLowerCase().includes(q));
-        return aka && [r, names, ` <span class="dim small">aka ${esc(aka)}</span>`, 3];
+        return aka && [r, names, aka === r[1] || aka === r[2] ? '' : ` <span class="dim small">aka ${esc(aka)}</span>`, 3]; // found by a name changed here too, but that isn't shown
       }).filter(Boolean).sort((a, b) => a[3] - b[3]) : k.list.map(([r, names]) => [r, names, ''])));
       found.innerHTML = all.map((k, i) => (hits[i].length ? `<h3 class="sec-h">${k.title} <small>${num(hits[i].length)}</small></h3><div data-of="${i}"></div>` : '')).join('') || note('No clan or player matches that.');
       found.querySelectorAll('[data-of]').forEach((el) => paged(el, all[el.dataset.of].cols, hits[el.dataset.of].map(([r, names, aka]) => all[el.dataset.of].cells(r, aka, ...names)), { per: 10 }));
