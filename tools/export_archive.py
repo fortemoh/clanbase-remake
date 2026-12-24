@@ -295,7 +295,7 @@ CLAN_COUNTRIES = {428502: 'United Kingdom',  # Team KnockOut | Area51 (ClanBase:
 # ... and matches taken off the site by request (the overview's totals still count them)
 REMOVED_MATCHES = {10158953}  # kO's 11-17 loss to mouZe in Objective Default, 29 June 2010
 # ... and matches left off one clan's own page from a day on, by request: they stay on the other clan's page and the ladder's
-OWN_MATCHES_BEFORE = {336562: '2007-01-01'}  # Vaasa's Shiftys Ambushers: not those of aeNergy (2007-2008), which it became
+OWN_MATCHES_BEFORE = {336562: '2007-01-01'}  # Vaasa's Shiftys Ambushers: not those of aeNergy (2007-2008), which it became; its log neither
 # ... with the record without them: (clan, ladder) -> W, L, D. The 99 points kO lost there go back onto its own account's last
 # rating (1.248 -> 1.347); merged with Who Dares Wins, the clan had the higher account's, 1.782 (see RATING_FIXES).
 RECORD_FIXES = {(428502, 560): (157, 21, 14)}
@@ -1509,6 +1509,7 @@ def main():
         for cid, entries in merged_logs.items():
             if cid not in kept_cids:
                 continue
+            entries = [e for e in entries if e[0] < OWN_MATCHES_BEFORE.get(cid, '9')]
             entries = sorted({(e[0], e[2]): e for e in entries}.values(), key=lambda e: e[0], reverse=True)
             dump(OUT / 'log' / f'{cid}.json', [[e[0], e[1], linked(e[2])] for e in entries])
             clan = shards[cid % CLAN_SHARDS][cid]
