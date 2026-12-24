@@ -1083,6 +1083,24 @@ test('an invitation from before still works', async () => {
   assert.equal((await b.ok(`clans/${A}`)).role, null);
 });
 
+test('the admin sees everyone who waits to join a clan, and can answer them', async () => {
+  const { a, A, b, B } = await pair();
+  const admin = await login('11111'), x = await login('44444'), y = await login('55555');
+  await x.ok(`clans/${A}/ask`, {});
+  clock += 5;
+  await y.ok(`clans/${B}/ask`, {});
+  await x.ok(`clans/${B}/ask`, {});
+  const joins = async () => (await admin.ok('admin')).joins.map((j) => [j.clan_id, j.user_id]);
+  assert.deepEqual((await joins()).sort(), [[A, x.id], [B, y.id], [B, x.id]].sort());
+  assert.deepEqual((await joins())[0], [A, x.id], 'who waits longest first');
+  await a.no(403, 'admin');
+  await admin.ok(`clans/${A}/add`, { player: `user:${x.id}` });
+  await admin.ok(`clans/${B}/uninvite`, { user: x.id });
+  assert.deepEqual([(await x.ok(`clans/${A}`)).role, (await x.ok(`clans/${B}`)).role, await joins()], ['member', null, [[B, y.id]]]);
+  await admin.ok('admin/user', { id: y.id, banned: true });
+  assert.deepEqual(await joins(), []);
+});
+
 test('a player asks to join, and a leader accepts or refuses', async () => {
   const { a, b, A } = await pair();
   const x = await login('44444'), y = await login('55555');
@@ -1355,6 +1373,8 @@ test('two players write to each other, and nobody else reads it', async () => {
   await b.ok(`messages/${a.id}`, { text: 'Yes' });
   await x.ok(`messages/${a.id}`, { text: 'Me too' });
   assert.deepEqual((await a.ok('messages')).people.map((p) => [p.nick, p.text, p.mine, p.unread]), [['user44444', 'Me too', 0, 1], ['user33333', 'Yes', 0, 1]]);
+  await b.ok(`messages/${a.id}`, { text: 'Again' });
+  assert.deepEqual((await a.ok('messages')).people.map((p) => p.nick), ['user33333', 'user44444'], 'whoever writes last is on top');
   assert.deepEqual((await x.ok(`messages/${b.id}`)).messages, []);
   assert.deepEqual((await x.ok('messages')).people.map((p) => p.nick), ['user22222']);
   await a.ok('me/delete', {});

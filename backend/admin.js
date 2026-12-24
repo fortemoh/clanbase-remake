@@ -5,9 +5,12 @@ import { drop, enrol, role } from './clans.js';
 import { WAR, readResult, settle } from './wars.js';
 
 export async function overview(c) {
-  const [disputes, requests, invites, claims, clans, users] = await Promise.all([
+  const [disputes, requests, joins, invites, claims, clans, users] = await Promise.all([
     c.db.all(`${WAR} WHERE w.state = 'disputed' ORDER BY w.at`),
     c.db.all('SELECT r.player_id, r.user_id, r.note, u.discord_name AS discord, u.nick, u.ready FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 ORDER BY r.created'),
+    // Everyone who asked to join a clan and has no answer from its leaders yet
+    c.db.all(`SELECT i.clan_id, k.name, k.country, i.user_id, i.created FROM invitations i JOIN clans k ON k.id = i.clan_id JOIN users u ON u.id = i.user_id
+      WHERE i.asked = 1 AND k.removed = 0 AND u.banned = 0 ORDER BY i.created`),
     c.db.all('SELECT player_id, nick, expires FROM invites WHERE expires > ? ORDER BY expires DESC', c.now),
     c.db.all('SELECT player_id, user_id FROM claims ORDER BY created DESC'),
     // (not the old clans nobody is in: they only have a row because someone left)
@@ -17,7 +20,7 @@ export async function overview(c) {
       FROM clans k ORDER BY k.created DESC) WHERE members > 0 OR removed > 0 OR id >= ?`, FIRST_CLAN),
     c.db.all('SELECT id, nick, country, discord_name AS discord, ready, banned, coalesce((SELECT at FROM visits WHERE user_id = users.id), created) AS seen FROM users ORDER BY created DESC'),
   ]);
-  return { disputes, requests, invites, claims, users,
+  return { disputes, requests, joins, invites, claims, users,
     clans: clans.map(({ back, former, added, ...k }) => ({ ...k, added: JSON.parse(added), gone: [...JSON.parse(former), ...JSON.parse(back)] })) }; // gone: not to be counted as one of ClanBase's list
 }
 

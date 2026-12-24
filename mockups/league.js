@@ -854,6 +854,8 @@
       ${A.requests.length ? table([['Old account'], ['Asked by'], ['', 'num']], A.requests.map((q) => [`${oldA(q.player_id, old.get(q.player_id))}<br>${clansOf(old.get(q.player_id))}`,
         `<b>${esc(q.discord)}</b>${q.ready ? ` <span class="dim">(${esc(q.nick)})</span>` : ''}${q.note ? `<br>${esc(q.note)}` : ''}`,
         `<span class="acts" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-xs answer" data-id="${q.player_id}" data-user="${q.user_id}" data-ok="1">Approve</button><button class="btn-ghost btn-xs danger answer" data-id="${q.player_id}" data-user="${q.user_id}" data-ok="">Refuse</button></span>`]), 'roomy') : note('Nobody is asking for an old account.')}
+      ${A.joins.length ? h3('Waiting to join a clan') + table([['Player'], ['Clan'], ['Asked', 'hide-sm'], ['', 'num']], A.joins.map((j) => [`<span style="display:flex;align-items:center">${flag(user.get(j.user_id).country)}${userA(user.get(j.user_id))}</span>`, `<span class="clan-cell">${flag(j.country)}${clanA(j.clan_id, j.name)}</span>`, `<span class="dim">${day(j.created)}</span>`,
+        `<span class="acts" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-xs join" data-clan="${j.clan_id}" data-user="${j.user_id}" data-ok="1">Accept</button><button class="btn-ghost btn-xs danger join" data-clan="${j.clan_id}" data-user="${j.user_id}" data-ok="">Refuse</button></span>`])) : ''}
       ${h3('Invite an old player')}
       <div id="link"></div>
       ${A.invites.length ? `<div style="margin-top:10px">${table([['Open links'], ['Works until', 'hide-sm'], ['', 'num']], A.invites.map((i) => [`${oldA(i.player_id, old.get(i.player_id))}${i.nick !== old.get(i.player_id).nick ? ` <span class="dim">as ${esc(i.nick)}</span>` : ''}`,
@@ -875,6 +877,10 @@
 
     click('.answer', async (b) => {
       await api('admin/request', { player: b.dataset.id, user: Number(b.dataset.user), approve: !!b.dataset.ok });
+      await redraw();
+    });
+    click('.join', async (b) => { // as its leaders do on the clan's page
+      await api(`clans/${b.dataset.clan}/${b.dataset.ok ? 'add' : 'uninvite'}`, b.dataset.ok ? { player: `user:${b.dataset.user}` } : { user: Number(b.dataset.user) });
       await redraw();
     });
     inviteForOld($('#link'), new Set(A.claims.map((x) => x.player_id)));
