@@ -131,7 +131,9 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           759602: 1084513,  # Team Romania
           276686: 163918,  # Team Slovenia
           322337: 75739,  # Team Finland
-          323593: 236967}  # Team Greece
+          323593: 236967,  # Team Greece
+          304224: 164475,  # FOH (Apr 2003 on, once Forces Of Honor) into FORCES OF HONOR (until Jan 2003), by request
+          1147540: 1437091}  # Blackened (2006) into Blackened (2007-2009), both led by Princey^, by request
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
@@ -275,7 +277,8 @@ SKIPPED_SNAPSHOTS = {(lid, t) for t, lids in {'2012-11-18T12:57:02Z': (560,), '2
                                               '2012-11-18T12:53:07Z': (2248,), '2012-11-18T12:49:06Z': (2249,)}.items() for lid in lids}
 RATING_FIXES = {(161074, 560): 1718,  # 27th Rifle Regiment: its best saved rating (December 2005, rank 3), not its last (1.053)
                 (808074, 560): 1585,  # Machinae Supremacy: the points lost in its last four Objective Default losses given back
-                (428502, 560): 1800}  # Team KnockOut | Area51: raised by request to rank 2, just above MyGspot Gaming (1.799)
+                (428502, 560): 1800,  # Team KnockOut | Area51: raised by request to rank 2, just above MyGspot Gaming (1.799)
+                (164475, 560): 1117}  # FORCES OF HONOR: as its page had it (Oct 2002) before FOH was merged into it, not its last (1.026)
 # ... and clans ranked by the best rating any of their accounts ever had in a ladder, not the last one, by request
 BEST_RATINGS = {754091}  # The pers0wnages Clan
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}

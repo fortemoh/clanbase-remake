@@ -189,6 +189,12 @@ PLAYER_MERGES = {
     'hid:2126324': 'hid:2743646',  # alkic1 (Slovenia), as alki¢1
     'pid:1028486': 'hid:908589',  # ..::*ToAsStEr*::.. [FOH] into [FSC] To@sStEr, both on one account on the live site, by request
     'pid:2005181': 'hid:908589', 'pid:1936555': 'hid:908589',  # ... and *To@sster* (FOH, 2003) and *To@sStEr* (Eat Shit And Die, 2004), Belgian too
+    # Players of FORCES OF HONOR with a page for each of the clan's two accounts, by request: Zi69ion, Miller, SiLLy KiLLeR, Vinnie
+    'pid:1982294': 'pid:1088381', 'pid:2006073': 'pid:1097248', 'pid:2575086': 'pid:1517561', 'pid:2524022': 'pid:1340243',
+    # Gr1m- (Belgium), by request: into the page back on the live site; not 'stb. grim' and Grim Reaper
+    'pid:3344415': 'hid:2206564', 'pid:5460912': 'hid:2206564', 'pid:5708977': 'hid:2206564', 'pid:5465882': 'hid:2206564',
+    'pid:5061029': 'hid:2532270',  # Princey ^ into eo.frog, both on one account on the live site, by request
+    'pid:5080670': 'hid:2833549',  # Code ^ into Code^: twice in Blackened once its two accounts are one
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
