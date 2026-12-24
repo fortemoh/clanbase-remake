@@ -59,13 +59,15 @@ export async function standings(c, where, ...args) {
 // ---------- reading
 export async function which(c) { // ?ids=1,2,3: which of these clans are back, run by someone, and left by the player who asks
   // Without ids, for the archive's own pages: the names old clans go by here, and which have a leader here (led); and who has which
-  // old player page back, [page, account, nick], as the lists of old clans show them by the nick they use now
+  // old player page back, [page, account, nick], as the lists of old clans show them by the nick they use now; and the old clans
+  // the admin closed (gone), which the pages leave out
   if (!c.url.searchParams.has('ids')) {
-    const [clans, back] = await Promise.all([
+    const [clans, back, gone] = await Promise.all([
       c.db.all('SELECT id, name, tag, EXISTS (SELECT 1 FROM members m WHERE m.clan_id = clans.id AND m.leader = 1) AS led FROM clans WHERE id < ? AND removed = 0 ORDER BY id', FIRST_CLAN),
       c.db.all('SELECT x.player_id, u.id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0 ORDER BY x.created, x.player_id'),
+      c.db.all('SELECT id FROM clans WHERE id < ? AND removed = 1 ORDER BY id', FIRST_CLAN),
     ]);
-    return { clans: clans.map(({ led, ...k }) => (led ? { ...k, led } : k)), back: back.map((x) => [x.player_id, x.id, x.nick]) };
+    return { clans: clans.map(({ led, ...k }) => (led ? { ...k, led } : k)), back: back.map((x) => [x.player_id, x.id, x.nick]), gone: gone.map((k) => k.id) };
   }
   await c.login();
   const ids = (c.url.searchParams.get('ids') || '').split(',').filter((x) => /^\d{1,12}$/.test(x)).slice(0, 50).map(Number);
@@ -331,7 +333,8 @@ export async function leave(c, id) {
 
 // Ends a clan: everyone is out, it leaves its ladders and its planned wars are off. Reported results
 // still count. Its page says so. An old member can bring an old one back by taking it over, and whoever killed
-// it has left it; a new one is gone for good (the admin can open it again).
+// it has left it; a new one is gone for good (the admin can open it again). Killed by the admin, it is closed (removed = 1):
+// an old one is then off the site, its page, the players' pages and the search too.
 export async function kill(c, id) {
   await mustRun(c, id);
   await c.db.batch([
@@ -345,7 +348,7 @@ export async function kill(c, id) {
     ['DELETE FROM sections WHERE clan_id = ?', id],
     ['DELETE FROM placed WHERE clan_id = ?', id],
     ['DELETE FROM members WHERE clan_id = ?', id],
-    ['UPDATE clans SET removed = 2 WHERE id = ?', id],
+    ['UPDATE clans SET removed = ? WHERE id = ?', c.owner ? 1 : 2, id],
   ]);
 }
 
