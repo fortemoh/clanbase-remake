@@ -214,6 +214,7 @@ PLAYER_MERGES = {
     'hid:2501271': 'hid:1956380',  # RelaX, both also in Reality
     'pid:3758628': 'hid:2400337',  # Sco)2pioN
     'pid:3356181': 'pid:3638473',  # b[!]ertje
+    'pid:3799783': 'pid:5062201',  # Threshy, a page from each of the two
     'pid:2834689': 'pid:3279628',  # Ub4h$l3t^, taken off and put back on 25 May 2004
     'pid:2735077': 'hid:1500922',  # H@ppY^BuLLeT, renamed Balou and put back as Balou on 11 June 2004: bassie
 }
