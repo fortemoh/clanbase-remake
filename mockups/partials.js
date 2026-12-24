@@ -38,13 +38,15 @@
     if (view) qs.set('view', view);
   }
   // Country -> flag file in img/flags (flag-icons by Panayiotis Lipiridis, MIT). European regions get the EU flag,
-  // ClanBase's "International" the UN flag, North America and Tibet ClanBase's own flags for them (x-na, x-ti); anything unknown gets no flag.
+  // ClanBase's "International" the UN flag; North America, Tibet, Serbia and Montenegro and Yugoslavia ClanBase's own flags for them
+  // (x-na, x-ti, x-cs, x-yu); anything unknown gets no flag.
   window.cbFlags = {
     Afghanistan: 'af', Albania: 'al', Algeria: 'dz', Argentina: 'ar', Australia: 'au', Austria: 'at', Azerbaijan: 'az',
     Belgium: 'be', 'Bosnia Herzegovina': 'ba', 'Bosnia Herzegowina': 'ba', Brazil: 'br', Bulgaria: 'bg', Canada: 'ca',
     'Central African Republic': 'cf', Chile: 'cl', China: 'cn', Colombia: 'co', Croatia: 'hr', Cyprus: 'cy',
     'Czech Republic': 'cz', Denmark: 'dk', Egypt: 'eg', Estonia: 'ee', Europe: 'eu', 'Faroe Islands': 'fo',
     Finland: 'fi', France: 'fr', Germany: 'de', Greece: 'gr', Hungary: 'hu', Iceland: 'is', International: 'un', 'North America': 'x-na', 'N.America': 'x-na', Tibet: 'x-ti', Taiwan: 'tw', Bolivia: 'bo', 'Costa Rica': 'cr',
+    'Serbia and Montenegro': 'x-cs', Yugoslavia: 'x-yu', Tajikistan: 'tj',
     Iran: 'ir', Iraq: 'iq', Ireland: 'ie', Israel: 'il', Italy: 'it', Jamaica: 'jm', Japan: 'jp', Kazakhstan: 'kz',
     Korea: 'kr', Kuwait: 'kw', Kyrgyzstan: 'kg', Libya: 'ly', Lichtenstein: 'li', Liechtenstein: 'li', Lithuania: 'lt',
     Latvia: 'lv', Luxembourg: 'lu', Macedonia: 'mk', Malaysia: 'my', Malta: 'mt', Mexico: 'mx', Moldova: 'md',
