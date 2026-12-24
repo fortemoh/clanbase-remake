@@ -88,11 +88,12 @@ def tidy_names(names, name, tag):
 MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           269745: 404889,  # #|R->| Reloaded: the 2003 clan into the later one
           # MyGspot Gaming: the clan ClanBase killed on 9 Oct 2006 (400341), and the later accounts, into the one
-          # that carried on that day (inCredible Gaming, 1561766, once also MyGspot, stays apart)
+          # that carried on that day (inCredible Gaming, 1561766, once also MyGspot, stays apart from MyGspot)
           400341: 1236971, 1706742: 1236971, 1953342: 1236971, 2167329: 1236971,
           642965: 754091, 353604: 754091,  # The pers0wnages Clan : EU and the Portuguese account into The pers0wnages Clan
           1023118: 1207493, 245828: 1207493,  # Insomnia's two older accounts into the one with a member list
           1556699: 1561766,  # inCredible (2009) into inCredible Gaming
+          868117: 1561766, 1138807: 1561766,  # eU Gaming (2005-2006) and European Unit (2006-2008) into inCredible Gaming, all led by pstN, by request
           873877: 428502,  # Who Dares Wins, which started the day kO hibernated (Mar 2005), into Team KnockOut | Area51
           806868: 537427,  # SCRiNiUM (Dec 2004 to Apr 2005) into luRkisar!
           1196820: 1530886, 1399548: 1530886,  # Sexy Generation Gaming's 2007 and 2008 accounts into the one with the cups
@@ -293,7 +294,8 @@ RATING_FIXES = {(161074, 560): 1718,  # 27th Rifle Regiment: its best saved rati
                 (808074, 560): 1585,  # Machinae Supremacy: the points lost in its last four Objective Default losses given back
                 (428502, 560): 1800,  # Team KnockOut | Area51: raised by request to rank 2, just above MyGspot Gaming (1.799)
                 (164475, 560): 1117,  # FORCES OF HONOR: as its page had it (Oct 2002) before FOH was merged into it, not its last (1.026)
-                (434107, 1426): 1261}  # 3xFclan: as 3xF's page had it (Apr 2007) before it was merged in
+                (434107, 1426): 1261,  # 3xFclan: as 3xF's page had it (Apr 2007) before it was merged in
+                (1561766, 559): 1070}  # inCredible Gaming: as European Unit's page had it before it was merged in
 # ... and clans ranked by the best rating any of their accounts ever had in a ladder, not the last one, by request
 BEST_RATINGS = {754091}  # The pers0wnages Clan
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
@@ -690,6 +692,8 @@ def old_sections(out):
     for cid, S in (json.loads(SECTIONS.read_text()) if SECTIONS.exists() else {}).items():
         path = out / 'c' / f'{int(cid) % CLAN_SHARDS}.json'
         page = json.loads(path.read_text())
+        if 'merged_into' in page[cid]:  # its members are on the other clan's list, which has its own sections
+            continue
         roster, of = page[cid]['roster'], {}
         for who, section in S['of'].items():  # a page joined with another one since (tools/merge_players.py) goes by that one
             of.setdefault(who if who.startswith('nick:') else now(out, who), section)
@@ -1180,7 +1184,8 @@ def main():
                                   for m in st['members'] if m['nick'] not in SAME_PERSON.get(cid, set()) | HIDE_MEMBERS.get(cid, set())],
                                  key=lambda r: r[1].lower() if st.get('combined') else 0),
                 'src': st['url'], 'archived': st['captured'],
-                'names': [n for n in e.get('names_seen', []) if n != rec['name'] and n not in JUNK_NAMES],
+                'names': list(dict.fromkeys(n for a in accounts for n in clan_extra[a].get('names_seen', []) + ([clan_rows[a]['name'] or ''] if a != cid else [])
+                                            if n != rec['name'] and n not in JUNK_NAMES)),  # also those of the accounts merged into it, to find it by
             })
         rec = shards[cid % CLAN_SHARDS][cid]
         rec['names'] = tidy_names(rec['names'], rec['name'], rec['tag'])
