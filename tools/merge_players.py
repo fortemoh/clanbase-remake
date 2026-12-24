@@ -203,6 +203,7 @@ PLAYER_MERGES = {
     'pid:6007425': 'hid:2735754',  # snizzle (Sexy Generation Gaming, 2007), both on one account on the live site, by request
     'hid:2170329': 'hid:3126776',  # Extrakt^|PuK=- into extract^, both on one account on the live site, by request
     'pid:5226054': 'hid:2145575', 'pid:5056428': 'hid:2781576',  # shin and Toffs^: twice in Old Skool once its two accounts are one
+    'pid:1028549': 'pid:3940900', 'pid:3969387': 'pid:3940900',  # Hornblower, all three on one account on the live site, by request
     # listed twice in Old Skool or MyGspot Gaming, by request: the same nick and country in the same clan, or renamed in the clan's log
     'pid:5178816': 'hid:2200913',  # PiNGU
     'pid:5209719': 'hid:2955906', 'pid:5136656': 'hid:2955906', 'pid:3260302': 'hid:2955906',  # JimmaH, with a British flag in 2004 and a Brazilian one in 2006
