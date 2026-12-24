@@ -678,10 +678,14 @@ def old_sections(out):
     for cid, S in (json.loads(SECTIONS.read_text()) if SECTIONS.exists() else {}).items():
         path = out / 'c' / f'{int(cid) % CLAN_SHARDS}.json'
         page = json.loads(path.read_text())
-        roster, missing = page[cid]['roster'], set(S['of'])
+        roster, of = page[cid]['roster'], {}
+        for who, section in S['of'].items():  # a page joined with another one since (tools/merge_players.py) goes by that one
+            of.setdefault(who if who.startswith('nick:') else now(out, who), section)
+        of.update({who: S['of'][who] for who in of if who in S['of']})
+        missing = set(of)
         for row in roster:
             who = row[0] or f'nick:{row[1]}'
-            row[3], row[8] = S['of'].get(who), None
+            row[3], row[8] = of.get(who), None
             missing.discard(who)
         own = {row[3] for row in roster if row[11]}
         for row in roster:  # the clan page shows the sections of those on the list itself

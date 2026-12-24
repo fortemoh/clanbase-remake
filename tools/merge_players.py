@@ -221,6 +221,353 @@ PLAYER_MERGES = {
     'pid:3799783': 'pid:5062201',  # Threshy, a page from each of the two
     'pid:2834689': 'pid:3279628',  # Ub4h$l3t^, taken off and put back on 25 May 2004
     'pid:2735077': 'hid:1500922',  # H@ppY^BuLLeT, renamed Balou and put back as Balou on 11 June 2004: bassie
+    # Found by search, by request (345 players): the same name on every page, in the same clan more than once, or a rare one with
+    # the same flag in clans that other people were in both as well
+    'pid:5136416': 'pid:5208848',  # 'A'gget
+    'pid:4097362': 'hid:2390488',  # =(.T.T.B.)= #SteAmpje:)
+    'pid:2038311': 'pid:2305993',  # -=(3)V=- Baserunner
+    'pid:1712764': 'pid:2305996',  # -=(3)V=- Bertman
+    'pid:2470418': 'pid:2470421',  # -=(3)V=- Buddi
+    'pid:1712774': 'pid:2306015',  # -=(3)V=- Irritant
+    'pid:1735387': 'pid:2306018',  # -=(3)V=- Ivan Sidorenko
+    'pid:2214364': 'pid:2306020',  # -=(3)V=- MoDo
+    'pid:1712784': 'pid:2306021',  # -=(3)V=- Nederwin
+    'pid:1712720': 'pid:2306032',  # -=(3)V=- Surf
+    'pid:4693465': 'pid:4316136',  # (V)aXoR
+    'pid:5261087': 'hid:2624658',  # [5 x 0 = cha!nz]
+    'pid:3543302': 'hid:2701976',  # <=666=>Alexander_SP
+    'pid:3427066': 'hid:2934149',  # <=666=>Désosseur
+    'pid:3153932': 'hid:2700825',  # <=666=>Matryx
+    'pid:3333966': 'hid:2478369',  # <=666=>thab
+    'pid:4007284': 'hid:2626119',  # .:tFP:.YourDog
+    'pid:3904896': 'hid:2350596',  # @HUNTER@
+    'pid:3880980': 'hid:1613139',  # @RtE
+    'pid:3585363': 'pid:3599154',  # Abus3^
+    'pid:3933231': 'pid:3036782',  # aG|Flugel
+    'pid:4522940': 'hid:2728986',  # air_raid
+    'pid:4186689': 'pid:4661576',  # Alienbot
+    'pid:4578791': 'pid:4518297',  # AnG&lEyE$.rinGhio!
+    'pid:1435847': 'pid:1590690',  # anguished
+    'pid:952771': 'pid:2231096',  # Anors
+    'pid:4509753': 'hid:1357529', 'pid:4068383': 'hid:1357529',  # Ante
+    'pid:3848525': 'hid:1768058',  # |AoW| Ghostface
+    'pid:4788251': 'hid:2725046',  # Armandyek
+    'pid:5980662': 'pid:6036412',  # .aS | AriGatO
+    'pid:3719442': 'pid:3570392',  # Atog #6th-Army
+    'pid:3279329': 'hid:2572122',  # b0unc4h
+    'pid:3598612': 'pid:3638473',  # b[!]ertje.oX
+    'pid:2496623': 'hid:1950761',  # Babe^Ruth
+    'pid:1275273': 'pid:1446864',  # -=[BAD]=-Judge Dredd
+    'pid:3886951': 'hid:2311227',  # BadGanzic
+    'hid:2642122': 'hid:2827882',  # balaM
+    'pid:3386974': 'hid:2175407',  # BaRbA-PaPpA
+    'pid:1355758': 'hid:2422018',  # BattleSmurf
+    'pid:3965216': 'pid:4515541', 'pid:4518822': 'pid:4515541',  # BeNdEr.rinGhio!
+    'pid:4148434': 'hid:2351943',  # BeniTo
+    'pid:1632435': 'pid:3646801',  # Beppo Brehm
+    'pid:3851540': 'hid:2429501',  # Black_Bermuda|USA|
+    'pid:5655966': 'hid:2735527',  # BlackGhost
+    'pid:4144778': 'hid:2684085',  # Blaste
+    'pid:4229558': 'hid:1332487',  # [BMF-E]Crash[ACL]
+    'pid:4268440': 'pid:1250693',  # [BMF] cg .$limeee |HQ|
+    'pid:2496273': 'pid:1707256',  # bM|bullovic
+    'pid:2496275': 'pid:1707249',  # bM|horsky
+    'pid:2496281': 'pid:1707229',  # bM|kickingshit
+    'pid:2496288': 'pid:1707251',  # bM|tail
+    'pid:3820373': 'hid:2146095',  # Bocerb'O'
+    'pid:3285584': 'pid:3945003',  # =[BOH]= GreyHound |R|
+    'pid:3285113': 'pid:3707303',  # =[BOH]= L3cT0r |R|
+    'pid:3286072': 'pid:3665929',  # =[BOH]= Pizzaman |R|
+    'pid:3285384': 'pid:3668683',  # =[BOH]= Salvator |R|
+    'pid:3285716': 'pid:3667928',  # =[BOH]= Silentbobby |R|
+    'pid:2105111': 'pid:2191766',  # Bosko_Buha
+    'pid:3535516': 'pid:3205340',  # Br0dY
+    'pid:6020924': 'hid:2490365',  # Br0k3n-
+    'pid:9000039': 'pid:5124909',  # brta
+    'pid:3842825': 'pid:3360177',  # Bubbilons
+    'hid:2339256': 'hid:3150901',  # <|B|>|GeiL|
+    'pid:5557322': 'hid:2428606',  # CaRtel.tr
+    'pid:3252349': 'pid:3323984',  # [CCDK]1LT.Lucifer
+    'pid:3259246': 'pid:3804839',  # [CCDK]CPL.Frodo
+    'pid:3290841': 'pid:3366222',  # [CCDK]CPL.Turbo.DK
+    'pid:2857459': 'pid:3325920',  # [CCDK]GOA.Menice
+    'pid:2843052': 'pid:3368399',  # [CCDK]MAJ.RedBaron
+    'pid:3240029': 'pid:3325402',  # [CC†DK]2LT.BigBang
+    'pid:3271158': 'pid:3806095',  # [CC†DK]CPL.DocHolliday
+    'pid:3376191': 'pid:3377553',  # [CC†DK]CPL.LordKilla
+    'pid:3368667': 'pid:3799921',  # [CC†DK]PFC.KillerPower
+    'pid:2846212': 'pid:3264470',  # [CC†DK]SFC.TheKing
+    'pid:2879255': 'pid:3334776',  # [CC†DK]SGM.MrFreeze
+    'pid:3257375': 'pid:3337115',  # [CC†DK]SGM.SmokingPipe
+    'pid:3934216': 'pid:3591165',  # CHU|cLaRkeH^
+    'pid:5892835': 'hid:2921981',  # CHU|Ex']['r3me^
+    'pid:3959278': 'pid:3569457',  # CHU|Fat Harry White
+    'pid:3965741': 'pid:3207207',  # CHU|Flakes
+    'pid:3934650': 'pid:3208339',  # CHU|Kima
+    'pid:3959607': 'pid:2093772',  # CHU|MaMeLuKo {eSp}
+    'hid:1304725': 'hid:3164897',  # CHU|manolete
+    'pid:3936568': 'pid:3528659',  # CHU|Porta
+    'pid:3934511': 'pid:3777242',  # CHU|SouthGate
+    'pid:4384209': 'hid:2600651',  # ClipZe
+    'pid:4528912': 'pid:4528925',  # Cochise.rinGhio!
+    'pid:1655046': 'pid:1270025',  # CommandoPer
+    'pid:5441097': 'hid:2038401',  # Crack3^
+    'pid:2238492': 'pid:3787435',  # D-GamerZ| Chappy
+    'pid:1631986': 'pid:2292064',  # D-GamerZ| Confusius |R|
+    'pid:2469638': 'pid:3986592',  # D-GamerZ| Flits |ROF|
+    'pid:2484912': 'pid:3986594', 'pid:1631989': 'pid:3986594',  # D-Gamerz| Jan_Hero |ROF|
+    'pid:2000483': 'pid:2766937',  # D-GamerZ| McSteve
+    'pid:1400745': 'pid:2732071',  # D-GamerZ| RuleKinG |ROF|
+    'pid:2362556': 'pid:3985926',  # D-GamerZ| Scrunch |ROF|
+    'pid:2445355': 'pid:3986197',  # |D-GamerZ| Stofnest |ROF|
+    'hid:2777909': 'hid:2068215',  # D/S>Squarepush3r
+    'hid:2189738': 'hid:2104932',  # Da GoD!
+    'pid:1587852': 'pid:1501852',  # DaCrazyBrit
+    'pid:3231475': 'hid:1547846',  # DafT-GirL
+    'pid:3236703': 'pid:2717896',  # Deathman
+    'pid:1294738': 'hid:1139827',  # Deevee Bond
+    'hid:2784400': 'hid:3113547',  # demon
+    'pid:4877242': 'hid:2319547',  # df.moh | Screamy
+    'pid:1542836': 'pid:1959455',  # DHD[FrF] MrHankey
+    'pid:1395748': 'pid:1716840',  # DHD[FrF]* Def103
+    'pid:4944851': 'hid:2780792',  # #DiCe - Fr3nk.
+    'pid:5204668': 'hid:2858158',  # #DiCe - Naskomplex
+    'pid:1324591': 'pid:1434883',  # Die Easy
+    'pid:4082878': 'pid:4487531',  # DinkyL
+    'pid:4801054': 'hid:2751061',  # distortion
+    'pid:2496227': 'hid:2132781',  # Doggy-Style
+    'pid:2443622': 'pid:2670568',  # |DPG| Final Decision
+    'pid:3679857': 'hid:2504341',  # #|DPG| lOsT
+    'pid:2600185': 'hid:2210536',  # #|DPG| SaiD
+    'pid:3627444': 'hid:2440238',  # #|DPG| The_Vortex
+    'pid:4000122': 'hid:2295864',  # #|DPG|^ A l v e g a ( > )
+    'hid:3424136': 'hid:2513436',  # drego
+    'hid:3050523': 'hid:3129688',  # dynami
+    'pid:1429574': 'pid:1692351',  # [e]-EdgeCrusher
+    'pid:1429573': 'pid:1644433',  # [e]-El Morte
+    'pid:1429533': 'pid:1644106',  # [e]-macgruder
+    'pid:1429568': 'pid:1644429',  # [e]-ManOwaR_freak
+    'pid:1511614': 'pid:1644439',  # [e]-stoica_dva
+    'pid:5930169': 'hid:2616108',  # [E]verdream^
+    'pid:4671420': 'hid:2504549',  # EDI
+    'pid:1260261': 'hid:1109772',  # Egrezz
+    'pid:5896069': 'hid:2488367',  # el_diablo
+    'pid:4048055': 'hid:2399444',  # EnZy
+    'pid:4254765': 'hid:2866914',  # eo.heartless
+    'hid:3126030': 'hid:3126044',  # eo.jonny
+    'pid:5114730': 'hid:2477222',  # ermakeas
+    'hid:2228560': 'hid:2929343',  # Evil Eagle
+    'pid:5833904': 'pid:5863787',  # |e| PraDa
+    'pid:4014880': 'hid:2605298', 'pid:4488026': 'hid:2605298',  # fakecrash.nl
+    'pid:3283623': 'hid:2070598',  # fcuk:abstraction
+    'hid:2761551': 'hid:2207814',  # fcuk:braveheart
+    'pid:2435576': 'hid:2088114',  # fcuk:dryzend
+    'pid:3545477': 'hid:2117264',  # fcuk:evildonkey
+    'pid:2955658': 'pid:3284825',  # fcuk:johnnyhippo
+    'pid:2569212': 'hid:2187988',  # fcuk:silver.eye
+    'pid:3264678': 'hid:2166689',  # fcuk:technogalen
+    'pid:2478692': 'hid:2120687',  # fcuk:venomskie
+    'pid:4442659': 'hid:2735236',  # FDCP_Brandweer
+    'pid:4047043': 'hid:2659902',  # FDCP_Flakkie
+    'pid:3928534': 'hid:2343430',  # FDCP_Raw Meat
+    'pid:1156071': 'hid:1019390',  # Fergie
+    'pid:5175037': 'hid:2618001',  # FIN|CooLio
+    'pid:3229042': 'pid:3751250',  # flak_gordon
+    'pid:5493416': 'hid:2649977', 'pid:5474678': 'hid:2649977',  # forasf
+    'pid:3930849': 'pid:4655605',  # *Fr33^
+    'pid:3386892': 'hid:1516670',  # FredD
+    'pid:5588015': 'hid:2941546',  # FRENCHY
+    'hid:2382352': 'hid:2430460', 'pid:4011693': 'hid:2430460',  # fum4n
+    'hid:3090924': 'hid:3095498',  # |F| bio
+    'pid:4834013': 'hid:2974257',  # .F|^ Kumcio ..::PL::..
+    'pid:4845112': 'hid:2445207',  # .F|^ magnet ®
+    'pid:4845117': 'hid:2387417',  # .F|^ PiT BuLL
+    'pid:4325611': 'hid:2212999', 'pid:4252797': 'hid:2212999',  # G-Shock
+    'pid:1355771': 'hid:2317643',  # G.I. Jane
+    'hid:2651659': 'hid:2572276',  # gather!>
+    'pid:3988831': 'hid:2283039',  # GerocK-
+    'pid:4220711': 'pid:2740870',  # GgK1!
+    'pid:5899026': 'hid:2014055',  # giveup
+    'pid:4287083': 'pid:4656497',  # Golden
+    'pid:2677636': 'hid:2025952',  # Goof
+    'pid:4192880': 'hid:2410728',  # Green.Beret
+    'pid:6037769': 'hid:2945160',  # h1thz-
+    'pid:2179531': 'hid:1886103',  # Hammerstein
+    'hid:3019831': 'hid:3184501',  # Hawk3ye
+    'pid:3768887': 'hid:2282994',  # [Hb] tjab0n-
+    'pid:3612154': 'hid:2436806',  # He!nr!ch
+    'pid:5337196': 'hid:2685247',  # headup
+    'pid:952800': 'pid:2230883',  # hedra
+    'pid:4304907': 'pid:4660562',  # Hydrogen
+    'pid:5601532': 'hid:1552366',  # HyperX
+    'pid:1927181': 'pid:1883944',  # -=I*H*C=-1st|Bravo2
+    'pid:1817599': 'pid:2462197',  # -=I*H*C=-1st|Charlie3
+    'pid:1753468': 'pid:2231091',  # I-MANjuel
+    'pid:5439358': 'hid:2071083',  # icK > Xaero!
+    'hid:2997259': 'hid:3062692', 'pid:3942286': 'hid:3062692',  # IgNoRe
+    'hid:2879730': 'hid:3439122',  # InGram
+    'pid:5130885': 'pid:5168158',  # Inquistore
+    'pid:4408458': 'pid:4791654',  # insidias.rinGhio!
+    'pid:4578296': 'pid:4526485',  # Intrdr.rinGhio!
+    'pid:1962844': 'pid:3026290',  # iO.MadMinkeh
+    'pid:2848948': 'hid:1513908',  # Jack Staynes
+    'pid:3900591': 'hid:2198404',  # JACKASS!!
+    'pid:2031489': 'pid:3677216',  # JayDar@
+    'pid:3598456': 'hid:2398005',  # jjwTje^
+    'pid:4652936': 'pid:4804705',  # John S!
+    'hid:3035117': 'hid:3125759',  # Jotta
+    'pid:5529652': 'hid:2695946',  # kaisersosa
+    'pid:4346380': 'hid:2415136',  # Kaloz
+    'pid:5465483': 'pid:5459128',  # Karel
+    'hid:1984700': 'hid:2767277',  # Katastrofen^
+    'pid:2581920': 'hid:1837276',  # Katiechops
+    'pid:2496279': 'pid:3026323',  # kavlevpuppelarn
+    'pid:3537968': 'pid:2657508',  # KennyMc #6th-Army
+    'pid:3329755': 'pid:2260180',  # Keugelvenger
+    'pid:3328342': 'pid:2266732',  # Kevke
+    'pid:3414531': 'pid:3550351',  # |kEvOrK|
+    'pid:4402975': 'pid:4375736',  # Kheda.rinGhio!
+    'pid:3591221': 'hid:1926374',  # KiLLERDiABLO #6th-Army
+    'pid:5654348': 'hid:2778054',  # kizeR'
+    'pid:3487593': 'pid:3569683',  # <kneckt4r>
+    'hid:3161044': 'hid:3080798',  # kosm1c
+    'pid:3674425': 'hid:2482835',  # KrautKiller
+    'hid:16714332': 'hid:2930314',  # kRiMiNaL
+    'pid:4966505': 'pid:5067640',  # kryckan
+    'hid:2705277': 'hid:3078923',  # Kzk
+    'hid:2921072': 'hid:3025623',  # l1k1dE '
+    'hid:3226346': 'hid:3092682',  # L1nk'
+    'pid:3602855': 'hid:2308336',  # L:OTn!k^
+    'pid:3606941': 'pid:3606945',  # LittleSnipa #6th-Army
+    'pid:5183516': 'hid:3151254',  # |LzZ| RaiGeki
+    'pid:4708128': 'hid:1783027',  # |LzZ| V0y@g3|2
+    'pid:3370853': 'hid:1666119',  # [M!] Klorre
+    'pid:5202584': 'hid:2040059',  # m. salem
+    'pid:1838664': 'pid:3021872',  # Mangimaru
+    'hid:2957023': 'hid:2642159',  # Manky
+    'pid:4403108': 'pid:3074072',  # ManoloZ.rinGhio!
+    'pid:4520225': 'pid:4515251',  # MaSaNi3lLo.rinGhio!
+    'hid:3204159': 'hid:1404539',  # Masenk
+    'pid:5515436': 'hid:2422680',  # mato-
+    'pid:1447072': 'pid:1842917',  # MelonMob
+    'pid:5591355': 'hid:3024271',  # MHR Replica.tr
+    'pid:5529661': 'hid:2638743',  # micio micio
+    'pid:1000286': 'pid:2231106',  # Mizty
+    'pid:3522247': 'pid:3522461',  # mk|Inactive (:F)
+    'pid:4403024': 'pid:4368614',  # *mlzr.rinGhio!
+    'pid:3478974': 'hid:1832479',  # Moga
+    'pid:1626874': 'pid:2983197',  # Mr Xxx
+    'pid:3598487': 'pid:3493445',  # Murderer.oX
+    'pid:2365179': 'hid:1520683',  # muSSolini
+    'pid:3553660': 'hid:2289089',  # [=N3S=]Da DoN MiTTa
+    'pid:6020873': 'hid:1896808',  # n@stY
+    'pid:2179351': 'hid:2406566',  # NFM #18
+    'pid:1277450': 'pid:1244611',  # -=NorthStar=-
+    'hid:2945872': 'hid:3084528',  # #nother. ironbacK^
+    'pid:4540198': 'pid:4129235',  # Nukkumatti
+    'hid:2921774': 'hid:2902785',  # Nun0fskY_
+    'pid:5090490': 'pid:5171098',  # O-yama!
+    'pid:4136761': 'pid:4668664',  # Oleg
+    'pid:2496285': 'hid:1495430',  # oRsla
+    'pid:4143391': 'hid:2193339',  # oR|g|NaL^
+    'hid:3403778': 'hid:2305784',  # outkast
+    'pid:4676653': 'hid:2747854',  # O§iri§
+    'pid:4498027': 'hid:2570997',  # p!tufin4
+    'pid:3409256': 'pid:1860404',  # Paake
+    'pid:1391360': 'pid:1106578',  # Pikkupomo
+    'pid:2851611': 'hid:1513913',  # Pinocchio
+    'pid:5683698': 'hid:2424170',  # [ pO ] Sprinkler
+    'pid:2104756': 'hid:1205268',  # Pottinger
+    'pid:5809459': 'pid:5869338',  # powerman5000
+    'pid:954359': 'pid:2606981',  # Pr0m0z
+    'pid:3327307': 'pid:2260143',  # Preacher
+    'pid:5305671': 'hid:2900395',  # Pris0wneR!
+    'pid:3530539': 'pid:3530538',  # Project MR #6th-Army
+    'pid:3649752': 'pid:4514003', 'pid:4517797': 'pid:4514003',  # Prufessore.rinGhio!
+    'pid:3571949': 'pid:3897885',  # Psychowolf
+    'pid:4882367': 'pid:5066393',  # quiwi
+    'pid:6010481': 'hid:3340655',  # rbn
+    'pid:4103800': 'pid:4489976',  # Red Commando
+    'pid:5585053': 'pid:5081345',  # Rein Piet
+    'pid:5861534': 'hid:2867331',  # rhOdes
+    'pid:2655612': 'hid:2577958',  # RipperioN
+    'pid:3906967': 'hid:2394752',  # -{RME}-SicknotE
+    'pid:4626958': 'hid:2395195',  # -{RME}TotenHosen
+    'pid:5977623': 'hid:2397491',  # Royi
+    'pid:2773487': 'hid:2302604',  # Rum@NoV
+    'pid:3718597': 'pid:3699835',  # R|C$t@ #6th-Army
+    'pid:2729945': 'hid:901785',  # Sampy
+    'hid:3132724': 'hid:3148758',  # schuLtzy
+    'hid:2938482': 'hid:2488502',  # setfree^
+    'pid:4245624': 'hid:2589996',  # Sgt. YorK
+    'pid:5844815': 'hid:3031709',  # sh4rk-
+    'pid:4193508': 'hid:1702348',  # shAbA
+    'pid:3631401': 'pid:3639511',  # Shauf.oX
+    'pid:3797857': 'hid:2184511',  # SiRoW
+    'pid:4845144': 'hid:2541618',  # Siwy...aajt
+    'pid:3631396': 'pid:4472204',  # Sk7line
+    'pid:2474250': 'hid:2069331',  # Sn3b
+    'pid:5955707': 'hid:2961364',  # sniR^
+    'pid:3805355': 'pid:3805361',  # SnortingClown1
+    'pid:5810503': 'hid:1996271',  # Soder!
+    'pid:1793737': 'pid:2204271',  # |-SOE-| Chandos
+    'pid:1411503': 'pid:2203964',  # |-SOE-| Dale
+    'pid:2098186': 'pid:2264487',  # |-SOE-| One Step Closer
+    'pid:1413531': 'pid:2204264',  # |-SOE-| Tefal
+    'pid:1529299': 'pid:2203857',  # |-SOE-| Vassili Zaitsev
+    'pid:4995608': 'hid:2966114',  # Soldado1970
+    'pid:3637236': 'hid:2556895',  # Sotilaspastori
+    'pid:5063173': 'pid:5938305',  # speedy'z^
+    'pid:3250335': 'hid:2149630',  # SpiOcH
+    'pid:3556955': 'pid:2968374',  # Sponehead #6th-Army
+    'pid:3266068': 'hid:1484340',  # Spyders
+    'pid:3653380': 'hid:2526172',  # sTaSi
+    'hid:3125740': 'hid:2667582',  # stErf111
+    'pid:2556402': 'hid:1081955',  # Superman3000
+    'pid:2962774': 'pid:3986160',  # Swaber
+    'pid:2850213': 'hid:3099282',  # SX205
+    'pid:4511715': 'pid:2955852',  # Syrius.rinGhio!
+    'pid:4250142': 'hid:2072706',  # T-Killer
+    'pid:1586606': 'hid:1016344',  # Ta' Bak
+    'hid:3111860': 'hid:2609514',  # TalkeR
+    'pid:4340975': 'hid:2711886',  # TareJR
+    'pid:3948384': 'pid:4948914',  # Taypt
+    'pid:1359765': 'pid:1600843',  # {TDB}@rkangel
+    'pid:1114616': 'pid:1598314',  # {TDB}__PoGdiN__
+    'pid:1444502': 'pid:1728320',  # {TDB}Jonny Sixkiller
+    'pid:1263874': 'pid:1723994',  # {TDB}PLOPje
+    'pid:1114605': 'pid:1925832',  # {TDB}Poggy{Capt}
+    'pid:4517635': 'pid:4513942',  # TeddyBear.rinGhio!
+    'pid:2029452': 'hid:2215698',  # Tekkishodan
+    'pid:3515250': 'pid:3378983',  # The Emperor
+    'pid:3862405': 'hid:2615566',  # The Hitchhiker
+    'pid:3911656': 'pid:5760002',  # TheAssassiN
+    'pid:2850593': 'hid:2329569',  # Thirsty Peterson
+    'hid:3245846': 'hid:2916800',  # ThoT
+    'hid:2633758': 'hid:3250281',  # TimmY™'' ZzzzZzz
+    'pid:3774876': 'hid:1594478',  # toine^
+    'pid:3393423': 'pid:2443730',  # Tong Po
+    'pid:4139653': 'pid:9000036',  # Tox!
+    'hid:2882495': 'hid:3238557',  # Trabu^
+    'pid:3568891': 'hid:1171068',  # Trance_HUN
+    'pid:4440574': 'pid:4437237',  # tuna.rinGhio!
+    'pid:3331808': 'pid:9000037',  # unreaL^
+    'pid:4642944': 'pid:4642952',  # v1toR.rinGhio!
+    'pid:5066378': 'hid:2609823',  # V4mP
+    'pid:5862281': 'hid:2449451',  # Verhagenjr
+    'pid:1533172': 'pid:2211821',  # vM| Floro Flores
+    'pid:1563636': 'pid:2044003',  # vM| Quinzinho
+    'pid:2519641': 'hid:2713270',  # WasTed
+    'pid:3515194': 'pid:3515179',  # wazige|W|
+    'hid:2498616': 'hid:2830230',  # Wolfwood
+    'pid:1103949': 'hid:1628050',  # XonoX
+    'pid:3623288': 'pid:3637582',  # XtremeClanHost.nl
+    'pid:3463110': 'pid:3592507',  # Yuri!
+    'hid:3197800': 'hid:3010291',  # ZeLa
+    'pid:4088592': 'hid:2287181',  # ZeruYa^
+    'pid:5069129': 'pid:5093433',  # zHeiZMaN|>
+    'pid:5218548': 'hid:2695817',  # Ñg$hZz®™
+    'pid:3984425': 'pid:4657574',  # ‡G£ïNÐ€®‡™ >»
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
@@ -254,7 +601,16 @@ def now(out, player):
     return now(out, page['moved']) if page and 'moved' in page else player
 
 
-def one_player(out, gone, kept, one_nick=False):
+def mentions(out):
+    """The files each player is in, by id: member lists, forum threads, logs and matches. Read once, as there are thousands."""
+    found = {}
+    for f in [*(out / 'c').glob('*.json'), *(out / 'forum').glob('*.json'), *(out / 'log').glob('*.json'), *(out / 'm').glob('*.json'), *out.glob('forum-index*.json')]:
+        for player in set(re.findall(r'[hp]id:\d+', f.read_text(encoding='utf-8'))):
+            found.setdefault(player, set()).add(f)
+    return found
+
+
+def one_player(out, gone, kept, one_nick, found):
     asked, (gone, kept) = (gone, kept), (now(out, gone), now(out, kept))
     if gone == kept:
         return False
@@ -294,9 +650,10 @@ def one_player(out, gone, kept, one_nick=False):
             r[2], r[3] = r[2] or A['country'], len(A['clans'])
     dump(out / 'search-players.json', [r for r in rows if r[0] != gone])
 
-    for f in (out / 'c').glob('*.json'):  # member lists: the person once, under the kept page's nick if listed so
-        text = f.read_text(encoding='utf-8')
-        if f'"{gone}"' not in text and f'"{kept}"' not in text:
+    files = found.pop(gone, set())
+    found.setdefault(kept, set()).update(files)
+    for f in sorted(found[kept]):  # member lists: the person once, under the kept page's nick if listed so
+        if f.parent.name != 'c':
             continue
         clans = load(f)
         for C in clans.values():
@@ -312,10 +669,9 @@ def one_player(out, gone, kept, one_nick=False):
             C['roster'] = [r for r in roster if r[0] != kept or r is stays]
         dump(f, clans)
 
-    for f in [*(out / 'forum').glob('*.json'), *(out / 'log').glob('*.json'), *(out / 'm').glob('*.json'), *out.glob('forum-index*.json')]:
-        text = f.read_text(encoding='utf-8')
-        if re.search(rf'{gone}(?!\d)', text):
-            f.write_text(re.sub(rf'{gone}(?!\d)', kept, text), encoding='utf-8')
+    for f in files:
+        if f.parent.name != 'c':
+            f.write_text(re.sub(rf'{gone}(?!\d)', kept, f.read_text(encoding='utf-8')), encoding='utf-8')
 
     for g, name in (('aa', 'index.json'), ('sh', 'index-sh.json')):  # one player fewer
         if g in both and (out / name).exists():
@@ -422,8 +778,9 @@ def rename_nick(out, player, old, new, stays):
 
 def merge(out=DATA):
     from export_archive import PLAYER_NICKS  # shown under one nick everywhere: a merged page adds no "also known as"
+    found = mentions(out)
     for gone, kept in PLAYER_MERGES.items():
-        one_player(out, gone, kept, now(out, kept) in PLAYER_NICKS)
+        one_player(out, gone, kept, now(out, kept) in PLAYER_NICKS, found)
     for src, (dst, cids) in MEMBERSHIP_MOVES.items():
         move_clans(out, src, dst, cids)
     for player, renames in NICK_RENAMES.items():
