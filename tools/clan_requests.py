@@ -214,6 +214,41 @@ def mark_leaders(out):
             dump(f, shard)
 
 
+def names_only(out):
+    """Clans' logs, matches and posts by players whose page is gone (who only played other games, in a national team) say who
+    it was, without a link to a page that isn't there."""
+    pages = {pl for f in (out / 'p').glob('*.json') for pl in load(f)}
+    link = re.compile(r'<a href="archive-player\?id=((?:hid|pid):\d+)">(.*?)</a>')
+    ident = re.compile(r'(?:hid|pid):\d+')
+    names = 0
+
+    def cut(x):
+        nonlocal names
+        if isinstance(x, list):
+            return [cut(v) for v in x]
+        if isinstance(x, dict):
+            return {k: cut(v) for k, v in x.items()}
+        if not isinstance(x, str):
+            return x
+        if ident.fullmatch(x) and x not in pages:
+            names += 1
+            return None
+
+        def name(m):
+            nonlocal names
+            if m.group(1) in pages:
+                return m.group(0)
+            names += 1
+            return m.group(2)
+        return link.sub(name, x) if 'archive-player?id=' in x else x
+    for d in ('log', 'm', 'forum'):
+        for f in (out / d).glob('*.json'):
+            if set(ident.findall(f.read_text(encoding='utf-8'))) - pages:
+                dump(f, cut(load(f)))
+    if names:
+        print(f'{names} names of players without a page have no link')
+
+
 def apply(out=DATA):
     rename(out, CLAN_RENAMES)
     for cid in ONLY_MOH_PLAYERS:
@@ -225,6 +260,7 @@ def apply(out=DATA):
     for (cid, lid), record in RECORDS.items():
         set_record(out, cid, lid, record)
     mark_leaders(out)
+    names_only(out)
 
 
 if __name__ == '__main__':
