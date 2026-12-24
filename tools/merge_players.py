@@ -207,6 +207,7 @@ PLAYER_MERGES = {
     'hid:3017547': 'hid:2314918',  # <|UfC|> z3rOoTje into iB || z3rO, both on one account on the live site, by request
     'hid:2650623': 'pid:3167860',  # ouch into stuey, likewise
     'pid:4020827': 'hid:3111232',  # Dictator, his page from inviziblemoh (2005), by request
+    'pid:6036889': 'hid:1519490', 'hid:3148972': 'hid:1519490',  # petedunham and kryzwaka into MagZ, all three on one account on the live site, by request
     # listed twice in Old Skool or MyGspot Gaming, by request: the same nick and country in the same clan, or renamed in the clan's log
     'pid:5178816': 'hid:2200913',  # PiNGU
     'pid:5209719': 'hid:2955906', 'pid:5136656': 'hid:2955906', 'pid:3260302': 'hid:2955906',  # JimmaH, with a British flag in 2004 and a Brazilian one in 2006
