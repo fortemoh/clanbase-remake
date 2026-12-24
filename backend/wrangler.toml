@@ -21,6 +21,9 @@ binding = "DB"
 database_name = "clanbase"
 database_id = "aac7aaff-0828-4b62-973a-df55076d7a17"  # an id, not a secret
 
+[version_metadata]
+binding = "VERSION"         # which version of the site runs: kept answers are only for the same one (worker.js)
+
 [vars]
 DISCORD_CLIENT_ID = "1584595135784550555"  # public: it is in every log in link
 

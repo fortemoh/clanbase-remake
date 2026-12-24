@@ -45,6 +45,14 @@ Logging in with Discord creates no account. You choose the old player you were (
 - Pages are drawn at once with what `/api/` said last time in the same tab, and again when today's answer is different (`cbLive`, `cbNews`). Any change someone makes there (every POST) makes the tab forget it all.
 - The database can be far away (about 0.13 s for each question from another continent), so an endpoint asks its questions at once, not one after another.
 
+## Staying within the free plan
+
+Cloudflare's free plan lets the database read 5 million rows a day; after that every question to it fails until midnight UTC. A question counts every row it looks at, not only those it returns, so:
+
+- A question that looks for something needs an index that starts with it (`schema.sql`).
+- The lists that are the same for everyone (clan names, the front page's, nicks, rankings, the forums: "kept" in `worker.js`) stay at Cloudflare until something changes. Every change raises `stamp`, which is part of their address there. After changing the live database by hand, run `UPDATE stamp SET n = n + 1`, or wait ten minutes.
+- `wrangler d1 insights clanbase --sort-by=reads --sort-type=sum` shows which questions read the most.
+
 ## After a new export of the archive
 
 `tools/export_archive.py` merges the 2on2 and 3on3 ladders (`tools/merge_ladders.py`) and the players in `tools/merge_players.py`, and gives members known by their nick only a player page (`tools/add_players.py`), by itself. Then:

@@ -34,6 +34,12 @@ mock.method(console, 'error', () => {});
 beforeEach(() => {
   clock = 1800000000;
   env = { DB: openDb(), ASSETS: assets, OWNER_DISCORD_ID: '11111', DISCORD_CLIENT_ID: 'x', DISCORD_CLIENT_SECRET: 'y' };
+  // Cloudflare's cache, in every test: a list that isn't read again after a change would show
+  const had = new Map();
+  globalThis.caches = { default: {
+    async match(at) { const x = had.get(at); return x && x.until > clock ? new Response(x.body) : undefined; },
+    async put(at, res) { had.set(at, { body: await res.text(), until: clock + Number(res.headers.get('cache-control').match(/max-age=(\d+)/)[1]) }); },
+  } };
 });
 
 const call = (path, { cookie, body, method, origin = SITE } = {}) => worker.fetch(new Request(`${SITE}/api/${path}`, {
@@ -1703,6 +1709,34 @@ test('deleting an account removes everything about the person, not the war resul
   assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM members WHERE user_id = ?').get(p.a.id).n, 0);
   assert.equal((await p.b.ok(`wars/${id}`)).war.state, 'final');
   await become(p.b, admin, PSTN); // free to be asked for again
+});
+
+test('the lists everyone gets are read once, and again after a change', async () => {
+  const p = await pair();
+  const asked = [], { prepare } = env.DB;
+  env.DB.prepare = (sql) => { asked.push(sql); return prepare(sql); };
+  const reads = async (path, who) => { asked.length = 0; const r = who ? await who.ok(path) : await (await call(path)).json(); return [asked.length, r]; };
+  for (const path of ['clans', 'back', 'nicks', 'ladders/595', 'forum', 'forum?game=sh']) {
+    const [first, one] = await reads(path), [again, two] = await reads(path, p.b);
+    assert.ok(first > 1, path);
+    assert.deepEqual([again, asked[0]], [1, 'SELECT n FROM stamp'], path);
+    assert.deepEqual({ status: 200, ...one }, two, path);
+  }
+  assert.notDeepEqual((await reads('forum'))[1], undefined);
+  await p.a.ok(`messages/${p.b.id}`, { text: 'hi' }); // in none of them
+  assert.equal((await reads('ladders/595'))[0], 1);
+  await p.a.ok(`clans/${p.A}`, { name: 'Alpha II', tag: 'T', country: 'Belgium' });
+  const [n, L] = await reads('ladders/595');
+  assert.ok(n > 1 && L.clans.some((k) => k.name === 'Alpha II'));
+  assert.equal((await reads('ladders/595?x=1'))[0], 1, 'an address made up by someone is not another list');
+  env.VERSION = { id: 'next' };
+  assert.ok((await reads('ladders/595'))[0] > 1, 'a new version of the site reads them again');
+  env.DB.sql.prepare('UPDATE clans SET name = ? WHERE id = ?').run('By hand', p.A);
+  clock += 601;
+  assert.ok((await reads('ladders/595'))[1].clans.some((k) => k.name === 'By hand'), 'after ten minutes also what was changed in the database by hand');
+  // ?ids= is about who asks
+  await reads(`clans?ids=${p.A}`, p.a);
+  assert.ok(asked.some((x) => x.includes('sessions')));
 });
 
 // ---------- opening pages fast (site.js, mockups/early.js)

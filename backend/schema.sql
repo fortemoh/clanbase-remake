@@ -85,6 +85,7 @@ CREATE TABLE former (
   player TEXT NOT NULL,
   PRIMARY KEY (clan_id, player)
 );
+CREATE INDEX former_player ON former(player);
 
 -- Archived members a leader made leader before they were back: they lead the clan as soon as their old
 -- player page is theirs.
@@ -93,6 +94,7 @@ CREATE TABLE heirs (
   player TEXT NOT NULL,                -- hid:<n> or pid:<n>
   PRIMARY KEY (clan_id, player)
 );
+CREATE INDEX heirs_player ON heirs(player);
 
 -- What a clan's members call an archived member who has no account yet, and what one with an account calls themselves there:
 -- in that clan's member list and next to that clan on their page.
@@ -102,6 +104,7 @@ CREATE TABLE names (
   nick TEXT NOT NULL,
   PRIMARY KEY (clan_id, player)
 );
+CREATE INDEX names_player ON names(player);
 
 -- Old players without an account whom a member put in the clan: listed with its members, and one of them as
 -- soon as their old player page is theirs. The nick and country are the old page's.
@@ -156,6 +159,7 @@ CREATE TABLE standings (
   active INTEGER NOT NULL DEFAULT 1,   -- 1: plays; 0: a leader pressed Leave; 2: off because nobody runs the clan
   PRIMARY KEY (clan_id, lid)
 );
+CREATE INDEX standings_lid ON standings(lid);
 
 -- challenge -> accepted -> reported -> final, or disputed -> final; else declined or cancelled.
 CREATE TABLE wars (
@@ -233,3 +237,10 @@ CREATE TABLE unread (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX unread_user ON unread(user_id);
+
+-- One row that counts the changes, so the lists everyone gets are only read again after one (kept() in worker.js).
+CREATE TABLE stamp (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  n INTEGER NOT NULL
+);
+INSERT OR IGNORE INTO stamp (id, n) VALUES (1, 1);
