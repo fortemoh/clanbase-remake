@@ -187,7 +187,8 @@ PLAYER_MERGES = {
     'pid:4693643': 'hid:3024045',  # Shorty (Israel), as Shorty's^
     'hid:2482355': 'hid:2898489',  # RaGnAr (Belgium)
     'hid:2126324': 'hid:2743646',  # alkic1 (Slovenia), as alki¢1
-    'pid:1028486': 'hid:908589',  # ..::*ToAsStEr*::.. [FOH] into [FSC] To@sStEr, both his on the live site, by request
+    'pid:1028486': 'hid:908589',  # ..::*ToAsStEr*::.. [FOH] into [FSC] To@sStEr, both on one account on the live site, by request
+    'pid:2005181': 'hid:908589', 'pid:1936555': 'hid:908589',  # ... and *To@sster* (FOH, 2003) and *To@sStEr* (Eat Shit And Die, 2004), Belgian too
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
