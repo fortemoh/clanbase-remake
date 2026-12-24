@@ -1624,24 +1624,46 @@ def main():
 
 def flags_from_pages(out):
     """A member listed under a country the site has no flag for (Tibet, Taiwan...) gets the one of their own page, when that
-    one has a flag: the same flag as on their page, instead of none."""
+    one has a flag: the same flag as on their page, instead of none. Members whose page has no flag either (mostly people
+    known by their nick only, from a clan's log or an old list without flags) get their clan's, by request, when that is a
+    country's and not a region's ("Europe"); and so does their page, when their clans agree on it."""
     src = (ROOT / 'mockups' / 'partials.js').read_text(encoding='utf-8')
     block = src[src.index('window.cbFlags = {'):]
     flags = {a or b for a, b in re.findall(r"(?:'([^']+)'|(\w+))\s*:\s*'[a-z][a-z-]*'", block[:block.index('};')])}
-    country = {pl: P['country'] for f in (out / 'p').glob('*.json') for pl, P in json.loads(f.read_text(encoding='utf-8')).items()
-               if P.get('country') in flags}
-    fixed = 0
+    regions = {'Europe', 'International', 'North America', 'N.America'}
+    pages = {f: json.loads(f.read_text(encoding='utf-8')) for f in (out / 'p').glob('*.json')}
+    country = {pl: P['country'] for shard in pages.values() for pl, P in shard.items() if P.get('country') in flags}
+    fixed, from_clan, clan_of = 0, 0, defaultdict(set)
     for f in (out / 'c').glob('*.json'):
         shard, changed = json.loads(f.read_text(encoding='utf-8')), False
         for C in shard.values():
             for row in C.get('roster') or [] if isinstance(C, dict) else []:
-                if row[2] not in flags and row[0] in country:
+                if row[2] in flags:
+                    continue
+                if row[0] in country:
                     row[2], changed = country[row[0]], True
                     fixed += 1
+                elif C.get('country') in flags and C['country'] not in regions:
+                    row[2], changed = C['country'], True
+                    from_clan += 1
+                    if row[0]:
+                        clan_of[row[0]].add(C['country'])
         if changed:
             f.write_text(json.dumps(shard, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    print(f'{fixed} members without a flag on a clan list get the one of their page')
-
+    given = {pl: next(iter(lands)) for pl, lands in clan_of.items() if len(lands) == 1}
+    for f, shard in pages.items():
+        if any(pl in shard and not shard[pl].get('moved') and shard[pl].get('country') not in flags for pl in given):
+            for pl, land in given.items():
+                if pl in shard and not shard[pl].get('moved') and shard[pl].get('country') not in flags:
+                    shard[pl]['country'] = land
+            f.write_text(json.dumps(shard, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    search = out / 'search-players.json'
+    rows = json.loads(search.read_text(encoding='utf-8'))
+    for r in rows:
+        if r[0] in given and r[2] not in flags:
+            r[2] = given[r[0]]
+    search.write_text(json.dumps(rows, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    print(f'{fixed} members without a flag on a clan list get the one of their page, {from_clan} their clan\'s ({len(given)} pages too)')
 
 if __name__ == '__main__':
     main()
