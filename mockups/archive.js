@@ -878,6 +878,10 @@
   // For who has an account themselves, on the page of someone else who has one
   const writeTo = (viewer, user) => (viewer?.user?.ready && user && user.id !== viewer.user.id ? `<a class="btn mail-to" href="${cbUrl.messages(user.id)}" title="Send a message" aria-label="Send ${esc(user.nick)} a message">${window.cbMail}</a>` : '');
 
+  // Players' own YouTube channels, by the id in their page's address: a button next to their name
+  const YOUTUBE = { 'hid:2752531': '@ttommeh' };
+  const youtube = (id) => (YOUTUBE[id] ? `<a class="btn-ghost" href="https://www.youtube.com/${YOUTUBE[id]}" target="_blank" rel="noopener"><svg viewBox="0 0 24 17" width="17" height="12" fill="currentColor" aria-hidden="true"><path d="M23.5 2.7A3 3 0 0 0 21.4.5C19.5 0 12 0 12 0S4.5 0 2.6.5A3 3 0 0 0 .5 2.7 31 31 0 0 0 0 8.4a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-5.8 31 31 0 0 0-.5-5.7zM9.6 12V4.8l6.3 3.6z"/></svg>YouTube</a>` : '');
+
   // Someone who is new here, so without a page in the archive
   async function newPlayerPage(id) {
     const [R, me] = await Promise.all([live(`player?id=${id}`), live('me')]);
@@ -933,7 +937,7 @@
     const asked = me?.requests?.find((q) => q.player_id === id);
     const claim = !me || invite ? '' : asked ? (asked.refused ? '' : '<span class="now">Waiting for the admin</span>') : `<a class="btn" href="/account#claim=${id}">This is me</a>`;
     app.innerHTML = `${frame({
-      actions: mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user),
+      actions: youtube(id) + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user)),
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
       title: `<h1 class="nick">${flag(P.country)}<span>${esc(nick)}</span></h1>`,
       sub: [P.country && esc(P.country), gameList(games)],
