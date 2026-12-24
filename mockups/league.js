@@ -525,6 +525,7 @@
     const actions = [
       lead && playing.length && !editing ? '<button class="btn" id="dare">Challenge a clan</button>' : '',
       T.role || admin ? `<button class="${editing ? 'btn' : 'btn-ghost'}" id="edit">${editing ? 'Done' : 'Edit clan'}</button>` : '',
+      T.role && !editing ? '<button class="btn-ghost danger" id="leave">Leave</button>' : '', // (while editing it's at the end of the page)
       // One button even for a leader of several clans: the form it opens has a "Your clan" choice
       rivals.length ? `<a class="btn" href="${dareUrl(rivals[0])}">Challenge</a>` : '', joining].join('');
 
