@@ -200,6 +200,7 @@ PLAYER_MERGES = {
     'pid:5029790': 'hid:2592706', 'pid:6022423': 'hid:2458935', 'pid:4996422': 'hid:2616358', 'pid:5561149': 'hid:2930424',
     'pid:6000554': 'hid:2976775', 'pid:5542622': 'hid:2422680',
     'hid:2103378': 'hid:1500922',  # bassie (RavenstijN, 2004-2008) into bassie, both on one account on the live site, by request
+    'pid:6007425': 'hid:2735754',  # snizzle (Sexy Generation Gaming, 2007), both on one account on the live site, by request
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
