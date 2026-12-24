@@ -170,6 +170,22 @@
     return `<span class="dim">${names.slice(0, 4).join(', ')}${names.length > 4 ? ` and ${names.length - 4} more` : ''}</span>`;
   };
 
+  // Which old player pages are someone's again: page -> { id, nick } of the account
+  const whoIsBack = async () => new Map(((await window.cbLive('clans'))?.back || []).map(([page, id, nick]) => [page, { id, nick }]));
+  // The people on an old clan's list as they are today: whoever is back goes by the nick they use now, unless they have one for this
+  // clan (names). Someone with several old accounts on it is there once; with `all` every one of them stays, to edit the list
+  window.cbToday = async (people, names = {}, all = false) => {
+    const back = await whoIsBack(), once = new Map();
+    return people.map((p) => {
+      const now = back.get(p[0]), first = !all && now && once.get(now.id);
+      if (!now) return p;
+      if (first) { first.ids.push(p[0]); first[4] ||= p[4]; return null; }
+      const today = Object.assign([...p], { 1: names[`user:${now.id}`] || names[p[0]] || now.nick, ids: [p[0]] });
+      once.set(now.id, today);
+      return today;
+    }).filter(Boolean);
+  };
+
   // Someone's old pages are one player, by the first they got: that one has the clans of all and is found by every name
   const joinPages = window.cbJoinPages = (saved, nicks, today) => { // the search's players, their other names, /api/nicks
     const to = new Map((today?.joined || []).flatMap(([main, , others]) => others.map((x) => [x, main]))), clans = new Map((today?.joined || []).map(([main, n]) => [main, n]));
@@ -538,12 +554,8 @@
     const gone = new Set([...T.former, ...T.members.flatMap((m) => m.players)]);
     const listed = (C?.roster || []).filter((p) => !gone.has(key(p))), own = new Set(listed.map(key));
     const old = listed.concat(T.added.filter((p) => !own.has(p.player)).map((p) => [p.player, p.nick, p.country])).map((p) => (T.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p));
-    const back = page.back || new Map(); // which of them have an account
-    const ids = page.back ? [] : T.role || me.user?.owner ? old.map((p) => p[0]).filter(Boolean) : [];
-    for (let i = 0; i < ids.length; i += 90) (await window.cbLive(`claims?ids=${ids.slice(i, i + 90)}`))?.claims.forEach((x) => back.set(x.player_id, x));
+    const back = page.back || await whoIsBack(); // which of them have an account
     const chief = (p) => T.heirs.includes(p[0]) || (!leaders && !!p[4]); // made leader here, back or not; or nobody runs it, and the leader is still ClanBase's
-    // Whoever has an account goes by today's nick, unless they have one for this clan
-    const today = (p) => { const now = back.get(p[0]); return now && !T.names[p[0]] ? Object.assign([...p], { 1: T.names[`user:${now.id}`] || now.nick }) : p; };
     const oldRow = (p) => {
       const now = back.get(p[0]), heir = T.heirs.includes(p[0]);
       const nick = p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1]);
@@ -556,7 +568,7 @@
     };
     // Leaders first, then everyone A to Z; signs before a nick don't count
     const az = (nick) => String(nick || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(nick || '');
-    const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, nickOf(m), memberRow(m), S.of([`user:${m.id}`, ...m.players])]), ...old.map(today).map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p), S.of([key(p)])])]
+    const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, nickOf(m), memberRow(m), S.of([`user:${m.id}`, ...m.players])]), ...(await window.cbToday(old, T.names, editing)).map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p), S.of(p.ids || [key(p)])])]
       .sort((a, b) => a[0] - b[0] || az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true }));
     const [asking, invited] = [invitations.filter((m) => m.asked).map(openRow), invitations.filter((m) => !m.asked).map(openRow)]; // who wants to join comes first
     const rowsIn = (section) => everyone.filter((x) => x[3] === section).map((x) => x[2]);

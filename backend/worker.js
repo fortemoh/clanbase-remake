@@ -27,7 +27,6 @@ const ROUTES = [
   ['POST', '/api/invite/peek', 'any', account.peekInvite],
   ['GET', '/api/player', 'all', account.player],
   ['GET', '/api/nicks', 'kept', account.nicks],
-  ['GET', '/api/claims', 'user', account.claims],
   ['GET', '/api/back', 'kept', account.returned],
 
   ['GET', '/api/clans', 'kept', clans.which],

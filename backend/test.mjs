@@ -349,9 +349,11 @@ test('everyone in an old clan can make a personal link for its old members, nobo
 test('which old players are back, and as whom', async () => {
   const [admin, a] = [await login('11111'), await login('22222', { fresh: true })];
   await become(a, admin, PSTN);
-  assert.deepEqual((await admin.ok(`claims?ids=${PSTN},${BOOMER},nonsense`)).claims, [{ player_id: PSTN, id: a.id, nick: 'pstN' }]);
-  assert.deepEqual((await admin.ok('claims')).claims, []);
-  assert.equal((await call(`claims?ids=${PSTN}`)).status, 401);
+  const back = async () => (await (await call('clans')).json()).back; // for everyone: the lists of old clans show today's nick
+  assert.deepEqual(await back(), [[PSTN, a.id, 'pstN']]);
+  await a.ok('me', { nick: 'pstN today', country: 'Canada' });
+  assert.deepEqual(await back(), [[PSTN, a.id, 'pstN today']]);
+  await a.ok('me', { nick: 'pstN', country: 'Canada' });
 });
 
 test('personal links expire, can be withdrawn, and add to an account that exists', async () => {

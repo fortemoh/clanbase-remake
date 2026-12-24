@@ -58,10 +58,14 @@ export async function standings(c, where, ...args) {
 
 // ---------- reading
 export async function which(c) { // ?ids=1,2,3: which of these clans are back, run by someone, and left by the player who asks
-  // Without ids: the names old clans go by here, and which have a leader here (led), for the archive's own pages
+  // Without ids, for the archive's own pages: the names old clans go by here, and which have a leader here (led); and who has which
+  // old player page back, [page, account, nick], as the lists of old clans show them by the nick they use now
   if (!c.url.searchParams.has('ids')) {
-    const clans = await c.db.all('SELECT id, name, tag, EXISTS (SELECT 1 FROM members m WHERE m.clan_id = clans.id AND m.leader = 1) AS led FROM clans WHERE id < ? AND removed = 0 ORDER BY id', FIRST_CLAN);
-    return { clans: clans.map(({ led, ...k }) => (led ? { ...k, led } : k)) };
+    const [clans, back] = await Promise.all([
+      c.db.all('SELECT id, name, tag, EXISTS (SELECT 1 FROM members m WHERE m.clan_id = clans.id AND m.leader = 1) AS led FROM clans WHERE id < ? AND removed = 0 ORDER BY id', FIRST_CLAN),
+      c.db.all('SELECT x.player_id, u.id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0 ORDER BY x.created, x.player_id'),
+    ]);
+    return { clans: clans.map(({ led, ...k }) => (led ? { ...k, led } : k)), back: back.map((x) => [x.player_id, x.id, x.nick]) };
   }
   await c.login();
   const ids = (c.url.searchParams.get('ids') || '').split(',').filter((x) => /^\d{1,12}$/.test(x)).slice(0, 50).map(Number);

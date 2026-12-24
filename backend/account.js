@@ -218,13 +218,6 @@ export async function player(c) {
   };
 }
 
-// ?ids=hid:1,pid:2: which of these old players are back, and as whom
-export async function claims(c) {
-  const ids = (c.url.searchParams.get('ids') || '').split(',').filter((x) => PLAYER_ID.test(x)).slice(0, 90);
-  if (!ids.length) return { claims: [] };
-  return { claims: await c.db.all(`SELECT x.player_id, u.id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0 AND x.player_id IN (${ids.map(() => '?')})`, ...ids) };
-}
-
 // For the search page: the nick each old player who is back uses today, or the admin gave their page, and the players who are new here
 export async function nicks(c) {
   const [back, fresh, several] = await Promise.all([

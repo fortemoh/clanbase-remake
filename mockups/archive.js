@@ -683,13 +683,14 @@
 
     // Home: General, ladders and awards, then the member list in the clan's own sections
     // roster: [pid, nick, country, squad, leader, status, first, last, squadNo, since, trustee, onLatestPage];
-    // without those who left here since, and with the names its members gave them (backend/clans.js). A killed clan has nobody any more: they all were
+    // without those who left here since, and with the names its members gave them (backend/clans.js), or for those who are back the one
+    // they use now. A killed clan has nobody any more: they all were
     const killed = T?.clan.killed;
-    const people = C.roster.filter((p) => killed || !T?.former.includes(p[0] || `nick:${p[1]}`)).map((p) => (T?.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p))
-      .concat((T?.added || []).filter((p) => !C.roster.some((r) => r[0] === p.player)).map((p) => [p.player, T.names[p.player] || p.nick, p.country]));
+    const people = await window.cbToday(C.roster.filter((p) => killed || !T?.former.includes(p[0] || `nick:${p[1]}`)).map((p) => (T?.names[p[0]] ? Object.assign([...p], { 1: T.names[p[0]] }) : p))
+      .concat((T?.added || []).filter((p) => !C.roster.some((r) => r[0] === p.player)).map((p) => [p.player, T.names[p.player] || p.nick, p.country])), T?.names);
     // In the clan's sections; for those on older saved pages only, or in none, see sectionsOf
     const S = sectionsOf(C, T);
-    const squads = [...S.list, { key: '', name: 'Members' }].map((sq) => ({ ...sq, rows: people.filter((p) => S.of([p[0] || `nick:${p[1]}`]) === sq.key) })).filter((sq) => sq.rows.length);
+    const squads = [...S.list, { key: '', name: 'Members' }].map((sq) => ({ ...sq, rows: people.filter((p) => S.of(p.ids || [p[0] || `nick:${p[1]}`]) === sq.key) })).filter((sq) => sq.rows.length);
     const nick = (p) => {
       const a = p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1]);
       return `${flag(p[2])}${p[4] ? `<b>${a}</b>` : a}`;
