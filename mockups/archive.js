@@ -48,6 +48,7 @@
   // Old clans go by the name they have now everywhere, also those nobody runs; only posts keep the name of their day (oldClanA)
   let clansNow = new Map(), clansGone = new Set(); // gone: old clans the admin closed, which are off the site
   const loadNames = () => live('clans').then((r) => { clansNow = new Map((r?.clans || []).map((k) => [k.id, k])); clansGone = new Set(r?.gone || []); });
+  const goneClan = (cid) => clansGone.has(Number(cid)); // off every list: rankings, standings, matches, players' pages, search
   const nameNow = (cid, name) => clansNow.get(Number(cid))?.name || name;
   const clanA = (cid, name, ...rest) => oldClanA(cid, nameNow(cid, name), ...rest);
   const oldClanA = (cid, name, cls = '', gif = cup(cid)) => (cid ? `<a${cls ? ` class="${cls}"` : ''}${String(name || '').length > 28 ? ` title="${esc(name)}"` : ''} href="${cbUrl.clan(cid)}">${esc(name)}</a>${gif}` : esc(name));
@@ -228,7 +229,7 @@
       <section data-pane="clans">
         <h3 class="sec-h">Most matches recovered</h3>
         ${table([{ h: '#', cls: 'c' }, { h: 'Clan' }, { h: 'Tag', hide: 'xs' }, { h: 'Matches', cls: 'num' }],
-          idx.top_clans.map((c, i) => [`<span class="rank-n">${i + 1}</span>`, `<span class="clan-cell">${flag(c[3])}${clanA(c[0], c[1])}</span>`, esc(c[2]), num(c[4])]), 'compact')}
+          idx.top_clans.filter((c) => !goneClan(c[0])).map((c, i) => [`<span class="rank-n">${i + 1}</span>`, `<span class="clan-cell">${flag(c[3])}${clanA(c[0], c[1])}</span>`, esc(c[2]), num(c[4])]), 'compact')}
         <p class="more-link"><a href="/search">Search all clans »</a></p>
       </section>`;
 
@@ -297,6 +298,10 @@
     let L;
     try { L = await get(`l/${id}.json`); } catch { return fail('Ladder'); }
     if (L.merged_into) { location.replace(`${cbUrl.ladder(L.merged_into)}${location.hash}`); return; } // tools/merge_ladders.py
+    if (clansGone.size) { // clans the admin killed are off its rankings and standings (the saved ranks stay as they were)
+      L.all = L.all?.filter((r) => !goneClan(r[1]));
+      L.snaps.forEach((x) => { x.rows = x.rows.filter((r) => !goneClan(r[1])); });
+    }
     setGame(L.game);
     document.title = `ClanBase — ${L.name}`;
     const cup = L.kind === 'cup';
@@ -476,7 +481,8 @@
     };
     const load = async (y) => {
       el.querySelectorAll('[data-y]').forEach((a) => a.classList.toggle('on', a.dataset.y === y));
-      rows = now.filter((m) => m[1].startsWith(y)).concat(y === 'undated' || L.match_years[y] ? await get(`lm/${L.id}-${y}.json`) : []);
+      rows = now.filter((m) => m[1].startsWith(y)).concat(y === 'undated' || L.match_years[y] ? await get(`lm/${L.id}-${y}.json`) : [])
+        .filter((m) => !goneClan(m[2]) && !goneClan(m[4]));
       draw();
     };
     el.querySelectorAll('[data-y]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); load(a.dataset.y); }));
@@ -552,7 +558,7 @@
       location.replace(`${cbUrl.clan(A.merged_into, view)}${params.get('ladder') ? `?ladder=${encodeURIComponent(params.get('ladder'))}` : ''}`);
       return;
     }
-    if (clansGone.has(id)) return fail('Clan'); // the admin killed it (an account merged into another clan still opens that one)
+    if (goneClan(id)) return fail('Clan'); // the admin killed it (an account merged into another clan still opens that one)
     const [me, T] = await Promise.all([live('me'), asked]);
     if (!A && !T) return fail('Clan');
     const C = A ? { ...A, ...(T ? { name: T.clan.name, tag: T.clan.tag, country: T.clan.country } : {}) } : { ...T.clan, // (its leaders can rename an old one)
@@ -565,7 +571,7 @@
       const [us, them] = w.c1 === id ? [0, 1] : [1, 0], sc = warScore(w);
       return [w.id, warDate(w), w.lid, [w.c1, w.c2][them], [w.n1, w.n2][them], sc[us], sc[them], !w.result ? 'd' : w.result === us + 1 ? 'w' : 'l',
         w.noshow ? 'no-show' : `${w.map1} / ${w.map2}`, w.points == null ? null : us ? -w.points : w.points, null, T.open[w.lid]?.max <= 3 ? `${w.size}on${w.size}` : null];
-    }).concat(C.matches);
+    }).concat(C.matches).filter((m) => !goneClan(m[3]));
     document.title = `ClanBase — ${C.name}${view === 'home' ? '' : ` ${view}`}`;
     const tab = (v, label, n) => `<a href="${cbUrl.clan(id, v)}"${v === view ? ' class="on"' : ''}>${label}${n ? ` <em>${num(n)}</em>` : ''}</a>`;
     const top = (name, actions = '') => frame({
@@ -745,7 +751,7 @@
   async function matchPage() {
     const id = Number(params.get('id'));
     const M = await matchShard(id);
-    if (!M) return fail('Match');
+    if (!M || goneClan(M.c1) || goneClan(M.c2)) return fail('Match');
     setGame(M.game);
     M.n1 = nameNow(M.c1, M.n1);
     M.n2 = nameNow(M.c2, M.n2);
@@ -906,7 +912,7 @@
       const had = was.get(c.cid), days = [had?.first, had?.last, c.first, c.last].filter(Boolean).sort();
       was.set(c.cid, had ? { ...had, first: days[0], last: days.at(-1), leader: had.leader || c.leader } : { ...c });
     }));
-    const clans = [...was.values()].filter((c) => !clansGone.has(Number(c.cid))), games = ['aa', 'sh'].filter((g) => pages.some((x) => x.games?.includes(g)));
+    const clans = [...was.values()].filter((c) => !goneClan(c.cid)), games = ['aa', 'sh'].filter((g) => pages.some((x) => x.games?.includes(g)));
     setGame((P.games || [])[0]);
     const nick = back?.user?.nick || back?.nick || P.nick; // whoever has the account back can rename it, and the admin every page
     // The clans they are in here and weren't in on ClanBase; also without an account: a clan's leader can put them in
@@ -921,7 +927,7 @@
     // Theirs: they can rename it. Nobody's yet: the admin can invite them, anyone else can say it's them
     const viewer = back && visitor, me = back?.user ? null : viewer;
     const log = (await Promise.all(pages.filter((x) => x.log).map((x) => get(`log/${x.id.replace(':', '-')}.json`)))).flat()
-      .filter((e) => { const k = /archive-clan\?id=(\d+)/.exec(e[2] || ''); return !(k && clansGone.has(Number(k[1]))); }).sort((a, b) => b[0].localeCompare(a[0])); // the clans they joined and left
+      .filter((e) => { const k = /archive-clan\?id=(\d+)/.exec(e[2] || ''); return !(k && goneClan(k[1])); }).sort((a, b) => b[0].localeCompare(a[0])); // the clans they joined and left
     const mine = back?.user && viewer?.players?.includes(id);
     const invite = me?.user?.owner;
     const asked = me?.requests?.find((q) => q.player_id === id);
@@ -965,7 +971,7 @@
     // [row, its name and tag, its other names]
     const all = [
       { title: 'Clans', cols: [{ h: 'Clan' }, { h: 'Tag', hide: 'xs' }, { h: 'Matches', cls: 'num' }],
-        list: clans.filter((r) => !clansGone.has(r[0])).map((r) => {
+        list: clans.filter((r) => !goneClan(r[0])).map((r) => {
           const k = clansNow.get(r[0]);
           return k && k.name !== r[1] ? [r, [k.name, k.tag || ''], [r[1], r[2] || '', ...split(r[5])]] : [r, [r[1], r[2] || ''], split(r[5])];
         }),
