@@ -68,6 +68,8 @@ const ROUTES = [
   ['POST', '/api/forum', 'user', forum.create],
   ['GET', '/api/thread', 'all', forum.show],
   ['POST', '/api/thread', 'user', forum.reply],
+  ['GET', '/api/answers', 'user', forum.answers],
+  ['POST', '/api/answers/seen', 'user', forum.seen],
   ['POST', '/api/posts/:id', 'user', forum.edit],
   ['POST', '/api/posts/:id/delete', 'user', forum.remove],
 

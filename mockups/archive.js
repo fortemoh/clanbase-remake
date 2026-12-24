@@ -1002,6 +1002,9 @@
   async function forumPage() {
     if (!GAMES[game].forum) setGame('aa');
     const [old, now, me] = await Promise.all([get(GAMES[game].forum), live(`forum?game=${game}`), live('me')]);
+    // Replies to you that you haven't seen, in both forums: a line for each thread, which leads to the first of them
+    const toMe = new Map();
+    if (me?.user?.answers) (await live('answers'))?.answers.forEach((a) => toMe.set(a.thread, [...(toMe.get(a.thread) || []), a]));
     // [id, title, starter, starterId, first, last, posts, lastNick], the last answered first
     const was = new Map(old.map((t) => [t[0], t]));
     const today = (now?.threads || []).map((t) => {
@@ -1019,6 +1022,12 @@
       tabs: `<nav class="tabs">${['aa', 'sh'].map((g) => `<a href="${cbUrl.forum(g)}"${g === game ? ' class="on"' : ''}>${GAMES[g].name}</a>`).join('')}</nav>`,
     })}
       <div id="compose" hidden></div>
+      ${toMe.size ? `<h3 class="sec-h">New replies to you</h3><ol class="thread-list">${[...toMe.values()].map((as) => `
+        <li><a class="thread-row" href="${cbUrl.thread(as[0].thread)}#p${as.at(-1).id}">
+          <span class="t-title">${esc(as[0].title)}</span>
+          <span class="t-meta">${[...new Set(as.map((a) => a.by))].slice(0, 3).map(esc).join(', ')}${new Set(as.map((a) => a.by)).size > 3 ? ' and others' : ''} · ${day(stamp(as[0].sent))}</span>
+          <span class="t-count" title="${plural(as.length, 'new reply', 'new replies')}">${as.length}</span>
+        </a></li>`).join('')}</ol>` : ''}
       <div class="toolbar">
         <input class="input wide" type="search" placeholder="Search titles and authors…" aria-label="Search the forum">
         <span class="seg sort"><a href="#" data-sort="last" class="on">Latest</a><a href="#" data-sort="posts">Most replies</a></span>
@@ -1062,6 +1071,26 @@
       draw();
     }));
     draw();
+  }
+
+  const postAt = (key) => app.querySelector(`[data-key="${key}"]`);
+  // To the post in the address (#p5), if it's there
+  const arrive = () => {
+    const el = /^#p\d+$/.test(location.hash) && postAt(location.hash.slice(2));
+    if (el) el.scrollIntoView({ block: 'center' });
+    return !!el;
+  };
+  // The replies to you that are on the page now count as seen; they are marked until you leave it
+  async function seen() {
+    const { api, header } = window.cbSend;
+    try {
+      if (!(await live('me'))?.user?.answers) return;
+      const here = (await api('answers')).answers.filter((a) => String(a.thread) === params.get('id') && postAt(a.id));
+      if (!here.length) return;
+      here.forEach((a) => postAt(a.id).querySelector('.p-author').insertAdjacentHTML('beforeend', '<span class="crew-tag">New</span>'));
+      await api('answers/seen', { posts: here.map((a) => a.id) });
+      header(await api('me'));
+    } catch { /* no connection: they stay new */ }
   }
 
   async function threadPage() {
@@ -1126,7 +1155,8 @@
     const answer = async (parent, v) => { // and shows it
       const { id: key } = await api('thread', { id, parent, ...v });
       await threadPage();
-      app.querySelector(`[data-key="${key}"]`)?.scrollIntoView({ block: 'center' });
+      postAt(key)?.scrollIntoView({ block: 'center' });
+      await seen();
     };
     const main = app.querySelector('#answer form');
     // With the opening post gone, an answer goes under the first one that is still there
@@ -1161,13 +1191,17 @@
     await (pages[view] || homePage)();
   };
   draw().then(async () => {
-    if (!await window.cbNews() || writing()) return; // not while you're writing in the forum
-    cache.clear(); // the pages change what they read
-    const field = app.querySelector('.toolbar .input[type="search"]'), typed = field?.value, busy = field && document.activeElement === field;
-    await draw();
-    const again = app.querySelector('.toolbar .input[type="search"]');
-    if (again && typed && again.value !== typed) { again.value = typed; again.dispatchEvent(new Event('input')); }
-    if (busy) again?.focus();
+    const there = arrive();
+    if (await window.cbNews() && !writing()) { // not while you're writing in the forum
+      cache.clear(); // the pages change what they read
+      const field = app.querySelector('.toolbar .input[type="search"]'), typed = field?.value, busy = field && document.activeElement === field;
+      await draw();
+      const again = app.querySelector('.toolbar .input[type="search"]');
+      if (again && typed && again.value !== typed) { again.value = typed; again.dispatchEvent(new Event('input')); }
+      if (busy) again?.focus();
+      if (!there) arrive();
+    }
+    if (view === 'thread') await seen();
   }).catch((e) => {
     console.error(e);
     app.innerHTML = note(`Couldn’t load the archive data (${esc(e.message)}).`);

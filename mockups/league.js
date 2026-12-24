@@ -138,6 +138,11 @@
     const mail = `<a class="mail" href="${cbUrl.messages()}" title="Messages" aria-label="Messages${me.user.mail ? `, ${me.user.mail} unread` : ''}">${window.cbMail}${me.user.mail ? `<span class="me-dot">${me.user.mail > 99 ? '99+' : me.user.mail}</span>` : ''}</a>`;
     box.innerHTML = `${mail}${admin}<a class="btn-ghost" href="/account">${esc(me.user.nick)}${dot(n, 'Waiting for you')}</a>`;
 
+    // Forums in the menu: replies to you that you haven't seen
+    const forums = document.querySelector(`#site-menu a[href="${cbUrl.forum()}"]`);
+    forums?.querySelector('.me-dot')?.remove();
+    if (me.user.answers) forums?.insertAdjacentHTML('beforeend', ` <span class="me-dot always" title="New replies to you">${me.user.answers}</span>`);
+
     // Your clans, at the top of the menu
     const here = document.body.dataset.archive === 'clan' ? Number(params.get('id')) : null;
     document.getElementById('site-menu')?.insertAdjacentHTML('afterbegin', `<section class="panel" id="my-menu">
@@ -219,7 +224,7 @@
     $$('.copy', box).forEach((b) => b.addEventListener('click', () => run(b, async () => { await navigator.clipboard.writeText(got.link); b.textContent = 'Copied'; })));
   });
   window.cbInvite = createInvite; // for the old player pages, archive.js
-  window.cbSend = { api, run, loginUrl }; // for the forums, archive.js
+  window.cbSend = { api, run, loginUrl, header }; // for the forums, archive.js
   window.cbRename = (button, user) => run(button, async () => {
     const nick = prompt('New nick', user.nick);
     if (nick == null || nick.trim() === user.nick) return;

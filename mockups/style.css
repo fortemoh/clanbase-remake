@@ -563,7 +563,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   #site-menu { display: flex; flex-wrap: wrap; padding: 2px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
   #site-menu .panel, #site-menu .menu { display: contents; }
   #site-menu .comp { flex: 1 0 100%; padding: 0; border-top: 1px solid var(--line-soft); }
-  #site-menu .me-dot, #my-menu ~ .panel .who { display: none; } /* your name on top has the number; and your clans need the room */
+  #site-menu .me-dot:not(.always), #my-menu ~ .panel .who { display: none; } /* your name on top has the number; and your clans need the room */
   .games .sub { display: flex; flex-wrap: wrap; }
   .menu a, .games a, .games .sub a { margin: 0; padding: 9px 7px; font-size: 13px; }
   .games { grid-template-columns: auto 1fr; align-items: center; gap: 0 2px; }

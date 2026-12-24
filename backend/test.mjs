@@ -1418,6 +1418,40 @@ test('the posts of who is blocked or has left are gone, others\' stay', async ()
   assert.deepEqual((await threads(b)).map((t) => t.id), [id]);
 });
 
+test('you hear of answers to your posts, also to those from ClanBase, until you have seen them', async () => {
+  const [a, b, admin] = [await login('22222'), await login('33333'), await login('11111')];
+  const n = async (who) => (await who.ok('me')).user.answers;
+  const list = async (who) => (await who.ok('answers')).answers.map((x) => [x.thread, x.by, x.id]);
+  const { id } = await a.ok('forum', { game: 'aa', title: 'Mine', text: 'one' });
+  const first = (await a.ok(`thread?id=${id}`)).posts[0].id;
+  const r1 = (await b.ok('thread', { id, parent: first, text: 'two' })).id;
+  await a.ok('thread', { id, parent: first, text: 'to myself' });
+  const r2 = (await a.ok('thread', { id, parent: r1, text: 'three' })).id;
+  assert.deepEqual([await n(a), await list(a), await n(b), await list(b), await n(admin)], [1, [[id, 'user33333', r1]], 1, [[id, 'user22222', r2]], 0]);
+  assert.equal((await call('answers')).status, 401);
+  for (const posts of [undefined, 'x', ['x']]) await a.no(400, 'answers/seen', { posts });
+  await a.ok('answers/seen', { posts: [r1, r2] });
+  assert.deepEqual([await n(a), await n(b)], [0, 1], 'only your own');
+  await admin.ok('admin/user', { id: a.id, banned: true });
+  assert.deepEqual([await n(b), await list(b)], [0, []]);
+  await admin.ok('admin/user', { id: a.id, banned: false });
+  assert.equal(await n(b), 1);
+  const back = await login('22222');
+  await back.ok(`posts/${r2}/delete`, {});
+  assert.deepEqual([await n(b), rows('unread')], [0, 0]);
+
+  // An old thread: the answer is for who has the old account back
+  const T = JSON.parse(readFileSync(new URL(`../mockups/data/forum/${OLD_THREAD}.json`, import.meta.url)));
+  const at = T.posts.findIndex((p) => p[1]), nobody = T.posts.findIndex((p) => !p[1] || p[1] !== T.posts[at][1]);
+  await become(b, admin, T.posts[at][1]);
+  await back.ok('thread', { id: OLD_THREAD, parent: -(nobody + 1), text: 'to someone who is not here' });
+  assert.equal(rows('unread'), 0);
+  await back.ok('thread', { id: OLD_THREAD, parent: -(at + 1), text: 'to you, years later' });
+  assert.deepEqual((await list(b)).map((x) => x.slice(0, 2)), [[OLD_THREAD, 'user22222']]);
+  await b.ok('me/delete', {});
+  assert.equal(rows('unread'), 0);
+});
+
 test('nobody can fill the forums', async () => {
   const a = await login('22222');
   let id;

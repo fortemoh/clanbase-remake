@@ -58,15 +58,29 @@ export async function reply(c) {
   if (!Number.isInteger(parent) || !parent) fail('Unreadable request.');
   const t = await threadOf(c, id), T = isOld(id) ? await archiveData(c, `forum/${id}.json`) : null;
   if (!t && !T) fail('Thread not found.', 404);
-  const there = parent < 0 ? T && -parent <= T.posts.length : t && await c.db.one('SELECT 1 FROM posts p JOIN users u ON u.id = p.user_id AND u.banned = 0 WHERE p.id = ? AND p.thread = ?', parent, t.id);
+  const there = parent < 0 ? T && T.posts[-parent - 1] : t && await c.db.one('SELECT p.user_id FROM posts p JOIN users u ON u.id = p.user_id AND u.banned = 0 WHERE p.id = ? AND p.thread = ?', parent, t.id);
   if (!there) fail('The post you answer is gone.', 404);
   await enough(c);
+  const [, player] = parent < 0 ? there : []; // [nick, player id, ...]
+  const whose = player ? (await c.db.one('SELECT user_id FROM claims WHERE player_id = ?', player))?.user_id : there.user_id;
   const add = 'INSERT INTO posts (thread, parent, user_id, text, sent) SELECT id, ?, ?, ?, ? FROM threads WHERE';
   const out = await c.db.batch([
     ...(T && !t ? [['INSERT OR IGNORE INTO threads (old, game, title) VALUES (?, ?, ?)', id, T.game, T.title || '']] : []),
     [`${add} ${T ? 'old' : 'id'} = ? RETURNING id`, parent, c.user.id, said, c.now, T ? id : t.id],
+    ...(whose && whose !== c.user.id ? [['INSERT INTO unread (post, user_id) SELECT max(id), ? FROM posts', whose]] : []),
   ]);
-  return { id: out.at(-1).results[0].id };
+  return { id: out[T && !t ? 1 : 0].results[0].id };
+}
+
+// The answers to you that you haven't seen, the last one first
+export const UNREAD = 'FROM unread x JOIN posts p ON p.id = x.post JOIN users u ON u.id = p.user_id AND u.banned = 0';
+export async function answers(c) {
+  return { answers: await c.db.all(`SELECT p.id, coalesce(t.old, t.id) AS thread, t.title, u.nick AS by, p.sent ${UNREAD} JOIN threads t ON t.id = p.thread WHERE x.user_id = ? ORDER BY p.id DESC LIMIT 200`, c.user.id) };
+}
+export async function seen(c) {
+  const { posts } = c.body;
+  if (!Array.isArray(posts) || !posts.every(Number.isInteger)) fail('Unreadable request.');
+  await c.db.run('DELETE FROM unread WHERE user_id = ? AND post IN (SELECT value FROM json_each(?))', c.user.id, JSON.stringify(posts));
 }
 
 export async function edit(c, id) {
@@ -79,6 +93,7 @@ export async function edit(c, id) {
 // Empties posts, then removes the empty ones nobody answered and the threads that leaves without any
 export async function wipe(c, where, ...args) {
   await c.db.run(`UPDATE posts SET user_id = NULL, text = '', edited = NULL WHERE ${where}`, ...args);
+  await c.db.run('DELETE FROM unread WHERE post IN (SELECT id FROM posts WHERE user_id IS NULL)');
   while (await c.db.run('DELETE FROM posts WHERE user_id IS NULL AND NOT EXISTS (SELECT 1 FROM posts x WHERE x.parent = posts.id)'));
   await c.db.run('DELETE FROM threads WHERE NOT EXISTS (SELECT 1 FROM posts WHERE thread = threads.id)');
 }

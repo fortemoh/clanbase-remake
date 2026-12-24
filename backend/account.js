@@ -2,7 +2,7 @@
 import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, country, fail, hash, nickOf, optional, seal, text, token, unseal, LADDERS } from './lib.js';
 import { drop, inherit } from './clans.js';
 import { OPEN, WAR, forViewer } from './wars.js';
-import { wipe } from './forum.js';
+import { UNREAD, wipe } from './forum.js';
 
 export const SESSION = '__Host-cb';
 const STATE = '__Host-cb-login';
@@ -79,7 +79,7 @@ export async function logout(c) {
 export async function me(c) {
   if (!c.user) return { user: null, ladders: LADDERS };
   const u = c.user;
-  const [requests, players, clans, wars, invitations, mail, todo] = await Promise.all([
+  const [requests, players, clans, wars, invitations, mail, answers, todo] = await Promise.all([
     c.db.all('SELECT player_id, refused FROM requests WHERE user_id = ? ORDER BY created', u.id),
     c.db.all('SELECT player_id FROM claims WHERE user_id = ? ORDER BY created', u.id),
     c.db.all(`SELECT k.id, k.name, k.tag, k.country, m.leader,
@@ -91,11 +91,12 @@ export async function me(c) {
     c.db.all(`${WAR} WHERE w.state IN (${OPEN}) AND (w.c1 IN (SELECT clan_id FROM members WHERE user_id = ?) OR w.c2 IN (SELECT clan_id FROM members WHERE user_id = ?)) ORDER BY w.at`, u.id, u.id),
     c.db.all('SELECT k.id, k.name, k.country, i.asked FROM invitations i JOIN clans k ON k.id = i.clan_id WHERE i.user_id = ? AND k.removed = 0 ORDER BY i.created', u.id),
     c.db.one('SELECT count(*) AS n FROM messages m JOIN users u ON u.id = m.sender WHERE m.receiver = ? AND m.seen = 0 AND u.ready = 1 AND u.banned = 0', u.id),
+    c.db.one(`SELECT count(*) AS n ${UNREAD} WHERE x.user_id = ?`, u.id),
     c.owner ? c.db.one("SELECT (SELECT count(*) FROM requests WHERE refused = 0) + (SELECT count(*) FROM wars WHERE state = 'disputed') AS n") : null,
     c.db.run('INSERT INTO visits (user_id, at) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET at = excluded.at WHERE at < excluded.at - 600', u.id, c.now), // every page asks for this one
   ]);
   return {
-    user: { id: u.id, ready: !!u.ready, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner, todo: todo?.n, mail: mail.n },
+    user: { id: u.id, ready: !!u.ready, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner, todo: todo?.n, mail: mail.n, answers: answers.n },
     requests, invitations, players: players.map((p) => p.player_id), clans: clans.map((k) => ({ ...k, lids: (k.lids || '').split(',').filter(Boolean).map(Number) })), wars: wars.map((w) => forViewer(w, true)), ladders: LADDERS,
   };
 }

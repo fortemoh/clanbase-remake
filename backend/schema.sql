@@ -226,3 +226,10 @@ CREATE TABLE posts (
 CREATE INDEX posts_thread ON posts(thread);
 CREATE INDEX posts_parent ON posts(parent);
 CREATE INDEX posts_user ON posts(user_id, sent);
+
+-- Answers someone hasn't seen yet: to their own posts, or to ClanBase's old ones by the player they were.
+CREATE TABLE unread (
+  post INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX unread_user ON unread(user_id);

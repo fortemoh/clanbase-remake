@@ -65,6 +65,8 @@ Ratings are Elo on ClanBase's scale (K = 100, as in `tools/export_archive.py`); 
 
 Everyone can read the forums, everyone with an account can post in them. ClanBase's threads stay as they are in the archive; what is posted in one here is in tables `threads` and `posts`, and the page puts both together. A post is plain text (links work) and answers another one, as in the old threads. You can change and delete your own; the admin can delete anyone's, and with the first post goes the whole thread. A deleted post that others answered stays as an empty one without a name. The posts of a blocked player don't show until they are let back in.
 
+Whoever gets an answer sees a number at Forums in the menu, and the forums list the new ones on top until they have seen them (table `unread`). An answer to an old ClanBase post is for the player who has that old account back.
+
 ## Changing a clan
 
 A clan's page looks the same for everybody. Edit clan, for its members, its leader and the admin, adds the controls (`?edit=1` opens it with them); wars to answer and players who ask to join are there for a leader without it. My account lists all someone's clans in one list, whether anyone runs them or not: joining, taking over and leaving is done on their pages.
