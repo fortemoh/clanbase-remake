@@ -17,7 +17,7 @@ const dots = (...parts) => parts.filter(Boolean).join(' · ');
 const some = (names, max) => names.slice(0, max).join(', ') + (names.length > max ? ` and ${names.length - max} more` : '');
 
 const HOME = ['ClanBase is back for Medal of Honor', 'Reclaim your old account and clans, and play ladder wars again. With the old ladders, cups, clans and forums of Allied Assault and Spearhead, 2002–2013.'];
-const PICTURES = 3; // raised when a picture changes: apps keep one by its address
+const PICTURES = 4; // raised when a picture changes: apps keep one by its address
 // First, second and third place, short; a lower league's keeps its words
 const medal = (line) => line.replace(/^(?:(Winner|Nr 1|1\.)|(Second place|Nr 2|2\.)|(?:Third place|Nr 3|3\.)) (?!(?:second|third|fourth) league)/, (_, first, second) => (first ? '🥇 ' : second ? '🥈 ' : '🥉 '));
 const FIXED = {

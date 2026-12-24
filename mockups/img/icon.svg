@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="9" x2="0" y2="55"><stop offset="0" stop-color="#ffee3a"/><stop offset=".5" stop-color="#fbd42a"/><stop offset="1" stop-color="#c09a2a"/></linearGradient></defs>
+  <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="9" x2="0" y2="55"><stop offset="0" stop-color="#ffe07a"/><stop offset=".5" stop-color="#ffc928"/><stop offset="1" stop-color="#b87a00"/></linearGradient></defs>
   <rect width="64" height="64" rx="14" fill="#0b0b0c"/>
   <g fill="url(#g)">
     <path fill-rule="evenodd" d="M4.5 32a27.5 23 0 1 0 55 0a27.5 23 0 1 0 -55 0ZM10.5 32a21.5 17.5 0 1 1 43 0a21.5 17.5 0 1 1 -43 0Z"/>
