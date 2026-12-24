@@ -288,7 +288,8 @@ PLAYER_COUNTRIES.update({'hid:2033314': 'Finland', 'pid:5114074': 'Finland',  # 
                          **{pl: 'Germany' for pl in ('hid:2104143', 'pid:3914935', 'pid:4963306', 'pid:2926297', 'pid:2998751')}})  # Sleepy (Russian on their own ClanBase page)
 # ... and clans' countries set by request
 CLAN_COUNTRIES = {428502: 'United Kingdom',  # Team KnockOut | Area51 (ClanBase: Europe)
-                  336562: 'Finland'}  # Vaasa's Shiftys Ambushers (later Dutch, as aeNergy)
+                  336562: 'Finland',  # Vaasa's Shiftys Ambushers (later Dutch, as aeNergy)
+                  1750854: 'United Kingdom'}  # teQ, tommeh's (ClanBase: no country saved)
 # ... and ladder ratings set by request: (clan, ladder) -> rating
 # ... and matches taken off the site by request (the overview's totals still count them)
 REMOVED_MATCHES = {10158953}  # kO's 11-17 loss to mouZe in Objective Default, 29 June 2010
