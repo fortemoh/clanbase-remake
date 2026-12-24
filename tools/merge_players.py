@@ -148,6 +148,46 @@ PLAYER_MERGES = {
     'pid:5974635': 'hid:2937806', 'pid:3815299': 'hid:2937806',  # Sir HaGi.uK^ in #UnforGiven (2007) and XL (2005)
     'pid:2069890': 'hid:2033314',  # Spurgu in Extreme Hippies (2003)
     'pid:3696109': 'hid:2979034',  # tr4st` in non' ReaLiTy (2005): Thor (Germany), by request
+    # Members of national teams who had a page for each of the team's accounts, by request
+    'pid:4779787': 'hid:2402441',  # Best.de (Germany)
+    'pid:4864261': 'hid:2391468',  # DuecE (Germany)
+    'pid:4102922': 'hid:2576244',  # freestyler (Germany), as Freestyler
+    'pid:4109762': 'hid:2290858',  # Hartkecks (Germany), as Hartkecks.de
+    'pid:4952208': 'pid:5063221',  # HonK (Germany), as HONK
+    'pid:4815270': 'hid:2425113',  # gzuz^ (Germany), as Korupted >
+    'pid:4962193': 'hid:2490212',  # locdog.de (Germany)
+    'pid:4851837': 'pid:4109767',  # RoyaL.de (Germany)
+    'pid:4813296': 'hid:2268483',  # schmahlhans (Germany)
+    'pid:4148386': 'pid:4827687',  # uNdue (Germany), as undue
+    'pid:3348011': 'hid:1957809',  # brazilero (Israel), as -isR.brazilero-
+    'pid:4693256': 'hid:2309811',  # coolY^ (Israel)
+    'pid:3348019': 'hid:2382044',  # killer inc. :O! (Israel), as killer inc.
+    'pid:4518779': 'hid:2560976',  # Rasheed (Israel)
+    'pid:4690918': 'hid:2397491',  # Royi (Israel)
+    'pid:3664854': 'hid:2071656',  # ShooT (Israel)
+    'pid:3352653': 'hid:2140189',  # Yoav (Israel), as -isR.Yoav-
+    'pid:4838922': 'hid:2809205',  # anaphel (France)
+    'pid:4789452': 'hid:2323634',  # Vash (France)
+    'pid:4837938': 'hid:2830230',  # Wolfwood (France), as Wolfwood!
+    'pid:4773694': 'hid:2713766',  # Granny (Switzerland)
+    'pid:3203885': 'hid:2442510',  # kn0x^ (Switzerland), as -kn0X.[+]
+    'pid:4861981': 'hid:2939479',  # S@rdos (Switzerland), as S@rDoS
+    'pid:4152737': 'hid:2324198',  # BeTa (Sweden)
+    'pid:3058488': 'hid:1351673',  # ironphoenix (Sweden)
+    'pid:4153969': 'hid:2051202',  # zoorz (Sweden)
+    'pid:4179522': 'hid:2465145',  # -Assasin.! (Romania), as Assasin
+    'pid:3648291': 'hid:2486035',  # Euu (Romania)
+    'pid:3649797': 'hid:2514812',  # sa7te (Romania)
+    'pid:3647694': 'hid:2488799',  # Sogard (Romania)
+    'pid:3648429': 'hid:2485330',  # tyler (Romania)
+    'pid:3043056': 'hid:3106938',  # jebacina (Slovenia), as jebacina...
+    'hid:2612809': 'hid:3100718',  # Hunter (Germany)
+    'pid:4147960': 'hid:2578917',  # mr.morpheus! (Germany), as morpheus
+    'pid:4102904': 'pid:4836169',  # shaa (Germany), as sha
+    'pid:4693643': 'hid:3024045',  # Shorty (Israel), as Shorty's^
+    'hid:2482355': 'hid:2898489',  # RaGnAr (Belgium)
+    'hid:2126324': 'hid:2743646',  # alkic1 (Slovenia), as alki¢1
+    'pid:1028486': 'hid:908589',  # ..::*ToAsStEr*::.. [FOH] into [FSC] To@sStEr, both his on the live site, by request
 }
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
@@ -189,6 +229,8 @@ def one_player(out, gone, kept, one_nick=False):
         print(f'{asked[0]} into {asked[1]}: their pages are {gone} and {kept} now')
     pages = {f: load(f) for f in {shard(out, gone), shard(out, kept)}}
     A, B = pages[shard(out, kept)].get(kept), pages[shard(out, gone)].get(gone)
+    if not A and not B:  # joined before, and taken off since (tools/clan_requests.py)
+        return False
     if not A or not B:
         sys.exit(f'no page for {kept if not A else gone}')
     both = set(A.get('games') or []) & set(B.get('games') or [])

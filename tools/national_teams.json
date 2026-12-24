@@ -1,5 +1,5 @@
 {
- "62424": {"team": "Germany", "leaders": [], "also": ["hid:2268483", "hid:2391468", "hid:2612809", "pid:4102922", "pid:4148386", "pid:4779787", "pid:4851837", "pid:4952208", "pid:4962193"], "members": {
+ "62424": {"team": "Germany", "leaders": [], "also": [], "members": {
   "hid:3080753": ["akZr", "Germany", null],
   "hid:2914917": ["Behindfroko", "Germany", null],
   "hid:2991201": ["benze", "Germany", null],
@@ -12,13 +12,12 @@
   "pid:3046731": ["CoolmaN", "Germany", null],
   "pid:4110112": ["daR^.de", "Germany", null],
   "pid:4110227": ["DeaCon FrosT.de", "Germany", null],
-  "pid:4864261": ["DuecE", "Germany", null],
+  "hid:2391468": ["DuecE", "Germany", null],
   "pid:4829316": ["FreddyM", "Germany", null],
   "hid:2576244": ["freestyler", "Germany", null],
   "hid:1517434": ["Goreham", "Germany", null],
   "hid:2425113": ["gzuz^", "Germany", null],
   "hid:2290858": ["Hartkecks", "Germany", null],
-  "pid:4109762": ["Hartkecks.de", "Germany", null],
   "hid:2540422": ["hNt.de", "Germany", null],
   "pid:4827633": ["Hoepie", "Germany", null],
   "pid:5063221": ["HonK", "Germany", null],
@@ -27,14 +26,12 @@
   "pid:4109713": ["Itslife™.de", "Germany", null],
   "pid:4840639": ["Kaio", "Germany", null],
   "hid:2432832": ["Kimi", "Germany", null],
-  "pid:4815270": ["Korupted >", "Germany", null],
   "pid:4883012": ["Lippi^", "Germany", null],
   "hid:2490212": ["locdog.de", "Germany", null],
   "pid:4103234": ["lutz", "Germany", null],
   "pid:5465288": ["MasterM", "Germany", null],
   "pid:4898820": ["micky", "Germany", null],
   "pid:4827571": ["moemmesploecker", "Germany", null],
-  "pid:4147960": ["morpheus", "Germany", null],
   "hid:2578917": ["mr.morpheus!", "Germany", null],
   "pid:4848308": ["Night", "Germany", null],
   "pid:4828203": ["Pyropreussi", "Germany", null],
@@ -42,9 +39,8 @@
   "pid:4828015": ["Raffy", "Germany", null],
   "hid:2410998": ["Reddy.de", "Germany", null],
   "pid:4109767": ["RoyaL.de", "Germany", null],
-  "pid:4813296": ["schmahlhans", "Germany", null],
+  "hid:2268483": ["schmahlhans", "Germany", null],
   "pid:4861616": ["Sempi.de", "Germany", null],
-  "pid:4102904": ["sha", "Germany", null],
   "pid:4836169": ["shaa", "Germany", null],
   "hid:2378054": ["shadje", "Germany", null],
   "pid:4898822": ["Sir ^Basti", "Germany", null],
@@ -90,7 +86,7 @@
   "hid:2699911": ["una cerveza", "Belgium", null],
   "pid:4496362": ["|2@v3N", "Spain", null]
  }},
- "1356621": {"team": "Israel", "leaders": [], "also": ["hid:2807879", "pid:3664854", "pid:4518779", "pid:4690918", "pid:4693256"], "members": {
+ "1356621": {"team": "Israel", "leaders": [], "also": ["hid:2807879"], "members": {
   "hid:2040059": ["Agalloch", "Israel", "Honorary"],
   "hid:3133728": ["Born4Mission^", "Israel", "Honorary"],
   "hid:3001349": ["DanneH", "Israel", "Honorary"],
@@ -103,7 +99,7 @@
   "hid:2222488": ["גג", "Israel", "Honorary"],
   "pid:4989270": ["$layer", "Israel", null],
   "hid:2485300": ["-isR- Tx.Jude", "Israel", null],
-  "pid:3348011": ["-isR.brazilero-", "Israel", null],
+  "hid:1957809": ["brazilero", "Israel", null],
   "pid:3333872": ["-isR.CatYStylE", "Israel", null],
   "pid:3216546": ["-isR.Deadly^Worm-", "Israel", null],
   "pid:3693543": ["-isR.Killer-Angel-", "Israel", null],
@@ -111,11 +107,10 @@
   "pid:3221941": ["-isR.OriNki1^-", "Israel", null],
   "pid:3891914": ["-isR.Tox!c^-", "Israel", null],
   "pid:3346961": ["-isR.Triple |x|X|x|-", "Israel", null],
-  "pid:3352653": ["-isR.Yoav-", "Israel", null],
+  "hid:2140189": ["Yoav", "Israel", null],
   "pid:3821465": ["-isR.Yon!x^", "Israel", null],
   "hid:2558998": ["a_lk", "Israel", null],
   "pid:4518851": ["BATISTA", "Israel", null],
-  "hid:1957809": ["brazilero", "Israel", null],
   "hid:2309811": ["coolY^", "Israel", null],
   "hid:2137919": ["CrazY^YaniV", "Israel", null],
   "hid:2535804": ["Disturbed", "Israel", null],
@@ -123,7 +118,6 @@
   "hid:2612756": ["FINLANDIA", "Israel", null],
   "hid:1997837": ["Immortal Fighter", "Israel", null],
   "pid:4700312": ["kid:o^.........iL^", "Israel", null],
-  "pid:3348019": ["killer inc.", "Israel", null],
   "hid:2382044": ["killer inc. :O!", "Israel", null],
   "hid:1976883": ["L!oN He@r']['", "Israel", null],
   "hid:2092268": ["L.S.Dream", "Israel", null],
@@ -136,7 +130,6 @@
   "pid:4955246": ["Shakawkaw", "Israel", null],
   "hid:1360936": ["ShhrZ-", "Israel", null],
   "hid:2071656": ["ShooT", "Israel", null],
-  "pid:4693643": ["Shorty's^", "Israel", null],
   "pid:4955721": ["Silence^", "Israel", null],
   "hid:2952901": ["Star", "Israel", null],
   "hid:2713278": ["sto0ss", "Israel", null],
@@ -145,7 +138,6 @@
   "pid:4955283": ["Tragedy^", "Israel", null],
   "hid:2266851": ["VipeR", "Israel", null],
   "hid:2614227": ["X^rAy", "Israel", null],
-  "hid:2140189": ["Yoav", "Israel", null],
   "hid:2088490": ["YoniMan", "Israel", null]
  }},
  "679494": {"team": "United Kingdom", "leaders": [], "also": [], "members": {
@@ -191,7 +183,7 @@
   "hid:2971366": ["uK.Qas", "United Kingdom", null],
   "hid:2900757": ["Warlord^", "United Kingdom", null]
  }},
- "669280": {"team": "France", "leaders": [], "also": ["pid:4789452", "pid:4838922"], "members": {
+ "669280": {"team": "France", "leaders": [], "also": [], "members": {
   "hid:2576569": ["BuZz", "France", "-- Captains --"],
   "hid:2941393": ["lamehax", "France", "-- Captains --"],
   "hid:2809205": ["anaphel", "France", "Hall Of Fame"],
@@ -236,7 +228,6 @@
   "hid:2873021": ["SurViVoR", "Israel", null],
   "hid:2323634": ["Vash", "France", null],
   "hid:2830230": ["Wolfwood", "France", null],
-  "pid:4837938": ["Wolfwood!", "France", null],
   "hid:3103715": ["x 17", "France", null],
   "hid:2981193": ["Xizo^", "France", null],
   "pid:4022021": ["Yann", "France", null],
@@ -256,7 +247,7 @@
   "hid:2831133": ["S I R H C ^", "Denmark", null],
   "hid:2288943": ["snajps", "Denmark", null]
  }},
- "553089": {"team": "Belgium", "leaders": [], "also": ["hid:2482355"], "members": {
+ "553089": {"team": "Belgium", "leaders": [], "also": [], "members": {
   "hid:2763111": ["Hybris", "Belgium", "Management"],
   "hid:3127212": ["aKzZe", "Belgium", "Medal of Honor Allied Assault"],
   "hid:3108341": ["alcaje", "Belgium", "Medal of Honor Allied Assault"],
@@ -431,20 +422,20 @@
   "hid:2936470": ["wardevil", "Portugal", null],
   "hid:2113459": ["washA-", "Portugal", null]
  }},
- "608783": {"team": "Switzerland", "leaders": ["pid:3203885"], "also": ["hid:2713766", "hid:2939479"], "members": {
+ "608783": {"team": "Switzerland", "leaders": ["hid:2442510"], "also": [], "members": {
   "pid:5068718": ["energy", "Switzerland", "Captain"],
   "hid:2378410": ["^J@M[+]", "Switzerland", "Honorary"],
   "pid:3205340": ["Br0dY", "Switzerland", "Honorary"],
   "pid:3629348": ["FrO$Ty[+]", "Switzerland", "Honorary"],
   "hid:2800811": ["heretic", "Switzerland", "Honorary"],
-  "pid:3203885": ["-kn0X.[+]", "Switzerland", "Members"],
+  "hid:2442510": ["kn0x^", "Switzerland", null],
   "pid:4700912": ["-shorty.[+]", "Switzerland", "Members"],
   "pid:4773862": ["Braincracker[+]", "Switzerland", "Members"],
   "pid:4724612": ["eXeCuTe", "Switzerland", "Members"],
-  "pid:4773694": ["Granny", "Switzerland", "Members"],
+  "hid:2713766": ["Granny", "Switzerland", "Members"],
   "pid:4162434": ["psy.", "Switzerland", "Members"],
   "pid:4717846": ["puNky", "Switzerland", "Members"],
-  "pid:4861981": ["S@rDoS", "Switzerland", "Members"],
+  "hid:2939479": ["S@rDoS", "Switzerland", "Members"],
   "pid:3873437": ["$w!$$ P$y¢ho.¢h", "Switzerland", null],
   "hid:3311246": ["->BrY", "Switzerland", null],
   "pid:4106949": ["-SenSei-", "Switzerland", null],
@@ -453,7 +444,6 @@
   "pid:3647404": ["Bamboox", "Switzerland", null],
   "pid:3650154": ["Dèce", "Switzerland", null],
   "hid:2991538": ["khamal", "Switzerland", null],
-  "hid:2442510": ["kn0x^", "Switzerland", null],
   "pid:3645201": ["Ligron", "Switzerland", null],
   "hid:2807908": ["Mandy_Lane", "Switzerland", null],
   "pid:3647257": ["Neozix", "Switzerland", null],
@@ -464,7 +454,7 @@
   "pid:3949155": ["Skorpakt", "Switzerland", null],
   "pid:4244967": ["Valpurgis", "Switzerland", null]
  }},
- "322463": {"team": "Sweden", "leaders": ["hid:2568215"], "also": ["pid:3058488", "pid:4152737", "pid:4153969"], "members": {
+ "322463": {"team": "Sweden", "leaders": ["hid:2568215"], "also": [], "members": {
   "hid:3039278": ["Alucard", "Sweden", "Medal of Honor : Default"],
   "hid:1357529": ["Ante", "Sweden", "Medal of Honor : Default"],
   "hid:2324198": ["BeTa", "Sweden", "Medal of Honor : Default"],
@@ -547,7 +537,7 @@
   "hid:2711706": ["xsd-", "Estonia", "MoH: Spearhead"],
   "hid:2817334": ["Vukit", "Estonia", null]
  }},
- "1084513": {"team": "Romania", "leaders": [], "also": ["hid:2485330", "hid:2486035", "hid:2488799", "pid:3649797"], "members": {
+ "1084513": {"team": "Romania", "leaders": [], "also": [], "members": {
   "hid:2808241": ["Generalu'", "Romania", "Z. Honorary"],
   "hid:2765280": ["Kolonel", "Romania", "Z. Honorary"],
   "hid:2486048": ["Lypy", "Romania", "Z. Honorary"],
@@ -562,23 +552,22 @@
   "hid:2655489": ["Zion", "Romania", "Z. Honorary"],
   "hid:2465145": ["-Assasin.!", "Romania", null],
   "pid:3649989": ["Arh@nghelul", "Romania", null],
-  "pid:4179522": ["Assasin", "Romania", null],
   "pid:4182555": ["B@bbu", "Romania", null],
   "pid:3690009": ["Capone", "Romania", null],
   "pid:3647614": ["D3viLUS", "Romania", null],
   "pid:3645227": ["Emi", "Romania", null],
   "hid:2563355": ["EMTE buzi", "Romania", null],
-  "pid:3648291": ["Euu", "Romania", null],
+  "hid:2486035": ["Euu", "Romania", null],
   "pid:3649822": ["HanTTa", "Romania", null],
   "pid:3657904": ["InsomniaK", "Romania", null],
   "hid:2563955": ["m@fiotzii_in_efect", "Romania", null],
   "pid:3688086": ["NBkill3r", "Romania", null],
   "pid:3648031": ["Rombat", "Romania", null],
-  "pid:3647694": ["Sogard", "Romania", null],
+  "hid:2488799": ["Sogard", "Romania", null],
   "pid:4179495": ["The_Crow", "Venezuela", null],
-  "pid:3648429": ["tyler", "Romania", null]
+  "hid:2485330": ["tyler", "Romania", null]
  }},
- "163918": {"team": "Slovenia", "leaders": [], "also": ["hid:2617967", "hid:2662974", "hid:2759372", "hid:3137071"], "members": {
+ "163918": {"team": "Slovenia", "leaders": [], "also": [], "members": {
   "hid:2743646": ["alkic1", "Slovenia", "Captains"],
   "hid:3044968": ["bluR", "Slovenia", "Captains"],
   "hid:2438300": ["PiyoniR", "Slovenia", "Management"],
@@ -599,10 +588,8 @@
   "hid:2641826": ["misko", "Slovenia", "Retired"],
   "hid:2948174": ["TomZzz", "Slovenia", "Retired"],
   "hid:2606031": ["weeDy^", "Slovenia", "Retired"],
-  "hid:2126324": ["alki¢1", "Slovenia", null],
   "hid:2132653": ["deViance", "Slovenia", null],
   "pid:3055079": ["fighter.si", "Slovenia", null],
-  "pid:3043056": ["jebacina...", "Slovenia", null],
   "pid:4657231": ["poison", "Slovenia", null],
   "pid:4088548": ["Reaper.si", "Slovenia", null],
   "pid:4085321": ["sLOVEnia.dominhio", "Slovenia", null]
