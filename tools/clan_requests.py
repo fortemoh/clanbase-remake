@@ -200,6 +200,20 @@ def set_record(out, cid, lid, record):
     dump(f, clans)
 
 
+def mark_leaders(out):
+    """On a player's page, the clans they led: whoever is a leader on the clan's list as it is now."""
+    led = {(r[0], int(cid)) for f in (out / 'c').glob('*.json') for cid, C in load(f).items() for r in C.get('roster') or [] if r[4] and r[0]}
+    for f in (out / 'p').glob('*.json'):
+        shard, changed = load(f), False
+        for pl, page in shard.items():
+            for c in page.get('clans') or []:
+                if ((pl, c['cid']) in led) != ('leader' in c):
+                    changed = True
+                    c.pop('leader', None) or c.update(leader=1)
+        if changed:
+            dump(f, shard)
+
+
 def apply(out=DATA):
     rename(out, CLAN_RENAMES)
     for cid in ONLY_MOH_PLAYERS:
@@ -210,6 +224,7 @@ def apply(out=DATA):
         leave_out(out, cid, players)
     for (cid, lid), record in RECORDS.items():
         set_record(out, cid, lid, record)
+    mark_leaders(out)
 
 
 if __name__ == '__main__':

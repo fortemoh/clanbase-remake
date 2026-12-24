@@ -188,7 +188,7 @@ export async function player(c) {
   if (!fresh && !PLAYER_ID.test(id)) fail('Unknown player.', 404);
   // Who has it, as part of the other questions, so they all go to the database at once: it can be far away
   const who = fresh ? '?' : '(SELECT x.user_id FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0)', key = fresh ? Number(fresh[1]) : id;
-  const [u, former, renamed, plays, added, called] = await Promise.all([
+  const [u, former, renamed, plays, added, called, heirs] = await Promise.all([
     c.db.one(`SELECT id, nick, country, coalesce((SELECT at FROM visits WHERE user_id = users.id), created) AS seen, ${fresh ? '(SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created LIMIT 1)' : 'NULL'} AS old FROM users WHERE id = ${who} AND banned = 0${fresh ? ' AND ready = 1' : ''}`, key),
     // The old clans they are no longer in: their page leaves those out
     fresh ? [] : c.db.all('SELECT clan_id FROM former WHERE player = ?', id),
@@ -197,10 +197,12 @@ export async function player(c) {
     c.db.all(`SELECT k.id, k.name, k.country, m.leader FROM members m JOIN clans k ON k.id = m.clan_id WHERE m.user_id = ${who} AND k.removed = 0 ORDER BY k.name COLLATE NOCASE`, key),
     fresh ? [] : c.db.all('SELECT k.id, k.name, k.country FROM added a JOIN clans k ON k.id = a.clan_id WHERE a.player = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE', id),
     fresh ? null : c.db.one('SELECT nick FROM renames WHERE player = ?', id),
+    fresh ? [] : c.db.all('SELECT clan_id FROM heirs WHERE player = ?', id),
   ]);
   return {
     user: u && { id: u.id, nick: u.nick, country: u.country, seen: u.seen - (u.seen % 3600) }, old: u?.old || undefined, left: former.map((f) => f.clan_id), names: Object.fromEntries(renamed.map((n) => [n.clan_id, n.nick])),
     clans: u ? plays : added, // nobody's yet, but a clan can have put them in
+    leads: heirs.map((h) => h.clan_id), // made leader there, without an account yet
     nick: (!u && called?.nick) || undefined, // what the admin calls them, until the page is someone's
   };
 }

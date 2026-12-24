@@ -1140,6 +1140,19 @@ test('a killed old clan goes back to the archive and can be taken over again', a
   assert.equal((await b.ok(`clans/${ICR}`)).role, 'leader');
 });
 
+test('a player\'s page says which clans they lead', async () => {
+  const admin = await login('11111');
+  const see = async (id) => (await call(`player?id=${id}`)).json(), led = async () => (await admin.ok('clans')).clans.find((k) => k.id === ICR)?.led;
+  const old = async (id) => JSON.parse(await (await assets.fetch(new Request(`${SITE}/data/p/${Number(id.slice(4)) % 200}.json`))).text())[id].clans.filter((k) => k.leader).map((k) => k.cid);
+  assert.ok((await old(PSTN)).includes(ICR) && !(await old(BOOMER)).includes(ICR), 'as on the clan\'s old list');
+  await admin.ok(`clans/${ICR}/member`, { player: BOOMER, do: 'leader' });
+  assert.deepEqual([(await see(BOOMER)).leads, (await see(PSTN)).leads, await led()], [[ICR], [], undefined], 'made leader, without an account yet');
+  const b = await login('22222', { fresh: true });
+  await become(b, admin, BOOMER);
+  const page = await see(BOOMER);
+  assert.deepEqual([page.leads, page.clans.map((k) => [k.id, k.leader]), await led()], [[], [[ICR, 1]], 1], 'with one: led by them, so no longer by who led it on ClanBase');
+});
+
 test('the admin renames any player page, also one nobody has back', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222', { fresh: true }), await login('33333')];
   const see = async (id = BOOMER) => (await call(`player?id=${id}`)).json();

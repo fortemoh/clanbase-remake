@@ -830,7 +830,7 @@
 
   // ---------- player
   // Laid out like ClanBase's own player pages: the profile, and a table of the clans with the name in each. Next to the profile the
-  // best awards of those clans. clans: [{cid, clan, nick, first, last}], without dates for one they are only in here
+  // best awards of those clans. clans: [{cid, clan, nick, first, last, leads}], without dates for one they are only in here
   async function playerBoxes({ nick, country, games, id, clans, user }) {
     const { countries = [], clans: facts = {}, awards = {} } = await window.cbFetch(window.cbDataUrl('clan-facts.json', '/')).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); // backend/extract.mjs
     const year = (d) => (d || '').slice(0, 4), till = (y) => (y > '2020' ? 'now' : y), span = (a, b) => (till(a) === till(b) ? till(a) : `${a}–${till(b)}`); // (Forte's own list is of today)
@@ -845,7 +845,8 @@
 
     // The ones of today first, then the latest
     const rows = [...clans].sort((a, b) => (year(b.last) || '9999').localeCompare(year(a.last) || '9999') || (year(b.first) || '9999').localeCompare(year(a.first) || '9999') || String(a.clan).localeCompare(b.clan))
-      .map((c) => { const [land = -1, played = 'a'] = facts[c.cid] || []; return [`<span class="clan-cell">${flag(countries[land] || c.country)}${clanA(c.cid, c.clan)}</span>`, esc(c.nick || nick),
+      .map((c) => { const [land = -1, played = 'a'] = facts[c.cid] || [];
+        return [`<span class="clan-cell">${flag(countries[land] || c.country)}${clanA(c.cid, c.clan)}${c.leads ? '<span class="leads">Leader</span>' : ''}</span>`, esc(c.nick || nick),
         [...played].map((g) => gi(g === 's' ? 'sh' : 'aa')).join(''), c.first ? span(year(c.first), year(c.last)) : 'now']; });
     return `<div class="overview with-${won.length ? 1 : 0}"><section><h3 class="sec-h">Profile</h3>${kv(profile)}</section>
         ${won.length ? `<section><h3 class="sec-h">Awards <small>${won.length}</small>${won.length > room ? '<button class="r as-link" id="all-awards">All awards »</button>' : ''}</h3><ul class="facts">${list.join('')}</ul></section>` : ''}</div>
@@ -873,7 +874,7 @@
     if (!R?.user) return fail('Player');
     if (R.old) { location.replace(cbUrl.player(R.old)); return; } // has an old page back since
     const { nick, country } = R.user;
-    const boxes = await playerBoxes({ nick, country, id, user: R.user, clans: R.clans.map((k) => ({ cid: k.id, clan: k.name, country: k.country, nick: R.names?.[k.id] })) });
+    const boxes = await playerBoxes({ nick, country, id, user: R.user, clans: R.clans.map((k) => ({ cid: k.id, clan: k.name, country: k.country, nick: R.names?.[k.id], leads: !!k.leader })) });
     document.title = `ClanBase — ${nick}`;
     app.innerHTML = `${frame({
       actions: me?.user?.id === R.user.id ? '<button class="btn-ghost" id="rename">Change nick</button>' : `${me?.user?.owner ? renameAny : ''}${writeTo(me, R.user)}`,
@@ -898,7 +899,12 @@
     const nick = back?.user?.nick || back?.nick || P.nick; // whoever has the account back can rename it, and the admin every page
     // The clans they are in here and weren't in on ClanBase; also without an account: a clan's leader can put them in
     (back?.clans || []).forEach((k) => { if (!clans.some((c) => String(c.cid) === String(k.id))) clans.push({ cid: k.id, clan: k.name, country: k.country, nick }); });
-    const boxes = await playerBoxes({ nick, country: P.country, games: P.games, id, user: back?.user, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick })) });
+    // A clan they lead here, or are to lead once they have an account; or that nobody leads here and they led on ClanBase, as on the clan's page
+    const leads = (c) => {
+      const here = back?.user && back.clans.find((k) => String(k.id) === String(c.cid));
+      return here ? !!here.leader : back?.leads?.includes(Number(c.cid)) || (!!c.leader && !clansNow.get(Number(c.cid))?.led);
+    };
+    const boxes = await playerBoxes({ nick, country: P.country, games: P.games, id, user: back?.user, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c) })) });
     document.title = `ClanBase — ${nick}`;
     // Theirs: they can rename it. Nobody's yet: the admin can invite them, anyone else can say it's them
     const viewer = back && visitor, me = back?.user ? null : viewer;
