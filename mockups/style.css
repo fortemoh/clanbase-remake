@@ -792,6 +792,9 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .first-three { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 14px; padding: 12px 16px; list-style: none; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .first-three li { display: flex; align-items: center; gap: 6px; }
 .first-three li:first-child { font-weight: 700; }
+.talk { margin-top: 18px; }
+.talk summary { cursor: pointer; }
+.talk .posts { margin-top: 10px; }
 .read-on summary { display: inline-block; margin-top: 6px; color: var(--gold); cursor: pointer; list-style: none; }
 .read-on summary::-webkit-details-marker { display: none; }
 .read-on summary:hover { text-decoration: underline; }

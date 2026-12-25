@@ -789,7 +789,7 @@ def now(out, player):
 def mentions(out):
     """The files each player is in, by id: member lists, forum threads, logs and matches. Read once, as there are thousands."""
     found = {}
-    for f in [*(out / 'c').glob('*.json'), *(out / 'forum').glob('*.json'), *(out / 'log').glob('*.json'), *(out / 'm').glob('*.json'), *out.glob('forum-index*.json')]:
+    for f in [*(out / 'c').glob('*.json'), *(out / 'forum').glob('*.json'), *(out / 'log').glob('*.json'), *(out / 'm').glob('*.json'), *(out / 'x').glob('*.json'), *out.glob('forum-index*.json')]:
         for player in set(re.findall(r'[hp]id:\d+', f.read_text(encoding='utf-8'))):
             found.setdefault(player, set()).add(f)
     return found

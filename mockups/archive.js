@@ -367,8 +367,9 @@
     const days = (r) => (r[1] ? plural(Math.round((new Date(r[1]) - new Date(r[0])) / 864e5), 'day') : '<span class="dim">—</span>');
     const end = (r) => (r[5] === 'beaten' ? `${r[8] ? `<a href="${cbUrl.match(r[8])}">Beaten</a>` : 'Beaten'}${r[7] ? ` by ${r[6] ? clanA(r[6], r[7]) : esc(r[7])}` : ''}`
       : { ignored: 'Ignored a challenge', hibernated: 'Went into hibernation', resigned: 'Resigned when challenged' }[r[5]] || '<span class="dim">—</span>');
-    return `<p class="dim small">Clans that were number one for more than a week.</p>${table([{ h: 'Clan', cls: 'name' }, ...(L.ones[0].length > 9 ? [{ h: 'Size', cls: 'c' }] : []), { h: 'From' }, { h: 'Until', hide: 'sm' }, { h: 'For', cls: 'num' }, { h: 'How it ended', hide: 'xs' }],
-      L.ones.map((r) => [`<span class="clan-cell">${flag(r[4])}${r[2] ? clanA(r[2], r[3]) : esc(r[3])}</span>`, ...(r.length > 9 ? [r[9]] : []), day(r[0]), day(r[1]), days(r), end(r)]), 'compact')}`;
+    const ended = L.ones.some((r) => r[5]);
+    return `<p class="dim small">Clans that were number one for more than a week.</p>${table([{ h: 'Clan', cls: 'name' }, ...(L.ones[0].length > 9 ? [{ h: 'Size', cls: 'c' }] : []), { h: 'From' }, { h: 'Until', hide: 'sm' }, { h: 'For', cls: 'num' }, ...(ended ? [{ h: 'How it ended', hide: 'xs' }] : [])],
+      L.ones.map((r) => [`<span class="clan-cell">${flag(r[4])}${r[2] ? clanA(r[2], r[3]) : esc(r[3])}</span>`, ...(r.length > 9 ? [r[9]] : []), day(r[0]), day(r[1]), days(r), ...(ended ? [end(r)] : [])]), 'compact')}`;
   };
 
   // Puts the live league into an open ladder: clans that are back or new take their place in "All
@@ -875,6 +876,10 @@
         </section>
       </div>
       ${M.cup ? cupExtras(M.cup) : ''}`;
+    app.querySelector('.talk')?.addEventListener('toggle', async (e) => {
+      const texts = await textShard(id).catch(() => null);
+      if (texts) e.target.querySelector('.posts').innerHTML = texts.comments.map(postCard).join('');
+    }, { once: true });
     app.querySelectorAll('.read-on').forEach((el) => el.addEventListener('toggle', async () => {
       const texts = await textShard(id).catch(() => null);
       if (!texts) { el.open = false; return; }
@@ -884,19 +889,21 @@
     app.querySelectorAll('[data-emblem]').forEach((el) => window.cbEmblem && el.insertAdjacentHTML('beforeend', window.cbEmblem()));
   }
 
+  // A report or a comment: [nick, player page, country, clan, clan id, date, text, cut short?]
+  const postCard = (c, n) => `
+    <article class="post">
+      <header>
+        <span class="p-author">${posterA(c[0], c[1], c[2])}</span>
+        ${c[3] ? `<span class="p-clan">${c[4] ? oldClanA(c[4], c[3]) : esc(c[3])}</span>` : ''}
+        <time>${c[5] ? day(c[5], true) : ''}</time>
+      </header>
+      <div class="p-body">${c[6] || '<span class="dim">(empty)</span>'}</div>
+      ${c[7] ? `<details class="read-on" data-report="${n}"><summary>Read the whole report</summary></details>` : ''}
+    </article>`;
+
   // What ClanBase's match page had: both lineups (player of the match marked), the match report or both clans' own, and the comments
   function cupExtras(X) {
     const lineups = X.lineups.filter((side) => side.players.length);
-    const comment = (c, n) => `
-      <article class="post">
-        <header>
-          <span class="p-author">${posterA(c[0], c[1], c[2])}</span>
-          ${c[3] ? `<span class="p-clan">${c[4] ? oldClanA(c[4], c[3]) : esc(c[3])}</span>` : ''}
-          <time>${c[5] ? day(c[5], true) : ''}</time>
-        </header>
-        <div class="p-body">${c[6] || '<span class="dim">(empty)</span>'}</div>
-        ${c[7] ? `<details class="read-on" data-report="${n}"><summary>Read the whole report</summary></details>` : ''}
-      </article>`;
     return `
       ${lineups.length ? `<h3 class="sec-h">Lineups</h3><div class="lineups">${lineups.map((side) => `
         <section class="lineup"><h4>${side.cid ? clanA(side.cid, side.clan) : esc(side.clan || '')}</h4><ul>${side.players.map((p) => `
@@ -907,8 +914,9 @@
           <h3 class="p-subject">${esc(X.report.title)}</h3>
           <div class="p-body">${X.report.html.replaceAll('src="img/', 'src="/img/')}</div>
         </article>` : ''}
-      ${X.reports && X.reports.length ? `<h3 class="sec-h">Match report${X.reports.length > 1 ? 's' : ''}</h3><div class="posts">${X.reports.map(comment).join('')}</div>` : ''}
-      ${X.comments.length ? `<h3 class="sec-h">Comments <small>${X.comments.length}</small></h3><div class="posts">${X.comments.map(comment).join('')}</div>` : ''}`;
+      ${X.reports && X.reports.length ? `<h3 class="sec-h">Match report${X.reports.length > 1 ? 's' : ''}</h3><div class="posts">${X.reports.map(postCard).join('')}</div>` : ''}
+      ${X.talk ? `<details class="talk"><summary class="sec-h">Comments <small>${X.talk}</small></summary><div class="posts"></div></details>` : ''}
+      ${X.comments.length ? `<h3 class="sec-h">Comments <small>${X.comments.length}</small></h3><div class="posts">${X.comments.map(postCard).join('')}</div>` : ''}`;
   }
 
   // ---------- player

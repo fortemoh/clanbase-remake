@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sqlite3
+from datetime import date
 from pathlib import Path
 
 ICONS = {1: 'smallcup.gif', 2: 'smallcup_silver.gif', 3: 'smallcup_bronze.gif'}
@@ -115,8 +116,12 @@ def add(out, dataset):
     for lid, x in ones.items():
         into = merged.get(int(lid), int(lid))
         size = '' if into == int(lid) or not any(k in merged and merged[k] == into for k in merged) else '3on3'
-        for r in x['hof']:
-            c, name, land = named(r['cid'], r['name'])
+        # the news has those before and after the Hall of Fame's time; also for over a week only, or for how long isn't known
+        first, last = min((r['from'] for r in x['hof']), default='9'), max((r['until'] or r['from'] for r in x['hof']), default='')
+        news = [{'from': d, 'until': till, 'cid': cid, 'name': name, 'how': None, 'by': None, 'wid': None} for d, cid, name, till in x['news']
+                if (d < first or d > last) and (not till or (date.fromisoformat(till) - date.fromisoformat(d)).days > 7)]
+        for r in x['hof'] + news:
+            c, name, land = named(r['cid'], r['name']) if r['cid'] else (None, r['name'], None)
             by = named(r['by'], '')[:2] if r['by'] else [None, None]
             rows.setdefault(into, []).append([r['from'], r['until'], c, name, land, r['how'], *by, r['wid'], size])
     for f, L in pages.items():

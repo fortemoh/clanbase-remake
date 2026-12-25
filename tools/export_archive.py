@@ -45,6 +45,7 @@ DATASET = ROOT / 'data' / 'clanbase-mohaa'  # forum, cup reports and logs, also 
 OUT = ROOT / 'mockups' / 'data'
 
 CLAN_SHARDS, MATCH_SHARDS, PLAYER_SHARDS, TEXT_SHARDS = 500, 1000, 200, 250
+SHOW_COMMENTS = bool(os.environ.get('CB_COMMENTS'))  # comments on ladder matches: waits for the user's word
 # forte comes from ScrimBase (scraper/import_forte.py), which ran MOHAA ladders after ClanBase;
 # it gets an id far above ClanBase's own clan ids (the highest is about 2.7 million)
 FORTE = ROOT / 'data' / 'extra' / 'forte.json'
@@ -566,6 +567,22 @@ def cup_badge(awards):
         return None
     league = lambda k, a: f' {a[1].lower()} league' if k in (1, 2) and a[1] != 'Premier' else ''  # "Second place second league ..."
     return {'icon': order[cups[0][0]], 'title': '\n'.join(f'{place[k]}{league(k, awards[i])} {awards[i][2]}' for k, i in cups)}
+
+
+def one_quote(html):
+    """A comment with only the last thing it quotes, not everything that one quoted in turn."""
+    out, depth = [], 0
+    for part in re.split(r'(</?blockquote>)', html):
+        depth += {'<blockquote>': 1, '</blockquote>': -1}.get(part, 0)
+        if part in ('<blockquote>', '</blockquote>'):
+            if depth == (1 if part == '<blockquote>' else 0):
+                out.append(part)
+        elif depth < 2:
+            out.append(part)
+    html = ''.join(out)
+    # quotes in quotes were often plain text: "a wrote:<br>b wrote:<br>text": the words of whoever is quoted come last
+    html = re.sub(r'(<blockquote>[^<]{1,60} wrote:<br>)(?:(?:(?!</blockquote>).)*?[^<>]{1,60} wrote:<br>)+(?:(?!</blockquote>).)*?<br>\s*<br>', r'\1', html, flags=re.S)
+    return re.sub(r'(?:<br>\s*)+(?=</blockquote>)|(?<=</blockquote>)(?:\s*<br>)+', '', html)
 
 
 def unquote(body, parent):
@@ -1654,8 +1671,9 @@ def main():
     extras_file = DATASET / 'match-extras.json'
     for wid, x in (json.loads(extras_file.read_text()) if extras_file.exists() else {}).items():
         m = mshards[int(wid) % MATCH_SHARDS].get(int(wid))
+        talk = [c for c in x.get('comments', []) if 'out' not in c] if SHOW_COMMENTS else []
         said = [r for r in x.get('reports', []) if 'out' not in r]  # not those that accuse someone of cheating or insult a people
-        if m is None or 'cup' in m or not (x.get('lineups') or said):
+        if m is None or 'cup' in m or not (x.get('lineups') or said or talk):
             continue
         ours = {m['c1']: m['n1'], m['c2']: m['n2']}  # the clans by the names they have on this page
         sides = []
@@ -1672,6 +1690,11 @@ def main():
             [nickname(poster(r['pid'], r['cid'], r['nick'])[0], r['nick']), *poster(r['pid'], r['cid'], r['nick']),
              ours.get(canon(r['cid'])) or (clan_label(r['cid']) if r['cid'] else None), canon(r['cid']) if canon(r['cid']) in kept_cids else None, r['date'], *cut(wid, n, r['html'])]
             for n, r in enumerate(said)]}
+        if talk:  # folded on the page, and read from x/ when opened
+            m['cup']['talk'] = len(talk)
+            long_texts[int(wid) % TEXT_SHARDS].setdefault(int(wid), {})['comments'] = [
+                [nickname(poster(c['pid'], c['cid'], c['nick'])[0], c['nick']), *poster(c['pid'], c['cid'], c['nick']), c['clan'],
+                 canon(c['cid']) if canon(c['cid']) in kept_cids else None, c['date'], one_quote(c['html'])] for c in talk]
     for n, d in long_texts.items():
         dump(OUT / 'x' / f'{n}.json', d)
     for n, d in mshards.items():
