@@ -317,7 +317,12 @@ RATING_FIXES = {(161074, 560): 1718,  # 27th Rifle Regiment: its best saved rati
                 (164475, 560): 1117,  # FORCES OF HONOR: as its page had it (Oct 2002) before FOH was merged into it, not its last (1.026)
                 (434107, 1426): 1261,  # 3xFclan: as 3xF's page had it (Apr 2007) before it was merged in
                 (1561766, 559): 1070,  # inCredible Gaming: as European Unit's page had it before it was merged in
-                (238681, 1100): 1671}  # The stRuKts: 1st when last saved (Apr 2008), its rating hidden; number 2 had 1.670
+                # Merged clans that were 1st when last saved, where ClanBase hid the rating: one point more than number 2 had,
+                # not an older saved rating of theirs, by request
+                (238681, 1100): 1671,  # The stRuKts, April 2008
+                (1207493, 598): 1552,  # Insomnia, July 2003
+                (1248035, 626): 1898,  # No Name Clan, October 2007
+                (503584, 691): 1213, (503584, 1592): 1186}  # Sixth Sense^, February 2005
 # ... and clans ranked by the best rating any of their accounts ever had in a ladder, not the last one, by request
 BEST_RATINGS = {754091}  # The pers0wnages Clan
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
