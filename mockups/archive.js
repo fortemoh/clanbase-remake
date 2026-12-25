@@ -372,15 +372,10 @@
       return;
     }
     const snaps = L.snaps.slice().reverse();
-    // A ladder shows its All clans list only, by request; a cup keeps its saved dates to pick from, and a search
-    const pick = !(L.all && L.all.length);
-    el.innerHTML = pick ? `
-      <div class="toolbar">
-        <select class="input sel" aria-label="Snapshot">${snaps.map((s, i) => `<option value="${i}">${day(s.t)}${s.size ? ` · ${s.size}` : ''}</option>`).join('')}</select>
-        <input class="input" type="search" placeholder="Find a clan…" aria-label="Find a clan">
-      </div><div class="list"></div>` : '<div class="list"></div>';
-    const sel = el.querySelector('select') || { value: 'all' };
-    const input = el.querySelector('input[type="search"]') || { value: '' };
+    // No date picker or search above it, by request: a ladder shows its All clans list, a cup its last saved standings
+    el.innerHTML = '<div class="list"></div>';
+    const sel = { value: L.all && L.all.length ? 'all' : '0' };
+    const input = { value: '' };
     // rows: [rank, cid, name, tag, country, rating, w, l, d, streak, act30, nr1, group, rounds, cupIcon, cupTitle]
     const cols = [
       { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
@@ -470,10 +465,6 @@
         : rankRow(m.r, m.pos ? place(m.pos, L.kind === 'cup') : '<span class="rank-n">·</span>', m.pos))),
       { per: 50, cls: 'compact' });
     };
-    if (pick) {
-      sel.addEventListener('change', draw);
-      input.addEventListener('input', debounce(draw));
-    }
     draw();
   }
 
