@@ -3,7 +3,8 @@
 // mockups/old-nicks.json: the other nicknames each old player used, as on their archive page, so people
 //   find their account by any of them.
 // mockups/old-standings.json: {ladder: {clan: [rating, w, l, d, streak]}} for the open ladders, as in
-//   their "All clans" ranking. ClanBase hid the rating of the clan on rank 1: such a clan gets one point
+//   their "All clans" ranking. ClanBase hid the rating of the clan on rank 1: such a clan gets the lowest it
+//   can have been, as the ranking shows it ("1.900+", leastRatings in mockups/archive.js), and at least one point
 //   more than the next one below it there, which keeps its place. An unknown record stays null.
 // mockups/clan-facts.json: every clan's flag, games and awards, for the players' pages, which would need a big file for each clan
 // mockups/sitemap.txt: the pages search engines should know about; players' pages are left out on purpose.
@@ -26,8 +27,14 @@ export function oldNicks() {
 
 export function oldStandings() {
   return Object.fromEntries(Object.keys(LADDERS).map((lid) => {
-    const { all } = JSON.parse(readFileSync(new URL(`data/l/${lid}.json`, SITE), 'utf8'));
-    const rating = (r, i) => r[5] ?? (all.slice(i).find((x) => x[5] != null)?.[5] ?? 999) + 1;
+    const { all, snaps } = JSON.parse(readFileSync(new URL(`data/l/${lid}.json`, SITE), 'utf8'));
+    const rating = (r, i) => {
+      if (r[5] != null) return r[5];
+      const above = all.slice(0, i).findLast((x) => x[5] != null)?.[5] ?? Infinity, below = all.slice(i).find((x) => x[5] != null)?.[5] ?? 999;
+      const top = snaps.filter((s) => s.rows.some((x) => x[1] === r[1] && x[0] === 1 && x[5] == null)).sort((a, b) => b.t.localeCompare(a.t))[0];
+      const second = top?.rows.find((x) => x[0] === 2 && x[5] != null)?.[5] ?? 0; // what number 2 had in the last ranking it topped
+      return Math.max(second > above ? 0 : second, below + 1);
+    };
     return [lid, Object.fromEntries(all.map((r, i) => [r[1], [rating(r, i), r[6], r[7], r[8], r[9] || 0]]))];
   }));
 }

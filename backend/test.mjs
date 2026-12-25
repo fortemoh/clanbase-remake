@@ -545,6 +545,7 @@ test('a hidden rating keeps its place, and a missing record is counted from the 
   const all = JSON.parse(await (await assets.fetch(new Request(`${SITE}/data/l/595.json`))).text()).all;
   const i = all.findIndex((r) => r[1] === 1740064); // PURE!, first when its last ranking was saved
   assert.equal(all[i][5], null);
+  assert.equal((await get(1247512, 595)).rating, 1900, 'Team VaKarM: what number 2 had, as the ranking shows it');
   assert.equal((await get(1740064, 595)).rating, all[i + 1][5] + 1);
   const forte = await get(9000001, 560);
   assert.equal(forte.rating, 1612);
