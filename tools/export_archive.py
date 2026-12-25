@@ -43,7 +43,7 @@ DB = Path(os.environ.get('CB_DB') or ROOT / 'data' / 'clanbase-mohaa' / 'clanbas
 DATASET = ROOT / 'data' / 'clanbase-mohaa'  # forum, cup reports and logs, also when CB_DB names a trial build
 OUT = ROOT / 'mockups' / 'data'
 
-CLAN_SHARDS, MATCH_SHARDS, PLAYER_SHARDS = 500, 1000, 200
+CLAN_SHARDS, MATCH_SHARDS, PLAYER_SHARDS, TEXT_SHARDS = 500, 1000, 200, 250
 # forte comes from ScrimBase (scraper/import_forte.py), which ran MOHAA ladders after ClanBase;
 # it gets an id far above ClanBase's own clan ids (the highest is about 2.7 million)
 FORTE = ROOT / 'data' / 'extra' / 'forte.json'
@@ -1613,6 +1613,16 @@ def main():
         same = {pl for b, pl in mine if b == n} or {pl for b, pl in mine if min(len(b), len(n)) >= 4 and (b.endswith(n) or n.endswith(b))}
         return next(iter(same)) if len(n) >= 2 and len(same) == 1 else None
 
+    # A match page reads its m/ file at once. A long report is cut short there and whole in x/, read when someone opens it
+    long_texts = defaultdict(dict)
+
+    def cut(wid, n, html):
+        text = re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', html))).strip()
+        if len(text) <= 400:
+            return [html]
+        long_texts[int(wid) % TEXT_SHARDS].setdefault(int(wid), {}).setdefault('reports', {})[n] = html
+        return [html_lib.escape(text[:300].rsplit(' ', 1)[0]) + '…', 1]
+
     extras_file = DATASET / 'match-extras.json'
     for wid, x in (json.loads(extras_file.read_text()) if extras_file.exists() else {}).items():
         m = mshards[int(wid) % MATCH_SHARDS].get(int(wid))
@@ -1632,8 +1642,10 @@ def main():
         said.sort(key=lambda r: canon(r['cid']) != m['c1'])
         m['cup'] = {'lineups': sides, 'report': None, 'comments': [], 'reports': [
             [nickname(poster(r['pid'], r['cid'], r['nick'])[0], r['nick']), *poster(r['pid'], r['cid'], r['nick']),
-             ours.get(canon(r['cid'])) or (clan_label(r['cid']) if r['cid'] else None), canon(r['cid']) if canon(r['cid']) in kept_cids else None, r['date'], r['html']]
-            for r in said]}
+             ours.get(canon(r['cid'])) or (clan_label(r['cid']) if r['cid'] else None), canon(r['cid']) if canon(r['cid']) in kept_cids else None, r['date'], *cut(wid, n, r['html'])]
+            for n, r in enumerate(said)]}
+    for n, d in long_texts.items():
+        dump(OUT / 'x' / f'{n}.json', d)
     for n, d in mshards.items():
         dump(OUT / 'm' / f'{n}.json', d)
 

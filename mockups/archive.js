@@ -8,7 +8,7 @@
   const app = document.getElementById('app');
   const { cbUrl, cbParams: params, cbImg, cbCup: cup, cbCupGif: cupGif } = window; // partials.js
   const live = window.cbLive; // early.js: what the live league (backend/) knows, or null where it isn't running
-  const SHARDS = { c: 500, m: 1000, p: 200 };
+  const SHARDS = { c: 500, m: 1000, p: 200, x: 250 };
 
   // ---------- helpers
   const cache = new Map();
@@ -23,6 +23,7 @@
   };
   const clanShard = (cid) => get(`c/${cid % SHARDS.c}.json`).then((s) => s[cid]);
   const matchShard = (wid) => get(`m/${wid % SHARDS.m}.json`).then((s) => s[wid]);
+  const textShard = (wid) => get(`x/${wid % SHARDS.x}.json`).then((s) => s[wid] || {}); // long reports, only read when opened
   const playerShard = (pid) => get(`p/${Number(pid.split(':')[1]) % SHARDS.p}.json`).then((s) => s[pid]);
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -851,13 +852,19 @@
         </section>
       </div>
       ${M.cup ? cupExtras(M.cup) : ''}`;
+    app.querySelectorAll('.read-on').forEach((el) => el.addEventListener('toggle', async () => {
+      const texts = await textShard(id).catch(() => null);
+      if (!texts) { el.open = false; return; }
+      el.previousElementSibling.innerHTML = texts.reports[el.dataset.report];
+      el.remove();
+    }, { once: true }));
     app.querySelectorAll('[data-emblem]').forEach((el) => window.cbEmblem && el.insertAdjacentHTML('beforeend', window.cbEmblem()));
   }
 
   // What ClanBase's match page had: both lineups (player of the match marked), the match report or both clans' own, and the comments
   function cupExtras(X) {
     const lineups = X.lineups.filter((side) => side.players.length);
-    const comment = (c) => `
+    const comment = (c, n) => `
       <article class="post">
         <header>
           <span class="p-author">${posterA(c[0], c[1], c[2])}</span>
@@ -865,6 +872,7 @@
           <time>${c[5] ? day(c[5], true) : ''}</time>
         </header>
         <div class="p-body">${c[6] || '<span class="dim">(empty)</span>'}</div>
+        ${c[7] ? `<details class="read-on" data-report="${n}"><summary>Read the whole report</summary></details>` : ''}
       </article>`;
     return `
       ${lineups.length ? `<h3 class="sec-h">Lineups</h3><div class="lineups">${lineups.map((side) => `

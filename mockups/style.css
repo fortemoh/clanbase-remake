@@ -789,6 +789,9 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .lineup li:first-child { border-top: 0; }
 .potm { padding: 0 6px; border-radius: 4px; font-size: 9px; line-height: 15px; letter-spacing: .05em; text-transform: uppercase; color: #1d1400; background: var(--gold); }
 .report-post { margin-bottom: 4px; }
+.read-on summary { display: inline-block; margin-top: 6px; color: var(--gold); cursor: pointer; list-style: none; }
+.read-on summary::-webkit-details-marker { display: none; }
+.read-on summary:hover { text-decoration: underline; }
 @media (max-width: 600px) { .lineups { grid-template-columns: 1fr; } }
 
 /* Archive flags: flag-icons SVGs (4:3) */
