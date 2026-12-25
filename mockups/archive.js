@@ -734,8 +734,9 @@
     // the ones it was on when ClanBase was last saved, most played first
     const wasOn = () => {
       const played = (l) => (l[5] || 0) + (l[6] || 0) + (l[7] || 0);
-      const rows = C.ladders.filter((l) => l[4] != null && all[l[0]]?.[1] === 'ladder').sort((x, y) => played(y) - played(x)).slice(0, Math.max(4, facts.length));
-      return rows.length && `<h3 class="sec-h">Ladders</h3><ul class="facts">${rows.map((l) => `<li${l[5] == null ? '' : ` title="${l[5]}–${l[6]}–${l[7]}"`}><span>${ladderA(l[0], short(lname.get(l[0])))}</span><b class="rating">${rating(l[4])}</b></li>`).join('')}</ul>`;
+      const first = (l) => l[4] == null && l[3] === 1; // 1st, where ClanBase hid the rating: the gold ladder instead
+      const rows = C.ladders.filter((l) => (l[4] != null || first(l)) && all[l[0]]?.[1] === 'ladder').sort((x, y) => played(y) - played(x)).slice(0, Math.max(4, facts.length));
+      return rows.length && `<h3 class="sec-h">Ladders</h3><ul class="facts">${rows.map((l) => `<li${l[5] == null ? '' : ` title="${l[5]}–${l[6]}–${l[7]}"`}><span>${ladderA(l[0], short(lname.get(l[0])))}</span><b class="rating">${first(l) ? place(1) : rating(l[4])}</b></li>`).join('')}</ul>`;
     };
     const overview = (ladders = wasOn(), buttons) => {
       const beside = [ladders, bestAwards(Math.max(4, facts.length))].filter(Boolean);
