@@ -615,7 +615,7 @@
     const top = (name, actions = '') => frame({
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › ${view === 'home' ? `<span>${esc(name)}</span>` : `<a href="${cbUrl.clan(id)}">${esc(name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
       title: `<h1>${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span></h1>`,
-      sub: [C.country && esc(C.country), ...gameNames(C.games), C.source && `From ${esc(C.source)}`, T?.clan.killed && 'No longer active'],
+      sub: [C.country && esc(C.country), ...gameNames(C.games), C.solo && 'One player’s 1on1 account', C.source && `From ${esc(C.source)}`, T?.clan.killed && 'No longer active'],
       actions,
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
@@ -633,7 +633,7 @@
         <ul class="facts">${rows.map((a) => `<li title="${PLACES[a[0]]}"><img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="${PLACES[a[0]]}"><span>${awardA(a, short)}</span></li>`).join('')}</ul>`;
     };
     // An old clan nobody runs: its members can take it over
-    const wayBack = (now = T) => { if (!fresh && !now?.members.some((m) => m.leader)) window.cbTakeOver?.(me, id, C, C.name, now).catch(() => {}); };
+    const wayBack = (now = T) => { if (!fresh && !C.solo && !now?.members.some((m) => m.leader)) window.cbTakeOver?.(me, id, C, C.name, now).catch(() => {}); };
 
     if (view === 'log') {
       // ClanBase's clan log: [date, icon, entry html (built by the export, players linked)]
@@ -882,7 +882,7 @@
   // ---------- player
   // Laid out like ClanBase's own player pages: the profile, and a table of the clans with the name in each. Next to the profile the
   // best awards of those clans. clans: [{cid, clan, nick, first, last, leads}], without dates for one they are only in here
-  async function playerBoxes({ nick, country, games, id, clans, user }) {
+  async function playerBoxes({ nick, country, games, id, clans, user, solo = [] }) {
     const { countries = [], clans: facts = {}, awards = {} } = await window.cbFetch(window.cbDataUrl('clan-facts.json', '/')).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); // backend/extract.mjs
     const year = (d) => (d || '').slice(0, 4), till = (y) => (y > '2020' ? 'now' : y), span = (a, b) => (till(a) === till(b) ? till(a) : `${a}–${till(b)}`); // (Forte's own list is of today)
     const seen = clans.flatMap((c) => [year(c.first), year(c.last)]).filter((y) => y && y <= '2013').sort(); // when ClanBase closed
@@ -890,7 +890,7 @@
       ['ClanBase ID', id.startsWith('hid') && id.slice(4)], ['On ClanBase', seen.length && span(seen[0], seen.at(-1))], ['Last seen', lastSeen(user)]].filter(([, v]) => v);
 
     const room = Math.max(4, profile.length);
-    const won = clans.flatMap((c) => (awards[c.cid] || []).map((a) => [...a, c])) // [GIF, name, ladder or cup, 1: first league, date, clan]: by importance (byImportance)
+    const won = [...clans, ...solo].flatMap((c) => (awards[c.cid] || []).map((a) => [...a, c])) // [GIF, name, ladder or cup, 1: first league, date, clan]: by importance (byImportance)
       .sort((a, b) => awardKind(a[0], a[1]) - awardKind(b[0], b[1]) || placeOf(a[0]) - placeOf(b[0]) || b[3] - a[3] || b[4].localeCompare(a[4]));
     const list = won.map(([gif, name, lid, , , c], i) => `<li title="${PLACES[gif] || ''}"${i < room ? '' : ' hidden'}><img class="cb-icon" src="${esc(cbImg(gif))}" alt="${PLACES[gif] || ''}"><span>${lid ? ladderA(lid, name) : esc(name)}</span><span class="of">${oldClanA(c.cid, nameNow(c.cid, c.clan), '', '')}</span></li>`);
 
@@ -957,6 +957,7 @@
       const had = was.get(c.cid), days = [had?.first, had?.last, c.first, c.last].filter(Boolean).sort();
       was.set(c.cid, had ? { ...had, first: days[0], last: days.at(-1), leader: had.leader || c.leader } : { ...c });
     }));
+    const solo = pages.flatMap((x) => x.solo || []); // their own accounts for the 1on1 ladders: not clans, but the awards count (tools/solo_accounts.py)
     const clans = [...was.values()].filter((c) => !goneClan(c.cid)), games = ['aa', 'sh'].filter((g) => pages.some((x) => x.games?.includes(g)));
     setGame((P.games || [])[0]);
     const nick = back?.user?.nick || back?.nick || P.nick; // whoever has the account back can rename it, and the admin every page
@@ -967,7 +968,7 @@
       const here = back?.user && back.clans.find((k) => String(k.id) === String(c.cid));
       return here ? !!here.leader : back?.leads?.includes(Number(c.cid)) || (!!c.leader && !clansNow.get(Number(c.cid))?.led);
     };
-    const boxes = await playerBoxes({ nick, country: P.country, games, id, user: back?.user, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c) })) });
+    const boxes = await playerBoxes({ nick, country: P.country, games, id, solo, user: back?.user, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c) })) });
     document.title = `ClanBase — ${nick}`;
     // Theirs: they can rename it. Nobody's yet: the admin can invite them, anyone else can say it's them
     const viewer = back && visitor, me = back?.user ? null : viewer;

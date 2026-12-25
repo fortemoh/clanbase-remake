@@ -180,6 +180,7 @@ const openOld = (c, C) => ['INSERT OR IGNORE INTO clans (id, name, tag, country,
 async function oldClan(c, what) { // the old clan someone wants to take over or change
   const C = await archiveClan(c, int(c.body.id, 'The clan', 1, FIRST_CLAN - 1));
   if (!C) fail('Clan not found.', 404);
+  if (C.solo && what === 'take over') fail('This was one player’s own 1on1 account, not a clan.');
   if (!await role(c, C.id) && !await wasIn(c, C)) fail(`Only its members can ${what} this clan.`, 403);
   const k = await c.db.one('SELECT removed FROM clans WHERE id = ?', C.id);
   if (k?.removed === 1) fail('The admin has closed this clan.', 403);

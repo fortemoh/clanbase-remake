@@ -30,6 +30,7 @@ from datetime import datetime
 from pathlib import Path
 
 from add_players import add as add_players
+from solo_accounts import hide as hide_solo
 from clan_requests import apply as apply_clan_requests
 from earlier_members import add as add_earlier_members
 from merge_ladders import merge as merge_ladders
@@ -1715,6 +1716,7 @@ def main():
     flags_from_pages(OUT)
 
     clan_icons(OUT)
+    hide_solo(OUT)
 
     files = list(OUT.rglob('*.json'))
     size = sum(f.stat().st_size for f in files)

@@ -67,7 +67,7 @@ The layout and palette follow the original `cb_black_1024.css`: the black backgr
 
 - Game icons: the transparent ones from [`fortemoh/moh-icons`](https://github.com/fortemoh/moh-icons) (`icons/mohaa-transparent.svg`, `icons/mohaa-spearhead-transparent.svg`), in [`mockups/img/`](mockups/img) as `mohaa.svg` and `mohaa-spearhead.svg`.
 - Award icons in [`mockups/img/cb/`](mockups/img/cb): ClanBase's own `smallcup`, `ladder` and `cup` GIFs, saved from the Wayback Machine. As on ClanBase, each clan's icon sits next to its name, and its tooltip lists the clan's awards.
-- Flags: the archive pages use [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis (MIT), in [`mockups/img/flags/`](mockups/img/flags); European regions get the EU flag and ClanBase's "International" the UN flag. The design mockups draw their flags in CSS. Every other graphic is inline SVG.
+- Flags: the archive pages use [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis (MIT), in [`mockups/img/flags/`](mockups/img/flags); European regions get the EU flag (Benelux and Scandinavia ClanBase's own) and ClanBase's "International" the UN flag. The design mockups draw their flags in CSS. Every other graphic is inline SVG.
 - Font: [Questrial](https://fonts.google.com/specimen/Questrial) (SIL Open Font License) in [`mockups/fonts/`](mockups/fonts), for headings where Century Gothic isn't installed.
 - Browser tab icon: [`mockups/img/icon.svg`](mockups/img/icon.svg), the CB emblem made simpler.
 
@@ -88,3 +88,5 @@ A clan with a cup shows its best one, and only that, in every ranking, on its pa
 A few things are set by request rather than taken from ClanBase: ratings (`RATING_FIXES`: Machinae Supremacy, Team KnockOut | Area51, 27th Rifle Regiment; `BEST_RATINGS`: The pers0wnages Clan is ranked by its best saved rating in each ladder instead of its last), a removed match (`REMOVED_MATCHES`), clans hibernating in one ladder (`HIBERNATED_IN`), clan leaders (`LEADERS`) and a clan's country (`CLAN_COUNTRIES`). Member lists are sorted A to Z.
 
 Forum threads show each reply under the post it answers (`reply_tree` in `scraper/build_forum.py`), one card per comment; "RE:" titles and quotes that repeat the post above are left out.
+
+A player's own account for the 1on1 ladders isn't shown as a clan ([`tools/solo_accounts.py`](tools/solo_accounts.py)): it is left out of the search, the number of clans and its player's clans, and keeps its place in the 1on1 rankings and its awards.

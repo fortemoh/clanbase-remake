@@ -398,13 +398,13 @@
           : `<button class="btn btn-xs answer-clan" data-id="${i.id}" data-do="ask">Join</button><button class="btn-ghost btn-xs answer-clan" data-id="${i.id}" data-do="unask">No thanks</button>`}</span>`]), 'roomy') : ''}
       ${me.wars.length ? h3('Wars') + warList(me.wars, me.ladders, lead, me.clans.length === 1 ? me.clans[0].id : 0) : ''}
       ${h3(`Clans${theirs.length ? ` <small>${theirs.length}</small>` : ''}`)}
-      ${theirs.length ? `<div class="roster${half < theirs.length ? '' : ' one'}"><ul class="people">${theirs.slice(0, half).join('')}</ul>${half < theirs.length ? `<ul class="people">${theirs.slice(half).join('')}</ul>` : ''}</div>` : note('You are not in a clan yet. Start one, or open a clan’s page and ask to join.')}
-      <div class="acts" style="margin-top:14px"><button class="btn-ghost" id="new">Start a clan</button><button class="btn-ghost" id="more">Add an old account</button></div>
+      ${theirs.length ? `<div class="roster${half < theirs.length ? '' : ' one'}"><ul class="people">${theirs.slice(0, half).join('')}</ul>${half < theirs.length ? `<ul class="people">${theirs.slice(half).join('')}</ul>` : ''}</div>` : note('You are not in a clan yet. Create one, or open a clan’s page and ask to join.')}
+      <div class="acts" style="margin-top:14px"><button class="btn-ghost" id="new">Create a clan</button><button class="btn-ghost" id="more">Claim an old account</button></div>
       <form class="form" id="new-form" style="margin-top:10px" hidden>
         ${field('Name', '<input class="input" name="name" maxlength="40" required>')}
         ${field('Tag', '<input class="input" name="tag" maxlength="12">')}
         ${field('Country', countrySelect(me.user.country))}
-        <div class="acts"><button class="btn">Start the clan</button></div>
+        <div class="acts"><button class="btn">Create the clan</button></div>
       </form>
       ${waiting.length ? h3('Old accounts you asked for') + table([['Player'], ['Clans'], ['', 'num']], waiting.map(waitRow), 'roomy') : ''}
       <div id="old" style="margin-top:10px" hidden></div>

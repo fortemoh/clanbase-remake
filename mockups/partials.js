@@ -38,8 +38,8 @@
     if (view) qs.set('view', view);
   }
   // Country -> flag file in img/flags (flag-icons by Panayiotis Lipiridis, MIT). European regions get the EU flag,
-  // ClanBase's "International" the UN flag; Benelux, North America, Tibet, Serbia and Montenegro and Yugoslavia ClanBase's own flags
-  // for them (x-bnl, x-na, x-ti, x-cs, x-yu); anything unknown gets no flag.
+  // ClanBase's "International" the UN flag; Benelux, Scandinavia, North America, Tibet, Serbia and Montenegro and Yugoslavia ClanBase's
+  // own flags for them (x-bnl, x-sca, x-na, x-ti, x-cs, x-yu); anything unknown gets no flag.
   window.cbFlags = {
     Afghanistan: 'af', Albania: 'al', Algeria: 'dz', Argentina: 'ar', Australia: 'au', Austria: 'at', Azerbaijan: 'az',
     Belgium: 'be', 'Bosnia Herzegovina': 'ba', 'Bosnia Herzegowina': 'ba', Brazil: 'br', Bulgaria: 'bg', Canada: 'ca',
@@ -58,7 +58,7 @@
     Turkey: 'tr', USA: 'us', Ukraine: 'ua', 'United Arab Emirates': 'ae', 'United Kingdom': 'gb', Uruguay: 'uy',
     Uzbekistan: 'uz', Venezuela: 've', Vietnam: 'vn', Belarus: 'by', 'Belarus Republic': 'by', Georgia: 'ge', Armenia: 'am', India: 'in',
     Indonesia: 'id', 'Korea, Republic of': 'kr', Greenland: 'gl', Andorra: 'ad', Monaco: 'mc', Gibraltar: 'gi',
-    Benelux: 'x-bnl', Scandinavia: 'eu', Skandinavia: 'eu', 'Baltic states': 'eu', 'Eastern Europe': 'eu',
+    Benelux: 'x-bnl', Scandinavia: 'x-sca', Skandinavia: 'x-sca', 'Baltic states': 'eu', 'Eastern Europe': 'eu',
     'Iberian Peninsula': 'eu', _i: 'un', at: 'at', ca: 'ca', ch: 'ch', co: 'co', cz: 'cz', ie: 'ie', iq: 'iq',
     lu: 'lu', mn: 'mn', tn: 'tn', to: 'to', vn: 'vn'
   };

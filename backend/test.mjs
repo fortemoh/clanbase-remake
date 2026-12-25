@@ -875,6 +875,17 @@ test('everyone sees the names old clans go by here, not the new or closed ones',
   assert.deepEqual(await list(), []);
 });
 
+test('a player\'s own 1on1 account is not a clan: not in the search or among their clans, and not taken over', async () => {
+  const [admin, a] = [await login('11111'), await login('22222')];
+  await become(a, admin, PSTN);
+  assert.match(await a.no(400, 'clans/take', { id: 867216 }), /1on1 account/);
+  const read = async (f) => (await assets.fetch(new Request(`${SITE}/data/${f}`))).json();
+  assert.ok(!(await read('search-clans.json')).some((r) => r[0] === 867216));
+  const P = (await read(`p/${2647486 % 200}.json`))[PSTN];
+  assert.deepEqual([P.clans.some((c) => c.cid === 867216), P.solo.map((c) => c.cid)], [false, [867216]]);
+  assert.equal((await read('search-players.json')).find((r) => r[0] === PSTN)[3], P.clans.length);
+});
+
 test('a clan everyone left can be taken over again', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await become(a, admin, PSTN);
