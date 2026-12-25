@@ -671,9 +671,17 @@ def shown_first(r, e):
         return (r['region'] == 'Europe' and not LEFT_OUT_LADDERS.search(r['name'] or '') and r['lid'] not in LEFT_OUT_LADDER_IDS
                 and not (game_of(e) != 'aa' and LEFT_OUT_SH.search(r['name'] or '')))
     short = e.get('short_name') or ''
-    hosted = ((r['cup_series'] or '').lower().startswith('hosted') or '(hosted)' in (r['name'] or '').lower()
-              or (r['cup_series'] is None and re.match(r'^(MoH|SH)\s', short) is not None))
-    return not hosted and r['region'] in (None, 'International') and not re.search(r'\bNA\b', short)  # North America's
+    return not hosted_cup(r, e) and r['region'] in (None, 'International') and not re.search(r'\bNA\b', short)  # North America's
+
+
+def hosted_cup(r, e):
+    short = e.get('short_name') or ''
+    return ((r['cup_series'] or '').lower().startswith('hosted') or '(hosted)' in (r['name'] or '').lower()
+            or (r['cup_series'] is None and re.match(r'^(MoH|SH)\s', short) is not None))
+
+
+# A title for Medal of Honor, where the competition has no page here (as backend/extract.mjs tells them)
+MOH_TITLE, OTHER_GAMES = re.compile(r'MoH|Medal of Honor|\bObj|Deathmatch|\bTDM (Default|Realism)', re.I), re.compile(r'\b(UT|Q[234]|QL|CoD|CS|SoF|BF|DoD|HL)', re.I)
 
 
 def award_key(text):
@@ -878,6 +886,7 @@ def main():
             return more_name(default_name(name), REGION_NAMES.get(r['region'], r['region']))
         return default_name(name) + (' North America' if lid in NORTH_AMERICA else '')
     ladders = {lid: (r, e, shown_name(lid, r, e, name)) for lid, (r, e, name) in ladders.items()}
+    hosted_cups = {award_key(v[0]['name']) for v in dropped.values() if v[0]['kind'] == 'cup' and hosted_cup(v[0], v[1])}
     dropped_cups = {award_key(v[0]['name']) for v in dropped.values() if v[0]['kind'] == 'cup'} | {
         award_key(f"{re.sub(r'^MoH:?AA ', '', v[0]['name'] or '')} ({v[0]['region']}) ladder")
         for v in dropped.values() if v[0]['kind'] == 'ladder' and v[0]['region'] == 'Europe'}
@@ -927,7 +936,9 @@ def main():
         _, _, name = award_parts(title)
         region = re.search(r'\(([^)]+)\) ladder$', name or '')
         key = award_key(name)
-        return not ('(hosted)' in (title or '').lower() or (region and region.group(1) != 'Europe' and key not in award_lid)
+        if '(hosted)' in (title or '').lower() or key in hosted_cups:  # hosted cups have no page here: Medal of Honor's awards are shown, by request
+            return bool(MOH_TITLE.search(title or '') and not OTHER_GAMES.search(title or ''))
+        return not ((region and region.group(1) != 'Europe' and key not in award_lid)
                     or key in dropped_cups or re.sub(r'^moh:?aa ', '', key) in dropped_cups)
 
     def award_row(a, played, matches):
@@ -935,6 +946,8 @@ def main():
         (in both games' ladder of that name: the one with most of its `matches`)."""
         icon, league, name = award_parts(a['title'])
         key = award_key(name)
+        if key in hosted_cups and '(hosted)' not in key:  # ClanBase listed it with the hosted cups, though its title doesn't say so
+            name = f'{name} (hosted)'
         lid = award_lid.get(key) or award_lid.get(re.sub(r'^moh:?aa ', '', key)) or cup_by_title(name or '')
         if not lid and re.fullmatch(r'(?:objective|deathmatch)[^(]* ladder', key):  # the first titles had no region: "Objective 2on2 ladder"
             lid = award_lid.get(key.replace(' ladder', ' (europe) ladder'))
