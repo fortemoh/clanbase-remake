@@ -179,6 +179,8 @@ def nickname(player_id, nick=None):
     n = PLAYER_NICKS.get(player_id, nick)
     if isinstance(n, str) and IP.search(n):  # a clan's game server, listed among its members
         n = IP.sub('', n).strip() or 'Game server'
+    if isinstance(n, str):  # an e-mail address as a nick: the part before the @
+        n = re.sub(r'^([\w.+-]+)@(?:hotmail|gmail|yahoo|msn|live|gmx|web|aol|mail|freemail|interia|onet|wp|o2|sapo|libero|wanadoo|telenet|skynet|planet|home|chello)\.[a-z.]{2,6}$', r'\1', n, flags=re.I)
     return WA.sub('', n).strip() or n if isinstance(n, str) else n
 
 
@@ -361,7 +363,7 @@ def maps_text(m):
 
 
 def no_ip(v):
-    return None if v and IP.search(v) else v
+    return None if v and (IP.search(v) or re.search(r'netcabo\.pt/~?0\d{9}', v)) else v  # nor a site under its owner's phone number
 
 
 def irc_of(v):
@@ -1240,6 +1242,7 @@ def main():
     # clan page now says which membership that was, the page stays: the membership gets none of its own
     own_page = {tuple(k.split('/', 1)) for k in (json.loads(ADDED_PLAYERS.read_text()) if ADDED_PLAYERS.exists() else {})}
     known_before = set(pins.get('memberships', []))
+    listed_before = set(pins.get('listed', []))  # on a clan's list on 25 Dec 2026, before the second lot of older clan pages
     nameless = {r['pid'] for r in q('select cid, pid, hid, nick from roster') if known_before and r['pid'] not in known_before and not r['hid']
                 and player_of.get(r['pid']) == f"pid:{r['pid']}" and any((str(c), nickname(None, r['nick'])) in own_page or (str(c), r['nick']) in own_page
                                                                          for c in {r['cid'], canon(r['cid'])})}
@@ -1318,6 +1321,10 @@ def main():
         # Everyone is shown as a member: suspended players join the clan's main squad, if it had squads at all.
         members = roster.get(cid, []) + [x for a in accounts[1:] for x in roster.get(a, [])]
         latest = roster[cid][0]['last_seen'] if roster.get(cid) else None
+        known = {x['pid'] for x in members} & listed_before
+        if cid in pins.get('listless', []):
+            latest = None  # this account's own list came in later and is older than that of an account merged into it
+        leads = lambda x: x['leader'] if x['cid'] == cid and latest or not known or x['pid'] in known else 0  # older pages don't add leaders
         squads = Counter((x['squad_no'], x['squad']) for x in members if x['last_seen'] == latest and x['squad'])
         main = next((k for k in squads if re.search(r'member', k[1], re.I)), None) or (squads.most_common(1)[0][0] if squads else (None, None))
 
@@ -1340,11 +1347,11 @@ def main():
             # [player id, nick, country, squad, leader, status, first seen, last seen, squad number,
             #  member since, trustee, on the latest saved page]; the latest page's members come first, in its order
             'roster': [[link_to(x['hid'], x['pid']), nickname(link_to(x['hid'], x['pid']), x['nick']), x['country'],
-                        squad_of(x['squad']) or (squad_of(main[1]) if x['status'] == 'suspended' else None), x['leader'], 'member',
+                        squad_of(x['squad']) or (squad_of(main[1]) if x['status'] == 'suspended' else None), leads(x), 'member',
                         (x['first_seen'] or '')[:10], (x['last_seen'] or '')[:10],
                         x['squad_no'] if x['squad'] else (main[0] if x['status'] == 'suspended' else None),
                         x['member_since'], x['trustee'], int(x['last_seen'] == latest),
-                        json.loads(x['fields']) if 'fields' in x.keys() and x['fields'] else {}]
+                        json.loads(x['fields']) if 'fields' in x.keys() and x['fields'] else {}, int(bool(known) and x['pid'] not in known)]
                        for x in members],
             'cup': (lambda c: (lambda ic, t: {'icon': ic, 'title': t} if ic else None)(*cup_of(c.get('icon'), c.get('awards') or [])))(
                 max((clan_extra[a].get('cup') or {} for a in accounts), key=lambda c: c.get('seen') or '')),
@@ -1394,7 +1401,7 @@ def main():
                     pl = link_to(x['hid'], x['pid'])
                     clan['roster'].append([pl, nickname(pl, x['nick']), x['country'], squad_of(x['squad']), 0, 'member', day, day, x['squad_no'], None, 0, 0])
         seen, kept = set(), []
-        for row in sorted(clan['roster'], key=lambda row: -row[11]):  # everyone once; the current list wins
+        for row in sorted(clan['roster'], key=lambda row: (-row[11], sum(row[13:]))):  # everyone once; the current list wins, then what was known before
             keys = {k for k in (row[0], 'nick:' + (row[1] or '').strip().lower()) if k}
             if not keys & seen or row[11] and row[0] and row[0] not in seen:  # two people of one nick on the current list are two
                 kept.append(row)
@@ -1440,7 +1447,7 @@ def main():
     for d in shards.values():  # players' countries set by request, on every clan's list
         for clan in d.values():
             for row in clan.get('roster', []) if isinstance(clan, dict) else []:
-                del row[12:]  # the clans' own columns (connection, weapon, task...) are not shown
+                del row[12:]  # the clans' own columns (connection, weapon, task...) are not shown; nor whether it came in later
                 if row[0] in PLAYER_COUNTRIES:
                     row[2] = PLAYER_COUNTRIES[row[0]]
     for cid, rename in CLAN_NICKS.items():
@@ -1767,6 +1774,8 @@ def main():
                     subj = ''  # "RE:..." (the reply sits under the post it answers), or the message's own first words
                 body = re.sub(r'(?:<br>\s*){3,}', '<br><br>', unquote(po['html'], by_id.get(po.get('parent'))))
                 body = re.sub(r'^(?:\s*<br>)+|(?:<br>\s*)+$', '', body.strip())
+                if re.search(r'\bAge\s*:\s*\d', body):  # a pasted profile
+                    body = re.sub(r'(?:<br>\s*)?\b(?:Sex|Age|Location|City|Real name)\s*:[^<]{1,40}(?=<br>|$)', '', body)
                 up = (by_id.get(po.get('parent')) or {}).get('subject') or ''
                 if re.match(r're\w', subj, re.I) and up.lower().endswith(subj[2:].lower()):
                     subj = ''  # "RE:Problems", whose ":P" ClanBase turned into a smiley

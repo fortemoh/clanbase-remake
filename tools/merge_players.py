@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
+PINS = Path(__file__).resolve().parent.parent / 'data' / 'extra' / 'pins-2026-12-25.json'  # as in export_archive.py
 # page that goes -> page that stays
 PLAYER_MERGES = {
     # fcuk:'s own old lists (the pages of North America's clans) name two people it already had
@@ -772,6 +773,13 @@ def load(p):
     return json.loads(p.read_text(encoding='utf-8'))
 
 
+def shown_there(cid, player, held={}):
+    """The nick a clan's page showed a merged player under on 25 Dec 2026, before older clan pages brought more of their memberships."""
+    if not held:
+        held['of'] = load(PINS).get('shown', {}) if PINS.exists() else {}
+    return held['of'].get(str(cid), {}).get(player)
+
+
 def dump(p, data):
     p.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
@@ -841,7 +849,7 @@ def one_player(out, gone, kept, one_nick, found):
         if f.parent.name != 'c':
             continue
         clans = load(f)
-        for C in clans.values():
+        for cid, C in clans.items():
             roster = C.get('roster') or []
             for r in roster:
                 r[0] = kept if r[0] == gone else r[0]
@@ -851,6 +859,7 @@ def one_player(out, gone, kept, one_nick, found):
             if not mine:
                 continue
             stays = next((r for r in mine if r[1].lower() == A['nick'].lower()), mine[0])
+            stays = max((r for r in mine if r[1] == shown_there(cid, kept)), key=lambda r: (r[11], r[4] or 0), default=stays)
             C['roster'] = [r for r in roster if r[0] != kept or r is stays]
         dump(f, clans)
 
@@ -915,6 +924,7 @@ def move_clans(out, src, dst, cids):
         for row in C['roster']:
             row[0] = dst if row[0] == src else row[0]
         his = sorted((row for row in C['roster'] if row[0] == dst), key=lambda row: (-row[11], row[1].lower() != T['nick'].lower()))
+        his = sorted((row for row in his if row[1] == shown_there(cid, dst)), key=lambda r: (-r[11], -(r[4] or 0))) or his
         C['roster'] = [row for row in C['roster'] if row[0] != dst or row is his[0]]
         dump(f, clans)
         log = out / 'log' / f'{cid}.json'
