@@ -306,6 +306,7 @@
     let L;
     try { L = await get(`l/${id}.json`); } catch { return fail('Ladder'); }
     if (L.merged_into) { location.replace(`${cbUrl.ladder(L.merged_into)}${location.hash}`); return; } // tools/merge_ladders.py
+    L.least = L.kind === 'cup' ? new Map() : leastRatings(L);
     if (clansGone.size) { // clans the admin killed are off its rankings and standings (the saved ranks stay as they were)
       L.all = L.all?.filter((r) => !goneClan(r[1]));
       L.snaps.forEach((x) => { x.rows = x.rows.filter((r) => !goneClan(r[1])); });
@@ -354,7 +355,7 @@
       const o = old.get(c.id) || [];
       const row = [null, c.id, c.name, c.tag, c.country, c.rating, c.w, c.l, c.d, c.streak, null, null, null, null, o[14], o[15]];
       L.all = L.all.filter((r) => r[1] !== c.id);
-      const at = L.all.findIndex((r) => r[5] != null && r[5] < c.rating);
+      const at = L.all.findIndex((r) => (r[5] ?? L.least.get(r[1]) ?? Infinity) < c.rating);
       L.all.splice(at < 0 ? L.all.length : at, 0, row);
     });
     L.live = R.wars.map((w) => {
@@ -363,6 +364,21 @@
       return [w.id, warDate(w), w.c1, w.n1, w.c2, w.n2, s1, s2, done ? `${['draw', 'clan1', 'clan2'][w.result]}${w.noshow ? ' (noshow)' : ''}` : '', `${w.map1} / ${w.map2}`, 1, L.snaps.some((s) => s.size) ? `${w.size}on${w.size}` : null];
     });
     L.match_total += L.live.length;
+  }
+
+  // ClanBase hid the rating of number 1, so a clan last saved there has none: clan -> the lowest it can have been, which is
+  // what number 2 had in the last ranking it topped. A few on a merged ladder have a lower place than that: what the clan
+  // under them has, so the list stays in order.
+  function leastRatings(L) {
+    const all = L.all || [], out = new Map();
+    const near = (i, step) => { let k = i + step; while (all[k] && all[k][5] == null) k += step; return all[k]?.[5]; };
+    all.forEach((r, i) => {
+      if (r[5] != null) return;
+      const top = L.snaps.filter((x) => x.rows.some((y) => y[1] === r[1] && y[0] === 1 && y[5] == null)).sort((a, b) => b.t.localeCompare(a.t))[0];
+      const second = top?.rows.find((y) => y[0] === 2 && y[5] != null)?.[5];
+      if (second != null) out.set(r[1], second > (near(i, -1) ?? Infinity) ? near(i, 1) ?? second : second);
+    });
+    return out;
   }
 
   function rankingPane(L, el) {
@@ -402,7 +418,7 @@
         ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
           `<span class="rank-cell">${place(pos, L.kind === 'cup')}</span>`,
           `<span class="clan-cell">${flag(r[4])}${rankedA(r)}${L.now?.has(r[1]) ? '<span class="on-now" role="img" aria-label="Plays now" title="Plays now"></span>' : ''}${L.dare ? L.dare(r[1]) : ''}</span>`,
-          `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
+          r[5] == null && L.least.has(r[1]) ? `<span class="rating" title="At least ${rating(L.least.get(r[1]))}: ClanBase hid the rating of number 1">${rating(L.least.get(r[1]))}+</span>` : `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
           streak(r[9]),
         ] })), { per: 50, cls: 'compact' });
         return;
