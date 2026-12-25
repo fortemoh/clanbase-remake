@@ -20,6 +20,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+PINS = ROOT / 'data' / 'extra' / 'pins-2026-12-25.json'  # as in export_archive.py
 DATA = ROOT / 'mockups' / 'data'
 SOURCE = ROOT / 'tools' / 'scrimbase.json'
 CLANS, MATCHES, PLAYERS, RECENT = 500, 1000, 200, 50  # as in export_archive.py
@@ -79,6 +80,7 @@ def add(out=DATA, source=SOURCE):
     if not source.exists():
         return 0
     S = load(source)
+    current = load(PINS).get('current', {}) if PINS.exists() else {}  # who was on these clans' lists on 25 Dec 2026
     clans, matches, players = Shards(out / 'c', CLANS), Shards(out / 'm', MATCHES), Shards(out / 'p', PLAYERS)
     first_new = next(cid for cid, k in S['clans'].items() if k['new'])
     if first_new in clans.of(first_new):
@@ -157,6 +159,9 @@ def add(out=DATA, source=SOURCE):
                 leads = int(k['new'] and role == 2 and not any(r[4] for r in C['roster']))
                 on[pl] = [pl, nick, land or P['country'], None, leads, 'member', start, end, None, None, int(role == 1), 1]
                 C['roster'].append(on[pl])
+            elif not on[pl][11] and pl in current.get(str(cid), ()):  # on an older page of the clan too, which isn't its list
+                on[pl][1:4], on[pl][6:9] = [nick, land or P['country'], None], [min(filter(None, (on[pl][6], start))), end, None]
+                on[pl][10:12] = [int(role == 1), 1]
             m = next((x for x in P['clans'] if x['cid'] == cid), None)
             if m:
                 m['first'], m['last'] = min(filter(None, (m['first'], start))), max(m['last'] or '', end)

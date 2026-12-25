@@ -268,6 +268,7 @@ SAME_PERSON = {428502: {'karma (wa)', "Syn'gy"}}  # Synergy's earlier membership
 LEADERS = {1236971: 'hid:2103378',  # MyGspot Gaming: bassie
            428502: 'Ma$ta J'}  # Team KnockOut | Area51
 # ... and members brought back from an account's older saved pages (scraper/extra_members.py), shown in one list
+ADDED_PLAYERS = ROOT / 'tools' / 'added_players.json'
 EXTRA_MEMBERS = ROOT / 'data' / 'extra' / 'extra-members.json'
 EXTRA_ONE_LIST = {1236971}  # MyGspot Gaming: shown as one list; elsewhere they join the clan's playing squad
 EXTRA_MEMBER_PLAYERS = {'RelaX': 'hid:1956380',  # same Dutch player, also in phased.nl (the clan's earlier name)
@@ -862,6 +863,8 @@ def main():
 
     def player_rows():
         for r in q('select * from players'):
+            if r['player_id'] not in player_ids:
+                continue
             nick, country = known_players.get(r['player_id'], (r['nick'], r['country']))
             yield {**dict(r), 'nick': nick, 'country': country or r['country']}
 
@@ -1233,6 +1236,15 @@ def main():
     clan_states = json.loads(CLAN_STATES.read_text()) if CLAN_STATES.exists() else {}
     player_ids = {r[0] for r in q('select player_id from players')}
     player_of = {r[0]: r[1] for r in q('select pid, player_id from members')}  # membership -> player (build.py: identify_members)
+
+    # A member known by nick only has a page with an id of our own (add_players.py), which someone may have taken back. When an older
+    # clan page now says which membership that was, the page stays: the membership gets none of its own
+    own_page = {tuple(k.split('/', 1)) for k in (json.loads(ADDED_PLAYERS.read_text()) if ADDED_PLAYERS.exists() else {})}
+    known_before = set(pins.get('memberships', []))
+    nameless = {r['pid'] for r in q('select cid, pid, hid, nick from roster') if known_before and r['pid'] not in known_before and not r['hid']
+                and player_of.get(r['pid']) == f"pid:{r['pid']}" and any((str(c), nickname(None, r['nick'])) in own_page or (str(c), r['nick']) in own_page
+                                                                         for c in {r['cid'], canon(r['cid'])})}
+    player_ids -= {f'pid:{p}' for p in nameless}
 
     def link_to(hid, pid):
         """The player page of a person or a membership, if there is one."""
