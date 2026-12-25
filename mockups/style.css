@@ -312,6 +312,7 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 .tbl td.wrap-ok { white-space: normal; }
 
 .rank-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #2e2e33; color: #ddd; font-weight: bold; font-size: 11px; }
+.rank-l { display: inline-block; width: 24px; height: 24px; padding: 1px 0; object-fit: contain; vertical-align: middle; } /* the ladder of the first three, twice as big as next to a name */
 tr.r1 .rank-n { background: linear-gradient(#ffe066, #d9a400); color: #1d1400; box-shadow: 0 0 0 3px rgba(255, 204, 0, .15); }
 tr.r2 .rank-n { background: linear-gradient(#f2f2f2, #a6a6ad); color: #111; }
 tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
@@ -319,6 +320,9 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .tbl tr.r1 td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 .tbl.compact th, .tbl.compact td { padding: 7px 8px; }
 .rank-cell { display: flex; align-items: center; gap: 6px; }
+.tbl .rk { width: 66px; }
+@container main (max-width: 700px) { .tbl .rk { width: 52px; } }
+.tbl .rk .rank-cell { justify-content: center; }
 .rank-cell .mv { min-width: 24px; }
 .mv { font-size: 10px; font-variant-numeric: tabular-nums; }
 .mv.up { color: var(--win); } .mv.dn { color: var(--loss); } .mv.eq { color: var(--dim); }

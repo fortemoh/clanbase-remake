@@ -63,7 +63,7 @@
     lu: 'lu', mn: 'mn', tn: 'tn', to: 'to', vn: 'vn'
   };
   // The award GIF ClanBase drew next to a clan's name; hovering it lists the clan's awards. cbCup gives a clan's own,
-  // once cbCups has loaded (the pages wait for it). The gold, silver and bronze cups and ladders are redrawn as SVG so they stay sharp.
+  // once cbCups has loaded (the pages wait for it). The gold, silver and bronze cups and ladders are redrawn as SVG, in one style, so they stay sharp at any size.
   const v = (document.currentScript.src.match(/\?v=\w+/) || [''])[0];
   let cups = {};
   if (!mockup && !window.cbLive) document.write('<script src="/early.js"></' + 'script>'); // a page from just before a deploy, without it

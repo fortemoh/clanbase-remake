@@ -86,6 +86,9 @@
   const wld = (w, l, d) => (w == null ? '<span class="dim">—</span>' : `<span class="w">${w}</span>–<span class="l">${l ?? 0}</span>–${d ?? 0}`);
 
   // ---------- building blocks
+  // A place on a ladder: the first three are the gold, silver and bronze ladder of ClanBase's awards. In a cup it's a number, where a
+  // ladder would say something else
+  const place = (n, cup) => (n >= 1 && n <= 3 && !cup ? `<img class="rank-l" src="${cbImg(`ladder${n}.gif`)}" alt="${n}" title="${['1st', '2nd', '3rd'][n - 1]}">` : `<span class="rank-n">${n}</span>`);
   const hideCls = (c) => (c.hide ? ` hide-${c.hide}` : '');
   const table = (cols, rows, cls = '', empty = 'Nothing recovered.') => `
     <div class="tbl-wrap"><table class="tbl ${cls}">
@@ -379,7 +382,7 @@
     const input = el.querySelector('input[type="search"]');
     // rows: [rank, cid, name, tag, country, rating, w, l, d, streak, act30, nr1, group, rounds, cupIcon, cupTitle]
     const cols = [
-      { h: 'Rank' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
+      { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
       { h: 'Streak', cls: 'c', hide: 'xs' }, { h: '30 days', cls: 'num', hide: 'sm' }, { h: 'Nr 1 since', hide: 'sm' },
     ];
     const rankRow = (r, rankHtml, pos) => ({
@@ -399,10 +402,10 @@
         const qq = input.value.trim().toLowerCase();
         const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => sel.value === 'all' || L.now.has(r[1])).filter(([r]) => !qq || [r[2], r[3], nameNow(r[1])].some((v) => v && String(v).toLowerCase().includes(qq)));
         paged(el.querySelector('.list'), [
-          { h: 'Rank' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
+          { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
           { h: 'Streak', cls: 'c', hide: 'xs' },
         ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
-          `<span class="rank-cell"><span class="rank-n">${pos}</span></span>`,
+          `<span class="rank-cell">${place(pos, L.kind === 'cup')}</span>`,
           `<span class="clan-cell">${flag(r[4])}${rankedA(r)}${L.now?.has(r[1]) ? '<span class="on-now" role="img" aria-label="Plays now" title="Plays now"></span>' : ''}${L.dare ? L.dare(r[1]) : ''}</span>`,
           `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
           streak(r[9]),
@@ -459,7 +462,7 @@
       ];
       const shown = ordered.filter((m) => (m.divider ? !qq : match(m.r)));
       paged(el.querySelector('.list'), cols, shown.map((m) => (m.divider ? { divider: m.divider }
-        : rankRow(m.r, m.pos ? `<span class="rank-n">${m.pos}</span>` : '<span class="rank-n">·</span>', m.pos))),
+        : rankRow(m.r, m.pos ? place(m.pos, L.kind === 'cup') : '<span class="rank-n">·</span>', m.pos))),
       { per: 50, cls: 'compact' });
     };
     sel.addEventListener('change', draw);
@@ -659,7 +662,7 @@
         app.innerHTML = `${head}
           <p class="back"><a href="${pageUrl()}">‹ All ladders &amp; cups</a></p>
           <h3 class="sec-h">${picked.lid ? ladderA(picked.lid, picked.name) : esc(picked.name)}</h3>
-          ${st ? kv([['Best rank', st[2] && `<span class="rank-n">${st[2]}</span>`], ['Last rank', st[3] && num(st[3])],
+          ${st ? kv([['Best rank', st[2] && place(st[2], kind.get(picked.key) === 'cup')], ['Last rank', st[3] && num(st[3])],
             ['Rating', st[4] && `<span class="rating">${rating(st[4])}</span>`], ['Record', st[5] != null && `<span class="rec">${wld(st[5], st[6], st[7])}</span>`]]) : ''}
           <div class="toolbar">
             <input class="input" type="search" placeholder="Find an opponent…" aria-label="Find an opponent">
@@ -684,7 +687,7 @@
           gs.map((g) => { const st = standing.get(g.key); return { cls: st && st[2] === 1 ? 'r1' : '', cells: [
             `${gi(lgame(g.lid))}<a href="${pageUrl(g.key)}">${esc(g.name)}</a>`,
             g.list.length ? num(g.list.length) : '<span class="dim">—</span>', `<span class="rec">${g.list.length ? tally(g.list) : '—'}</span>`,
-            st && st[2] ? `<span class="rank-n">${st[2]}</span>` : '<span class="dim">—</span>', `<span class="rating">${rating(st && st[4])}</span>`,
+            st && st[2] ? place(st[2], isCup(g)) : '<span class="dim">—</span>', `<span class="rating">${rating(st && st[4])}</span>`,
           ] }; }), 'compact')}` : '');
       app.innerHTML = `${head}
         ${list('Ladders', order.filter((g) => !isCup(g)))}
