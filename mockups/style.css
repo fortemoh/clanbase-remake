@@ -546,6 +546,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .layout { grid-template-columns: 172px minmax(0, 1fr); gap: 14px; padding-top: 16px; }
 }
 
+.tbl.ladder-list td:first-child { white-space: normal; } /* a long name takes two lines, so every column stays in view */
 @container main (max-width: 456px) { .hide-xs { display: none; } }
 @container main (min-width: 457px) { .tbl:not(.roomy) td:first-child .dim { white-space: nowrap; } } /* dates */
 
