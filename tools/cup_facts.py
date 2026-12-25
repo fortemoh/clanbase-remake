@@ -5,7 +5,8 @@
   from the awards on clans' pages; and `scorers`: the ten best players [nick, player page, country, clan id, clan, per map, total, maps];
 - a clan in the Hall of Fame without that award on its page gets it;
 - every ladder's page gets `ones`: who was number one from when to when, and how it ended
-  [from, until, clan id, name, country, how, clan id and name of who beat them, match].
+  [from, until, clan id, name, country, how, clan id and name of who beat them, match];
+- every cup with saved news gets `news`, how many items, and n/<cup>.json: [day, headline, author, player page, country, match, line].
 
 tools/export_archive.py calls add() as the last step of every export, with scraper/build_cup_facts.py's and
 build_numberones.py's files. Running it again changes nothing.
@@ -13,6 +14,7 @@ build_numberones.py's files. Running it again changes nothing.
 import json
 import os
 import re
+import shutil
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -151,6 +153,30 @@ def add(out, dataset):
             L['ones'] = [[*r[:9], *([r[9] or '2on2'] if two else [])] for r in sorted(rows[L['id']], key=lambda r: r[0], reverse=True)]
             listed += 1
 
+    # --- the cups' news: headline, day and author; for a final also a line about it in new words (tools/cup_news.json, by news id).
+    # Each cup has a file of its own, read when someone opens its News
+    news = load(dataset / 'cup-news.json') if (dataset / 'cup-news.json').exists() else {}
+    lines = load(Path(__file__).resolve().parent / 'cup_news.json')
+    reports = load(dataset / 'cup-reports.json') if (dataset / 'cup-reports.json').exists() else {}
+    match_of = {x['report']['nid']: int(w) for w, x in reports.items() if x.get('report')}
+    shutil.rmtree(out / 'n', ignore_errors=True)
+    told = 0
+    for f, L in pages.items():
+        L.pop('news', None)
+        items = news.get(f.stem) if L.get('kind') == 'cup' else None
+        if not items:
+            continue
+        rows = []
+        for x in items:
+            pl, land = player(x['pid'], x['nick']) if x['pid'] else (None, None)
+            wid = match_of.get(x['nid'])
+            rows.append([x['date'], x['title'], nickname(pl, x['nick']) if x['nick'] else None, pl, land,
+                         wid if wid and (out / 'm').exists() and str(wid) in load(out / 'm' / f'{wid % 1000}.json') else None, lines.get(str(x['nid']))])
+        (out / 'n').mkdir(exist_ok=True)
+        save(out / 'n' / f'{f.stem}.json', rows)
+        L['news'] = len(rows)
+        told += len(rows)
+
     # --- the icon of a clan with a new award, everywhere it is kept
     icons = load(out / 'cups.json')
     for cid, C in won.items():
@@ -173,4 +199,4 @@ def add(out, dataset):
             save(f, shards[f])
     for f, L in pages.items():
         save(f, L)
-    print(f'Hall of Fame: {tops} cups with their first three ({len(won)} clans have a new award), {scored} with scorers, {listed} ladders with their number ones ({joined} told twice)')
+    print(f'Hall of Fame: {tops} cups with their first three ({len(won)} clans have a new award), {scored} with scorers, {listed} ladders with their number ones ({joined} told twice), {told} news headlines')

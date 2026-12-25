@@ -330,7 +330,7 @@
       return free ? `<a class="btn btn-xs" href="${cbUrl.clan(free.id)}?dare=${cid}&ladder=${id}">Challenge</a>` : `<a class="btn-ghost btn-xs" href="${matchUrl(w.id)}">${w.state === 'accepted' ? 'War planned' : 'Challenged'}</a>`;
     });
     if (L.ones) L.ones = L.ones.filter((r) => !goneClan(r[2]));
-    const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ...(L.ones?.length ? [['ones', 'Number ones']] : []), ['rules', 'Info & rules']];
+    const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ...(L.news ? [['news', 'News']] : []), ...(L.ones?.length ? [['ones', 'Number ones']] : []), ['rules', 'Info & rules']];
 
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › <a href="${homeUrl(game)}#${cup ? 'cups' : 'ladders'}">${cup ? 'Cups' : 'Ladders'}</a> › <span>${esc(L.name)}</span>`,
@@ -340,12 +340,14 @@
     })}
       <section data-pane="ranking">${firstThree(L)}<div id="ranking"></div>${topScorers(L)}</section>
       <section data-pane="matches"><div id="matches"></div></section>
+      ${L.news ? '<section data-pane="news"><p class="dim">Loading…</p></section>' : ''}
       ${L.ones?.length ? `<section data-pane="ones">${numberOnes(L)}</section>` : ''}
       <section data-pane="rules">${rulesPane(L)}</section>`;
 
     rankingPane(L, app.querySelector('#ranking'));
-    let matchesDrawn = false;
+    let matchesDrawn = false, newsDrawn = false;
     wireTabs(defs, (cur) => {
+      if (cur === 'news' && !newsDrawn) { newsDrawn = true; newsPane(L, app.querySelector('[data-pane="news"]')); }
       if (cur === 'matches' && !matchesDrawn) { matchesDrawn = true; matchesPane(L, app.querySelector('#matches')); }
     });
   }
@@ -356,6 +358,15 @@
     return top.length ? `<ol class="first-three">${top.map((r) => `<li><img src="${cbImg(['smallcup.gif', 'smallcup_silver.gif', 'smallcup_bronze.gif'][r[0] - 1])}" alt="${['1st', '2nd', '3rd'][r[0] - 1]}">
       ${flag(r[3])}${r[1] ? `<a href="${cbUrl.clan(r[1])}">${esc(nameNow(r[1], r[2]))}</a>` : esc(r[2])}</li>`).join('')}</ol>` : '';
   };
+
+  // The cup's news, newest first: [day, headline, author, player page, country, match it reports on, a line about a final]
+  async function newsPane(L, el) {
+    const rows = await get(`n/${L.id}.json`).catch(() => []);
+    el.innerHTML = rows.length ? `<ul class="cup-news">${rows.map(([d, title, nick, pl, land, wid, line]) => `<li>
+      <time>${d ? day(d) : ''}</time>
+      <div>${wid ? `<a href="${cbUrl.match(wid)}">${esc(title)}</a>` : `<b>${esc(title)}</b>`}${nick ? ` <small>by ${posterA(nick, pl, land)}</small>` : ''}${line ? `<p>${esc(line)}</p>` : ''}</div>
+    </li>`).join('')}</ul>` : note('The news could not be read.');
+  }
 
   // The cup's best players as ClanBase counted them; rows: [nick, player page, country, clan id, clan, per map, total, maps]
   const topScorers = (L) => (L.scorers ? `<h3 class="sec-h">Top scorers</h3>${table([{ h: '', cls: 'c rk' }, { h: 'Player' }, { h: 'Clan', cls: 'name' },
