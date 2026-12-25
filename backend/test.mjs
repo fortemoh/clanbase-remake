@@ -302,6 +302,34 @@ test('an old page that moved to another player leads to that player', async () =
   await b.no(409, 'request', { player: 'pid:7' }); // the same person's page, already given back
 });
 
+test('a personal link or a request made before its page was joined into another gives that other page', async () => {
+  const admin = await login('11111');
+  const page = (P) => { env.ASSETS = { fetch: async (req) => (new URL(req.url).pathname === '/data/p/7.json' ? Response.json({ 'pid:7': P }) : assets.fetch(req)) }; };
+  const alone = { nick: 'other', country: null, nicks: [], games: ['aa'], clans: [] };
+  const link = async (player, nick) => (await admin.ok('admin/invite', { player, nick })).link.split('#invite=')[1];
+  const owner = async () => (await admin.ok(`player?id=${PSTN}`)).user?.nick;
+
+  page(alone);
+  const [a, b] = [await login('22222', { fresh: true }), await login('33333', { fresh: true })];
+  const [old, main] = [await link('pid:7', 'other'), await link(PSTN, 'pstN')];
+  await b.ok('request', { player: 'pid:7' });
+  page({ moved: PSTN });
+  assert.equal((await a.ok('invite', { token: old })).player, PSTN);
+  const me = await a.ok('me');
+  assert.deepEqual([me.user.nick, me.players, await owner()], ['other', [PSTN], 'other']);
+  await b.no(404, 'invite', { token: main }); // both links are used up
+  assert.deepEqual((await b.ok('me')).requests.map((r) => r.refused), [1], 'who else asked for it is refused');
+
+  await admin.ok('admin/unclaim', { player: PSTN });
+  page(alone);
+  const d = await login('44444', { fresh: true });
+  await d.ok('request', { player: 'pid:7' });
+  page({ moved: PSTN });
+  await admin.ok('admin/request', { player: 'pid:7', user: d.id, approve: true });
+  const now = await d.ok('me');
+  assert.deepEqual([now.user.nick, now.players, now.requests], ['pstN', [PSTN], []]);
+});
+
 test('a personal link gives an old account at log in, without choosing or approval, once', async () => {
   const admin = await login('11111');
   const [a, b] = [await login('22222', { fresh: true }), await login('33333', { fresh: true })];
