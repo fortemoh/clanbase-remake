@@ -372,14 +372,15 @@
       return;
     }
     const snaps = L.snaps.slice().reverse();
-    el.innerHTML = `
+    // A ladder shows its All clans list only, by request; a cup keeps its saved dates to pick from, and a search
+    const pick = !(L.all && L.all.length);
+    el.innerHTML = pick ? `
       <div class="toolbar">
-        <select class="input sel" aria-label="Snapshot">${L.all && L.all.length ? '<option value="all">All clans</option>' : ''}${L.now?.size ? `<option value="now">Playing now (${L.now.size})</option>` : ''}${snaps.map((s, i) => `<option value="${i}">${day(s.t)}${s.size ? ` · ${s.size}` : ''}</option>`).join('')}</select>
+        <select class="input sel" aria-label="Snapshot">${snaps.map((s, i) => `<option value="${i}">${day(s.t)}${s.size ? ` · ${s.size}` : ''}</option>`).join('')}</select>
         <input class="input" type="search" placeholder="Find a clan…" aria-label="Find a clan">
-        ${L.now?.size ? '<span class="r"><span class="on-now"></span> Plays now</span>' : ''}
-      </div><div class="list"></div>`;
-    const sel = el.querySelector('select');
-    const input = el.querySelector('input[type="search"]');
+      </div><div class="list"></div>` : '<div class="list"></div>';
+    const sel = el.querySelector('select') || { value: 'all' };
+    const input = el.querySelector('input[type="search"]') || { value: '' };
     // rows: [rank, cid, name, tag, country, rating, w, l, d, streak, act30, nr1, group, rounds, cupIcon, cupTitle]
     const cols = [
       { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
@@ -469,8 +470,10 @@
         : rankRow(m.r, m.pos ? place(m.pos, L.kind === 'cup') : '<span class="rank-n">·</span>', m.pos))),
       { per: 50, cls: 'compact' });
     };
-    sel.addEventListener('change', draw);
-    input.addEventListener('input', debounce(draw));
+    if (pick) {
+      sel.addEventListener('change', draw);
+      input.addEventListener('input', debounce(draw));
+    }
     draw();
   }
 
