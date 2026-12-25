@@ -62,7 +62,9 @@
   };
   const gi = (g) => `<img class="i-game" src="${(GAMES[g] || GAMES.aa).icon}" alt="">`;
   const homeUrl = (g, q = '') => `${cbUrl.game(g)}${q ? `?${q}` : ''}`;
-  const gameList = (gs) => (gs && gs.length ? gs : ['aa']).map((g) => `${gi(g)}${GAMES[g].name}`).join(' · ');
+  const sizes = (s) => s.replace(' - ', ' – '); // '4vs4 - 12vs12'
+  const gameNames = (gs) => (gs && gs.length ? gs : ['aa']).map((g) => `${gi(g)}${GAMES[g].name}`);
+  const gameList = (gs) => gameNames(gs).join(' · ');
   let game = 'aa';
   let icon = '';
   let crumbsBase = '';
@@ -290,7 +292,7 @@
     const ladderTable = (ls) => table([{ h: 'Ladder' }, { h: 'Region', hide: 'xs' }, { h: 'Team size', hide: 'sm' },
       { h: 'Years', cls: 'c', hide: 'sm' }, { h: 'Matches', cls: 'num' }, { h: 'Rankings', cls: 'num', hide: 'xs' }],
     ls.map((l) => [
-      `${gi(game)}${ladderA(l.id, l.name)}`, `${flag(l.region)}${esc(l.region || '—')}`, esc(l.size || '—'),
+      `${gi(game)}${ladderA(l.id, l.name)}`, `${flag(l.region)}${esc(l.region || '—')}`, esc(sizes(l.size || '—')),
       l.from ? (l.from === l.to ? l.from : `${l.from}–${l.to.slice(2)}`) : '—',
       l.matches ? num(l.matches) : '<span class="dim">0</span>', l.snaps ? num(l.snaps) : '<span class="dim">0</span>',
     ]), 'compact ladder-list');
@@ -331,7 +333,7 @@
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › <a href="${homeUrl(game)}#${cup ? 'cups' : 'ladders'}">${cup ? 'Cups' : 'Ladders'}</a> › <span>${esc(L.name)}</span>`,
       title: `<h1>${icon}${esc(L.name)}</h1>`,
-      sub: [L.region && `${flag(L.region)}${esc(L.region)}`, cup ? esc(L.series || 'Cup') : 'Ladder', L.platform && esc(L.platform), L.size && esc(L.size), L.started && `Started ${esc(L.started)}`],
+      sub: [L.region && `${flag(L.region)}${esc(L.region)}`, cup ? esc(L.series || 'Cup') : 'Ladder', L.size && esc(sizes(L.size)), L.started && `Started ${esc(L.started)}`],
       tabs: tabsNav(defs),
     })}
       <section data-pane="ranking"><div id="ranking"></div></section>
@@ -613,7 +615,7 @@
     const top = (name, actions = '') => frame({
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › ${view === 'home' ? `<span>${esc(name)}</span>` : `<a href="${cbUrl.clan(id)}">${esc(name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
       title: `<h1>${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span></h1>`,
-      sub: [C.country && esc(C.country), gameList(C.games), C.source && `From ${esc(C.source)}`, T?.clan.killed && 'No longer active'],
+      sub: [C.country && esc(C.country), ...gameNames(C.games), C.source && `From ${esc(C.source)}`, T?.clan.killed && 'No longer active'],
       actions,
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
@@ -979,7 +981,7 @@
       actions: youtube(id) + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user)),
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
       title: `<h1 class="nick">${flag(P.country)}<span>${esc(nick)}</span></h1>`,
-      sub: [P.country && esc(P.country), gameList(games)],
+      sub: [P.country && esc(P.country), ...gameNames(games)],
     })}
       ${boxes}
       ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
