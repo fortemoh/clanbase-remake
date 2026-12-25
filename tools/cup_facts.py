@@ -120,10 +120,30 @@ def add(out, dataset):
         first, last = min((r['from'] for r in x['hof']), default='9'), max((r['until'] or r['from'] for r in x['hof']), default='')
         news = [{'from': d, 'until': till, 'cid': cid, 'name': name, 'how': None, 'by': None, 'wid': None} for d, cid, name, till in x['news']
                 if (d < first or d > last) and (not till or (date.fromisoformat(till) - date.fromisoformat(d)).days > 7)]
+        for r in news:
+            if r['from'] < first and (r['until'] or '') > first:
+                r['until'] = None  # someone was number one in between
         for r in x['hof'] + news:
             c, name, land = named(r['cid'], r['name']) if r['cid'] else (None, r['name'], None)
             by = named(r['by'], '')[:2] if r['by'] else [None, None]
             rows.setdefault(into, []).append([r['from'], r['until'], c, name, land, r['how'], *by, r['wid'], size])
+    day = lambda r, i: date.fromisoformat(r[i]).toordinal() if r[i] else None
+    joined = 0
+    for into, own in rows.items():  # one reign told twice: copies of the Hall of Fame and the news can be a day apart
+        once = []
+        for r in sorted(own, key=lambda r: (r[0], not r[5])):
+            was = next((x for x in reversed(once) if x[9] == r[9]), None)  # the one before, on the same size
+            same = was and (was[2] or was[3]) == (r[2] or r[3])
+            if same and (day(r, 0) - day(was, 0) <= 3 or day(was, 1) and not (was[5] and r[5]) and day(r, 0) - day(was, 1) <= 3):
+                was[1] = max(filter(None, (was[1], r[1])), default=None)
+                was[5:9] = was[5:9] if was[5] else r[5:9]
+                joined += 1
+                continue
+            once.append(r)
+        for i, r in enumerate(once):  # an end from the news that is later than the next number one: not known after all
+            if r[1] and not r[5] and any(x[9] == r[9] and day(x, 0) + 3 < day(r, 1) for x in once[i + 1:]):
+                r[1] = None
+        rows[into] = once
     for f, L in pages.items():
         L.pop('ones', None)
         if rows.get(L.get('id')):
@@ -153,4 +173,4 @@ def add(out, dataset):
             save(f, shards[f])
     for f, L in pages.items():
         save(f, L)
-    print(f'Hall of Fame: {tops} cups with their first three ({len(won)} clans have a new award), {scored} with scorers, {listed} ladders with their number ones')
+    print(f'Hall of Fame: {tops} cups with their first three ({len(won)} clans have a new award), {scored} with scorers, {listed} ladders with their number ones ({joined} told twice)')
