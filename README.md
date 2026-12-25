@@ -32,7 +32,7 @@ Forum posts keep their text, with e-mail addresses, IP addresses, chat accounts 
 
 A player is one page wherever the saved pages prove it: ClanBase's older member lists name only a membership (`pid:`), and people's own pages and the membership pages say whose it was (`hid:`). The old `pid:` addresses lead to that person's page (`{"moved": id}` in `mockups/data/p/`). The same nick alone is no proof (in the same clan and under the same flag it is): such pages stay apart unless they were joined by request (`tools/merge_players.py`). A nick or flag the site already showed is kept, even where the person's own ClanBase page has another one.
 
-The archive has gaps: rankings show the top 40, many clans have no saved profile, about 7% of matches have their own page, and ClanBase match pages never listed who played, so players are not linked to matches. Game-server IP addresses are left out.
+The archive has gaps: rankings show the top 40, many clans have no saved profile, about 7% of matches have their own page, and ClanBase listed who played only from the end of 2007, when a clan filled it in. Game-server IP addresses are left out.
 
 ## Front page
 
@@ -84,6 +84,8 @@ The other ScrimBase clans (2016–2021) come in the same way, near the end of th
 Cups played after that are added by hand, by request ([`tools/later_cups.py`](tools/later_cups.py), after ScrimBase in the export): the two MoHAA Cups of spring 2025, won by The Knights, with Forte second in Objective Default and Quinas, a clan with a page of its own for it (9001001), second in Objective Realism.
 
 Cups are listed by type (EuroCup, OpenCup, NationsCup, SummerCup) and mode, and named by edition, year and mode, e.g. "EuroCup XVI 2007 - Objective Realism" (`CUP_EDITIONS`). Where no matches were saved, the year comes from the batch of cups its id belongs to; the six 2013 cups have only a name.
+
+Match pages show both clans' line-ups and match reports where ClanBase's page had them (`scraper/build_match_extras.py`: 2,271 matches with line-ups, 4,562 with reports). A name in a line-up leads to a player's page only when the clan had one member with that nick under that flag. Web addresses, contact details and reports that accuse someone of cheating or insult a people are left out.
 
 Cup match pages carry the full match report, lineups, player of the match and comments where ClanBase's report page was saved (60 reports). The three scoreboard screenshots in `mockups/img/reports/` were posted by players in those reports.
 

@@ -854,7 +854,7 @@
     app.querySelectorAll('[data-emblem]').forEach((el) => window.cbEmblem && el.insertAdjacentHTML('beforeend', window.cbEmblem()));
   }
 
-  // Cup matches: both lineups (player of the match marked), the match report and the comments
+  // What ClanBase's match page had: both lineups (player of the match marked), the match report or both clans' own, and the comments
   function cupExtras(X) {
     const lineups = X.lineups.filter((side) => side.players.length);
     const comment = (c) => `
@@ -876,6 +876,7 @@
           <h3 class="p-subject">${esc(X.report.title)}</h3>
           <div class="p-body">${X.report.html.replaceAll('src="img/', 'src="/img/')}</div>
         </article>` : ''}
+      ${X.reports && X.reports.length ? `<h3 class="sec-h">Match report${X.reports.length > 1 ? 's' : ''}</h3><div class="posts">${X.reports.map(comment).join('')}</div>` : ''}
       ${X.comments.length ? `<h3 class="sec-h">Comments <small>${X.comments.length}</small></h3><div class="posts">${X.comments.map(comment).join('')}</div>` : ''}`;
   }
 

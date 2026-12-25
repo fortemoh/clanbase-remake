@@ -1598,6 +1598,42 @@ def main():
                 'comments': [[nickname(who(c['pid'], c['cid'], c['nick'])[0], c['nick']), *who(c['pid'], c['cid'], c['nick']), c['clan'], canon(c['cid']) if canon(c['cid']) in kept_cids else None, c['date'], c['html']]
                              for c in x['comments']],
             }
+    # --- what other saved match pages say (scraper/build_match_extras.py): who played, and both clans' reports
+    in_clan_from = defaultdict(set)  # cid -> (nick without its signs, player id, country) of every member ever listed
+    for r in q('select cid, pid, hid, nick, country from roster'):
+        pl = link_to(r['hid'], r['pid'])
+        if pl in known and len(bare(r['nick'] or '')) >= 2:
+            in_clan_from[canon(r['cid'])].add((bare(r['nick']), pl, r['country']))
+
+    def surely(cid, nick, country):
+        """The player page of a name in a line-up, only when there is no doubt: the clan's one member with that nick (or the
+        same one with or without a clan tag) under the same flag."""
+        n = bare(nick)
+        mine = [(b, pl) for b, pl, c in in_clan_from.get(canon(cid) if cid else None, ()) if c == country]
+        same = {pl for b, pl in mine if b == n} or {pl for b, pl in mine if min(len(b), len(n)) >= 4 and (b.endswith(n) or n.endswith(b))}
+        return next(iter(same)) if len(n) >= 2 and len(same) == 1 else None
+
+    extras_file = DATASET / 'match-extras.json'
+    for wid, x in (json.loads(extras_file.read_text()) if extras_file.exists() else {}).items():
+        m = mshards[int(wid) % MATCH_SHARDS].get(int(wid))
+        said = [r for r in x.get('reports', []) if 'out' not in r]  # not those that accuse someone of cheating or insult a people
+        if m is None or 'cup' in m or not (x.get('lineups') or said):
+            continue
+        ours = {m['c1']: m['n1'], m['c2']: m['n2']}  # the clans by the names they have on this page
+        sides = []
+        for side in x.get('lineups', []):
+            cid = canon(side['cid']) if side['cid'] else None
+            players = []
+            for p in side['players']:
+                pl = surely(side['cid'], p['nick'], p['country'])
+                players.append([nickname(pl, p['nick']), pl, PLAYER_COUNTRIES.get(pl, p['country']), int(p['potm']), None])
+            sides.append({'cid': cid if cid in kept_cids else None, 'clan': ours.get(cid) or clan_label(side['cid']), 'players': players})
+        sides.sort(key=lambda side: side['cid'] != m['c1'])  # in the order of the score
+        said.sort(key=lambda r: canon(r['cid']) != m['c1'])
+        m['cup'] = {'lineups': sides, 'report': None, 'comments': [], 'reports': [
+            [nickname(poster(r['pid'], r['cid'], r['nick'])[0], r['nick']), *poster(r['pid'], r['cid'], r['nick']),
+             ours.get(canon(r['cid'])) or (clan_label(r['cid']) if r['cid'] else None), canon(r['cid']) if canon(r['cid']) in kept_cids else None, r['date'], r['html']]
+            for r in said]}
     for n, d in mshards.items():
         dump(OUT / 'm' / f'{n}.json', d)
 
