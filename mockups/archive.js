@@ -551,6 +551,19 @@
   // The awards with a GIF, best first
   const PLACES = { 'smallcup.gif': '1st', 'smallcup_silver.gif': '2nd', 'smallcup_bronze.gif': '3rd', 'cup2.gif': '1st, second league', 'cup3.gif': '1st, third league',
     'cup4.gif': '1st, fourth league', 'ladder1.gif': '1st', 'ladder2.gif': '2nd', 'ladder3.gif': '3rd' };
+  // Awards by importance, by request: EuroCup, NationsCup, OpenCup, SummerCup, then hosted and other cups, then ladders.
+  // In each, gold before silver before bronze (the premier league before the lower ones), the newest first.
+  const CUP_SERIES = [/euro ?cup|\bEC\b/i, /nations? ?cup|nations?\b|\bNC\b/i, /open ?cup|\bOC\b|cup (?:spring|fall)|(?:spring|fall) ?'?\d/i, /summer/i];
+  const awardKind = (gif, name = '') => {
+    if (/ladder$/i.test(name) || /^ladder/.test(gif || '')) return CUP_SERIES.length + 1;
+    const k = /hosted|#\d/i.test(name) ? -1 : CUP_SERIES.findIndex((rx) => rx.test(name));
+    return k < 0 ? CUP_SERIES.length : k;
+  };
+  const placeOf = (gif) => ((i) => (i < 0 ? 99 : i))(Object.keys(PLACES).indexOf(gif));
+  // a, b: [GIF, league, name, ladder or cup, date], as clans' pages have them
+  const byImportance = (a, b) => awardKind(a[0], a[2]) - awardKind(b[0], b[2]) || placeOf(a[0]) - placeOf(b[0])
+    || (b[1] === 'Premier') - (a[1] === 'Premier') || String(b[4] || '').localeCompare(String(a[4] || ''));
+  const otherGame = (a) => !a[3] && (!/MoH|Medal of Honor|\bObj|Deathmatch|\bTDM (Default|Realism)/i.test(a[2]) || /\b(UT|Q[234]|QL|CoD|CS|SoF|BF|DoD|HL)/i.test(a[2])); // as in backend/extract.mjs
 
   // ---------- clan: laid out like ClanBase's own clan pages (claninfo.php), where Home,
   // Matches and Awards were separate pages
@@ -592,12 +605,11 @@
     // [icon, league, competition, lid, first seen]; by the name its cup or ladder has here, unless the saved one says which league it was
     const awardA = (a, name = (n) => n) => { const n = name((a[3] && !/^\w+ league /.test(a[2]) && lname.get(a[3])) || a[2]); return a[3] ? ladderA(a[3], n) : esc(n); };
     const short = (n) => n.replace(/^MoHAA (?!Cup)/, ''); // on Home, where there is little room
-    // The best n of them, for on Home: those for Medal of Honor before other games' (national teams have those), cups before ladders, gold before silver before bronze, the newest first, and the same
+    // The best n of them, for on Home: those for Medal of Honor before other games' (national teams have those), then by importance (byImportance), and the same
     // one once. Those without a GIF are under Awards only
     const bestAwards = (n) => {
-      const best = Object.keys(PLACES), won = C.awards.filter((a) => PLACES[a[0]]);
-      const other = (a) => !a[3] && (!/MoH|Medal of Honor|\bObj|Deathmatch|\bTDM (Default|Realism)/i.test(a[2]) || /\b(UT|Q[234]|QL|CoD|CS|SoF|BF|DoD|HL)/i.test(a[2])); // as in backend/extract.mjs
-      won.sort((a, b) => other(a) - other(b) || best.indexOf(a[0]) - best.indexOf(b[0]) || (b[1] === 'Premier') - (a[1] === 'Premier') || String(b[4]).localeCompare(String(a[4])));
+      const won = C.awards.filter((a) => PLACES[a[0]]);
+      won.sort((a, b) => otherGame(a) - otherGame(b) || byImportance(a, b));
       const rows = [...new Map(won.map((a) => [`${a[0]} ${awardA(a)}`, a])).entries()].map(([, a]) => a).slice(0, n);
       return rows.length && `<h3 class="sec-h">Awards <small>${C.awards.length}</small>${C.awards.length > rows.length ? `<a class="r" href="${cbUrl.clan(id, 'awards')}">All awards »</a>` : ''}</h3>
         <ul class="facts">${rows.map((a) => `<li title="${PLACES[a[0]]}"><img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="${PLACES[a[0]]}"><span>${awardA(a, short)}</span></li>`).join('')}</ul>`;
@@ -620,7 +632,7 @@
       app.innerHTML = `${head}
         <h3 class="sec-h">ClanBase Awards</h3>
         ${C.awards.length ? `${table([{ h: 'Rank', cls: 'c' }, { h: 'League' }, { h: 'Cup' }, { h: 'Date', cls: 'num' }],
-          C.awards.map((a) => [a[0] ? `<img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="">` : '', esc(a[1]),
+          C.awards.slice().sort((a, b) => otherGame(a) - otherGame(b) || byImportance(a, b)).map((a) => [a[0] ? `<img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="">` : '', esc(a[1]),
             awardA(a), day(a[4])]), 'compact awards')}
           <p class="dim small">Dates are when a saved page first lists the award.</p>` : note('No awards recovered.')}`;
       wayBack();
@@ -856,9 +868,9 @@
     const profile = [['Nick', esc(nick)], ['Country', country && `${flag(country)}${esc(country)}`], [(games || []).length > 1 ? 'Games' : 'Game', games && gameList(games)],
       ['ClanBase ID', id.startsWith('hid') && id.slice(4)], ['On ClanBase', seen.length && span(seen[0], seen.at(-1))], ['Last seen', lastSeen(user)]].filter(([, v]) => v);
 
-    const best = Object.keys(PLACES), room = Math.max(4, profile.length);
-    const won = clans.flatMap((c) => (awards[c.cid] || []).map((a) => [...a, c])) // [GIF, name, ladder or cup, 1: first league, date, clan]
-      .sort((a, b) => best.indexOf(a[0]) - best.indexOf(b[0]) || b[3] - a[3] || b[4].localeCompare(a[4]));
+    const room = Math.max(4, profile.length);
+    const won = clans.flatMap((c) => (awards[c.cid] || []).map((a) => [...a, c])) // [GIF, name, ladder or cup, 1: first league, date, clan]: by importance (byImportance)
+      .sort((a, b) => awardKind(a[0], a[1]) - awardKind(b[0], b[1]) || placeOf(a[0]) - placeOf(b[0]) || b[3] - a[3] || b[4].localeCompare(a[4]));
     const list = won.map(([gif, name, lid, , , c], i) => `<li title="${PLACES[gif] || ''}"${i < room ? '' : ' hidden'}><img class="cb-icon" src="${esc(cbImg(gif))}" alt="${PLACES[gif] || ''}"><span>${lid ? ladderA(lid, name) : esc(name)}</span><span class="of">${oldClanA(c.cid, nameNow(c.cid, c.clan), '', '')}</span></li>`);
 
     // The ones of today first, then the latest
