@@ -4,7 +4,7 @@
 //   find their account by any of them.
 // mockups/old-standings.json: {ladder: {clan: [rating, w, l, d, streak]}} for the open ladders, as in
 //   their "All clans" ranking. ClanBase hid the rating of the clan on rank 1: such a clan gets the lowest it
-//   can have been, as the ranking shows it ("1.900+", leastRatings in mockups/archive.js), and at least one point
+//   can have been, as the ranking shows it (leastRatings in mockups/archive.js), and at least one point
 //   more than the next one below it there, which keeps its place. An unknown record stays null.
 // mockups/clan-facts.json: every clan's flag, games and awards, for the players' pages, which would need a big file for each clan
 // mockups/sitemap.txt: the pages search engines should know about; players' pages are left out on purpose.

@@ -418,7 +418,7 @@
         ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
           `<span class="rank-cell">${place(pos, L.kind === 'cup')}</span>`,
           `<span class="clan-cell">${flag(r[4])}${rankedA(r)}${L.now?.has(r[1]) ? '<span class="on-now" role="img" aria-label="Plays now" title="Plays now"></span>' : ''}${L.dare ? L.dare(r[1]) : ''}</span>`,
-          r[5] == null && L.least.has(r[1]) ? `<span class="rating" title="At least ${rating(L.least.get(r[1]))}: ClanBase hid the rating of number 1">${rating(L.least.get(r[1]))}+</span>` : `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
+          r[5] == null && L.least.has(r[1]) ? `<span class="rating" title="At least ${rating(L.least.get(r[1]))}: ClanBase hid the rating of number 1">${rating(L.least.get(r[1]))}</span>` : `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
           streak(r[9]),
         ] })), { per: 50, cls: 'compact' });
         return;
