@@ -145,7 +145,7 @@ test('an invite survives a log in that ends in another browser', async () => {
   assert.ok(cookieOf(same, '__Host-cb'), 'and in the same browser it just works');
 
   const failed = async (path) => (await call(path)).headers.get('location');
-  assert.equal(await failed(`callback?code=22222&state=${state.slice(0, -3)}AAA`), '/account?login=failed');
+  assert.equal(await failed(`callback?code=22222&state=${state.slice(0, -3)}${state.endsWith('AAA') ? 'BBB' : 'AAA'}`), '/account?login=failed');
   const plain = new URL((await call('login', { cookie: 'cb-link=javascript:x' })).headers.get('location')).searchParams.get('state');
   assert.equal(plain.length, 32, 'only links of our own are taken along');
   assert.equal(await failed(`callback?code=22222&state=${plain}`), '/account?login=failed');
