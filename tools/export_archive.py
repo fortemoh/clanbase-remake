@@ -962,9 +962,10 @@ def main():
         return not ((region and region.group(1) != 'Europe' and key not in award_lid)
                     or key in dropped_cups or re.sub(r'^moh:?aa ', '', key) in dropped_cups)
 
-    def award_row(a, played, matches):
+    def award_row(a, played, matches, own=None):
         """An award's row; `played`: the ladders and cups the clan was in, which tell the game when the title doesn't
-        (in both games' ladder of that name: the one with most of its `matches`)."""
+        (in both games' ladder of that name: the one with most of its `matches`). `own`: the same two for the merged
+        account that won it, which go first if it was in either ladder."""
         icon, league, name = award_parts(a['title'])
         key = award_key(name)
         if key in hosted_cups and '(hosted)' not in key:  # ClanBase listed it with the hosted cups, though its title doesn't say so
@@ -974,9 +975,16 @@ def main():
             lid = award_lid.get(key.replace(' ladder', ' (europe) ladder'))
             lid = lid if lid in played else None
         sh = award_lid.get('moh:sh ' + key)
+        if own and own[0] & {lid, sh}:
+            played, matches = own
         if sh and (matches[sh] > 3 * matches[lid] if lid in played else sh in played or (played and all(game_lid.get(x) != 'aa' for x in played))):
             lid, name = sh, f'MoH:SH {name}'
         return [icon, league, name, lid, (a.get('first_seen') or '')[:10], award_place(a['title'])]
+
+    def in_by_account(acc):
+        """The ladders and cups one account was in, and its matches in each."""
+        n = Counter(m['lid'] for m in by_clan.get(acc, []))
+        return set(n) | set(clan_ladders[acc]) | {s['lid'] for s in clan_extra[acc].get('standings', [])} | set(hibernating.get(acc, {})), n
 
     def cup_of(icon, titles):
         """ClanBase's icon and tooltip, minus awards from left-out competitions (no icon if none are left)."""
@@ -1257,9 +1265,9 @@ def main():
             'names': list(dict.fromkeys(n for a in accounts for n in clan_extra[a].get('names_seen', []) + [clan_rows[a]['name'] or '']
                                         if n not in (clan_label(cid), r['tag']) and n not in JUNK_NAMES)),
             # [icon, league, competition, lid, first seen, place], as on ClanBase's awards page
-            'awards': [award_row(a, {x[0] for x in ladders_out} | {m[2] for m in ms}, Counter(m[2] for m in ms)) for a in sorted({aw['title']: aw for acc in reversed(accounts)
-                                                       for aw in clan_extra[acc].get('awards', [])}.values(),
-                                                      key=lambda aw: aw.get('first_seen') or '')
+            'awards': [award_row(a, {x[0] for x in ladders_out} | {m[2] for m in ms}, Counter(m[2] for m in ms), in_by_account(acc) if len(accounts) > 1 else None)
+                       for a, acc in sorted({aw['title']: (aw, acc) for acc in reversed(accounts) for aw in clan_extra[acc].get('awards', [])}.values(),
+                                            key=lambda x: x[0].get('first_seen') or '')
                        if keep_award(a['title'])],
             'ladders': ladders_out,
             # [player id, nick, country, squad, leader, status, first seen, last seen, squad number,
