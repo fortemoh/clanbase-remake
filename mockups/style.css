@@ -855,3 +855,12 @@ p.back{margin:14px 0 -4px;font-size:13px}
 }
 /* The first thing on a page, straight under its title bar */
 [data-pane="ladders"] { margin-top: 14px; }
+
+/* A cup's groups, two next to each other */
+.groups { display: grid; gap: 0 18px; align-items: start; }
+.groups > section { min-width: 0; container: group / inline-size; }
+.groups .sec-h { margin-top: 20px; }
+.groups td.name { width: 100%; max-width: 0; } /* the name takes what the numbers leave, and is cut short */
+.groups .clan-cell a { max-width: none; min-width: 0; }
+@container main (min-width: 540px) { .groups:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@container group (max-width: 380px) { .rounds-n { display: none; } }

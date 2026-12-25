@@ -715,6 +715,8 @@ PLAYER_MERGES = {
     'pid:1347675': 'hid:1185449',  # Raiden (United Kingdom): Saturdays & Sundays 1st Div, Saturdays & Sundays 2nd Div
     'hid:3231100': 'hid:2909978',  # [iS] bazIquE- (Belgium): #UnforGiven, 300 eSports, ? and 7 more
     'hid:2097035': 'hid:1962164',  # RedLight (Portugal): #incognitos - www.hiq-pc.net, #Paranoids, Aces and 3 more
+    'hid:3392711': 'hid:1962164',  # RepulsiveZ (Portugal), in name evolution ™ like RedLight and in The Shitty Clan, by request
+    'pid:5933787': 'hid:1701397',  # donbruno- (Faroe Islands) in The Celtic Ninjas Clan (2007) into noOokas., by request
     'hid:3152728': 'hid:2809953',  # outeR^ (Spain): #my-frag gaming | Legends |, #UnforGiven, #UnforGiven Multigaming and 18 more
     'hid:3094404': 'hid:3141541',  # roach (Netherlands): Die Laughing, dutch offensive, OxO
     'pid:3596168': 'hid:1831014',  # teknokebab (Finland): Enemy from hell, Idiots with Attitude, Jehovan todistajat

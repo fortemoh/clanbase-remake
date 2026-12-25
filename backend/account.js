@@ -155,19 +155,21 @@ export async function withdraw(c) {
 }
 
 // Makes an old player page someone's. Their first one also becomes their account: its nick and
-// country. Anyone else who asked for the same page is refused.
-export async function give(c, id, who, nick) {
-  const P = await archivePlayer(c, id), own = nick || (P && await nickOf(c, P));
-  if (!P || await c.db.one('SELECT 1 FROM claims WHERE player_id = ?', id)) fail('This old account already belongs to someone.', 409);
+// country. Anyone else who asked for the same page is refused. A link or a request can be older than the joining of
+// its page into another (asked): that other one, the page there is now, is what they get.
+export async function give(c, asked, who, nick) {
+  const P = await archivePlayer(c, asked), own = nick || (P && await nickOf(c, P)), id = P?.id;
+  if (!P || await c.db.one('SELECT 1 FROM claims WHERE player_id IN (?, ?)', id, asked)) fail('This old account already belongs to someone.', 409);
   await c.db.batch([
     ['INSERT INTO claims (player_id, user_id, created) VALUES (?, ?, ?)', id, who, c.now],
-    ['DELETE FROM requests WHERE player_id = ? AND user_id = ?', id, who],
-    ['UPDATE requests SET refused = 1 WHERE player_id = ?', id],
-    ['DELETE FROM invites WHERE player_id = ?', id],
-    ['UPDATE users SET created = ? WHERE ready = 0 AND id IN (SELECT user_id FROM requests WHERE player_id = ?)', c.now, id],
+    ['DELETE FROM requests WHERE player_id IN (?, ?) AND user_id = ?', id, asked, who],
+    ['UPDATE requests SET refused = 1 WHERE player_id IN (?, ?)', id, asked],
+    ['DELETE FROM invites WHERE player_id IN (?, ?)', id, asked],
+    ['UPDATE users SET created = ? WHERE ready = 0 AND id IN (SELECT user_id FROM requests WHERE player_id IN (?, ?))', c.now, id, asked],
     ['UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', String(own).slice(0, 32), P.country || null, who],
   ]);
-  await inherit(c, id, who);
+  for (const p of new Set([id, asked])) await inherit(c, p, who);
+  return { player: id };
 }
 
 // A personal link from the admin: no choosing and no approval
@@ -179,8 +181,7 @@ export async function peekInvite(c) {
 export async function useInvite(c) {
   const i = await openInvite(c);
   const taken = await c.db.one('SELECT 1 FROM users WHERE lower(nick) = lower(?) AND ready = 1 AND id <> ?', i.nick, c.user.id);
-  await give(c, i.player_id, c.user.id, taken ? null : i.nick);
-  return { player: i.player_id };
+  return give(c, i.player_id, c.user.id, taken ? null : i.nick);
 }
 
 // Who an old player page belongs to now. Someone's old pages are one: the first they got stands for all, the others lead

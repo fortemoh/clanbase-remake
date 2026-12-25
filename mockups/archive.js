@@ -418,11 +418,15 @@
       const qq = q.trim().toLowerCase();
       const match = (r) => !qq || [r[2], r[3], nameNow(r[1])].some((v) => v && String(v).toLowerCase().includes(qq));
 
-      if (snap.rows.some((r) => r[12] || r[13])) { // cup group stage
-        const sorted = snap.rows.filter(match).sort((a, b) => String(a[12] || '').localeCompare(String(b[12] || '')) || a[0] - b[0]);
-        paged(el.querySelector('.list'), [{ h: 'Group', cls: 'c' }, { h: 'Rank', cls: 'c' }, { h: 'Clan' }, { h: 'W–L–D', cls: 'c' }, { h: 'Rounds', cls: 'c', hide: 'xs' }],
-          sorted.map((r) => ({ cls: r[0] === 1 ? 'r1' : '', cells: [esc(r[12] || '—'), `<span class="rank-n">${r[0]}</span>`, `<span class="clan-cell">${flag(r[4])}${rankedA(r)}</span>`, wld(r[6], r[7], r[8]), esc(r[13] || '—')] })),
-          { per: 60, cls: 'compact' });
+      if (snap.rows.some((r) => r[12] || r[13])) { // cup group stage: a table for each group, side by side where there is room
+        const groups = new Map();
+        snap.rows.filter(match).forEach((r) => { const g = String(r[12] || ''); groups.set(g, [...(groups.get(g) || []), r]); });
+        const rounds = snap.rows.some((r) => r[13]); // many pages didn't have them
+        const cols = [{ h: 'Rank', cls: 'c rk' }, { h: 'Clan', cls: 'name' }, { h: 'W–L–D', cls: 'c' }, ...(rounds ? [{ h: 'Rounds', cls: 'c rounds-n' }] : [])];
+        el.querySelector('.list').innerHTML = `<div class="groups">${[...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([g, rows]) => `<section><h3 class="sec-h">${g ? `Group ${esc(g)}` : 'No group'}</h3>
+          ${table(cols, rows.sort((a, b) => a[0] - b[0]).map((r) => ({ cls: r[0] === 1 ? 'r1' : '', cells: [`<span class="rank-n">${r[0]}</span>`, `<span class="clan-cell">${flag(r[4])}${rankedA(r)}</span>`,
+            wld(r[6], r[7], r[8]), ...(rounds ? [esc(r[13] || '—')] : [])] })), 'compact')}</section>`).join('')}</div>`;
+        if (!groups.size) el.querySelector('.list').innerHTML = note('No clan matches that.');
         return;
       }
 
