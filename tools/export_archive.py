@@ -155,7 +155,13 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           266025: 348931,  # Veni Vidi Vici (2003-2004) into the one of 2004-2006
           823796: 985227,  # Leaders Of The Death Row (2005) into the one of 2005-2006
           1462232: 1225364,  # UfC (late 2007) into the one of 2007
-          284459: 326400}  # iO (May 2003) into the one of 2003-2004
+          284459: 326400,  # iO (May 2003) into the one of 2003-2004
+          873959: 727871,  # .naughtyGirls > 2004 / 2006 (2005-2006) into .naughtyGirls > Clan, by request
+          1186708: 727871,  # nG (2006), once .naughtyGirls > Sponsored by euro-gamer.net, into the same
+          1693242: 727871,  # Revolution (2008-2009), once The naughtyGirls Clan, into the same
+          1585345: 238681,  # The stRuKts MaChiNe (2008-2009) into The stRuKts, by request
+          761228: 238681,  # stRuKts (2004-2005), The stRuKts : Development area, into the same
+          2145936: 238681}  # stRuKts (2012), The stRuKts 2012 OwN3R$, into the same
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
@@ -310,7 +316,8 @@ RATING_FIXES = {(161074, 560): 1718,  # 27th Rifle Regiment: its best saved rati
                 (428502, 560): 1800,  # Team KnockOut | Area51: raised by request to rank 2, just above MyGspot Gaming (1.799)
                 (164475, 560): 1117,  # FORCES OF HONOR: as its page had it (Oct 2002) before FOH was merged into it, not its last (1.026)
                 (434107, 1426): 1261,  # 3xFclan: as 3xF's page had it (Apr 2007) before it was merged in
-                (1561766, 559): 1070}  # inCredible Gaming: as European Unit's page had it before it was merged in
+                (1561766, 559): 1070,  # inCredible Gaming: as European Unit's page had it before it was merged in
+                (238681, 1100): 1671}  # The stRuKts: 1st when last saved (Apr 2008), its rating hidden; number 2 had 1.670
 # ... and clans ranked by the best rating any of their accounts ever had in a ladder, not the last one, by request
 BEST_RATINGS = {754091}  # The pers0wnages Clan
 HIDE_MEMBERS = {428502: {'zhawkingz', 'Nush', 'admin', 'ko.Syminnow', 'ko.Tong Po', 'Nevermind'}}
