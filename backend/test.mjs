@@ -583,6 +583,25 @@ test('ScrimBase: its clans, players and matches are in the archive, and lead to 
   }
 });
 
+test('the cups of 2025 are with the clans that won them, and with who played in them', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`../mockups/${f}.json`, import.meta.url), 'utf8'));
+  const clan = (id) => read(`data/c/${id % 500}`)[id], player = (id) => read(`data/p/${id.slice(4) % 200}`)[id];
+  const facts = read('clan-facts'), icons = read('data/cups'), [KNIGHTS, FORTE, QUINAS] = [1771341, 9000001, 9001001];
+  const won = (id) => clan(id).awards.filter((a) => a[4] === '2025').map((a) => [a[2], a[5]]);
+  assert.deepEqual(won(KNIGHTS), [['MoHAA Cup 2025 - Objective Default', '1st'], ['MoHAA Cup 2025 - Objective Realism', '1st']]);
+  assert.deepEqual(won(FORTE), [['MoHAA Cup 2025 - Objective Default', '2nd']]);
+  assert.deepEqual(won(QUINAS), [['MoHAA Cup 2025 - Objective Realism', '2nd']]);
+  for (const id of [KNIGHTS, FORTE, QUINAS]) {
+    assert.equal(facts.awards[id].filter((a) => a[4] === '2025').length, won(id).length, 'on the players\' pages too');
+    assert.match(icons[id][1], /MoHAA Cup 2025/);
+  }
+  assert.deepEqual(clan(QUINAS).roster.map((r) => r[1]), ['rage^', 'nash', 'striker', 'snizzle']);
+  for (const [id] of clan(QUINAS).roster) assert.ok(player(id).clans.some((c) => c.cid === QUINAS), `${id} has Quinas on their page`);
+  // Who was in The Knights on ClanBase only gets a cup of 2025 when they played in it (playerBoxes in archive.js goes by the last year)
+  const lately = clan(KNIGHTS).roster.filter((r) => player(r[0]).clans.find((c) => c.cid === KNIGHTS).last > '2014').map((r) => r[0]);
+  assert.deepEqual(lately.sort(), ['hid:2612606', 'hid:3047641']);
+});
+
 test('a ladder its leader left stays off, also after the clan changes hands; one that went off with the clan comes back', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await become(a, admin, PSTN);

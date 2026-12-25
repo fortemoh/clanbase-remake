@@ -12,7 +12,7 @@ The ladders are shown as the ClanBase ladders of the same kind, as Forte's are (
 keeps its rating there, unless ScrimBase's is higher; its record is both together. Clans left as they were by request
 (Forte, inCredible Gaming, Team seQuence, The Knights) are only linked to.
 
-tools/export_archive.py calls add() as the last step of every export. It does nothing to an archive that has it already.
+tools/export_archive.py calls add() near the end of every export. It does nothing to an archive that has it already.
 """
 import json
 import sys

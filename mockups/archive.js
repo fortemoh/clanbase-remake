@@ -884,7 +884,7 @@
   // best awards of those clans. clans: [{cid, clan, nick, first, last, leads}], without dates for one they are only in here
   async function playerBoxes({ nick, country, games, id, clans, user, solo = [] }) {
     const { countries = [], clans: facts = {}, awards = {} } = await window.cbFetch(window.cbDataUrl('clan-facts.json', '/')).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); // backend/extract.mjs
-    const year = (d) => (d || '').slice(0, 4), till = (y) => (y > '2021' ? 'now' : y), span = (a, b) => (till(a) === till(b) ? till(a) : `${a}–${till(b)}`); // (Forte's own list is of today; ScrimBase's last match was in 2021)
+    const year = (d) => (d || '').slice(0, 4), till = (y) => (y > '2025' ? 'now' : y), span = (a, b) => (till(a) === till(b) ? till(a) : `${a}–${till(b)}`); // (Forte's own list is of today; the last cup was in 2025)
     const seen = clans.flatMap((c) => [year(c.first), year(c.last)]).filter((y) => y && y <= '2013').sort(); // when ClanBase closed
     const profile = [['Nick', esc(nick)], ['Country', country && `${flag(country)}${esc(country)}`], [(games || []).length > 1 ? 'Games' : 'Game', games && gameList(games)],
       ['ClanBase ID', id.startsWith('hid') && id.slice(4)], ['On ClanBase', seen.length && span(seen[0], seen.at(-1))], ['Last seen', lastSeen(user)]].filter(([, v]) => v);

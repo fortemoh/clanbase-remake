@@ -32,6 +32,7 @@ from pathlib import Path
 from add_players import add as add_players
 from solo_accounts import hide as hide_solo
 from scrimbase import add as add_scrimbase
+from later_cups import add as add_later_cups
 from clan_requests import apply as apply_clan_requests
 from earlier_members import add as add_earlier_members
 from merge_ladders import merge as merge_ladders
@@ -1722,6 +1723,7 @@ def main():
     clan_icons(OUT)
     hide_solo(OUT)
     add_scrimbase(OUT)  # ScrimBase's clans, players and matches after ClanBase
+    add_later_cups(OUT)  # cups of later years, by request
 
     files = list(OUT.rglob('*.json'))
     size = sum(f.stat().st_size for f in files)
