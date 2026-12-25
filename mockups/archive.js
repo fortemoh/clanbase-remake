@@ -376,7 +376,7 @@
     const input = el.querySelector('input[type="search"]');
     // rows: [rank, cid, name, tag, country, rating, w, l, d, streak, act30, nr1, group, rounds, cupIcon, cupTitle]
     const cols = [
-      { h: 'Rank' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
+      { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
       { h: 'Streak', cls: 'c', hide: 'xs' }, { h: '30 days', cls: 'num', hide: 'sm' }, { h: 'Nr 1 since', hide: 'sm' },
     ];
     const rankRow = (r, rankHtml, pos) => ({
@@ -396,7 +396,7 @@
         const qq = input.value.trim().toLowerCase();
         const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => sel.value === 'all' || L.now.has(r[1])).filter(([r]) => !qq || [r[2], r[3], nameNow(r[1])].some((v) => v && String(v).toLowerCase().includes(qq)));
         paged(el.querySelector('.list'), [
-          { h: 'Rank' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
+          { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
           { h: 'Streak', cls: 'c', hide: 'xs' },
         ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
           `<span class="rank-cell">${place(pos, L.kind === 'cup')}</span>`,

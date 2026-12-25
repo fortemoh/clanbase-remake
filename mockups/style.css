@@ -320,6 +320,9 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .tbl tr.r1 td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 .tbl.compact th, .tbl.compact td { padding: 7px 8px; }
 .rank-cell { display: flex; align-items: center; gap: 6px; }
+.tbl .rk { width: 66px; }
+@container main (max-width: 700px) { .tbl .rk { width: 52px; } }
+.tbl .rk .rank-cell { justify-content: center; }
 .rank-cell .mv { min-width: 24px; }
 .mv { font-size: 10px; font-variant-numeric: tabular-nums; }
 .mv.up { color: var(--win); } .mv.dn { color: var(--loss); } .mv.eq { color: var(--dim); }
