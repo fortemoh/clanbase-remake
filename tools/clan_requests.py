@@ -9,6 +9,7 @@ from collections import Counter
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
+PINS = Path(__file__).resolve().parent.parent / 'data' / 'extra' / 'pins-2026-12-25.json'  # as in export_archive.py
 # A clan's name, everywhere it is listed; its tag and what people wrote stay as they were: {clan: (name, name it becomes)}
 CLAN_RENAMES = {
     164499: ('NED', 'Team Netherlands'), 322463: ('SWE', 'Team Sweden'), 679494: ('UK', 'Team United Kingdom'),
@@ -253,6 +254,8 @@ def apply(out=DATA):
     rename(out, CLAN_RENAMES)
     for cid in ONLY_MOH_PLAYERS:
         only_moh_players(out, cid)
+        if stays := (load(PINS).get('lists', {}).get(str(cid)) if PINS.exists() else None):  # nobody new: older clan pages made more of them pass
+            leave_out(out, cid, [r[0] for r in load(out / 'c' / f'{cid % 500}.json')[str(cid)]['roster'] if r[0] and r[0] not in stays])
     for cid, team in load(NATIONAL_TEAMS).items():
         member_list(out, int(cid), team['members'], team['also'], team['leaders'])
     for cid, players in LEFT_OUT.items():

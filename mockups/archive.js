@@ -329,7 +329,8 @@
       const free = own.find((k) => !war(k)), w = war(own[0]);
       return free ? `<a class="btn btn-xs" href="${cbUrl.clan(free.id)}?dare=${cid}&ladder=${id}">Challenge</a>` : `<a class="btn-ghost btn-xs" href="${matchUrl(w.id)}">${w.state === 'accepted' ? 'War planned' : 'Challenged'}</a>`;
     });
-    const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ['rules', 'Info & rules']];
+    if (L.ones) L.ones = L.ones.filter((r) => !goneClan(r[2]));
+    const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ...(L.ones?.length ? [['ones', 'Number ones']] : []), ['rules', 'Info & rules']];
 
     app.innerHTML = `${frame({
       crumbs: `${crumbsBase} › <a href="${homeUrl(game)}#${cup ? 'cups' : 'ladders'}">${cup ? 'Cups' : 'Ladders'}</a> › <span>${esc(L.name)}</span>`,
@@ -337,8 +338,9 @@
       sub: [L.region && `${flag(L.region)}${esc(L.region)}`, cup ? esc(L.series || 'Cup') : 'Ladder', L.size && esc(sizes(L.size)), L.started && `Started ${esc(L.started)}`],
       tabs: tabsNav(defs),
     })}
-      <section data-pane="ranking"><div id="ranking"></div></section>
+      <section data-pane="ranking">${firstThree(L)}<div id="ranking"></div>${topScorers(L)}</section>
       <section data-pane="matches"><div id="matches"></div></section>
+      ${L.ones?.length ? `<section data-pane="ones">${numberOnes(L)}</section>` : ''}
       <section data-pane="rules">${rulesPane(L)}</section>`;
 
     rankingPane(L, app.querySelector('#ranking'));
@@ -347,6 +349,27 @@
       if (cur === 'matches' && !matchesDrawn) { matchesDrawn = true; matchesPane(L, app.querySelector('#matches')); }
     });
   }
+
+  // A cup's first three. top: [place, clan id, name, country], two clans when they shared a place (tools/cup_facts.py)
+  const firstThree = (L) => {
+    const top = (L.top || []).filter((r) => !goneClan(r[1]));
+    return top.length ? `<ol class="first-three">${top.map((r) => `<li><img src="${cbImg(['smallcup.gif', 'smallcup_silver.gif', 'smallcup_bronze.gif'][r[0] - 1])}" alt="${['1st', '2nd', '3rd'][r[0] - 1]}">
+      ${flag(r[3])}${r[1] ? `<a href="${cbUrl.clan(r[1])}">${esc(nameNow(r[1], r[2]))}</a>` : esc(r[2])}</li>`).join('')}</ol>` : '';
+  };
+
+  // The cup's best players as ClanBase counted them; rows: [nick, player page, country, clan id, clan, per map, total, maps]
+  const topScorers = (L) => (L.scorers ? `<h3 class="sec-h">Top scorers</h3>${table([{ h: '', cls: 'c rk' }, { h: 'Player' }, { h: 'Clan', cls: 'name' },
+    { h: 'Per map', cls: 'num' }, { h: L.scorers.what === 'kills' ? 'Kills' : 'Frags', cls: 'num' }, { h: 'Maps', cls: 'num', hide: 'xs' }],
+    L.scorers.rows.map((r, i) => [`<span class="rank-n">${i + 1}</span>`, posterA(r[0], r[1], r[2]), r[3] ? clanA(r[3], r[4]) : esc(r[4]), r[5].toFixed(1), num(r[6]), num(r[7])]), 'compact')}` : '');
+
+  // Everyone who was number one for over a week: [from, until, clan id, name, country, how it ended, by whom (id, name), match, size]
+  const numberOnes = (L) => {
+    const days = (r) => (r[1] ? plural(Math.round((new Date(r[1]) - new Date(r[0])) / 864e5), 'day') : '<span class="dim">—</span>');
+    const end = (r) => (r[5] === 'beaten' ? `${r[8] ? `<a href="${cbUrl.match(r[8])}">Beaten</a>` : 'Beaten'}${r[7] ? ` by ${r[6] ? clanA(r[6], r[7]) : esc(r[7])}` : ''}`
+      : { ignored: 'Ignored a challenge', hibernated: 'Went into hibernation', resigned: 'Resigned when challenged' }[r[5]] || '<span class="dim">—</span>');
+    return `<p class="dim small">Clans that were number one for more than a week.</p>${table([{ h: 'Clan', cls: 'name' }, ...(L.ones[0].length > 9 ? [{ h: 'Size', cls: 'c' }] : []), { h: 'From' }, { h: 'Until', hide: 'sm' }, { h: 'For', cls: 'num' }, { h: 'How it ended', hide: 'xs' }],
+      L.ones.map((r) => [`<span class="clan-cell">${flag(r[4])}${r[2] ? clanA(r[2], r[3]) : esc(r[3])}</span>`, ...(r.length > 9 ? [r[9]] : []), day(r[0]), day(r[1]), days(r), end(r)]), 'compact')}`;
+  };
 
   // Puts the live league into an open ladder: clans that are back or new take their place in "All
   // clans" by their rating now, and their wars are listed under this year's matches.

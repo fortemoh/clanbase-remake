@@ -33,6 +33,7 @@ from add_players import add as add_players
 from solo_accounts import hide as hide_solo
 from scrimbase import add as add_scrimbase
 from later_cups import add as add_later_cups
+from cup_facts import add as add_cup_facts
 from clan_requests import apply as apply_clan_requests
 from earlier_members import add as add_earlier_members
 from merge_ladders import merge as merge_ladders
@@ -198,7 +199,7 @@ def replay_merged(target, accounts, by_clan, rankings, ladders):
     """{lid: {'rating', 'w', 'l', 'd', 'last'}} and {wid: points} for a merged clan."""
     import bisect
     def ts(d):
-        return datetime.fromisoformat(d[:10]).timestamp()
+        return datetime.fromisoformat(d[:10] if len(d) > 7 else f'{d}-15').timestamp()  # a cup's schedule names only the week
     rated, floor = defaultdict(list), defaultdict(list)
     for lid, snaps in rankings.items():
         for t, rows in snaps.items():
@@ -252,6 +253,8 @@ HIBERNATED_IN = {560: {303097, 339939, 604039},  # Objective Default
 # Clans shown as they were on an earlier saved page (scraper/clan_state.py): name, details, members
 PLAYERS = ROOT / 'data' / 'extra' / 'players.json'  # nick and country of the players on the site before the Spearhead crawl
 CLAN_NAMES = ROOT / 'data' / 'extra' / 'clan-names.json'
+PINS = ROOT / 'data' / 'extra' / 'pins-2026-12-25.json'  # what every clan (name, tag, flag) and player (nick, flag) was called on the site before
+# the rankings and clan pages of other dates came in (scraper/plan_more.py)
 CLAN_FLAGS = ROOT / 'data' / 'extra' / 'clan-countries.json'  # clans whose saved page has an older flag than their last ranking
 ROSTERS = ROOT / 'data' / 'extra' / 'rosters.json'  # member lists set before the Spearhead crawl: kept as they were
 CLAN_STATES = ROOT / 'data' / 'extra' / 'clan-states.json'
@@ -475,6 +478,17 @@ CUP_EDITIONS = {
     12135: 'SummerCup 2011',
     12809: 'SummerCup 2012', 12810: 'SummerCup 2012',
     9858: 'Seasonal Ladder Final 2009',
+    # The first ones, in no saved menu but in ClanBase's Hall of Fame, by its season (scraper/build_cup_facts.py). It numbered the
+    # NationsCups from V on; III and IV are the two before that, one each spring and fall like the others
+    680: 'EuroCup VI 2002', 842: 'EuroCup VII 2003', 1083: 'EuroCup VIII 2003', 1089: 'EuroCup VIII 2003',
+    1357: 'EuroCup IX 2004', 1360: 'EuroCup IX 2004',
+    812: 'OpenCup Spring 2003', 813: 'OpenCup Spring 2003', 814: 'OpenCup Spring 2003',
+    1029: 'OpenCup Fall 2003', 1030: 'OpenCup Fall 2003', 1031: 'OpenCup Fall 2003',
+    1328: 'OpenCup Spring 2004', 1334: 'OpenCup Spring 2004',
+    1464: 'NationsCup VI 2004',  # Spearhead's, whose matches were on the site as those of a nameless ladder
+    711: 'NationsCup III 2002', 876: 'NationsCup IV 2003', 1116: 'NationsCup V 2003', 1140: 'NationsCup V 2003',
+    1405: 'NationsCup VI 2004', 1406: 'NationsCup VI 2004',
+    1002: 'SummerCup 2003', 1525: 'SummerCup 2004', 1535: 'SummerCup 2004',
     # Spearhead's, made in the same batches
     1290: 'OpenCup Spring 2004', 1291: 'OpenCup Spring 2004', 1533: 'SummerCup 2004',
     1700: 'EuroCup X 2004', 1982: 'EuroCup XI 2005', 2370: 'EuroCup XII 2005',
@@ -642,7 +656,6 @@ LADDER_NAMES = {1426: 'MoH:SH Objective Realism 2on2',  # "2v2-5v5" only at the 
                 1162: 'MoHAA Deathmatch Realism 2on2',  # "MoHAA Realism Deathmatch 2on2"
                 1005: 'MoHAA Deathmatch',  # "MoHAA Italian Deathmatch": Italy's
                 1274: 'MoHAA Objective Realism 3on3',  # "MoH:AA 3on3 Obj Realism"
-                1464: 'MoH:SH ladder #1464',
                 839: 'MoHAA Objective Realism',  # Benelux's, as its pages had it ("MoHAA Obj Realism Benelux" in 2003)
                 1275: 'MoHAA Capture the Flag Realism'}  # as its pages had it  # saved only in clans' match lists (national teams, 2004), without a name
 # The ladders the site first left out (every region's but Europe's, and the kinds above) are shown too, by request,
@@ -683,7 +696,7 @@ def shown_first(r, e):
     short name ("MoH 5on5") are treated as hosted."""
     if game_of(e) not in GAME_TAGS:
         return False
-    if r['lid'] in NORTH_AMERICA:
+    if r['lid'] in NORTH_AMERICA or r['lid'] in OWN_CUPS:
         return True
     if r['kind'] == 'ladder':
         return (r['region'] == 'Europe' and not LEFT_OUT_LADDERS.search(r['name'] or '') and r['lid'] not in LEFT_OUT_LADDER_IDS
@@ -692,7 +705,13 @@ def shown_first(r, e):
     return not hosted_cup(r, e) and r['region'] in (None, 'International') and not re.search(r'\bNA\b', short)  # North America's
 
 
+OWN_CUPS = {1328,  # in ClanBase's menu with the hosted cups, but in its Hall of Fame, which has only its own
+            1464}  # its page says Europe, not International
+
+
 def hosted_cup(r, e):
+    if r['lid'] in OWN_CUPS:
+        return False
     short = e.get('short_name') or ''
     return ((r['cup_series'] or '').lower().startswith('hosted') or '(hosted)' in (r['name'] or '').lower()
             or (r['cup_series'] is None and re.match(r'^(MoH|SH)\s', short) is not None))
@@ -820,6 +839,9 @@ def main():
     db.row_factory = sqlite3.Row
     q = lambda sql, *a: db.execute(sql, a).fetchall()
     known_players = json.loads(PLAYERS.read_text()) if PLAYERS.exists() else {}
+    pins = json.loads(PINS.read_text()) if PINS.exists() else {'clans': {}, 'players': {}}
+    for k, v in pins['players'].items():
+        known_players.setdefault(k, v)
 
     def player_rows():
         for r in q('select * from players'):
@@ -852,6 +874,10 @@ def main():
     flags = {int(k): v for k, v in json.loads(CLAN_FLAGS.read_text()).items()} if CLAN_FLAGS.exists() else {}
     for cid, country in {**flags, **CLAN_COUNTRIES}.items():
         clan_rows[cid] = {**dict(clan_rows[cid]), 'country': country}
+    for k, (_, tag, country) in pins['clans'].items():
+        if int(k) in clan_rows and int(k) not in {**flags, **CLAN_COUNTRIES}:
+            r = clan_rows[int(k)]
+            clan_rows[int(k)] = {**dict(r), 'tag': tag or r['tag'], 'country': country or r['country']}
     for cid, tag in CLAN_TAGS.items():
         clan_rows[cid] = {**dict(clan_rows[cid]), 'tag': tag}
     clan_extra = {cid: json.loads(r['extra'] or '{}') for cid, r in clan_rows.items()}
@@ -866,6 +892,8 @@ def main():
     fixed = dict(NAME_OVERRIDES)
     # Allied Assault clans keep the names they had before the Spearhead crawl, which also saved older pages of theirs
     for k, name in (json.loads(CLAN_NAMES.read_text()) if CLAN_NAMES.exists() else {}).items():
+        fixed.setdefault(int(k), name)
+    for k, (name, *_) in pins['clans'].items():
         fixed.setdefault(int(k), name)
     # clans restored to their newest saved page with members (scraper/restore_clans.py) show that page's name
     for k, st in (json.loads(CLAN_STATES.read_text()) if CLAN_STATES.exists() else {}).items():
@@ -1772,6 +1800,7 @@ def main():
     hide_solo(OUT)
     add_scrimbase(OUT)  # ScrimBase's clans, players and matches after ClanBase
     add_later_cups(OUT)  # cups of later years, by request
+    add_cup_facts(OUT, DATASET)  # every cup's first three and top scorers, every ladder's number ones
 
     files = list(OUT.rglob('*.json'))
     size = sum(f.stat().st_size for f in files)
