@@ -45,7 +45,6 @@ DATASET = ROOT / 'data' / 'clanbase-mohaa'  # forum, cup reports and logs, also 
 OUT = ROOT / 'mockups' / 'data'
 
 CLAN_SHARDS, MATCH_SHARDS, PLAYER_SHARDS, TEXT_SHARDS = 500, 1000, 200, 250
-SHOW_COMMENTS = bool(os.environ.get('CB_COMMENTS'))  # comments on ladder matches: waits for the user's word
 # forte comes from ScrimBase (scraper/import_forte.py), which ran MOHAA ladders after ClanBase;
 # it gets an id far above ClanBase's own clan ids (the highest is about 2.7 million)
 FORTE = ROOT / 'data' / 'extra' / 'forte.json'
@@ -1683,7 +1682,7 @@ def main():
     extras_file = DATASET / 'match-extras.json'
     for wid, x in (json.loads(extras_file.read_text()) if extras_file.exists() else {}).items():
         m = mshards[int(wid) % MATCH_SHARDS].get(int(wid))
-        talk = [c for c in x.get('comments', []) if 'out' not in c] if SHOW_COMMENTS else []
+        talk = [c for c in x.get('comments', []) if 'out' not in c]
         said = [r for r in x.get('reports', []) if 'out' not in r]  # not those that accuse someone of cheating or insult a people
         if m is None or 'cup' in m or not (x.get('lineups') or said or talk):
             continue

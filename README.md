@@ -89,7 +89,7 @@ Every cup's page starts with its first three, from ClanBase's Hall of Fame or th
 
 Rankings and clan pages of other dates came in on 25 December 2026. Clans and players that were on the site keep the name, tag, flag, member list and address they had (`data/extra/pins-2026-12-25.json`, `keep_members()` in `scraper/build.py`): those pages only add ratings, clans and former members.
 
-Match pages show both clans' line-ups and match reports where ClanBase's page had them (`scraper/build_match_extras.py`: 2,271 matches with line-ups, 4,561 with reports). A name in a line-up leads to a player's page only when the clan had one member with that nick under that flag. Web addresses, contact details and reports that accuse someone of cheating or insult a people are left out.
+Match pages show both clans' line-ups and match reports where ClanBase's page had them (`scraper/build_match_extras.py`: 2,271 matches with line-ups, 4,561 with reports). A name in a line-up leads to a player's page only when the clan had one member with that nick under that flag. The comments under a match are folded and read from `mockups/data/x/` (250 files, long reports too) when someone opens them. Web addresses, contact details, and reports and comments that accuse someone of cheating, insult a people or hold private details are left out.
 
 Cup match pages carry the full match report, lineups, player of the match and comments where ClanBase's report page was saved (60 reports). The three scoreboard screenshots in `mockups/img/reports/` were posted by players in those reports.
 
