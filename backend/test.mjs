@@ -553,6 +553,36 @@ test('a hidden rating keeps its place, and a missing record is counted from the 
   assert.equal(await get(1617925, 560), null, 'deathz never played Objective Default');
 });
 
+test('ScrimBase: its clans, players and matches are in the archive, and lead to each other', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
+  const files = new Map(), data = (f) => files.get(f) || files.set(f, read(`mockups/data/${f}.json`)).get(f);
+  const clan = (id) => { const C = data(`c/${id % 500}`)[id]; return C?.merged_into ? clan(C.merged_into) : C; };
+  const player = (id) => { const P = data(`p/${id.slice(4) % 200}`)[id]; return P?.moved ? player(P.moved) : P; };
+  const S = read('tools/scrimbase.json'), ids = read('tools/scrimbase_ids.json');
+  for (const kind of Object.values(ids)) assert.equal(new Set(Object.values(kind)).size, Object.keys(kind).length, 'one id each');
+  for (const id of [9000001, ICR, 1276714, 1771341]) assert.ok(!S.clans[id] && !clan(id).matches.some((m) => m[0] >= 50000000 && m[0] < 100000000), `${id} stays as it was, by request`);
+  for (const [id, k] of Object.entries(S.clans)) {
+    const C = clan(id);
+    assert.ok(C.matches.length >= (k.new ? 5 : 1) || !k.new, k.name);
+    for (const [who, nick] of k.members) {
+      assert.ok(player(who).clans.some((c) => clan(c.cid) === C), `${nick} has ${C.name} on their page`);
+      assert.ok(C.roster.some((r) => r[0] && player(r[0]) === player(who)), `${nick} is on the list of ${C.name}`);
+    }
+  }
+  for (const m of S.matches) {
+    m.c.forEach((id, i) => { if (id) assert.ok(clan(id), m.n[i]); if (m.own[i] && m.lid) assert.ok(clan(id).matches.some((x) => x[0] === m.id), `${m.id} on ${m.n[i]}`); });
+    if (!m.lid) continue;
+    const M = data(`m/${m.id % 1000}`)[m.id];
+    assert.deepEqual([M.lid, M.s1, M.s2, M.c1, M.c2].map((x) => x ?? null), [m.lid, ...m.s, ...m.c].map((x) => x ?? null));
+    for (const line of M.cup?.lineups || []) for (const [nick, who] of line.players) if (who) assert.ok(player(who), nick);
+  }
+  for (const lid of [560, 588, 595, 898]) {
+    const L = data(`l/${lid}`);
+    assert.equal(Object.values(L.match_years).reduce((a, b) => a + b, 0), Object.keys(L.match_years).reduce((n, y) => n + data(`lm/${lid}-${y}`).length, 0));
+    assert.equal(new Set(L.all.map((r) => r[1])).size, L.all.length, 'every clan once');
+  }
+});
+
 test('a ladder its leader left stays off, also after the clan changes hands; one that went off with the clan comes back', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await become(a, admin, PSTN);

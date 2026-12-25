@@ -79,6 +79,8 @@ Member lists don't show ClanBase's trustee asterisks, and nicknames are shown wi
 
 forte's ScrimBase ladders are shown as the ClanBase ladders of the same kind (`SCRIM_LADDERS`): Objective as Objective Default, Objective Realism as Objective Realism, and the 2s & 3s ladders as the 2on2 ones.
 
+The other ScrimBase clans (2016–2021) come in the same way, as the export's last step ([`tools/scrimbase.py`](tools/scrimbase.py), from `tools/scrimbase.json`): 50 clans ClanBase had too have their ScrimBase matches, members and cups on their old page, the others with five or more matches got a page of their own, and smaller ones are only named by their opponents. An old clan keeps its rating unless ScrimBase's is higher. Players are joined with their ClanBase page where nick and clan, teammates or country match; the others have a page of their own (`pid:9700001` and up). By request, the pages of Forte, inCredible Gaming, Team seQuence and The Knights stay as they were.
+
 Cups are listed by type (EuroCup, OpenCup, NationsCup, SummerCup) and mode, and named by edition, year and mode, e.g. "EuroCup XVI 2007 - Objective Realism" (`CUP_EDITIONS`). Where no matches were saved, the year comes from the batch of cups its id belongs to; the six 2013 cups have only a name.
 
 Cup match pages carry the full match report, lineups, player of the match and comments where ClanBase's report page was saved (60 reports). The three scoreboard screenshots in `mockups/img/reports/` were posted by players in those reports.

@@ -884,13 +884,15 @@
   // best awards of those clans. clans: [{cid, clan, nick, first, last, leads}], without dates for one they are only in here
   async function playerBoxes({ nick, country, games, id, clans, user, solo = [] }) {
     const { countries = [], clans: facts = {}, awards = {} } = await window.cbFetch(window.cbDataUrl('clan-facts.json', '/')).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); // backend/extract.mjs
-    const year = (d) => (d || '').slice(0, 4), till = (y) => (y > '2020' ? 'now' : y), span = (a, b) => (till(a) === till(b) ? till(a) : `${a}–${till(b)}`); // (Forte's own list is of today)
+    const year = (d) => (d || '').slice(0, 4), till = (y) => (y > '2021' ? 'now' : y), span = (a, b) => (till(a) === till(b) ? till(a) : `${a}–${till(b)}`); // (Forte's own list is of today; ScrimBase's last match was in 2021)
     const seen = clans.flatMap((c) => [year(c.first), year(c.last)]).filter((y) => y && y <= '2013').sort(); // when ClanBase closed
     const profile = [['Nick', esc(nick)], ['Country', country && `${flag(country)}${esc(country)}`], [(games || []).length > 1 ? 'Games' : 'Game', games && gameList(games)],
       ['ClanBase ID', id.startsWith('hid') && id.slice(4)], ['On ClanBase', seen.length && span(seen[0], seen.at(-1))], ['Last seen', lastSeen(user)]].filter(([, v]) => v);
 
     const room = Math.max(4, profile.length);
-    const won = [...clans, ...solo].flatMap((c) => (awards[c.cid] || []).map((a) => [...a, c])) // [GIF, name, ladder or cup, 1: first league, date, clan]: by importance (byImportance)
+    // A clan both ClanBase and ScrimBase had: who was in it on one of them only doesn't get what it won years before or after
+    const then = (c, a) => !a[4] || !c.last || !((c.first > '2014' && a[4] < '2014') || (c.last < '2014' && a[4] > '2014'));
+    const won = [...clans, ...solo].flatMap((c) => (awards[c.cid] || []).filter((a) => then(c, a)).map((a) => [...a, c])) // [GIF, name, ladder or cup, 1: first league, date, clan]: by importance (byImportance)
       .sort((a, b) => awardKind(a[0], a[1]) - awardKind(b[0], b[1]) || placeOf(a[0]) - placeOf(b[0]) || b[3] - a[3] || b[4].localeCompare(a[4]));
     const list = won.map(([gif, name, lid, , , c], i) => `<li title="${PLACES[gif] || ''}"${i < room ? '' : ' hidden'}><img class="cb-icon" src="${esc(cbImg(gif))}" alt="${PLACES[gif] || ''}"><span>${lid ? ladderA(lid, name) : esc(name)}</span><span class="of">${oldClanA(c.cid, nameNow(c.cid, c.clan), '', '')}</span></li>`);
 
