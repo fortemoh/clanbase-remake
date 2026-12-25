@@ -162,7 +162,9 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           1693242: 727871,  # Revolution (2008-2009), once The naughtyGirls Clan, into the same
           1585345: 238681,  # The stRuKts MaChiNe (2008-2009) into The stRuKts, by request
           761228: 238681,  # stRuKts (2004-2005), The stRuKts : Development area, into the same
-          2145936: 238681}  # stRuKts (2012), The stRuKts 2012 OwN3R$, into the same
+          2145936: 238681,  # stRuKts (2012), The stRuKts 2012 OwN3R$, into the same
+          1512488: 394772,  # Xcite (2008-2010) into Soul Reapers (2004-2006), once Xcite and called that again on the site, by request
+          1438836: 394772}  # Xcite (2007), into the same
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off

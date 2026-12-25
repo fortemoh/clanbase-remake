@@ -659,6 +659,7 @@ https://mohbase.com/clan/764799
 https://mohbase.com/clan/1027004
 https://mohbase.com/clan/1655109
 https://mohbase.com/clan/186216
+https://mohbase.com/clan/394772
 https://mohbase.com/clan/1028200
 https://mohbase.com/clan/1361231
 https://mohbase.com/clan/269219
@@ -922,7 +923,6 @@ https://mohbase.com/clan/394134
 https://mohbase.com/clan/477920
 https://mohbase.com/clan/1216020
 https://mohbase.com/clan/1450245
-https://mohbase.com/clan/1512488
 https://mohbase.com/clan/238432
 https://mohbase.com/clan/256405
 https://mohbase.com/clan/339744
@@ -1170,7 +1170,6 @@ https://mohbase.com/clan/160659
 https://mohbase.com/clan/163162
 https://mohbase.com/clan/223764
 https://mohbase.com/clan/294920
-https://mohbase.com/clan/394772
 https://mohbase.com/clan/436282
 https://mohbase.com/clan/595022
 https://mohbase.com/clan/604039
@@ -3059,7 +3058,6 @@ https://mohbase.com/clan/1412378
 https://mohbase.com/clan/1413203
 https://mohbase.com/clan/1414742
 https://mohbase.com/clan/1423626
-https://mohbase.com/clan/1438836
 https://mohbase.com/clan/1447901
 https://mohbase.com/clan/1449848
 https://mohbase.com/clan/1451970
