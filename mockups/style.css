@@ -736,7 +736,9 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 }
 .src-line { margin: 6px 0 0; }
 .cb-icon { image-rendering: pixelated; vertical-align: middle; }
-.tbl.awards td:first-child { width: 48px; }
+.tbl.awards td:nth-child(-n+2), .tbl.awards th:nth-child(-n+2) { width: 1%; white-space: nowrap; padding-right: 18px; } /* Place and League: as wide as they need */
+.tbl.awards .place { display: inline-flex; align-items: center; gap: 8px; }
+.tbl.awards .place .cb-icon { display: inline-block; width: 16px; }
 
 /* ---------- Forum: a plain, readable list of threads and every post of a thread on one page ---------- */
 .thread-list { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }

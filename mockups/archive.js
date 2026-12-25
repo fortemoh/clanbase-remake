@@ -631,8 +631,11 @@
     if (view === 'awards') {
       app.innerHTML = `${head}
         <h3 class="sec-h">ClanBase Awards</h3>
-        ${C.awards.length ? `${table([{ h: 'Rank', cls: 'c' }, { h: 'League' }, { h: 'Cup' }, { h: 'Date', cls: 'num' }],
-          C.awards.slice().sort((a, b) => otherGame(a) - otherGame(b) || byImportance(a, b)).map((a) => [a[0] ? `<img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="">` : '', esc(a[1]),
+        ${C.awards.length ? `${table([{ h: 'Place' }, { h: 'League' }, { h: 'Competition' }, { h: 'Date', cls: 'num' }],
+          // ladders have no leagues; a[5]: the place, '1st' (from the export, else from the GIF)
+          C.awards.slice().sort((a, b) => otherGame(a) - otherGame(b) || byImportance(a, b)).map((a) => [
+            `<span class="place">${a[0] ? `<img class="cb-icon" src="${esc(cbImg(a[0]))}" alt="">` : '<i class="cb-icon"></i>'}${esc(a[5] || (PLACES[a[0]] || '').split(',')[0] || '')}</span>`,
+            awardKind(a[0], a[2]) > CUP_SERIES.length ? '<span class="dim">—</span>' : esc(a[1]),
             awardA(a), day(a[4])]), 'compact awards')}
           <p class="dim small">Dates are when a saved page first lists the award.</p>` : note('No awards recovered.')}`;
       wayBack();

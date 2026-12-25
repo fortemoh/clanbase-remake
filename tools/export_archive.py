@@ -694,6 +694,20 @@ def award_key(text):
 
 
 AWARD_REGIONS = {'._e': 'Europe', '._b': 'Benelux', '.uk': 'United Kingdom', '.pl': 'Poland', '.pt': 'Portugal'}  # as the first titles had them
+def ordinal(n):
+    n = int(n)
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def award_place(title):
+    """'Third place second league MoHAA ...' -> '3rd', 'Nr 7 Objective (._e) ladder' -> '7th'; None if the title doesn't say."""
+    m = AWARD.match(title or '')
+    if not m:
+        return None
+    place, _, nr, _ = m.groups()
+    return ordinal(nr) if nr else {'Winner': '1st', 'Second': '2nd', 'Third': '3rd', 'Fourth': '4th'}[place.split()[0]]
+
+
 AWARD = re.compile(r'^(?:(Winner|(?:Second|Third|Fourth) place)(?: (second|third|fourth) league)?|Nr (\d+)) (.+)$')
 LEAGUES = {'second': 2, 'third': 3, 'fourth': 4}
 
@@ -955,7 +969,7 @@ def main():
         sh = award_lid.get('moh:sh ' + key)
         if sh and (matches[sh] > 3 * matches[lid] if lid in played else sh in played or (played and all(game_lid.get(x) != 'aa' for x in played))):
             lid, name = sh, f'MoH:SH {name}'
-        return [icon, league, name, lid, (a.get('first_seen') or '')[:10]]
+        return [icon, league, name, lid, (a.get('first_seen') or '')[:10], award_place(a['title'])]
 
     def cup_of(icon, titles):
         """ClanBase's icon and tooltip, minus awards from left-out competitions (no icon if none are left)."""
@@ -1235,7 +1249,7 @@ def main():
             'profile': bool(r['profile_captured']),
             'names': list(dict.fromkeys(n for a in accounts for n in clan_extra[a].get('names_seen', []) + [clan_rows[a]['name'] or '']
                                         if n not in (clan_label(cid), r['tag']) and n not in JUNK_NAMES)),
-            # [icon, league, competition, lid, first seen], as on ClanBase's awards page
+            # [icon, league, competition, lid, first seen, place], as on ClanBase's awards page
             'awards': [award_row(a, {x[0] for x in ladders_out} | {m[2] for m in ms}, Counter(m[2] for m in ms)) for a in sorted({aw['title']: aw for acc in reversed(accounts)
                                                        for aw in clan_extra[acc].get('awards', [])}.values(),
                                                       key=lambda aw: aw.get('first_seen') or '')
@@ -1402,8 +1416,8 @@ def main():
             'name': forte['name'], 'games': ['aa'], 'tag': None, 'country': forte['country'], 'irc': None, 'home': None,
             'founded': forte['created'].split(' at ')[0], 'modified': forte['modified'], 'profile': True,
             'source': 'ScrimBase', 'names': [],
-            'awards': [['smallcup.gif', 'Premier', a['competition'], None, a['date']] for a in forte_wins] +
-                      [[f'ladder{n}.gif', 'Premier', SCRIM_LADDERS[a['competition']][1], SCRIM_LADDERS[a['competition']][0], a['date']]
+            'awards': [['smallcup.gif', 'Premier', a['competition'], None, a['date'], '1st'] for a in forte_wins] +
+                      [[f'ladder{n}.gif', 'Premier', SCRIM_LADDERS[a['competition']][1], SCRIM_LADDERS[a['competition']][0], a['date'], ordinal(n)]
                        for n, a in forte_awards if a['competition'] in SCRIM_LADDERS],
             'manual': forte.get('manual_note'),
             'ladders': [[lid, names.get(lid, f'Ladder #{lid}'), st['rank'], st['rank'], st['rating'], None, None, None,
