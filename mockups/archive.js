@@ -281,13 +281,19 @@
     };
 
     const realism = (l) => (/Real/.test(l.name) ? 1 : 0); // Default ladders before Realism ones
-    app.querySelector('[data-pane="ladders"] .list').innerHTML = table([{ h: 'Ladder' }, { h: 'Region', hide: 'xs' }, { h: 'Team size', hide: 'sm' },
+    const byMatches = (a, b) => realism(a) - realism(b) || b.matches - a.matches || b.snaps - a.snaps;
+    const regionKey = (l) => (l.region === 'Europe' ? ' ' : l.region || '~'); // Europe's first, then the rest by name
+    const ladderTable = (ls) => table([{ h: 'Ladder' }, { h: 'Region', hide: 'xs' }, { h: 'Team size', hide: 'sm' },
       { h: 'Years', cls: 'c', hide: 'sm' }, { h: 'Matches', cls: 'num' }, { h: 'Rankings', cls: 'num', hide: 'xs' }],
-    idx.ladders.filter((l) => l.kind === 'ladder').sort((a, b) => realism(a) - realism(b) || b.matches - a.matches || b.snaps - a.snaps).map((l) => [
+    ls.map((l) => [
       `${gi(game)}${ladderA(l.id, l.name)}`, `${flag(l.region)}${esc(l.region || '—')}`, esc(l.size || '—'),
       l.from ? (l.from === l.to ? l.from : `${l.from}–${l.to.slice(2)}`) : '—',
       l.matches ? num(l.matches) : '<span class="dim">0</span>', l.snaps ? num(l.snaps) : '<span class="dim">0</span>',
     ]), 'compact');
+    const allLadders = idx.ladders.filter((l) => l.kind === 'ladder');
+    const more = allLadders.filter((l) => l.more).sort((a, b) => regionKey(a).localeCompare(regionKey(b)) || byMatches(a, b)); // the ones first left out
+    app.querySelector('[data-pane="ladders"] .list').innerHTML = ladderTable(allLadders.filter((l) => !l.more).sort(byMatches))
+      + (more.length ? `<h3 class="sec-h">More ladders <small>${plural(more.length, 'ladder')}</small></h3>${ladderTable(more)}` : '');
     cupsPane();
     wireTabs(tabs, (cur) => window.cbMarkList?.(game, cur));
   }

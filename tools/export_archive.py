@@ -366,9 +366,10 @@ def wayback(sources, sid):
 
 
 # The games share one dataset (many clans played more than one of them); every ladder and cup has its game.
-# Breakthrough is left out by request, with the clans and players known from its one ladder only (covered()).
+# Breakthrough's one ladder is shown with Allied Assault's (the site has no Breakthrough section).
 GAME_KEYS = {'MoH: Allied Assault': 'aa', 'MoH: Spearhead': 'sh', 'MoH: Breakthrough': 'bt'}
 GAME_TAGS = {'aa': 'MoHAA', 'sh': 'MoH:SH'}
+GAME_NAMES = {k: name for name, k in GAME_KEYS.items()}
 
 
 def game_of(extra):
@@ -608,17 +609,27 @@ def pair_snapshots(by_t):
     return [out[t] for t in sorted(out)]
 
 
+# The ladders the site first left out (shown_first()), now shown after the others by request:
 LEFT_OUT_LADDERS = re.compile(r'1on1|Roundbased|Deathmatch( Realism)? 2on2|Capture the Flag', re.I)
-# also left out by request: #1275 (name never saved), Objective Rapid, the sniper-only, rifle-only and
-# custom-map ladders, and TDM Default/Realism
+# ... #1275 (name never saved), Objective Rapid, the sniper-only, rifle-only and custom-map ladders, and TDM Default/Realism
 LEFT_OUT_LADDER_IDS = {1275, 2276, 2216, 2278, 1550, 9308, 9309, 12583,
                        9550}  # Spearhead's 4on4 seasonal ladder: closed without clans or matches
 # ... and Spearhead's of the same kinds
 LEFT_OUT_SH = re.compile(r'\bRO\b|Rifle|Sniper|Custom Maps|Rapid', re.I)
-# North America's Spearhead ladders, by request: the only ones outside Europe
+# North America's Spearhead ladders, by request: the only ones outside Europe the site first showed
 NORTH_AMERICA = {1071, 1481}
 LADDER_NAMES = {1426: 'MoH:SH Objective Realism 2on2',  # "2v2-5v5" only at the very end
-                972: 'MoH:SH Objective Realism SDR'}  # "Objective SDR Realism", last listed as just "Objective SDR"
+                972: 'MoH:SH Objective Realism SDR',  # "Objective SDR Realism", last listed as just "Objective SDR"
+                1109: 'MoHAA Objective 2on2',  # "MoHAA 2on2 Objective"
+                1162: 'MoHAA Deathmatch Realism 2on2',  # "MoHAA Realism Deathmatch 2on2"
+                1005: 'MoHAA Deathmatch',  # "MoHAA Italian Deathmatch": Italy's
+                1274: 'MoHAA Objective Realism 3on3',  # "MoH:AA 3on3 Obj Realism"
+                1464: 'MoH:SH ladder #1464',
+                839: 'MoHAA Objective Realism',  # Benelux's, as its pages had it ("MoHAA Obj Realism Benelux" in 2003)
+                1275: 'MoHAA Capture the Flag Realism'}  # as its pages had it  # saved only in clans' match lists (national teams, 2004), without a name
+# The ladders the site first left out (every region's but Europe's, and the kinds above) are shown too, by request,
+# after the others: those with saved rankings or matches. Their regions as the site writes them:
+REGION_NAMES = {'N.America': 'North America', 'Skandinavia': 'Scandinavia'}
 
 
 def default_name(name):
@@ -628,8 +639,26 @@ def default_name(name):
     return re.sub(r'^((?:MoH:?AA|MoH:SH) (?:Objective|Obj\.?|Deathmatch|TDM))\b', r'\1 Default', name)
 
 
+def more_name(name, region):
+    """A ladder the site first left out: ClanBase's short forms written out, and its region, if not Europe's, after it."""
+    name = re.sub(r'\bObj\.?(?= |$)', 'Objective', name)
+    name = re.sub(r'\bReal(?= |$)', 'Realism', name)
+    name = re.sub(r'\bRO\b', 'Rifle Only', name)
+    name = re.sub(r'\b(\d)x(\d)\b', r'\1on\2', name)
+    return f'{name} {region}' if region and region != 'Europe' else name
+
+
 def covered(r, e):
-    """The site keeps the Europe ladders, two of North America's (NORTH_AMERICA) and the international cups ClanBase ran itself
+    """Every ladder (the ones shown_first() leaves out come after the others), and the international cups ClanBase
+    ran itself (EuroCup, OpenCup, NationsCup, SummerCup); hosted cups are left out. A few 2013 cups have no series
+    name; those with a hosted-style short name ("MoH 5on5") are treated as hosted."""
+    if r['kind'] == 'ladder':
+        return True
+    return shown_first(r, e)
+
+
+def shown_first(r, e):
+    """The site first kept the Europe ladders, two of North America's (NORTH_AMERICA) and the international cups ClanBase ran itself
     (EuroCup, OpenCup, NationsCup, SummerCup); national ladders and hosted cups are left out,
     and so are the 1on1, roundbased, 2on2 deathmatch and capture-the-flag ladders, and #1275,
     whose name was never saved. A few 2013 cups have no series name; those with a hosted-style
@@ -647,6 +676,16 @@ def covered(r, e):
     return not hosted and r['region'] in (None, 'International') and not re.search(r'\bNA\b', short)  # North America's
 
 
+def award_key(text):
+    """An award's or competition's name as they are matched: lower case, ClanBase's short forms written out
+    ('Obj Real Sniper Only' and 'Objective Realism Sniper Only' are one ladder)."""
+    t = re.sub(r'\s+', ' ', (text or '').lower()).strip().replace(' )', ')')
+    t = re.sub(r'\bobj\b\.?', 'objective', t)
+    t = re.sub(r'\breal\b', 'realism', t)
+    return re.sub(r'\bro\b', 'rifle only', t)
+
+
+AWARD_REGIONS = {'._e': 'Europe', '._b': 'Benelux', '.uk': 'United Kingdom', '.pl': 'Poland', '.pt': 'Portugal'}  # as the first titles had them
 AWARD = re.compile(r'^(?:(Winner|(?:Second|Third|Fourth) place)(?: (second|third|fourth) league)?|Nr (\d+)) (.+)$')
 LEAGUES = {'second': 2, 'third': 3, 'fourth': 4}
 
@@ -662,7 +701,8 @@ def award_parts(title):
     place, league, nr, name = m.groups()
     winner = place == 'Winner'
     if re.match(r'(?:MoHAA: SH|SH|Spearhead) ', name):  # "SH Objective Realism (._e) ladder", as first titled
-        name = re.sub(r'^(?:MoHAA: SH|SH|Spearhead) ', 'MoH:SH ', name).replace('(._e)', '(Europe)')
+        name = re.sub(r'^(?:MoHAA: SH|SH|Spearhead) ', 'MoH:SH ', name)
+    name = re.sub(r'\((\._e|\._b|\.uk|\.pl|\.pt)\) ladder$', lambda m: f'({AWARD_REGIONS[m.group(1)]}) ladder', name)
     if winner:
         return (f'cup{LEAGUES[league]}.gif' if league else 'smallcup.gif'), (league or 'premier').capitalize(), name
     if place:
@@ -819,17 +859,27 @@ def main():
 
     # --- ladders
     ladders = {}
+    with_data = {x[0] for x in q('select distinct lid from matches')} | {x[0] for x in q('select distinct lid from rankings')}
     for r in q('select * from ladders'):
         e = json.loads(r['extra'] or '{}')
         if r['lid'] == 1291:  # Spearhead's OpenCup Spring 2004, saved only in clans' match lists
             r = {**dict(r), 'kind': 'cup', 'name': 'MoH:SH Obj Real Cup Spring 2004', 'region': 'International'}
         ladders[r['lid']] = (r, e, ladder_name(r, e))
-    dropped = {lid: v for lid, v in ladders.items() if not covered(v[0], v[1])}
-    ladders = {lid: v for lid, v in ladders.items() if lid not in dropped}
+    more = {lid for lid, (r, e, _) in ladders.items() if r['kind'] == 'ladder' and not shown_first(r, e)}  # shown after the others
+    dropped = {lid: v for lid, v in ladders.items() if not covered(v[0], v[1]) or (lid in more and lid not in with_data)}
+    ladders = {lid: (r, {**e, 'game': GAME_NAMES['aa']} if game_of(e) == 'bt' else e, name)  # Breakthrough's: with Allied Assault's
+               for lid, (r, e, name) in ladders.items() if lid not in dropped}
     raw_name = {lid: v[2] for lid, v in ladders.items()}  # ClanBase's own name, which awards refer to
-    ladders = {lid: (r, e, default_name(name) + (' North America' if lid in NORTH_AMERICA else '') if r['kind'] == 'ladder' else cup_name(r, e)) for lid, (r, e, name) in ladders.items()}
-    dropped_cups = {v[0]['name'].lower() for v in dropped.values() if v[0]['kind'] == 'cup'} | {
-        f"{re.sub(r'^MoH:?AA ', '', v[0]['name'] or '')} ({v[0]['region']}) ladder".lower()
+
+    def shown_name(lid, r, e, name):
+        if r['kind'] != 'ladder':
+            return cup_name(r, e)
+        if lid in more:
+            return more_name(default_name(name), REGION_NAMES.get(r['region'], r['region']))
+        return default_name(name) + (' North America' if lid in NORTH_AMERICA else '')
+    ladders = {lid: (r, e, shown_name(lid, r, e, name)) for lid, (r, e, name) in ladders.items()}
+    dropped_cups = {award_key(v[0]['name']) for v in dropped.values() if v[0]['kind'] == 'cup'} | {
+        award_key(f"{re.sub(r'^MoH:?AA ', '', v[0]['name'] or '')} ({v[0]['region']}) ladder")
         for v in dropped.values() if v[0]['kind'] == 'ladder' and v[0]['region'] == 'Europe'}
 
     # Awards point at competitions by name: "Objective 3on3 (Europe) ladder" or a cup's own name.
@@ -837,9 +887,9 @@ def main():
     for lid, (r, e, _) in sorted(ladders.items(), key=lambda x: x[0]):
         name = raw_name[lid]
         if r['kind'] == 'cup':
-            award_lid.setdefault(name.lower(), lid)
+            award_lid.setdefault(award_key(name), lid)
         else:
-            key = f"{re.sub(r'^(?:MoH:?AA|MoH:SH) ', '', name)} ({r['region']}) ladder".lower()
+            key = award_key(f"{re.sub(r'^(?:MoH:?AA|MoH:SH) ', '', name)} ({r['region']}) ladder")
             if game_of(e) == 'aa':
                 award_lid.setdefault(key, lid)
             else:  # 'MoH:SH Objective Realism (Europe) ladder', or later just 'Objective Realism (Europe) ladder'
@@ -847,6 +897,8 @@ def main():
                 if lid == 1426:  # its later names
                     for size in ('2on2-4on4', '2v2-5v5'):
                         award_lid['moh:sh ' + key.replace('2on2', size)] = lid
+                if lid == 2633:  # first a 2on2 ladder: 'Obj Realism Rifle Only 2on2 (Europe) ladder'
+                    award_lid.setdefault('moh:sh ' + key.replace('2on2/3on3', '2on2'), lid)
     # Cup awards name the edition in several ways ("MoHSH Obj Real OpenCup Spring 09", "Eurocup IX MoH Objective Realism"):
     # found by game, type, edition and mode
     cups_by_name = {'aa': {}, 'sh': {}}
@@ -873,11 +925,8 @@ def main():
 
     def keep_award(title):
         _, _, name = award_parts(title)
-        if name and name.endswith(' ladder') and (re.match(r'Obj Real(ism)? (RO|Rifle Only)\b', name)  # Spearhead's, though not named so
-                                                  or (re.match('MoH:SH ', name) and (LEFT_OUT_SH.search(name) or LEFT_OUT_LADDERS.search(name)))):
-            return False
         region = re.search(r'\(([^)]+)\) ladder$', name or '')
-        key = (name or '').lower()
+        key = award_key(name)
         return not ('(hosted)' in (title or '').lower() or (region and region.group(1) != 'Europe' and key not in award_lid)
                     or key in dropped_cups or re.sub(r'^moh:?aa ', '', key) in dropped_cups)
 
@@ -885,7 +934,7 @@ def main():
         """An award's row; `played`: the ladders and cups the clan was in, which tell the game when the title doesn't
         (in both games' ladder of that name: the one with most of its `matches`)."""
         icon, league, name = award_parts(a['title'])
-        key = (name or '').lower()
+        key = award_key(name)
         lid = award_lid.get(key) or award_lid.get(re.sub(r'^moh:?aa ', '', key)) or cup_by_title(name or '')
         if not lid and re.fullmatch(r'(?:objective|deathmatch)[^(]* ladder', key):  # the first titles had no region: "Objective 2on2 ladder"
             lid = award_lid.get(key.replace(' ladder', ' (europe) ladder'))
@@ -1022,9 +1071,9 @@ def main():
         my = Counter(m['date'][:4] for m in lm if m['date'])
         snaps = snapshots.get(lid, [])
         span = sorted(set(my) | {s['t'][:4] for s in snaps})
-        region = 'North America' if lid in NORTH_AMERICA else r['region'] or ('International' if r['kind'] == 'cup' else None)
+        region = 'North America' if lid in NORTH_AMERICA else REGION_NAMES.get(r['region'], r['region']) or ('International' if r['kind'] == 'cup' else None)
         index_ladders.append({
-            'id': lid, 'name': name, 'game': game_of(e), 'kind': r['kind'], 'region': region,
+            'id': lid, 'name': name, 'game': game_of(e), 'kind': r['kind'], 'region': region, **({'more': 1} if lid in more else {}),
             'series': r['cup_series'], 'size': r['team_size'],
             'from': span[0] if span else (r['first_capture'] or '')[:4] or None,
             'to': span[-1] if span else (r['last_capture'] or '')[:4] or None,
