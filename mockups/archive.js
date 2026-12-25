@@ -83,7 +83,8 @@
   };
   const resLabel = { w: '<span class="res w">W</span>', l: '<span class="res l">L</span>', d: '<span class="res d">D</span>', '': '<span class="dim">—</span>' };
   const streak = (s) => (s > 0 ? `<span class="streak w">${s}W</span>` : s < 0 ? `<span class="streak l">${-s}L</span>` : '<span class="dim">–</span>');
-  const wld = (w, l, d) => (w == null ? '<span class="dim">—</span>' : `<span class="w">${w}</span>–<span class="l">${l ?? 0}</span>–${d ?? 0}`);
+  const wld = (w, l, d) => (w == null ? '<span class="dim">—</span>' : `<span class="w">${w}</span><span>–<span class="l">${l ?? 0}</span>–${d ?? 0}</span>`); // in tables the first dashes are below each other (.rec)
+  const WLD = '<span class="rec"><span>W</span><span>–L–D</span></span>';
 
   // ---------- building blocks
   // A place on a ladder: the first three are the gold, silver and bronze ladder of ClanBase's awards. In a cup it's a number, where a
@@ -393,8 +394,8 @@
     const input = { value: '' };
     // rows: [rank, cid, name, tag, country, rating, w, l, d, streak, act30, nr1, group, rounds, cupIcon, cupTitle]
     const cols = [
-      { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
-      { h: 'Streak', cls: 'c', hide: 'xs' }, { h: '30 days', cls: 'num', hide: 'sm' }, { h: 'Nr 1 since', hide: 'sm' },
+      { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
+      { h: 'Streak', cls: 'num', hide: 'xs' }, { h: '30 days', cls: 'num', hide: 'sm' }, { h: 'Nr 1 since', hide: 'sm' },
     ];
     const rankRow = (r, rankHtml, pos) => ({
       cls: pos && pos <= 3 ? `r${pos}` : '',
@@ -413,8 +414,8 @@
         const qq = input.value.trim().toLowerCase();
         const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => sel.value === 'all' || L.now.has(r[1])).filter(([r]) => !qq || [r[2], r[3], nameNow(r[1])].some((v) => v && String(v).toLowerCase().includes(qq)));
         paged(el.querySelector('.list'), [
-          { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
-          { h: 'Streak', cls: 'c', hide: 'xs' },
+          { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
+          { h: 'Streak', cls: 'num', hide: 'xs' },
         ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
           `<span class="rank-cell">${place(pos, L.kind === 'cup')}</span>`,
           `<span class="clan-cell">${flag(r[4])}${rankedA(r)}${L.now?.has(r[1]) ? '<span class="on-now" role="img" aria-label="Plays now" title="Plays now"></span>' : ''}${L.dare ? L.dare(r[1]) : ''}</span>`,
@@ -433,10 +434,10 @@
         const groups = new Map();
         snap.rows.filter(match).forEach((r) => { const g = String(r[12] || ''); groups.set(g, [...(groups.get(g) || []), r]); });
         const rounds = snap.rows.some((r) => r[13]); // many pages didn't have them
-        const cols = [{ h: 'Rank', cls: 'c rk' }, { h: 'Clan', cls: 'name' }, { h: 'W–L–D', cls: 'c' }, ...(rounds ? [{ h: 'Rounds', cls: 'c rounds-n' }] : [])];
+        const cols = [{ h: 'Rank', cls: 'c rk' }, { h: 'Clan', cls: 'name' }, { h: WLD, cls: 'c' }, ...(rounds ? [{ h: 'Rounds', cls: 'c rounds-n' }] : [])];
         el.querySelector('.list').innerHTML = `<div class="groups">${[...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([g, rows]) => `<section><h3 class="sec-h">${g ? `Group ${esc(g)}` : 'No group'}</h3>
           ${table(cols, rows.sort((a, b) => a[0] - b[0]).map((r) => ({ cls: r[0] === 1 ? 'r1' : '', cells: [`<span class="rank-n">${r[0]}</span>`, `<span class="clan-cell">${flag(r[4])}${rankedA(r)}</span>`,
-            wld(r[6], r[7], r[8]), ...(rounds ? [esc(r[13] || '—')] : [])] })), 'compact')}</section>`).join('')}</div>`;
+            `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, ...(rounds ? [esc(r[13] || '—')] : [])] })), 'compact')}</section>`).join('')}</div>`;
         if (!groups.size) el.querySelector('.list').innerHTML = note('No clan matches that.');
         return;
       }
@@ -711,10 +712,10 @@
       const isCup = (g) => kind.get(g.key) === 'cup';
       const order = [...groups.values()].sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name));
       const list = (title, gs) => (gs.length ? `<h3 class="sec-h">${title}</h3>
-        ${table([{ h: title === 'Cups' ? 'Cup' : 'Ladder' }, { h: 'Matches', cls: 'num' }, { h: 'W–L–D', cls: 'c', hide: 'xs' }, { h: 'Best rank', cls: 'c', hide: 'xs' }, { h: 'Rating', cls: 'num', hide: 'sm' }],
+        ${table([{ h: title === 'Cups' ? 'Cup' : 'Ladder' }, { h: 'Matches', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Best rank', cls: 'c', hide: 'xs' }, { h: 'Rating', cls: 'num', hide: 'sm' }],
           gs.map((g) => { const st = standing.get(g.key); return { cls: st && st[2] === 1 ? 'r1' : '', cells: [
             `${gi(lgame(g.lid))}<a href="${pageUrl(g.key)}">${esc(g.name)}</a>`,
-            g.list.length ? num(g.list.length) : '<span class="dim">—</span>', `<span class="rec">${g.list.length ? tally(g.list) : '—'}</span>`,
+            g.list.length ? num(g.list.length) : '<span class="dim">—</span>', `<span class="rec">${g.list.length ? tally(g.list) : wld()}</span>`,
             st && st[2] ? place(st[2], isCup(g)) : '<span class="dim">—</span>', `<span class="rating">${rating(st && st[4])}</span>`,
           ] }; }), 'compact')}` : '');
       app.innerHTML = `${head}

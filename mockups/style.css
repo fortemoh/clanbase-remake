@@ -312,7 +312,7 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 .tbl td.wrap-ok { white-space: normal; }
 
 .rank-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #2e2e33; color: #ddd; font-weight: bold; font-size: 11px; }
-.rank-l { display: inline-block; width: 24px; height: 24px; padding: 1px 0; object-fit: contain; vertical-align: middle; } /* the ladder of the first three, twice as big as next to a name */
+.rank-l { display: inline-block; width: 24px; height: 24px; padding: 3.5px 0; object-fit: contain; vertical-align: middle; } /* the ladder of the first three: 17 pixels tall in the room of a number, half as big again as next to a name */
 tr.r1 .rank-n { background: linear-gradient(#ffe066, #d9a400); color: #1d1400; box-shadow: 0 0 0 3px rgba(255, 204, 0, .15); }
 tr.r2 .rank-n { background: linear-gradient(#f2f2f2, #a6a6ad); color: #111; }
 tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
@@ -333,6 +333,11 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .rating { font-weight: bold; color: #fff; }
 .rec { color: #cfcfd4; font-variant-numeric: tabular-nums; }
 .rec .w { color: var(--win); } .rec .l { color: var(--loss); }
+/* In a table: wins end at the first dash, losses and draws start there, so the scores are in line whatever their length */
+.tbl .rec { display: inline-grid; grid-template-columns: 2.6em 4.9em; text-align: left; }
+.tbl .rec > :first-child { text-align: right; }
+.tbl .rec > :only-child { grid-column: 1 / -1; text-align: center; }
+.tbl th .rec { color: inherit; }
 .streak { font-weight: bold; font-size: 11px; }
 .streak.w { color: var(--win); } .streak.l { color: var(--loss); }
 .form { display: inline-flex; gap: 2px; vertical-align: middle; }
@@ -547,7 +552,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 }
 
 .tbl.ladder-list td:first-child { white-space: normal; } /* a long name takes two lines, so every column stays in view */
-@container main (max-width: 456px) { .hide-xs { display: none; } }
+@container main (max-width: 456px) { .hide-xs { display: none; } .tbl .res { min-width: 0; } .tbl td:not(.c) a { overflow-wrap: anywhere; } }
 @container main (min-width: 457px) { .tbl:not(.roomy) td:first-child .dim { white-space: nowrap; } } /* dates */
 
 /* Phones: the search gets its own row, and the menu is one box of short rows above the page, always in view */
@@ -852,6 +857,7 @@ p.back{margin:14px 0 -4px;font-size:13px}
   .c-op .p-body blockquote, .cmt .p-body blockquote, .p-body blockquote { font-size: 13px; }
   .tbl th, .tbl td { padding-left: 8px; padding-right: 8px; }
 }
+@media (max-width: 480px) { .tbl th, .tbl td, .tbl.compact th, .tbl.compact td { padding-left: 6px; padding-right: 6px; } }
 @media (max-width: 350px) {
   .tbl { font-size: 12px; }
   .tbl th, .tbl td, .tbl.compact th, .tbl.compact td { padding-left: 5px; padding-right: 5px; }
