@@ -65,7 +65,8 @@ CREATE TABLE clans (
   tag TEXT,
   country TEXT,
   join_token TEXT NOT NULL UNIQUE,     -- the join link leaders share; they can renew it
-  removed INTEGER NOT NULL DEFAULT 0,  -- 1: closed by the admin, 2: killed by its leader; an old one can be taken over again
+  removed INTEGER NOT NULL DEFAULT 0,  -- 1: closed by the admin, 2: killed by its leader; an old one can be taken over again.
+                                       -- 3: one player's own 1on1 account, back before those were hidden as clans: only its name counts
   created INTEGER NOT NULL
 );
 

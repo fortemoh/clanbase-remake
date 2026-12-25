@@ -879,11 +879,20 @@ test('a player\'s own 1on1 account is not a clan: not in the search or among the
   const [admin, a] = [await login('11111'), await login('22222')];
   await become(a, admin, PSTN);
   assert.match(await a.no(400, 'clans/take', { id: 867216 }), /1on1 account/);
+  assert.match(await a.no(400, 'clans/edit', { id: 867216 }), /1on1 account/);
+  await admin.no(404, 'clans/edit', { id: 867216 });
   const read = async (f) => (await assets.fetch(new Request(`${SITE}/data/${f}`))).json();
   assert.ok(!(await read('search-clans.json')).some((r) => r[0] === 867216));
   const P = (await read(`p/${2647486 % 200}.json`))[PSTN];
   assert.deepEqual([P.clans.some((c) => c.cid === 867216), P.solo.map((c) => c.cid)], [false, [867216]]);
   assert.equal((await read('search-players.json')).find((r) => r[0] === PSTN)[3], P.clans.length);
+
+  // One that was back already is hidden (removed = 3), with everything it has: only the 1on1 rankings still call it by its new name
+  env.DB.sql.exec(`INSERT INTO clans (id, name, join_token, removed, created) VALUES (867216, 'pstN', 'x', 3, 1); INSERT INTO members (clan_id, user_id, leader, joined) VALUES (867216, ${a.id}, 0, 1)`);
+  assert.deepEqual([(await a.ok('me')).clans, (await a.ok(`player?id=${PSTN}`)).clans], [[], []]);
+  assert.deepEqual((await (await call('clans')).json()).clans, [{ id: 867216, name: 'pstN', tag: null }]);
+  await a.no(404, 'clans/867216');
+  assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM members WHERE clan_id = 867216').get().n, 1);
 });
 
 test('a clan everyone left can be taken over again', async () => {

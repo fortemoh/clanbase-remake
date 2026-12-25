@@ -25,7 +25,7 @@ async function byAdmin(c, id) {
   if (k?.removed) fail('This clan is closed. Open it again on the admin page first.', 403);
   if (!k) {
     const C = id < FIRST_CLAN && await archiveClan(c, id);
-    if (!C || C.id !== id) fail('Clan not found.', 404);
+    if (!C || C.id !== id || C.solo) fail('Clan not found.', 404);
     await c.db.batch([openOld(c, C)]);
   }
   return true;
@@ -63,7 +63,7 @@ export async function which(c) { // ?ids=1,2,3: which of these clans are back, r
   // the admin closed (gone), which the pages leave out
   if (!c.url.searchParams.has('ids')) {
     const [clans, back, gone] = await Promise.all([
-      c.db.all('SELECT id, name, tag, EXISTS (SELECT 1 FROM members m WHERE m.clan_id = clans.id AND m.leader = 1) AS led FROM clans WHERE id < ? AND removed = 0 ORDER BY id', FIRST_CLAN),
+      c.db.all('SELECT id, name, tag, EXISTS (SELECT 1 FROM members m WHERE m.clan_id = clans.id AND m.leader = 1) AS led FROM clans WHERE id < ? AND removed IN (0, 3) ORDER BY id', FIRST_CLAN),
       c.db.all('SELECT x.player_id, u.id, u.nick FROM claims x JOIN users u ON u.id = x.user_id WHERE u.banned = 0 ORDER BY x.created, x.player_id'),
       c.db.all('SELECT id FROM clans WHERE id < ? AND removed = 1 ORDER BY id', FIRST_CLAN),
     ]);
@@ -180,7 +180,7 @@ const openOld = (c, C) => ['INSERT OR IGNORE INTO clans (id, name, tag, country,
 async function oldClan(c, what) { // the old clan someone wants to take over or change
   const C = await archiveClan(c, int(c.body.id, 'The clan', 1, FIRST_CLAN - 1));
   if (!C) fail('Clan not found.', 404);
-  if (C.solo && what === 'take over') fail('This was one player’s own 1on1 account, not a clan.');
+  if (C.solo) fail('This was one player’s own 1on1 account, not a clan.');
   if (!await role(c, C.id) && !await wasIn(c, C)) fail(`Only its members can ${what} this clan.`, 403);
   const k = await c.db.one('SELECT removed FROM clans WHERE id = ?', C.id);
   if (k?.removed === 1) fail('The admin has closed this clan.', 403);
