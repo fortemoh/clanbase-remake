@@ -188,6 +188,8 @@
     YouTube: '<svg viewBox="0 0 24 17" width="20" height="14" fill="currentColor" aria-hidden="true"><path d="M23.5 2.7A3 3 0 0 0 21.4.5C19.5 0 12 0 12 0S4.5 0 2.6.5A3 3 0 0 0 .5 2.7 31 31 0 0 0 0 8.4a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-5.8 31 31 0 0 0-.5-5.7zM9.6 12V4.8l6.3 3.6z"/></svg>',
     Discord: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>',
   };
+  // Challenge a clan, from a ladder
+  const SWORDS = '<svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.500L12.6 12.600M15.5 2.500L5.4 12.600M10 14.600L14.6 10M3.4 10L8 14.600M12.8 12.800L15.7 15.700M5.2 12.800L2.3 15.7"/></svg>';
   const linkButton = (where, url, what = '') => `<a class="btn-ghost logo" href="${esc(url)}" target="_blank" rel="nofollow ugc noopener" title="${where}${what ? `: ${esc(what)}` : ''}" aria-label="${where}${what ? `: ${esc(what)}` : ''}">${LOGOS[where]}</a>`;
   document.addEventListener('click', (e) => {
     const b = e.target.closest?.('.irc[data-copy]');
@@ -348,7 +350,9 @@
       if (!L.now.has(cid) || own.some((k) => k.id === cid)) return '';
       const war = (k) => me.wars.find((x) => x.lid === id && [x.c1, x.c2].includes(cid) && [x.c1, x.c2].includes(k.id) && ['challenge', 'accepted'].includes(x.state));
       const free = own.find((k) => !war(k)), w = war(own[0]);
-      return free ? `<a class="btn btn-xs" href="${cbUrl.clan(free.id)}?dare=${cid}&ladder=${id}">Challenge</a>` : `<a class="btn-ghost btn-xs" href="${matchUrl(w.id)}">${w.state === 'accepted' ? 'War planned' : 'Challenged'}</a>`;
+      const [url, what, cls] = free ? [`${cbUrl.clan(free.id)}?dare=${cid}&ladder=${id}`, 'Challenge', ''] : [matchUrl(w.id), w.state === 'accepted' ? 'War planned with' : 'You challenged', w.state === 'accepted' ? ' planned' : ' asked'];
+      const label = esc(`${what} ${nameNow(cid, L.all.find((r) => r[1] === cid)?.[2] || 'this clan')}`);
+      return `<a class="dare${cls}" href="${url}" title="${label}" aria-label="${label}">${SWORDS}</a>`;
     });
     if (L.ones) L.ones = L.ones.filter((r) => !goneClan(r[2]));
     const defs = [['ranking', cup ? 'Standings' : 'Ranking'], ['matches', 'Matches', L.match_total], ...(L.news ? [['news', 'News']] : []), ...(L.ones?.length ? [['ones', 'Number ones']] : []), ['rules', 'Info & rules']];
@@ -478,12 +482,12 @@
         const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => sel.value === 'all' || L.now.has(r[1])).filter(([r]) => !(back && onlyReclaimed) || reclaimed(r)).filter(([r]) => !qq || [r[2], r[3], nameNow(r[1])].some((v) => v && String(v).toLowerCase().includes(qq)));
         paged(el.querySelector('.list'), [
           { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
-          { h: 'Streak', cls: 'num', hide: 'xs' },
+          { h: 'Streak', cls: 'num', hide: 'xs' }, ...(L.dare ? [{ h: '', cls: 'c dares' }] : []),
         ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
           `<span class="rank-cell">${place(pos, L.kind === 'cup')}</span>`,
-          `<span class="clan-cell">${clanFlag(r[1], r[4])}${rankedA(r)}${L.now?.has(r[1]) ? '<span class="on-now" role="img" aria-label="Plays now" title="Plays now"></span>' : ''}${L.dare ? L.dare(r[1]) : ''}</span>`,
+          `<span class="clan-cell">${clanFlag(r[1], r[4])}${rankedA(r)}</span>`,
           r[5] == null && L.least.has(r[1]) ? `<span class="rating" title="At least ${rating(L.least.get(r[1]))}: ClanBase hid the rating of number 1">${rating(L.least.get(r[1]))}</span>` : `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
-          streak(r[9]),
+          streak(r[9]), ...(L.dare ? [L.dare(r[1])] : []),
         ] })), { per: 50, cls: 'compact' });
         return;
       }
