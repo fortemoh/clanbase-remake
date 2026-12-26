@@ -849,6 +849,7 @@ test('the admin changes a player’s country, and a clan’s new one is known ev
   const k = (await admin.ok(`clans/${ICR}`)).clan;
   await admin.ok(`clans/${ICR}`, { name: k.name, tag: k.tag || '', country: 'Finland' });
   assert.equal((await lists()).clans.find((x) => x.id === ICR).country, 'Finland');
+  await admin.ok(`clans/${ICR}`, { name: k.name, tag: k.tag || '', country: 'C.I.S.' }); // as ClanBase wrote it
 });
 
 test('everyone with an account can go by another nick in one clan', async () => {

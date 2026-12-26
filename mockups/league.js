@@ -278,15 +278,15 @@
     await api('admin/rename', { player, nick: name });
     location.reload();
   });
-  // For the admin: a flag to press, which becomes the list of countries. who: an old page, or user:<id>
+  // A flag to press, which becomes the list of countries: of a player, for the admin (who: an old page, or user:<id>), or of a clan
   window.cbLand = (who, country) => `<button class="land" data-land="${esc(who)}" data-now="${esc(country || '')}" title="Change country" aria-label="Change country">${flag(country) || icon('M3 1h1.4v14H3zM5.4 2H14l-2.4 3.2L14 8.4H5.4z')}</button>`;
-  window.cbWireLand = (root, done) => $$('.land', root).forEach((b) => b.addEventListener('click', () => {
+  window.cbWireLand = (root, done, save = (player, country) => api('admin/country', { player, country })) => $$('.land', root).forEach((b) => b.addEventListener('click', () => {
     b.insertAdjacentHTML('afterend', countrySelect(b.dataset.now));
     const pick = b.nextElementSibling;
     b.hidden = true;
     pick.focus();
     pick.addEventListener('blur', () => { if (pick.value === b.dataset.now) { pick.remove(); b.hidden = false; } });
-    pick.addEventListener('change', () => run(pick, async () => { await api('admin/country', { player: b.dataset.land, country: pick.value }); await done(b.dataset.land, pick.value); }));
+    pick.addEventListener('change', () => run(pick, async () => { await save(b.dataset.land, pick.value); await done(b.dataset.land, pick.value); }));
   }));
   const inviteForOld = (box, taken) => oldPicker(box, { placeholder: 'Find an old player…', button: 'Invite', status: (id) => (taken.has(id) ? '<span class="dim">Given back</span>' : ''), pick(hits, id, p, nick, back, button) {
     createInvite(button, id, nick, (html) => {
@@ -676,7 +676,12 @@
     });
     click('.add', (b) => go('add', { player: b.dataset.player }));
     click('.uninvite', (b) => go('uninvite', { user: Number(b.dataset.user) }));
-    window.cbWireLand(document, redraw);
+    // The clan's own flag, in the title: to press for whoever runs it, also when there is none
+    const name = $('.pagetitle h1');
+    $$('.land, .flag, select', name).forEach((x) => x.remove());
+    name.insertAdjacentHTML('afterbegin', full ? window.cbLand('clan', k.country) : flag(k.country));
+    const again = () => { location.href = `${cbUrl.clan(id)}?edit=1`; }; // (what is under its name is drawn by archive.js)
+    window.cbWireLand(document, (who) => (who === 'clan' ? again() : redraw()), (who, country) => (who === 'clan' ? api(`clans/${id}`, { name: k.name, tag: k.tag || '', country }) : api('admin/country', { player: who, country })));
     click('.old-kick', async (b) => { if (confirm(`Kick ${b.dataset.nick} from the clan?`)) await go('member', { player: b.dataset.player, do: 'remove' }); });
     click('.pen.nick', async (b) => {
       const own = !!b.dataset.me, user = own ? T.me : Number(b.dataset.user); // (the admin renames a whole account on the player's page)
@@ -721,7 +726,7 @@
         pick: (hits, x, p, nick, again, b) => run(b, async () => { await go('add', { player: x }); $('#add input')?.focus(); }) }); // ready for the next one
     }
     click('#renew', async () => { if (confirm('Make a new link? The old one stops working.')) await go('link'); });
-    submit('#clan-form', async (v) => { await api(`clans/${id}`, v); location.href = `${cbUrl.clan(id)}?edit=1`; }); // (what is under its name is drawn by archive.js)
+    submit('#clan-form', async (v) => { await api(`clans/${id}`, v); again(); });
     click('#leave', async () => { if (await leave({ id, name: k.name, old: k.old, leader: lead, members: T.role && T.members.length, leaders })) location.href = '/account'; });
     click('#kill', () => kill(id, k.name, { admin, old: k.old }));
     const dare = async (pick) => {

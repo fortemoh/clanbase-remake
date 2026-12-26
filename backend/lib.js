@@ -46,7 +46,7 @@ export const lines = (v, label, max) => {
 export const optional = (v, label, max) => (v == null || v === '' ? null : text(v, label, max, 0) || null);
 export const country = (v) => {
   if (v == null || v === '') return null;
-  if (typeof v !== 'string' || !/^[A-Z][A-Za-z ,]{1,39}$/.test(v)) fail('Unknown country.');
+  if (typeof v !== 'string' || !/^[A-Z][A-Za-z ,.]{1,39}$/.test(v)) fail('Unknown country.');
   return v;
 };
 export const int = (v, label, min, max) => {

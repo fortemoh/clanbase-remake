@@ -1076,7 +1076,7 @@
       app.innerHTML = `${frame({
         actions: youtube(id) + (editor ? editButton(editing) : '') + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user)),
         crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
-        title: `<h1 class="name nick">${flag(land)}<span>${esc(nick)}</span></h1>`,
+        title: `<h1 class="name nick">${editing ? window.cbLand(id, land) : flag(land)}<span>${esc(nick)}</span></h1>`,
       })}
         ${boxes}
         ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
