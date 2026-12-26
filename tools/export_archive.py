@@ -116,6 +116,7 @@ MERGES = {492803: 503584, 655114: 503584,  # Sixth Sense^
           1777562: 349361,  # mindcontrollers (2009)
           1737826: 495920,  # #LethaL.MoH (2009-2010)
           671458: 495920,  # #LethaL.MoH's 9 Feb 2004 to 12 Dec 2005 account, into the one with the cups, by request
+          387506: 1598958, 2699397: 1598958,  # apathy effect (2003-2008, and its 2on2 account of 2013) into æ flatliners, once Apathy Effect too, by request
           1470989: 1380922,  # nevermind
           1224517: 727871,  # .naughtyGirls Clan
           1537719: 1513629,  # mindcontrollers™
