@@ -19,6 +19,11 @@ PINS = Path(__file__).resolve().parent.parent / 'data' / 'extra' / 'pins-2026-12
 TWICE = Path(__file__).resolve().parent / 'same_members.json'  # people a clan listed twice, found by same_members.py: joined after all others
 # page that goes -> page that stays
 PLAYER_MERGES = {
+    # Diamondback (United Kingdom), by request: their clans of 2004 and 2005, whose old lists name a membership only. The same teammates
+    # were in most of them (JimmaH, Cali^, glimma, RaCheEnGeL!), and nobody else there used the nick. The one of the USA (pid:2835084) is someone else
+    'pid:3538660': 'hid:2888753', 'pid:3540749': 'hid:2888753',  # between YOUR eyes, D! (Echo7)
+    'pid:3708412': 'hid:2888753', 'pid:3779948': 'hid:2888753',  # Soul Reapers, Sixth Sense^
+    'pid:4024188': 'hid:2888753', 'pid:4269328': 'hid:2888753',  # Dark Alliance, We don't bite
     # fcuk:'s own old lists (the pages of North America's clans) name two people it already had
     'pid:2709569': 'hid:2881488',  # fcuk:king'moo
     'pid:3120622': 'hid:2240763',  # fcuk:sinister
