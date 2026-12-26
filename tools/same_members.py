@@ -10,8 +10,9 @@ of every export (merge_later). Accounts on the live site refer to these ids, so 
   python3 tools/same_members.py --add  adds the new ones to tools/same_members.json; then run tools/merge_players.py
 
 A page someone has back on the live site stays (it asks mohbase.com whose are). Two people with a ClanBase account of
-their own (hid) are only one when they share more than this clan, or the nick is a rare one. A nick under two flags is
-left apart, and so are the ones in APART.
+their own (hid) are only one when they share more than this clan, or the nick is a rare one, and never when a clan had
+both under different nicks at the same time, or under different nicks and flags: friends took over each other's nicks.
+A nick under two flags is left apart, and so are the ones in APART.
 """
 import json
 import re
@@ -30,9 +31,10 @@ NOBODY = {'', 'unknown', 'clanleader', 'leader', 'player', 'unnamed', 'unnamedso
 APART = {(1077652, 'wolf'), (1077652, 'flash'), (1077652, 'fallen'), (1077652, 'maxx'), (1077652, 'marty'), (1419010, 'exe'),
          (950178, 'neo'), (974914, 'dude'), (1389592, 'julien'),
          (1103488, 'kriminal'), (1487652, 'nightmare'), (809700, 'noexit'), (1417238, 'zazu'),  # one of the two is back: theirs to say
+         (1176963, 'tamzhero'),  # yumiii was de steen van police in their other clan
          (808074, 'sopis')}  # Machinae took one of them off its list, Forte and Xcite have that one
 # Two accounts, one nick with the same signs in it: one person
-ONE = {(1015388, 'bloody'), (1122295, 'cortezz'), (1440883, 'converse')}
+ONE = {(1015388, 'bloody'), (1122295, 'cortezz')}
 # The page that stays is the one the live site's clans have settings for: {page that goes: page that stays}. The first six are back,
 # or were put in the clan there, next to their old entry
 BACK = {
@@ -125,6 +127,20 @@ def find(out=DATA, back=()):
         rank = lambda pl: (pl in back or pl in BACK.values(), pl[0] == 'h', len(has[pl]['clans']), seen[pl], -int(pl[4:]))
         a, b = sorted((a, b), key=rank)
         leads[a] = b
+
+    def two_people(a, b):
+        """A clan had both under different nicks, on the same day or with different flags."""
+        for cid in {c['cid'] for c in has[a]['clans']} & {c['cid'] for c in has[b]['clans']}:
+            C = clans.get(str(cid)) or {}
+            row = {now(r[0]): r for r in C.get('roster') or [] if r[0]}
+            if a not in row or b not in row:
+                continue
+            (x, y), of = (row[a], row[b]), decorations(C)
+            nicks = sorted((core(x[1], of), core(y[1], of)), key=len)
+            day = lambda d: (d or '').replace('-', '')
+            if nicks[0] not in nicks[1] and (x[2] != y[2] or day(x[6]) <= day(y[7]) and day(y[6]) <= day(x[7])):
+                return True
+        return False
     for cid, C, nick, rows in twice(clans):
         flags = defaultdict(dict)
         for r in rows:
@@ -136,7 +152,8 @@ def find(out=DATA, back=()):
             own = [pl for pl in ps if pl[0] == 'h']
             share = own and set.intersection(*({c['cid'] for c in has[pl]['clans']} for pl in own))
             rare = sum(has[pl]['country'] == land for pl in called[nick]) <= 3
-            if len(ps) > 1 and ((cid, nick) in APART or len(own) > 1 and not (len(share) > 1 or rare or (cid, nick) in ONE)):
+            if len(ps) > 1 and ((cid, nick) in APART or any(two_people(a, b) for a in own for b in own if a < b)
+                                or len(own) > 1 and not (len(share) > 1 or rare or (cid, nick) in ONE)):
                 one = False
                 continue
             for pl in list(ps)[1:]:
