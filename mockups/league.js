@@ -170,17 +170,17 @@
     return `<span class="dim">${names.slice(0, 4).join(', ')}${names.length > 4 ? ` and ${names.length - 4} more` : ''}</span>`;
   };
 
-  // Which old player pages are someone's again: page -> { id, nick } of the account
-  const whoIsBack = async () => new Map(((await window.cbLive('clans'))?.back || []).map(([page, id, nick]) => [page, { id, nick }]));
+  // Which old player pages are someone's again: page -> { id, nick, country } of the account
+  const whoIsBack = async () => new Map(((await window.cbLive('clans'))?.back || []).map(([page, id, nick, country]) => [page, { id, nick, country }]));
   // The people on an old clan's list as they are today: whoever is back goes by the nick they use now, unless they have one for this
-  // clan (names). Someone with several old accounts on it is there once; with `all` every one of them stays, to edit the list
+  // clan (names), and by their country now; the admin can have changed anyone else's (flags). Someone with several old accounts on it is there once; with `all` every one of them stays, to edit the list
   window.cbToday = async (people, names = {}, all = false) => {
-    const back = await whoIsBack(), once = new Map();
+    const back = await whoIsBack(), once = new Map(), flags = new Map((await window.cbLive('clans'))?.flags || []);
     return people.map((p) => {
       const now = back.get(p[0]), first = !all && now && once.get(now.id);
-      if (!now) return p;
+      if (!now) return flags.has(p[0]) ? Object.assign([...p], { 2: flags.get(p[0]) }) : p;
       if (first) { first.ids.push(p[0]); first[4] ||= p[4]; return null; }
-      const today = Object.assign([...p], { 1: names[`user:${now.id}`] || names[p[0]] || now.nick, ids: [p[0]] });
+      const today = Object.assign([...p], { 1: names[`user:${now.id}`] || names[p[0]] || now.nick, 2: now.country === undefined ? p[2] : now.country, ids: [p[0]] });
       once.set(now.id, today);
       return today;
     }).filter(Boolean);
@@ -278,6 +278,16 @@
     await api('admin/rename', { player, nick: name });
     location.reload();
   });
+  // For the admin: a flag to press, which becomes the list of countries. who: an old page, or user:<id>
+  window.cbLand = (who, country) => `<button class="land" data-land="${esc(who)}" data-now="${esc(country || '')}" title="Change country" aria-label="Change country">${flag(country) || icon('M3 1h1.4v14H3zM5.4 2H14l-2.4 3.2L14 8.4H5.4z')}</button>`;
+  window.cbWireLand = (root, done) => $$('.land', root).forEach((b) => b.addEventListener('click', () => {
+    b.insertAdjacentHTML('afterend', countrySelect(b.dataset.now));
+    const pick = b.nextElementSibling;
+    b.hidden = true;
+    pick.focus();
+    pick.addEventListener('blur', () => { if (pick.value === b.dataset.now) { pick.remove(); b.hidden = false; } });
+    pick.addEventListener('change', () => run(pick, async () => { await api('admin/country', { player: b.dataset.land, country: pick.value }); await done(b.dataset.land, pick.value); }));
+  }));
   const inviteForOld = (box, taken) => oldPicker(box, { placeholder: 'Find an old player…', button: 'Invite', status: (id) => (taken.has(id) ? '<span class="dim">Given back</span>' : ''), pick(hits, id, p, nick, back, button) {
     createInvite(button, id, nick, (html) => {
       hits.innerHTML = `<div class="form" style="max-width:none">${html}</div>`;
@@ -553,7 +563,8 @@
       // One button even for a leader of several clans: the form it opens has a "Your clan" choice
       rivals.length ? `<a class="btn" href="${dareUrl(rivals[0])}">Challenge</a>` : '', joining].join('');
 
-    const player = (m) => { const nick = `<a href="${cbUrl.player(m.players?.[0] || `user:${m.id}`)}">${esc(m.nick)}</a>`; return `${flag(m.country)}${m.leader ? `<b title="Leader">${nick}</b>` : nick}`; };
+    const land = (who, country) => (editing && admin && who ? window.cbLand(who, country) : flag(country));
+    const player = (m) => { const nick = `<a href="${cbUrl.player(m.players?.[0] || `user:${m.id}`)}">${esc(m.nick)}</a>`; return `${land(`user:${m.id}`, m.country)}${m.leader ? `<b title="Leader">${nick}</b>` : nick}`; };
     // Whoever changes the member list can move everyone to another section: by dragging, or with the button in front
     const S = sectionsOf(C, T);
     const row = (who, buttons, id) => `<li${move && id ? ` data-key="${esc(id)}"` : ''}>${move && id ? '<button class="pen grip" title="Drag to another section, or press to pick one" aria-label="Move to another section"><svg viewBox="0 0 10 16" width="9" height="14" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg></button>' : ''}<span class="r-name">${who}</span>${buttons ? `<span class="acts">${buttons}</span>` : ''}</li>`;
@@ -582,7 +593,7 @@
     const oldRow = (p) => {
       const now = back.get(p[0]), heir = T.heirs.includes(p[0]);
       const nick = p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1]);
-      const name = `${flag(p[2])}${chief(p) ? `<b title="Leader">${nick}</b>` : nick}${editing && p[0] && !now ? pen(`data-player="${esc(p[0])}"`, p[1]) : ''}`;
+      const name = `${land(p[0], p[2])}${chief(p) ? `<b title="Leader">${nick}</b>` : nick}${editing && p[0] && !now ? pen(`data-player="${esc(p[0])}"`, p[1]) : ''}`;
       return row(name, !editing ? '' : more(p[1], // with an account or without, they are in the clan
         // A personal link gives the old account away without the admin, so members only make one for their clan's own old members
         !now && p[0] && ((T.role && own.has(p[0])) || me.user?.owner) ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Invite</button>` : '',
@@ -665,6 +676,7 @@
     });
     click('.add', (b) => go('add', { player: b.dataset.player }));
     click('.uninvite', (b) => go('uninvite', { user: Number(b.dataset.user) }));
+    window.cbWireLand(document, redraw);
     click('.old-kick', async (b) => { if (confirm(`Kick ${b.dataset.nick} from the clan?`)) await go('member', { player: b.dataset.player, do: 'remove' }); });
     click('.pen.nick', async (b) => {
       const own = !!b.dataset.me, user = own ? T.me : Number(b.dataset.user); // (the admin renames a whole account on the player's page)

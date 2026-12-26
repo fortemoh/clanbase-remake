@@ -379,9 +379,9 @@ test('which old players are back, and as whom', async () => {
   const [admin, a] = [await login('11111'), await login('22222', { fresh: true })];
   await become(a, admin, PSTN);
   const back = async () => (await (await call('clans')).json()).back; // for everyone: the lists of old clans show today's nick
-  assert.deepEqual(await back(), [[PSTN, a.id, 'pstN']]);
+  assert.deepEqual(await back(), [[PSTN, a.id, 'pstN', (await a.ok('me')).user.country]]);
   await a.ok('me', { nick: 'pstN today', country: 'Canada' });
-  assert.deepEqual(await back(), [[PSTN, a.id, 'pstN today']]);
+  assert.deepEqual(await back(), [[PSTN, a.id, 'pstN today', 'Canada']]);
   await a.ok('me', { nick: 'pstN', country: 'Canada' });
 });
 
@@ -822,6 +822,35 @@ test('the admin edits a player’s clans from their page', async () => {
   await admin.no(400, `clans/${ICR}/member`, { player: who, do: 'remove' }); // not a clan of theirs
 });
 
+test('the admin changes a player’s country, and a clan’s new one is known everywhere', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333', { fresh: true })];
+  const lists = async () => (await call('clans')).json(), set = (player, country) => admin.ok('admin/country', { player, country });
+  await a.no(403, 'admin/country', { player: BOOMER, country: 'Israel' });
+  await admin.no(400, 'admin/country', { player: BOOMER, country: '<b>' });
+  await admin.no(404, 'admin/country', { player: 'hid:1', country: 'Israel' });
+  await set(BOOMER, 'Israel');
+  assert.deepEqual((await lists()).flags, [[BOOMER, 'Israel']]);
+  await set(BOOMER, '');
+  assert.deepEqual((await lists()).flags, [[BOOMER, '']], 'none shown');
+  await set(BOOMER, 'Israel');
+  // Back on the site it is the country of their account, which the admin can change too
+  const { link } = await admin.ok('admin/invite', { player: BOOMER, nick: 'Boomer' });
+  await b.ok('invite', { token: link.split('#invite=')[1] });
+  assert.equal((await b.ok('me')).user.country, 'Israel');
+  await set(BOOMER, 'Finland');
+  assert.equal((await b.ok('me')).user.country, 'Finland');
+  assert.equal((await lists()).back.find((x) => x[0] === BOOMER)[3], 'Finland');
+  // A page as ClanBase had it needs no note of its own
+  const P = JSON.parse(readFileSync(new URL(`../mockups/data/p/${PSTN.slice(4) % 200}.json`, import.meta.url)))[PSTN];
+  await set(PSTN, 'Iceland');
+  await set(PSTN, P.country);
+  assert.ok(!(await lists()).flags.some((x) => x[0] === PSTN));
+  await admin.ok('clans/edit', { id: ICR });
+  const k = (await admin.ok(`clans/${ICR}`)).clan;
+  await admin.ok(`clans/${ICR}`, { name: k.name, tag: k.tag || '', country: 'Finland' });
+  assert.equal((await lists()).clans.find((x) => x.id === ICR).country, 'Finland');
+});
+
 test('everyone with an account can go by another nick in one clan', async () => {
   const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333'), await login('44444')];
   const path = `clans/${ICR}/member`;
@@ -978,7 +1007,7 @@ test('everyone sees the names old clans go by here, not the new or closed ones',
   await clanOf(a, 'Alpha', null);
   await admin.ok('clans/edit', { id: ICR }); // nobody runs it
   await admin.ok(`clans/${ICR}`, { name: '5 gubbar', tag: '5g', country: 'Sweden' });
-  assert.deepEqual(await list(), [{ id: ICR, name: '5 gubbar', tag: '5g' }]);
+  assert.deepEqual(await list(), [{ id: ICR, name: '5 gubbar', tag: '5g', country: 'Sweden' }]);
   assert.deepEqual(await list('?ids='), []);
   await admin.ok('admin/clan', { id: ICR, do: 'close' });
   assert.deepEqual(await list(), []);
@@ -999,7 +1028,7 @@ test('a player\'s own 1on1 account is not a clan: not in the search or among the
   // One that was back already is hidden (removed = 3), with everything it has: only the 1on1 rankings still call it by its new name
   env.DB.sql.exec(`INSERT INTO clans (id, name, join_token, removed, created) VALUES (867216, 'pstN', 'x', 3, 1); INSERT INTO members (clan_id, user_id, leader, joined) VALUES (867216, ${a.id}, 0, 1)`);
   assert.deepEqual([(await a.ok('me')).clans, (await a.ok(`player?id=${PSTN}`)).clans], [[], []]);
-  assert.deepEqual((await (await call('clans')).json()).clans, [{ id: 867216, name: 'pstN', tag: null }]);
+  assert.deepEqual((await (await call('clans')).json()).clans, [{ id: 867216, name: 'pstN', tag: null, country: null }]);
   await a.no(404, 'clans/867216');
   assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM members WHERE clan_id = 867216').get().n, 1);
 });

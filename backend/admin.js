@@ -1,5 +1,5 @@
 // The admin (OWNER_DISCORD_ID): who is which old player, disputes, and closing clans or players.
-import { DAY, FIRST_CLAN, PLAYER_ID, archiveClan, archivePlayer, fail, hash, int, optional, text, token } from './lib.js';
+import { DAY, FIRST_CLAN, PLAYER_ID, archiveClan, archivePlayer, country, fail, hash, int, optional, text, token } from './lib.js';
 import { freeNick, give } from './account.js';
 import { drop, enrol, role } from './clans.js';
 import { WAR, readResult, settle } from './wars.js';
@@ -117,6 +117,16 @@ export async function rename(c) {
     nick ? ['INSERT OR REPLACE INTO renames (player, nick) VALUES (?, ?)', P.id, nick] : ['DELETE FROM renames WHERE player = ?', P.id],
     ['UPDATE invites SET nick = ? WHERE player_id = ?', String(nick || P.nick || 'player').slice(0, 32), P.id], // a link that is out already
   ]);
+}
+
+// The same for the country: the account's, or for a page nobody has back the page's own
+export async function land(c) {
+  const to = country(c.body.country), fresh = String(c.body.player || '').match(/^user:(\d{1,12})$/);
+  const P = fresh ? null : (await archivePlayer(c, c.body.player)) || fail('Player not found.', 404);
+  const who = fresh ? Number(fresh[1]) : (await c.db.one('SELECT user_id FROM claims WHERE player_id = ?', P.id))?.user_id;
+  if (who) { if (!await c.db.run('UPDATE users SET country = ? WHERE id = ? AND ready = 1', to, who)) fail('Player not found.', 404); }
+  else if (to === (P.country || null)) await c.db.run('DELETE FROM flags WHERE player = ?', P.id);
+  else await c.db.run('INSERT OR REPLACE INTO flags (player, country) VALUES (?, ?)', P.id, to || '');
 }
 
 // Renames a player, blocks one or lets one back in

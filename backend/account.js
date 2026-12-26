@@ -1,5 +1,5 @@
 // Logging in with Discord, the player's own account, and getting old player pages back.
-import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, country, fail, hash, nickOf, optional, seal, text, token, unseal, LADDERS } from './lib.js';
+import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, landOf, country, fail, hash, nickOf, optional, seal, text, token, unseal, LADDERS } from './lib.js';
 import { drop, inherit } from './clans.js';
 import { OPEN, WAR, forViewer } from './wars.js';
 import { UNREAD, wipe } from './forum.js';
@@ -166,7 +166,7 @@ export async function give(c, asked, who, nick) {
     ['UPDATE requests SET refused = 1 WHERE player_id IN (?, ?)', id, asked],
     ['DELETE FROM invites WHERE player_id IN (?, ?)', id, asked],
     ['UPDATE users SET created = ? WHERE ready = 0 AND id IN (SELECT user_id FROM requests WHERE player_id IN (?, ?))', c.now, id, asked],
-    ['UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', String(own).slice(0, 32), P.country || null, who],
+    ['UPDATE users SET nick = ?, country = ?, ready = 1 WHERE id = ? AND ready = 0', String(own).slice(0, 32), await landOf(c, P), who],
   ]);
   for (const p of new Set([id, asked])) await inherit(c, p, who);
   return { player: id };

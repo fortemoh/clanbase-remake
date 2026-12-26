@@ -6,7 +6,7 @@ import * as account from './account.js';
 import * as clans from './clans.js';
 import * as forum from './forum.js';
 import * as wars from './wars.js';
-import { LADDERS, archiveClan, archivePlayer, archiveData, db, now } from './lib.js';
+import { LADDERS, archiveClan, archivePlayer, landOf, archiveData, db, now } from './lib.js';
 
 export const isPreviewer = (req) => /bot\b|facebookexternalhit|whatsapp|embedly|mastodon|skypeuripreview/i.test(req.headers.get('user-agent') || '');
 
@@ -56,7 +56,7 @@ const PAGES = {
     const more = await Promise.all((also || []).map(async (x) => ((await archivePlayer(c, x.id))?.clans || []).filter((k) => !x.left.includes(k.cid))));
     const were = old ? [...new Map([...old.clans.filter((k) => !left.includes(k.cid)), ...more.flat()].map((k) => [k.cid, k])).values()] : [];
     return [user?.nick || nick || old.nick, [
-      dots(user?.country || old?.country, old && count(were.length, 'clan')),
+      dots(user ? user.country : await landOf(c, old), old && count(were.length, 'clan')),
       today?.length && `Plays for ${some(today.map((k) => k.name), 3)}`,
       were.length && `Clans: ${some(were.map((k) => k.clan), 6)}`,
     ]];

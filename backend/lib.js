@@ -84,6 +84,8 @@ export const archiveClan = async (c, id) => {
 };
 // An old player's nick: the one the admin gave the page, else ClanBase's
 export const nickOf = async (c, P) => (await c.db.one('SELECT nick FROM renames WHERE player = ?', P.id))?.nick || P.nick || 'player';
+// And their country, the same way
+export const landOf = async (c, P) => { const own = await c.db.one('SELECT country FROM flags WHERE player = ?', P.id); return (own ? own.country : P.country) || null; };
 // The rating and record an old clan carries on with in a ladder: as in its "All clans" ranking, else as on
 // the clan's own page (a hibernating clan). Null for a ladder the clan never played.
 export const archiveStanding = async (c, C, lid) => {

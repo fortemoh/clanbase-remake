@@ -58,6 +58,11 @@ button:disabled { opacity: .5; cursor: default; }
 .tbl .clan-cell .btn-xs { flex: none; display: inline-block; margin-left: 10px; white-space: nowrap; }
 .pen { flex: none; margin-left: 2px; padding: 6px; border: 0; background: none; color: var(--dim); cursor: pointer; line-height: 0; }
 .pen:hover, .pen:focus-visible { color: var(--gold); }
+.land { flex: none; margin: 0 7px 0 0; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--dim); cursor: pointer; line-height: 0; outline: 1px dashed var(--dim); outline-offset: 2px; }
+.land:hover, .land:focus-visible { outline-color: var(--gold); color: var(--gold); }
+.land .flag { margin: 0; }
+.land + select.input { width: auto; max-width: 150px; margin-right: 7px; padding: 3px 6px; }
+.land + select + span { display: none; }
 @media (max-width: 560px) {
   .roster .people li { padding: 8px 10px; gap: 6px; }
   .people li:not(.made) .acts { gap: 4px; }

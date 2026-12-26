@@ -47,6 +47,8 @@ PLAYER_MERGES = {
     'pid:5422915': 'hid:2729922',  # [DF] Dutch Fubar (2007), and Forte's mrcl
     'pid:5708866': 'hid:2729922',  # MRCL in wouew (2007)
     'pid:9000162': 'hid:2729922',  # mrcl in eU Gaming
+    'pid:4556709': 'hid:2729922', 'pid:5203277': 'hid:2729922',  # mrcl in Defiance! (2005) and -move Quickly!- (2006)
+    'pid:4229082': 'hid:2729922',  # mrcl in The MAD DOG Clan (2005)
     'pid:4698795': 'hid:2694596',  # Linkie in sCREW (2006), Finnish like him, by request
     'pid:9000155': 'hid:2694596',  # Linkie in eU Gaming (2005, from its log), by request
     # eU Gaming's other members (known from its log by nick only), by request: into their page with the same nick and,

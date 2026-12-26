@@ -58,6 +58,11 @@ CREATE TABLE renames (
   player TEXT PRIMARY KEY,             -- hid:<n> or pid:<n>
   nick TEXT NOT NULL
 );
+-- The country the admin gave such a page; also their account's once it's theirs. '' shows none
+CREATE TABLE flags (
+  player TEXT PRIMARY KEY,             -- hid:<n> or pid:<n>
+  country TEXT NOT NULL
+);
 
 CREATE TABLE clans (
   id INTEGER PRIMARY KEY,

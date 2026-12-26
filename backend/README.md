@@ -10,7 +10,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `wars.js` | Challenges, results, disputes, rating points |
 | `messages.js` | Private messages between two players with an account: at most 60 an hour, and 20 new people a day, except for the admin |
 | `forum.js` | The forums: new threads, and answers in those and in ClanBase's old ones: at most 20 posts an hour, and 5 new threads a day |
-| `admin.js` | Approving old accounts, personal links, renaming any player page (table `renames` for those nobody has back), changing the clans on one (Edit clans, by `clans/:id/member`), disputes, closing clans, blocking players |
+| `admin.js` | Approving old accounts, personal links, renaming any player page (table `renames` for those nobody has back), changing the clans on one (Edit, by `clans/:id/member`) and its country (table `flags`), disputes, closing clans, blocking players |
 | `preview.js` | What a shared link shows on Discord: for apps that ask for a preview, the page gets a title, a few words and a picture (drawn by `tools/preview_images.py`) |
 | `site.js` | Pages, scripts, stylesheets and data: what browsers may keep, and until when |
 | `version.js` | The version of the archive's data, written by `extract.mjs` |
@@ -60,7 +60,7 @@ Cloudflare's free plan lets the database read 5 million rows a day; after that e
 
 1. `node backend/extract.mjs` rebuilds `mockups/old-nicks.json`, `mockups/clan-facts.json`, `mockups/old-standings.json`, `mockups/sitemap.txt` and `backend/version.js`.
 2. `node --test backend/test.mjs` fails if those are out of date, or if a clan or player the tests use has changed.
-3. If player pages moved (`{"moved": id}`), check the live `claims`, `requests`, `invites`, `former`, `heirs`, `names`, `added` and `renames` tables for the old ids.
+3. If player pages moved (`{"moved": id}`), check the live `claims`, `requests`, `invites`, `former`, `heirs`, `names`, `added`, `renames` and `flags` tables for the old ids.
 
 Clans that are already back keep the starting rating stored when they came back, also if the archive's changes.
 

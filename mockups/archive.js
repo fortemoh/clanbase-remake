@@ -47,8 +47,15 @@
   const warDate = (w) => stamp(w.at);
   const warScore = (w) => (w.noshow ? [w.result === 1 ? 1 : 0, w.result === 2 ? 1 : 0] : [w.a1 + w.a2, w.b1 + w.b2]);
   // Old clans go by the name they have now everywhere, also those nobody runs; only posts keep the name of their day (oldClanA)
-  let clansNow = new Map(), clansGone = new Set(); // gone: old clans the admin closed, which are off the site
-  const loadNames = () => live('clans').then((r) => { clansNow = new Map((r?.clans || []).map((k) => [k.id, k])); clansGone = new Set(r?.gone || []); });
+  let clansNow = new Map(), clansGone = new Set(), flagsNow = new Map(); // gone: old clans the admin closed, which are off the site
+  const loadNames = () => live('clans').then((r) => {
+    clansNow = new Map((r?.clans || []).map((k) => [k.id, k])); clansGone = new Set(r?.gone || []);
+    flagsNow = new Map([...(r?.flags || []), ...(r?.back || []).filter((x) => x.length > 3).map((x) => [x[0], x[3]])]);
+  });
+  // The country a clan or player has now, everywhere: as changed on the clan's page, by the player themselves or by the admin
+  const clanLand = (cid, country) => { const k = clansNow.get(Number(cid)); return k?.country === undefined ? country : k.country; };
+  const clanFlag = (cid, country) => flag(clanLand(cid, country));
+  const landNow = (player, country) => (flagsNow.has(player) ? flagsNow.get(player) : country);
   const goneClan = (cid) => clansGone.has(Number(cid)); // off every list: rankings, standings, matches, players' pages, search
   const nameNow = (cid, name) => clansNow.get(Number(cid))?.name || name;
   const clanA = (cid, name, ...rest) => oldClanA(cid, nameNow(cid, name), ...rest);
@@ -235,7 +242,7 @@
       <section data-pane="clans">
         <h3 class="sec-h">Most matches recovered</h3>
         ${table([{ h: '#', cls: 'c' }, { h: 'Clan' }, { h: 'Tag', hide: 'xs' }, { h: 'Matches', cls: 'num' }],
-          idx.top_clans.filter((c) => !goneClan(c[0])).map((c, i) => [`<span class="rank-n">${i + 1}</span>`, `<span class="clan-cell">${flag(c[3])}${clanA(c[0], c[1])}</span>`, esc(c[2]), num(c[4])]), 'compact')}
+          idx.top_clans.filter((c) => !goneClan(c[0])).map((c, i) => [`<span class="rank-n">${i + 1}</span>`, `<span class="clan-cell">${clanFlag(c[0], c[3])}${clanA(c[0], c[1])}</span>`, esc(c[2]), num(c[4])]), 'compact')}
         <p class="more-link"><a href="/search">Search all clans »</a></p>
       </section>`;
 
@@ -355,7 +362,7 @@
   const firstThree = (L) => {
     const top = (L.top || []).filter((r) => !goneClan(r[1]));
     return top.length ? `<ol class="first-three">${top.map((r) => `<li><img src="${cbImg(['smallcup.gif', 'smallcup_silver.gif', 'smallcup_bronze.gif'][r[0] - 1])}" alt="${['1st', '2nd', '3rd'][r[0] - 1]}">
-      ${flag(r[3])}${r[1] ? `<a href="${cbUrl.clan(r[1])}">${esc(nameNow(r[1], r[2]))}</a>` : esc(r[2])}</li>`).join('')}</ol>` : '';
+      ${clanFlag(r[1], r[3])}${r[1] ? `<a href="${cbUrl.clan(r[1])}">${esc(nameNow(r[1], r[2]))}</a>` : esc(r[2])}</li>`).join('')}</ol>` : '';
   };
 
   // The cup's news, newest first: [day, headline, author, player page, country, match it reports on, a line about a final]
@@ -379,7 +386,7 @@
       : { ignored: 'Ignored a challenge', hibernated: 'Went into hibernation', resigned: 'Resigned when challenged' }[r[5]] || '<span class="dim">—</span>');
     const ended = L.ones.some((r) => r[5]);
     return `<p class="dim small">Clans that were number one for more than a week.</p>${table([{ h: 'Clan', cls: 'name' }, ...(L.ones[0].length > 9 ? [{ h: 'Size', cls: 'c' }] : []), { h: 'From' }, { h: 'Until', hide: 'sm' }, { h: 'For', cls: 'num' }, ...(ended ? [{ h: 'How it ended', hide: 'xs' }] : [])],
-      L.ones.map((r) => [`<span class="clan-cell">${flag(r[4])}${r[2] ? clanA(r[2], r[3]) : esc(r[3])}</span>`, ...(r.length > 9 ? [r[9]] : []), day(r[0]), day(r[1]), days(r), ...(ended ? [end(r)] : [])]), 'compact')}`;
+      L.ones.map((r) => [`<span class="clan-cell">${clanFlag(r[2], r[4])}${r[2] ? clanA(r[2], r[3]) : esc(r[3])}</span>`, ...(r.length > 9 ? [r[9]] : []), day(r[0]), day(r[1]), days(r), ...(ended ? [end(r)] : [])]), 'compact')}`;
   };
 
   // Puts the live league into an open ladder: clans that are back or new take their place in "All
@@ -438,7 +445,7 @@
       cls: pos && pos <= 3 ? `r${pos}` : '',
       cells: [
         `<span class="rank-cell">${rankHtml}</span>`,
-        `<span class="clan-cell">${flag(r[4])}${rankedA(r)}</span>`,
+        `<span class="clan-cell">${clanFlag(r[1], r[4])}${rankedA(r)}</span>`,
         `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
         streak(r[9]), r[10] == null ? '<span class="dim">—</span>' : num(r[10]), r[11] ? day(r[11]) : '<span class="dim">—</span>',
       ],
@@ -455,7 +462,7 @@
           { h: 'Streak', cls: 'num', hide: 'xs' },
         ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
           `<span class="rank-cell">${place(pos, L.kind === 'cup')}</span>`,
-          `<span class="clan-cell">${flag(r[4])}${rankedA(r)}${L.now?.has(r[1]) ? '<span class="on-now" role="img" aria-label="Plays now" title="Plays now"></span>' : ''}${L.dare ? L.dare(r[1]) : ''}</span>`,
+          `<span class="clan-cell">${clanFlag(r[1], r[4])}${rankedA(r)}${L.now?.has(r[1]) ? '<span class="on-now" role="img" aria-label="Plays now" title="Plays now"></span>' : ''}${L.dare ? L.dare(r[1]) : ''}</span>`,
           r[5] == null && L.least.has(r[1]) ? `<span class="rating" title="At least ${rating(L.least.get(r[1]))}: ClanBase hid the rating of number 1">${rating(L.least.get(r[1]))}</span>` : `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
           streak(r[9]),
         ] })), { per: 50, cls: 'compact' });
@@ -473,7 +480,7 @@
         const rounds = snap.rows.some((r) => r[13]); // many pages didn't have them
         const cols = [{ h: 'Rank', cls: 'c rk' }, { h: 'Clan', cls: 'name' }, { h: WLD, cls: 'c' }, ...(rounds ? [{ h: 'Rounds', cls: 'c rounds-n' }] : [])];
         el.querySelector('.list').innerHTML = `<div class="groups">${[...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([g, rows]) => `<section><h3 class="sec-h">${g ? `Group ${esc(g)}` : 'No group'}</h3>
-          ${table(cols, rows.sort((a, b) => a[0] - b[0]).map((r) => ({ cls: r[0] === 1 ? 'r1' : '', cells: [`<span class="rank-n">${r[0]}</span>`, `<span class="clan-cell">${flag(r[4])}${rankedA(r)}</span>`,
+          ${table(cols, rows.sort((a, b) => a[0] - b[0]).map((r) => ({ cls: r[0] === 1 ? 'r1' : '', cells: [`<span class="rank-n">${r[0]}</span>`, `<span class="clan-cell">${clanFlag(r[1], r[4])}${rankedA(r)}</span>`,
             `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, ...(rounds ? [esc(r[13] || '—')] : [])] })), 'compact')}</section>`).join('')}</div>`;
         if (!groups.size) el.querySelector('.list').innerHTML = note('No clan matches that.');
         return;
@@ -847,7 +854,7 @@
       <div class="sb-team${away ? ' away' : ''}">
         <div>
           <div class="sb-name">${clanA(cid, name)}</div>
-          <div class="sb-meta">${C && C.country ? `<span>${flag(C.country)}${esc(C.country)}</span>` : ''}${pts != null ? `<span>${delta(pts)} pts</span>` : ''}</div>
+          <div class="sb-meta">${C && clanLand(cid, C.country) ? `<span>${clanFlag(cid, C.country)}${esc(clanLand(cid, C.country))}</span>` : ''}${pts != null ? `<span>${delta(pts)} pts</span>` : ''}</div>
         </div>
       </div>`;
     const h2h = C1 ? C1.matches.filter((m) => m[3] === M.c2) : [];
@@ -940,7 +947,7 @@
     const { countries = [], clans: facts = {}, awards = {} } = await window.cbFetch(window.cbDataUrl('clan-facts.json', '/')).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); // backend/extract.mjs
     const year = (d) => (d || '').slice(0, 4), till = (y) => (y > '2025' ? 'now' : y), span = (a, b) => (till(a) === till(b) ? till(a) : `${a}–${till(b)}`); // (Forte's own list is of today; the last cup was in 2025)
     const seen = clans.flatMap((c) => [year(c.first), year(c.last)]).filter((y) => y && y <= '2013').sort(); // when ClanBase closed
-    const profile = [['Nick', esc(nick)], ['Country', country && `${flag(country)}${esc(country)}`], [(games || []).length > 1 ? 'Games' : 'Game', games && gameList(games)],
+    const profile = [['Nick', esc(nick)], ['Country', edit ? `${window.cbLand(id, country)}<span>${esc(country || 'Not shown')}</span>` : country && `${flag(country)}${esc(country)}`], [(games || []).length > 1 ? 'Games' : 'Game', games && gameList(games)],
       ['ClanBase ID', id.startsWith('hid') && id.slice(4)], ['On ClanBase', seen.length && span(seen[0], seen.at(-1))], ['Last seen', lastSeen(user)]].filter(([, v]) => v);
 
     const room = Math.max(4, profile.length);
@@ -954,7 +961,7 @@
     const rows = [...clans].sort((a, b) => (year(b.last) || '9999').localeCompare(year(a.last) || '9999') || (year(b.first) || '9999').localeCompare(year(a.first) || '9999') || String(a.clan).localeCompare(b.clan))
       .map((c) => { const [land = -1, played = 'a'] = facts[c.cid] || [];
         const [pen = '', out] = edit?.(c) || [];
-        return [`<span class="clan-cell">${flag(countries[land] || c.country)}${clanA(c.cid, c.clan)}${c.leads ? '<span class="leads">Leader</span>' : ''}</span>`, esc(c.nick || nick) + pen,
+        return [`<span class="clan-cell">${clanFlag(c.cid, countries[land] || c.country)}${clanA(c.cid, c.clan)}${c.leads ? '<span class="leads">Leader</span>' : ''}</span>`, esc(c.nick || nick) + pen,
         [...played].map((g) => gi(g === 's' ? 'sh' : 'aa')).join(''), c.first ? span(year(c.first), year(c.last)) : 'now', ...(edit ? [out] : [])]; });
     return `<div class="overview with-${won.length ? 1 : 0}"><section><h3 class="sec-h">Profile</h3>${kv(profile)}</section>
         ${won.length ? `<section><h3 class="sec-h">Awards <small>${won.length}</small>${won.length > room ? '<button class="r as-link" id="all-awards">All awards »</button>' : ''}</h3><ul class="facts">${list.join('')}</ul></section>` : ''}</div>
@@ -967,9 +974,9 @@
     app.querySelector('#rename-any')?.addEventListener('click', (e) => window.cbRenamePlayer(e.target, player, nick, old));
   };
   const renameAny = '<button class="btn-ghost" id="rename-any">Rename</button>';
-  // The admin takes a player out of clans on their page, or gives them another nick in one, as on the clan's own page. clans: with the
-  // ids of their pages that are in it; back: what the live league knows (names: {clan: nick there}); draw: the page again
-  const editButton = (editing) => `<button class="${editing ? 'btn' : 'btn-ghost'}" id="edit-clans">${editing ? 'Done' : 'Edit clans'}</button>`;
+  // The admin changes a player's country on their page, takes them out of clans, or gives them another nick in one, as on the clan's own
+  // page. clans: with the ids of their pages that are in it; back: what the live league knows (names: {clan: nick there}); draw: the page again
+  const editButton = (editing) => `<button class="${editing ? 'btn' : 'btn-ghost'}" id="edit-player">${editing ? 'Done' : 'Edit'}</button>`;
   const clanEditor = (nick, clans, back) => {
     const here = (c) => back.user && back.clans.some((k) => String(k.id) === String(c.cid)); // in it with their account
     const change = async (c, body) => { for (const who of here(c) ? [{ user: back.user.id }] : c.ids.map((player) => ({ player }))) await window.cbSend.api(`clans/${c.cid}/member`, { ...who, ...body }); };
@@ -977,7 +984,8 @@
       // Someone back on the site chooses their own nick in the clans of old they are not in here
       edit: (c) => [back.user && !here(c) ? '' : window.cbPen(`data-cid="${c.cid}"`, c.nick || nick), `<button class="btn-ghost btn-xs danger out" data-cid="${c.cid}" aria-label="Remove ${esc(c.clan)}">Remove</button>`],
       wire: (editing, draw) => {
-        app.querySelector('#edit-clans')?.addEventListener('click', () => draw(!editing));
+        app.querySelector('#edit-player')?.addEventListener('click', () => draw(!editing));
+        window.cbWireLand(app, async (player, country) => { flagsNow.set(player, country); await draw(true); });
         const each = (sel, work) => app.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => window.cbSend.run(b, () => work(clans.find((c) => String(c.cid) === b.dataset.cid), b))));
         each('.theirs .pen', async (c, b) => {
           const name = prompt(`New nick in ${c.clan} only. Leave it empty for the original one.`, b.dataset.nick)?.trim();
@@ -1063,11 +1071,12 @@
     const claim = !me || invite ? '' : asked ? (asked.refused ? '' : '<span class="now">Waiting for the admin</span>') : `<a class="btn" href="/account#claim=${id}">This is me</a>`;
     const editor = viewer?.user?.owner && clanEditor(nick, clans, back);
     const draw = async (editing = false) => {
-      const boxes = await playerBoxes({ nick, country: P.country, games, id, solo, user: back?.user, edit: editing ? editor.edit : null, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c) })) });
+      const land = landNow(id, P.country);
+      const boxes = await playerBoxes({ nick, country: land, games, id, solo, user: back?.user, edit: editing ? editor.edit : null, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c) })) });
       app.innerHTML = `${frame({
-        actions: youtube(id) + (editor && (editing || clans.length) ? editButton(editing) : '') + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user)),
+        actions: youtube(id) + (editor ? editButton(editing) : '') + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user)),
         crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
-        title: `<h1 class="name nick">${flag(P.country)}<span>${esc(nick)}</span></h1>`,
+        title: `<h1 class="name nick">${flag(land)}<span>${esc(nick)}</span></h1>`,
       })}
         ${boxes}
         ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
@@ -1109,10 +1118,10 @@
           const k = clansNow.get(r[0]);
           return k && k.name !== r[1] ? [r, [k.name, k.tag || ''], [r[1], r[2] || '', ...split(r[5])]] : [r, [r[1], r[2] || ''], split(r[5])];
         }),
-        cells: (r, aka, name, tag) => [`<span class="clan-cell">${flag(r[3])}${clanA(r[0], name)}</span>${aka}`, esc(tag), num(r[4])] },
+        cells: (r, aka, name, tag) => [`<span class="clan-cell">${clanFlag(r[0], r[3])}${clanA(r[0], name)}</span>${aka}`, esc(tag), num(r[4])] },
       { title: 'Players', cols: [{ h: 'Player' }, { h: 'Clans', cls: 'num' }],
         list: saved.map((r) => [r, [now.get(r[0]) || r[1]], [r[1], ...split(r[4]), ...(nicks[r[0]] || [])]]).concat((renamed?.fresh || []).map((r) => [r, [r[1]], []])),
-        cells: (r, aka, name) => [`${flag(r[2])}<a href="${cbUrl.player(r[0])}">${esc(name)}</a>${aka}`, num(r[3])] },
+        cells: (r, aka, name) => [`${flag(landNow(r[0], r[2]))}<a href="${cbUrl.player(r[0])}">${esc(name)}</a>${aka}`, num(r[3])] },
     ];
     // Exactly what you typed first, then what starts with it; within those, most matches or clans first, as the files are
     const place = (names, q) => (names.includes(q) ? 0 : names.some((n) => n.startsWith(q)) ? 1 : 2);
@@ -1134,7 +1143,7 @@
 
   // ---------- forums: ClanBase's MoH: Allied Assault and MoH: Spearhead forums, every saved thread, and what is posted here
   // (backend/forum.js): new threads, and answers in all of them
-  const posterA = (nick, pl, country) => `${flag(country)}${pl ? `<a href="${cbUrl.player(pl)}">${esc(nick)}</a>` : esc(nick || 'Unknown')}`;
+  const posterA = (nick, pl, country) => `${flag(landNow(pl, country))}${pl ? `<a href="${cbUrl.player(pl)}">${esc(nick)}</a>` : esc(nick || 'Unknown')}`;
   const postText = (s) => s.split(/(https?:\/\/[^\s<>"]*[^\s<>".,:;!?')\]])/).map((x, i) => (i % 2 ? `<a href="${esc(x)}" target="_blank" rel="nofollow ugc noopener">${esc(x)}</a>` : esc(x))).join('');
   const canPost = (me) => !!me?.user?.ready;
   // What someone without an account sees where the others write; nothing while the league can't be reached
