@@ -33,6 +33,7 @@ from add_players import add as add_players
 from solo_accounts import hide as hide_solo
 from scrimbase import add as add_scrimbase
 from scrimbase_cups import add as add_scrimbase_cups
+from scrimbase_comments import add as add_scrimbase_comments
 from later_cups import add as add_later_cups
 from cup_facts import add as add_cup_facts
 from clan_requests import apply as apply_clan_requests
@@ -1839,6 +1840,7 @@ def main():
     add_later_cups(OUT)  # cups of later years, by request
     add_cup_facts(OUT, DATASET)  # every cup's first three and top scorers, every ladder's number ones
     add_scrimbase_cups(OUT)  # ScrimBase's own cups of 2020
+    add_scrimbase_comments(OUT)  # and the comments on its matches
 
     # --- players' own logs (scraper/build_logs.py): every clan they joined and left. Last, when it is settled which pages are one
     logs_file = DATASET / 'player-logs.json'
