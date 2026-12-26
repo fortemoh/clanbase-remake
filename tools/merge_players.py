@@ -21,6 +21,9 @@ SPLIT = Path(__file__).resolve().parent / 'same_players.json'  # players with a 
 NAMED = Path(__file__).resolve().parent / 'named_players.json'  # pages of one ClanBase account, as its own membership pages say: last
 # page that goes -> page that stays
 PLAYER_MERGES = {
+    # ANGERANT is Medion, Med- and dynamiC, all from the United Kingdom, and )zeyalz is reyalz (their two old pages are in same_players.json)
+    **dict.fromkeys(('hid:3293579', 'pid:5936303', 'pid:3776045', 'pid:4031583', 'pid:3578196', 'pid:4031925', 'pid:3389843', 'pid:3949784', 'pid:3594563'), 'hid:2944196'),
+    'pid:4545419': 'hid:2363860',
     # gimba (2006-2007) is raise, and reaXion (2004-2005) is pscl
     **dict.fromkeys(('pid:5192492', 'pid:5080586', 'pid:5862434', 'pid:5953983', 'pid:5849597', 'pid:5246824', 'pid:5519508'), 'hid:3086536'),
     'pid:3518734': 'pid:5219549', 'pid:4590850': 'pid:5219549',
@@ -787,6 +790,8 @@ MEMBERSHIP_MOVES = {
                                     1341441, 294138, 1163656, 394772, 1496984, 2096467, 1759936, 1582526, 1556203, 238681,
                                     1175044, 1414746, 1172256, 1571060, 1642767, 425130, 1672055, 1559423, 1430462, 1571148],
                       [1561766, 631365, 1328200, 350332, 727871]),
+    # )zeyalz is reyalz, by request; whether eNdure^, whose account had that name in this clan, is too isn't known
+    'hid:2607403': ('hid:2363860', [503584], []),
     # gimba is raise and pscl is reaXion, by request: this account was gimba's until raise had one of their own (November 2007), and
     # pscl's from February 2008 (then furiaN and FrankTheTank, on ScrimBase pscl); same_players.json joins the rest with pscl's pages
     'hid:2707940': ('hid:3086536', [958729, 1131930, 1328200, 768778, 1033344, 1302433, 432071, 617757, 1246847, 1009641,
