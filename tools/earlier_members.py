@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
+PINS = Path(__file__).resolve().parent.parent / 'data' / 'extra' / 'pins-2026-12-25.json'  # as in export_archive.py
 
 
 def load(p):
@@ -42,8 +43,9 @@ def missing(out, left_off):
 def add(out=DATA, left_off=lambda cid, player, nick: False):
     clans, found = missing(out, left_off)
     done, n = set(), 0
-    # who was seen last comes first; of two people with one nick, only that one
-    for f, cid, player, page, m in sorted(found, key=lambda x: (x[1], x[4]['last'] or '', x[2]), reverse=True):
+    before = load(PINS).get('players', {}) if PINS.exists() else {}
+    # who was seen last comes first; of two people with one nick, only that one, or the one the site had already
+    for f, cid, player, page, m in sorted(found, key=lambda x: (x[1], x[2] in before, x[4]['last'] or '', x[2]), reverse=True):
         if {(cid, player), (cid, nick_key(m['nick']))} & done:
             continue
         done |= {(cid, player), (cid, nick_key(m['nick']))}

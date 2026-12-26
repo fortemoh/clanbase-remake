@@ -87,6 +87,8 @@ Cups are listed by type (EuroCup, OpenCup, NationsCup, SummerCup) and mode, and 
 
 Every cup's page starts with its first three, from ClanBase's Hall of Fame or the awards on clans' pages, and has the ten best players where ClanBase counted them; every ladder with one has a tab with everyone who was number one for over a week, 2003 to 2010 ([`tools/cup_facts.py`](tools/cup_facts.py), from `scraper/build_cup_facts.py` and `build_numberones.py`). The Hall of Fame also named 22 cups of 2002 to 2004 that no saved menu had; ladder 1464 turned out to be Spearhead's NationsCup VI, and cup 1328 is an OpenCup, not a hosted cup.
 
+Cups with saved news have a News tab: headline, day and author, read from `mockups/data/n/` when someone opens it (`scraper/build_cup_news.py`). Under a final whose result is certain is a line in our own words (`tools/cup_news.json`, by news number). Headlines that say nothing without their text ("Today's matches") are left out.
+
 Many cup matches come from the cups' own match lists and schedules (`scraper/cup_lists.py`). A schedule names only the week, so those matches show a month; the year follows from the match number, as numbers rise with time.
 
 Rankings and clan pages of other dates came in on 25 December 2026. Clans and players that were on the site keep the name, tag, flag, member list and address they had (`data/extra/pins-2026-12-25.json`, `keep_members()` in `scraper/build.py`): those pages only add ratings, clans and former members.

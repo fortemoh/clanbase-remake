@@ -377,6 +377,7 @@ def squad_of(v):
     Two clans called their members' squad "Suspended members (The following players are ...)": left out, as nobody is shown as suspended."""
     if v and re.match(r'\W*suspended members \(', v, re.I):
         return None
+    v = re.sub(r'\s*-?\s*\b[\w.+-]+@[\w-]+\.(?:com|net|org|info|de|nl|be|fr|uk|eu)\b', '', v) or None if v else v  # nor a team's e-mail address
     return re.sub(r'\s*[\[(]?\s*(?:public )?(?:server |ip:? ?)?\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\s*[\])]?', '', v, flags=re.I).strip() or None if v and IP.search(v) else v
 
 
@@ -931,7 +932,9 @@ def main():
             full = {n.strip() for n in [*clan_extra[cid].get('names_seen', []), r['name'] or '', *listed[cid]]
                     if n.startswith(name[:-3].rstrip()) and not n.strip().endswith('..')}
             full.discard(name[:-3].rstrip())
-            if len(full) == 1 and len(name) >= 15:
+            if len(name) >= 15 and (pins['clans'].get(str(cid)) or [None])[0] in full:
+                fixed[cid] = pins['clans'][str(cid)][0]
+            elif len(full) == 1 and len(name) >= 15:
                 fixed[cid] = full.pop()
 
     def clan_label(cid, fallback=None):
@@ -1243,6 +1246,8 @@ def main():
     own_page = {tuple(k.split('/', 1)) for k in (json.loads(ADDED_PLAYERS.read_text()) if ADDED_PLAYERS.exists() else {})}
     known_before = set(pins.get('memberships', []))
     listed_before = set(pins.get('listed', []))  # on a clan's list on 25 Dec 2026, before the second lot of older clan pages
+    listed_since = set(pins.get('listed_since', []))  # ... and after it, before the third
+    later = lambda pid: 0 if pid in listed_before else 1 if pid in listed_since else 2
     nameless = {r['pid'] for r in q('select cid, pid, hid, nick from roster') if known_before and r['pid'] not in known_before and not r['hid']
                 and player_of.get(r['pid']) == f"pid:{r['pid']}" and any((str(c), nickname(None, r['nick'])) in own_page or (str(c), r['nick']) in own_page
                                                                          for c in {r['cid'], canon(r['cid'])})}
@@ -1351,7 +1356,7 @@ def main():
                         (x['first_seen'] or '')[:10], (x['last_seen'] or '')[:10],
                         x['squad_no'] if x['squad'] else (main[0] if x['status'] == 'suspended' else None),
                         x['member_since'], x['trustee'], int(x['last_seen'] == latest),
-                        json.loads(x['fields']) if 'fields' in x.keys() and x['fields'] else {}, int(bool(known) and x['pid'] not in known)]
+                        json.loads(x['fields']) if 'fields' in x.keys() and x['fields'] else {}, later(x['pid']) if known or listed_since else 0]
                        for x in members],
             'cup': (lambda c: (lambda ic, t: {'icon': ic, 'title': t} if ic else None)(*cup_of(c.get('icon'), c.get('awards') or [])))(
                 max((clan_extra[a].get('cup') or {} for a in accounts), key=lambda c: c.get('seen') or '')),
@@ -1434,7 +1439,7 @@ def main():
     for d in shards.values():  # a clan lists a person once, also with several memberships in it: as on its newest list, under their own nick
         for clan in d.values():
             best, leads = {}, set()
-            rank = lambda row: (row[11] or 0, (row[1] or '').lower() == shown.get(row[0]), row[4] or 0, (row[7] or '').replace('-', ''))
+            rank = lambda row: (row[11] or 0, -sum(row[13:]), (row[1] or '').lower() == shown.get(row[0]), row[4] or 0, (row[7] or '').replace('-', ''))
             for row in clan.get('roster', []) if isinstance(clan, dict) else []:
                 if row[0] and row[11] and row[4]:
                     leads.add(row[0])

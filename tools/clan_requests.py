@@ -166,11 +166,13 @@ def member_list(out, cid, members, also, leaders):
     clans = load(f)
     was = json.dumps(clans[str(cid)]['roster'])
     now = {r[0]: r for r in clans[str(cid)]['roster']}
+    held = load(PINS).get('teams', {}).get(str(cid), {}) if PINS.exists() else {}  # nick and flag there on 25 Dec 2026: later pages don't change them
     rows = {}
     for pl, (nick, country, section) in members.items():
         pl = moved.get(pl, pl)
         r = now.get(pl) or [pl, nick, country, section, 0, 'member', None, None, None, None, 0, 1]
         r[3], r[4], r[8], r[11] = section, int(pl in {moved.get(x, x) for x in leaders}), None, 1
+        r[1:3] = held.get(pl) or r[1:3]
         rows.setdefault(pl, r)
     clans[str(cid)]['roster'] = list(rows.values())
     if json.dumps(clans[str(cid)]['roster']) != was:
@@ -255,7 +257,11 @@ def apply(out=DATA):
     for cid in ONLY_MOH_PLAYERS:
         only_moh_players(out, cid)
         if stays := (load(PINS).get('lists', {}).get(str(cid)) if PINS.exists() else None):  # nobody new: older clan pages made more of them pass
-            leave_out(out, cid, [r[0] for r in load(out / 'c' / f'{cid % 500}.json')[str(cid)]['roster'] if r[0] and r[0] not in stays])
+            f, page_only = out / 'c' / f'{cid % 500}.json', load(PINS).get('page_only', {}).get(str(cid), [])  # the clan is on their page, they aren't on its list
+            clans = load(f)
+            clans[str(cid)]['roster'] = [r for r in clans[str(cid)]['roster'] if r[0] not in page_only]
+            dump(f, clans)
+            leave_out(out, cid, [r[0] for r in clans[str(cid)]['roster'] if r[0] and r[0] not in stays])
     for cid, team in load(NATIONAL_TEAMS).items():
         member_list(out, int(cid), team['members'], team['also'], team['leaders'])
     for cid, players in LEFT_OUT.items():
