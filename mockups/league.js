@@ -643,9 +643,9 @@
     }).join('')}</ul>` : lead ? `${h3('Ladders')}${note('Not on any ladder. Press Edit clan to join one.')}` : leaders || k.killed ? '' : undefined;
 
     app.innerHTML = `${head(T, actions)}
+      ${overview(ladders, full)}
       <form class="form" id="dare-form" style="margin-top:14px" hidden></form>
       ${wars.length ? h3('Wars') + warList(wars, T.open, lead ? [id] : [], id) : ''}
-      ${overview(ladders, full)}
       ${k.killed ? '' : `<div id="members">${h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}</div>`}
       ${members}
       ${editing ? '<div id="add" style="margin-top:12px"></div><div class="acts" style="margin-top:10px"><button class="btn-ghost" id="new-section">Add a section</button></div>' : ''}
@@ -660,7 +660,7 @@
       if (!editing && !T.role && !leaders && wasHere) return void await editOld(id); // the admin, in an old clan of their own
       history.replaceState(null, '', location.pathname);
       await clanHome(me, { ...page, editing: !editing });
-      if (editing) window.scrollTo({ top: 0 }); else $(lead ? '.overview' : '#members').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (editing) window.scrollTo({ top: 0 }); else $(lead ? '.pagetitle' : '#members').scrollIntoView({ block: 'start', behavior: 'smooth' });
       $('#edit')?.focus({ preventScroll: true });
     });
     click('#ask', () => go('ask'));

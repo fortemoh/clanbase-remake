@@ -66,7 +66,7 @@ export const FACTS = {
   youtube: (v) => youtube(typeof v === 'string' && /^\s*@[\w.-]+\s*$/.test(v) ? `https://www.youtube.com/${v.trim()}` : v),
   site: (v) => address(v, 'The website'),
   irc: (v) => optional(v, 'The IRC channel', 60) || '',
-  founded: gone, modified: gone,
+  founded: gone,
 };
 export const country = (v) => {
   if (v == null || v === '') return null;

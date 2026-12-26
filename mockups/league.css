@@ -84,6 +84,31 @@ h1 .land + select.input { flex: none; font: 400 13px/1.4 var(--font); letter-spa
 /* On top of a clan's page: General, its ladders and its best awards, next to each other where they fit */
 .overview > section { min-width: 0; }
 .overview .kv { margin: 0; }
+/* A clan's ladders and awards are part of the title's box: one card */
+.pagetitle:has(+ .clan-card) { margin-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
+.clan-card { margin-bottom: 14px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); background: #1b1b1e; }
+.clan-card > section { min-width: 0; padding: 12px 18px 10px; }
+.clan-card > section + section { border-top: 1px solid var(--line); }
+.clan-card .sec-h { margin: 0 0 4px; padding-bottom: 3px; font-size: 13.5px; }
+.clan-card .sec-h::after { display: none; }
+.clan-card .facts { margin: 0 -8px; border: 0; border-radius: 0; background: none; }
+.clan-card .facts li, .clan-card .facts li:first-child { min-height: 29px; padding: 2px 8px; border-top: 1px solid #29292d; }
+.clan-card .facts li:first-child { border-top: 0; }
+.clan-card .kv { margin: 4px 0 0; grid-template-columns: 78px 1fr; }
+.more-facts { display: flex; flex-wrap: wrap; gap: 3px 22px; margin: 0; padding: 8px 18px 9px; border-top: 1px solid var(--line); font-size: 11.5px; color: #dcdce1; overflow-wrap: anywhere; }
+.more-facts:first-child { border-top: 0; }
+.more-facts b { margin-right: 4px; font-weight: normal; color: var(--muted); }
+@media (min-width: 700px) {
+  .clan-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .clan-card.with-1 { grid-template-columns: minmax(0, 1fr); }
+  .clan-card > section + section { border-top: 0; border-left: 1px solid var(--line); }
+  .more-facts { grid-column: 1 / -1; }
+  .clan-card.with-3 > :nth-child(3) { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (min-width: 1000px) {
+  .clan-card.with-3 { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.1fr) minmax(0, 1fr); }
+  .clan-card.with-3 > :nth-child(3) { grid-column: auto; border-left: 1px solid var(--line); border-top: 0; }
+}
 .facts { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #252528; font-size: 11.5px; }
 .facts li { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 31px; padding: 3px 10px; border-top: 1px solid #1d1d20; }
 .facts li:first-child { min-height: 30px; border-top: 0; }

@@ -541,10 +541,10 @@ test('a leader puts Discord, YouTube, a website and IRC on the clan’s page, or
   assert.deepEqual(await facts(), all, 'a change of something else keeps them');
   for (const [what, bad] of [...['javascript:alert(1)', 'data:text/html,x', 'ftp://example.com', 'hello', 'two words.com', 'https://me:pass@example.com', 'https://1.2.3.4', `https://example.com/${'x'.repeat(200)}`].map((x) => ['site', x]),
     ['discord', 'https://example.com/discord.gg/abc'], ['discord', 'https://discord.gg.example.com/abc'], ['discord', 'https://discord.gg'], ['discord', 'javascript:alert(1)'], ['youtube', 'https://discord.gg/abc'], ['youtube', 'https://www.youtube.com/'],
-    ['modified', 'today'], ['irc', 'x'.repeat(61)], ['name', 'x'], ['constructor', 'x']]) await a.no(400, `clans/${ICR}`, { ...k, facts: { [what]: bad } });
+    ['founded', '2003'], ['modified', ''], ['irc', 'x'.repeat(61)], ['name', 'x'], ['constructor', 'x']]) await a.no(400, `clans/${ICR}`, { ...k, facts: { [what]: bad } });
   assert.deepEqual(await facts(), all);
-  await admin.ok(`clans/${ICR}`, { ...k, facts: { irc: '', modified: '', site: null } });
-  assert.deepEqual(await facts(), { discord: all.discord, irc: '', modified: '', youtube: all.youtube }, 'off the page, and ClanBase’s own back');
+  await admin.ok(`clans/${ICR}`, { ...k, facts: { irc: '', founded: '', site: null } });
+  assert.deepEqual(await facts(), { discord: all.discord, irc: '', founded: '', youtube: all.youtube }, 'off the page, and ClanBase’s own back');
   await a.ok(`clans/${ICR}/kill`, {});
   assert.deepEqual((await b.ok(`clans/${ICR}`)).clan.facts, {});
 });

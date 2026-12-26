@@ -182,6 +182,7 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 .main > .pagetitle:first-child, .crumbs + .pagetitle { margin-top: 0; }
 .pagetitle h1 { font: 400 24px/1.2 var(--font); color: #fff; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
 .pagetitle h1.name { gap: 12px; font-size: 28px; } /* a clan or player: only the name, without a line under it */
+.pagetitle h1.name .i-game { width: 19px; height: 19px; margin: 0 -4px 0 0; }
 .pagetitle .clan-tag { flex: none; padding: 1px 7px; border: 1px solid #45454c; border-radius: 6px; font-size: 13px; letter-spacing: 0; color: var(--muted); }
 .pagetitle h1.nick { font-weight: 700; }
 .pagetitle h1 .gi { height: 20px; min-width: 28px; font-size: 10px; }
@@ -607,6 +608,8 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .pagetitle h1 .t-icon { width: 26px; height: 26px; }
   .pagetitle > div:has(+ .pt-actions), .pt-actions { flex-basis: 100%; }
   .pt-actions { margin-left: 0; flex-wrap: wrap; }
+  .pagetitle h1.name { flex-wrap: wrap; row-gap: 5px; } /* the tag and the games go under a name that needs the room */
+  .pagetitle h1.name > span { max-width: calc(100% - 46px); }
   .pt-actions > * { flex: 1; }
   .clan-id { gap: 12px; }
   .clan-id .clan-logo { width: 52px; height: 52px; border-radius: 13px; }

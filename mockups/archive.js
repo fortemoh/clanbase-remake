@@ -674,7 +674,7 @@
     const tab = (v, label, n) => `<a href="${cbUrl.clan(id, v)}"${v === view ? ' class="on"' : ''}>${label}${n ? ` <em>${num(n)}</em>` : ''}</a>`;
     const top = (name, actions = '') => frame({
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › ${view === 'home' ? `<span>${esc(name)}</span>` : `<a href="${cbUrl.clan(id)}">${esc(name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
-      title: `<h1 class="name">${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span>${C.tag && C.tag !== name ? `<small class="clan-tag" title="Tag">${esc(C.tag)}</small>` : ''}</h1>`,
+      title: `<h1 class="name">${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span>${C.tag && C.tag !== name ? `<small class="clan-tag" title="Tag">${esc(C.tag)}</small>` : ''}${(C.games || []).map((g) => `<img class="i-game" src="${(GAMES[g] || GAMES.aa).icon}" alt="${GAMES[g]?.name || ''}" title="${GAMES[g]?.name || ''}">`).join('')}</h1>`,
       actions: (F.discord ? linkButton('Discord', F.discord) : '') + (F.youtube ? linkButton('YouTube', F.youtube) : '') + actions,
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
@@ -824,33 +824,33 @@
     const fact = (what, name, was, edit, show = esc) => {
       const own = F[what], now = own ?? was;
       if (!edit) return now && (own ? show(own) : esc(was));
-      const fixed = what === 'founded' || what === 'modified';
+      const fixed = what === 'founded';
       if (fixed && !was) return '';
       return `<span class="val">${now ? (own ? show(own) : esc(was)) : own === '' && was ? '<span class="dim">Removed</span>' : none}</span>${fixed ? '' : window.cbPen(`data-fact="${what}"`, now || '', 'fact', `${now ? 'Change' : 'Add'} ${name}`)}${
         now ? window.cbPen(`data-fact="${what}"`, '', 'fact-off', `Remove ${name}`) : own === '' && was ? `<button class="btn-ghost btn-xs fact-back" data-fact="${what}">Put back</button>` : ''}`;
     };
-    // edit: with what whoever runs it can change (league.js). Otherwise its name and tag are in the title, Discord and YouTube the buttons next to it
+    // edit: with what whoever runs it can change (league.js). Otherwise its name, tag, flag and games are in the title, and Discord and YouTube are buttons next to it
     const factsOf = (edit) => [
       ...(edit ? [['Name', esc(C.name) + window.cbPen('data-fact="name"', C.name, 'fact', 'Change the name')], ['Tag', `${C.tag ? esc(C.tag) : none}${window.cbPen('data-fact="tag"', C.tag || '', 'fact', 'Change the tag')}`],
         ['Discord', fact('discord', 'Discord', '', true, link)], ['YouTube', fact('youtube', 'YouTube', '', true, link)]] : []),
-      [(C.games || []).length > 1 ? 'Games' : 'Game', gameList(C.games)],
-      ['Country', edit ? `${window.cbLand('clan', C.country)}<span>${esc(C.country || 'Not shown')}</span>` : C.country && `${flag(C.country)}${esc(C.country)}`],
+      ...(edit ? [['Country', `${window.cbLand('clan', C.country)}<span>${esc(C.country || 'Not shown')}</span>`]] : []),
       [F.site || edit ? 'Website' : 'Homepage', fact('site', 'website', homepage, edit, link)], ['IRC', fact('irc', 'IRC', C.irc, edit)],
-      ['Founded', fact('founded', 'the founding date', C.founded, edit)], ['Last modified', fact('modified', 'Last modified', C.modified, edit)],
+      ['Founded', fact('founded', 'the founding date', C.founded, edit)],
       ['Source', C.source && esc(C.source)], ['Status', killed ? 'No longer active' : C.solo && 'One player’s 1on1 account'],
     ].filter(([, v]) => v);
-    const facts = factsOf();
-    // General with the clan's ladders and best awards next to it, as many rows each. `ladders`: those it's on now, by default
-    // the ones it was on when ClanBase was last saved, most played first
+    // The ladders it's on now come from league.js; by default the ones it was on when ClanBase was last saved, most played first
     const wasOn = () => {
       const played = (l) => (l[5] || 0) + (l[6] || 0) + (l[7] || 0);
       const first = (l) => l[4] == null && l[3] === 1; // 1st, where ClanBase hid the rating: the gold ladder instead
-      const rows = C.ladders.filter((l) => (l[4] != null || first(l)) && all[l[0]]?.[1] === 'ladder').sort((x, y) => played(y) - played(x)).slice(0, Math.max(4, facts.length));
+      const rows = C.ladders.filter((l) => (l[4] != null || first(l)) && all[l[0]]?.[1] === 'ladder').sort((x, y) => played(y) - played(x)).slice(0, 4);
       return rows.length && `<h3 class="sec-h">Ladders</h3><ul class="facts">${rows.map((l) => `<li${l[5] == null ? '' : ` title="${l[5]}–${l[6]}–${l[7]}"`}><span>${ladderA(l[0], short(lname.get(l[0])))}</span><b class="rating">${first(l) ? place(1) : rating(l[4])}</b></li>`).join('')}</ul>`;
     };
+    // One card with the title: the ladders and best awards next to each other, and what else is known about the clan in a line under
+    // them. While editing (buttons), General comes first, with everything there is to change
     const overview = (ladders = wasOn(), buttons) => {
-      const beside = [ladders, bestAwards(Math.max(4, facts.length))].filter(Boolean);
-      return `<div class="overview with-${beside.length}${buttons ? ' buttons' : ''}">${[`<h3 class="sec-h">General</h3>${kv(buttons ? factsOf(true) : facts)}`, ...beside].map((x) => `<section>${x}</section>`).join('')}</div>`;
+      const cols = [buttons && `<h3 class="sec-h">General</h3>${kv(factsOf(true))}`, ladders, bestAwards(4)].filter(Boolean);
+      const line = buttons ? [] : factsOf();
+      return cols.length || line.length ? `<div class="clan-card with-${cols.length}">${cols.map((x) => `<section>${x}</section>`).join('')}${line.length ? `<p class="more-facts">${line.map(([k, v]) => `<span><b>${k}</b> ${v}</span>`).join('')}</p>` : ''}</div>` : '';
     };
 
     // Back, or new here: its members, ladders and wars of today (league.js), with what ClanBase saved around it
