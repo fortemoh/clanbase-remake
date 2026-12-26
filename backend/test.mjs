@@ -1928,6 +1928,16 @@ test("a clan's preview counts its old members, as its page does: not the former 
   assert.equal(await members(), listed.length + 1, 'a former member who was put in the list does');
 });
 
+test('a shared link to an old clan has the name it goes by here', async () => {
+  const admin = await login('11111'), INS = 1207493, C = await archiveClan({ env, url: new URL(SITE) }, INS);
+  assert.match((await shared(`/clan/${INS}`)).title, new RegExp(C.name));
+  await admin.ok('clans/edit', { id: INS });
+  await admin.ok(`clans/${INS}`, { name: 'Sleepless', tag: '', country: 'Iceland' });
+  const { title, about } = await shared(`/clan/${INS}`);
+  assert.match(title, /Sleepless/);
+  assert.match(about, /^Iceland/);
+});
+
 test('a shared link shows what the page is about', async () => {
   const p = await pair();
   const player = await shared('/player/2612606');

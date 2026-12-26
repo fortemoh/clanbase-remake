@@ -66,8 +66,10 @@ const PAGES = {
     const now = !view && await clans.show(c, Number(id)).catch(() => null);
     if (now && (now.members.length || !now.clan.old)) return live(c, now);
     const C = await archiveClan(c, Number(id));
-    return C && [view ? `${C.name}: ${view}` : C.name, [
-      dots(C.country, C.games?.map((g) => GAMES[g]).filter(Boolean).join(' and '), count(C.matches?.length, 'match', 'matches')),
+    if (!C) return null;
+    const { name, country } = (await c.db.one('SELECT name, country FROM clans WHERE id = ? AND removed IN (0, 3)', C.id)) || C; // renamed here, as on its page
+    return [view ? `${name}: ${view}` : name, [
+      dots(country, C.games?.map((g) => GAMES[g]).filter(Boolean).join(' and '), count(C.matches?.length, 'match', 'matches')),
       ...(C.cup?.title || '').split('\n').slice(0, 4),
     ]];
   },
