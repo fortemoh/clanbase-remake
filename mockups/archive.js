@@ -798,13 +798,16 @@
     const lists = squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${esc(sq.name)}</h4>`}${roster(sq.rows)}`).join('');
 
     const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) && C.home.replace(/^https?:\/\//i, '').replace(/\/$/, '');
-    const facts = [
-      ['Full name', esc(C.name)], ['Tag', C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
+    // edit: with its name, tag and country to change, for whoever runs it (league.js)
+    const factsOf = (edit) => [
+      ['Full name', edit ? esc(C.name) + window.cbPen('data-fact="name"', C.name, 'fact', 'Change the name') : esc(C.name)],
+      ['Tag', edit ? `${C.tag ? esc(C.tag) : '<span class="dim">None</span>'}${window.cbPen('data-fact="tag"', C.tag || '', 'fact', 'Change the tag')}` : C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
       [(C.games || []).length > 1 ? 'Games' : 'Game', gameList(C.games)],
       ['Homepage', homepage && esc(homepage)], ['IRC', C.irc && esc(C.irc)],
-      ['Country', C.country && `${flag(C.country)}${esc(C.country)}`], ['Last modified', C.modified && esc(C.modified)],
+      ['Country', edit ? `${window.cbLand('clan', C.country)}<span>${esc(C.country || 'Not shown')}</span>` : C.country && `${flag(C.country)}${esc(C.country)}`], ['Last modified', C.modified && esc(C.modified)],
       ['Source', C.source && esc(C.source)], ['Status', killed ? 'No longer active' : C.solo && 'One player’s 1on1 account'],
     ].filter(([, v]) => v);
+    const facts = factsOf();
     // General with the clan's ladders and best awards next to it, as many rows each. `ladders`: those it's on now, by default
     // the ones it was on when ClanBase was last saved, most played first
     const wasOn = () => {
@@ -815,7 +818,7 @@
     };
     const overview = (ladders = wasOn(), buttons) => {
       const beside = [ladders, bestAwards(Math.max(4, facts.length))].filter(Boolean);
-      return `<div class="overview with-${beside.length}${buttons ? ' buttons' : ''}">${[`<h3 class="sec-h">General</h3>${kv(facts)}`, ...beside].map((x) => `<section>${x}</section>`).join('')}</div>`;
+      return `<div class="overview with-${beside.length}${buttons ? ' buttons' : ''}">${[`<h3 class="sec-h">General</h3>${kv(buttons ? factsOf(true) : facts)}`, ...beside].map((x) => `<section>${x}</section>`).join('')}</div>`;
     };
 
     // Back, or new here: its members, ladders and wars of today (league.js), with what ClanBase saved around it

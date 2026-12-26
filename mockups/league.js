@@ -264,7 +264,7 @@
   });
   window.cbInvite = createInvite; // for the old player pages, archive.js
   const icon = (path) => `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
-  const pen = window.cbPen = (who, nick) => `<button class="pen nick" ${who} data-nick="${esc(nick)}" title="Rename" aria-label="Rename ${esc(nick)}">${icon('M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')}</button>`;
+  const pen = window.cbPen = (who, nick, kind = 'nick', title = 'Rename') => `<button class="pen ${kind}" ${who} data-nick="${esc(nick)}" title="${title}" aria-label="${title}${kind === 'nick' ? ` ${esc(nick)}` : ''}">${icon('M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')}</button>`;
   window.cbSend = { api, run, loginUrl, header }; // for the forums, archive.js
   window.cbRename = (button, user) => run(button, async () => {
     const nick = prompt('New nick', user.nick);
@@ -650,11 +650,6 @@
       ${editing ? '<div id="add" style="margin-top:12px"></div><div class="acts" style="margin-top:10px"><button class="btn-ghost" id="new-section">Add a section</button></div>' : ''}
       ${former}
       ${full ? `${note('New to ClanBase? Send them this link:')}${linkRow(`${location.origin}/account#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>')}` : ''}
-      ${full ? `${h3('Clan details')}<form class="form" id="clan-form">
-        ${field('Name', `<input class="input" name="name" maxlength="40" required value="${esc(k.name)}">`)}
-        ${field('Tag', `<input class="input" name="tag" maxlength="12" value="${esc(k.tag)}">`)}
-        ${field('Country', countrySelect(k.country))}
-        <div class="acts"><button class="btn">Save</button></div></form>` : ''}
       ${editing ? `<div class="acts" style="margin-top:24px"><button class="btn" id="done">Done</button>${T.role ? '<button class="btn-ghost danger" id="leave">Leave the clan</button>' : ''}${lead || admin ? '<button class="btn-ghost danger" id="kill">Kill the clan</button>' : ''}</div>` : ''}`;
 
     const go = async (path, body = {}) => { await api(`clans/${id}/${path}`, body); await redraw(); };
@@ -680,8 +675,16 @@
     const name = $('.pagetitle h1');
     $$('.land, .flag, select', name).forEach((x) => x.remove());
     name.insertAdjacentHTML('afterbegin', full ? window.cbLand('clan', k.country) : flag(k.country));
+    // Its name, tag and country: in the title and in General (archive.js), saved one by one
+    const save = async (change) => { await api(`clans/${id}`, { name: k.name, tag: k.tag || '', country: k.country || '', ...change }); };
     const again = () => { location.href = `${cbUrl.clan(id)}?edit=1`; }; // (what is under its name is drawn by archive.js)
-    window.cbWireLand(document, (who) => (who === 'clan' ? again() : redraw()), (who, country) => (who === 'clan' ? api(`clans/${id}`, { name: k.name, tag: k.tag || '', country }) : api('admin/country', { player: who, country })));
+    click('.pen.fact', async (b) => {
+      const what = b.dataset.fact, now = prompt(what === 'name' ? 'Name of the clan' : 'Tag of the clan. Leave it empty for none.', b.dataset.nick)?.trim();
+      if (now == null || now === b.dataset.nick) return;
+      await save({ [what]: now });
+      again();
+    });
+    window.cbWireLand(document, (who) => (who === 'clan' ? again() : redraw()), (who, country) => (who === 'clan' ? save({ country }) : api('admin/country', { player: who, country })));
     click('.old-kick', async (b) => { if (confirm(`Kick ${b.dataset.nick} from the clan?`)) await go('member', { player: b.dataset.player, do: 'remove' }); });
     click('.pen.nick', async (b) => {
       const own = !!b.dataset.me, user = own ? T.me : Number(b.dataset.user); // (the admin renames a whole account on the player's page)
@@ -726,7 +729,6 @@
         pick: (hits, x, p, nick, again, b) => run(b, async () => { await go('add', { player: x }); $('#add input')?.focus(); }) }); // ready for the next one
     }
     click('#renew', async () => { if (confirm('Make a new link? The old one stops working.')) await go('link'); });
-    submit('#clan-form', async (v) => { await api(`clans/${id}`, v); again(); });
     click('#leave', async () => { if (await leave({ id, name: k.name, old: k.old, leader: lead, members: T.role && T.members.length, leaders })) location.href = '/account'; });
     click('#kill', () => kill(id, k.name, { admin, old: k.old }));
     const dare = async (pick) => {

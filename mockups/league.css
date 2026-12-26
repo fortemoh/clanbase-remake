@@ -142,8 +142,8 @@ h1 .land + select.input { flex: none; font: 400 13px/1.4 var(--font); letter-spa
   .roster.wider .people .acts .btn-xs { padding: 3px 7px; }
 }
 /* Sections of the member list, and moving someone to another one */
-.squad-h .pen { margin: -6px 0 -6px 2px; }
-.squad-h .pen svg { vertical-align: middle; }
+.squad-h .pen, .kv .pen { margin: -6px 0 -6px 2px; }
+.squad-h .pen svg, .kv .pen svg { vertical-align: middle; }
 .roster .none { margin: 0; padding: 10px 16px; font-size: 11.5px; color: var(--dim); }
 .people li[data-key] { user-select: none; cursor: grab; }
 .people .grip { margin: 0 0 0 -8px; cursor: grab; touch-action: none; }
