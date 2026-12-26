@@ -63,6 +63,12 @@ CREATE TABLE flags (
   player TEXT PRIMARY KEY,             -- hid:<n> or pid:<n>
   country TEXT NOT NULL
 );
+-- Clans someone put away on their page: they are there in a section of their own, folded in
+CREATE TABLE hidden (
+  player TEXT NOT NULL,                -- user:<id>; hid:<n> or pid:<n> for a page nobody has back
+  clan_id INTEGER NOT NULL,
+  PRIMARY KEY (player, clan_id)
+);
 
 CREATE TABLE clans (
   id INTEGER PRIMARY KEY,

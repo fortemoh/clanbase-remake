@@ -852,6 +852,30 @@ test('the admin changes a player’s country, and a clan’s new one is known ev
   await admin.ok(`clans/${ICR}`, { name: k.name, tag: k.tag || '', country: 'C.I.S.' }); // as ClanBase wrote it
 });
 
+test('players put clans away on their own page, the admin on any', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333', { fresh: true })];
+  const away = async (id) => (await (await call(`player?id=${id}`)).json()).hidden;
+  await admin.ok('hide', { player: BOOMER, clan: ICR, on: true }); // nobody has it yet
+  assert.deepEqual(await away(BOOMER), [ICR]);
+  await a.no(403, 'hide', { player: BOOMER, clan: ICR, on: false });
+  await a.no(400, 'hide', { player: `user:${a.id}`, clan: 'x', on: true });
+  await a.no(404, 'hide', { player: 'hid:1', clan: ICR, on: true });
+  await a.ok('hide', { player: `user:${a.id}`, clan: ICR, on: true });
+  assert.deepEqual(await away(`user:${a.id}`), [ICR]);
+  // It stays so once the page is someone's, and they can put it back
+  const { link } = await admin.ok('admin/invite', { player: BOOMER, nick: 'Boomer' });
+  await b.ok('invite', { token: link.split('#invite=')[1] });
+  assert.deepEqual(await away(BOOMER), [ICR]);
+  await b.ok('hide', { player: BOOMER, clan: 1207493, on: true });
+  await b.ok('hide', { player: BOOMER, clan: 1207493, on: true });
+  assert.deepEqual((await away(BOOMER)).sort(), [1207493, ICR].sort());
+  await b.ok('hide', { player: BOOMER, clan: ICR, on: false });
+  assert.deepEqual(await away(BOOMER), [1207493]);
+  await a.no(403, 'hide', { player: BOOMER, clan: 1207493, on: false });
+  await b.ok('me/delete', {});
+  assert.deepEqual(await away(BOOMER), [], 'gone with the account');
+});
+
 test('everyone with an account can go by another nick in one clan', async () => {
   const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333'), await login('44444')];
   const path = `clans/${ICR}/member`;

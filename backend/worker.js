@@ -20,6 +20,7 @@ const ROUTES = [
   ['GET', '/api/me', 'any', account.me],
   ['POST', '/api/me', 'user', account.update],
   ['POST', '/api/me/delete', 'login', account.remove],
+  ['POST', '/api/hide', 'user', account.hide],
   ['POST', '/api/account', 'login', account.create],
   ['POST', '/api/request', 'login', account.request],
   ['POST', '/api/request/withdraw', 'login', account.withdraw],

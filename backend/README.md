@@ -60,7 +60,7 @@ Cloudflare's free plan lets the database read 5 million rows a day; after that e
 
 1. `node backend/extract.mjs` rebuilds `mockups/old-nicks.json`, `mockups/clan-facts.json`, `mockups/old-standings.json`, `mockups/sitemap.txt` and `backend/version.js`.
 2. `node --test backend/test.mjs` fails if those are out of date, or if a clan or player the tests use has changed.
-3. If player pages moved (`{"moved": id}`), check the live `claims`, `requests`, `invites`, `former`, `heirs`, `names`, `added`, `renames` and `flags` tables for the old ids.
+3. If player pages moved (`{"moved": id}`), check the live `claims`, `requests`, `invites`, `former`, `heirs`, `names`, `added`, `renames`, `flags` and `hidden` tables for the old ids.
 
 Clans that are already back keep the starting rating stored when they came back, also if the archive's changes.
 

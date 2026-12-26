@@ -1,5 +1,5 @@
 // Logging in with Discord, the player's own account, and getting old player pages back.
-import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, landOf, country, fail, hash, nickOf, optional, seal, text, token, unseal, LADDERS } from './lib.js';
+import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, landOf, country, fail, hash, int, nickOf, optional, seal, text, token, unseal, LADDERS } from './lib.js';
 import { drop, inherit } from './clans.js';
 import { OPEN, WAR, forViewer } from './wars.js';
 import { UNREAD, wipe } from './forum.js';
@@ -124,6 +124,7 @@ export async function remove(c) {
     ['DELETE FROM invitations WHERE user_id = ?', c.user.id],
     ['DELETE FROM placed WHERE player = ?', `user:${c.user.id}`],
     ['DELETE FROM names WHERE player = ?', `user:${c.user.id}`],
+    ['DELETE FROM hidden WHERE player = ?', `user:${c.user.id}`],
     ['DELETE FROM messages WHERE sender = ? OR receiver = ?', c.user.id, c.user.id],
     ['DELETE FROM visits WHERE user_id = ?', c.user.id],
     ['DELETE FROM users WHERE id = ?', c.user.id],
@@ -192,7 +193,7 @@ export async function player(c) {
   if (!fresh && !PLAYER_ID.test(id)) fail('Unknown player.', 404);
   // Who has it, as part of the other questions, so they all go to the database at once: it can be far away
   const who = fresh ? '?' : '(SELECT x.user_id FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0)', key = fresh ? Number(fresh[1]) : id;
-  const [u, former, renamed, plays, added, called, heirs, pages] = await Promise.all([
+  const [u, former, renamed, plays, added, called, heirs, pages, hidden] = await Promise.all([
     c.db.one(`SELECT id, nick, country, coalesce((SELECT at FROM visits WHERE user_id = users.id), created) AS seen, ${fresh ? '(SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created LIMIT 1)' : 'NULL'} AS old FROM users WHERE id = ${who} AND banned = 0${fresh ? ' AND ready = 1' : ''}`, key),
     // The old clans they are no longer in: their page leaves those out
     fresh ? [] : c.db.all('SELECT clan_id FROM former WHERE player = ?', id),
@@ -203,6 +204,7 @@ export async function player(c) {
     fresh ? null : c.db.one('SELECT nick FROM renames WHERE player = ?', id),
     fresh ? [] : c.db.all('SELECT clan_id FROM heirs WHERE player = ?', id),
     fresh ? [] : c.db.all(`SELECT player_id FROM claims WHERE user_id = ${who} ORDER BY created, player_id`, id),
+    c.db.all(`SELECT DISTINCT clan_id FROM hidden WHERE player IN (?, 'user:' || ${who}) OR player IN (SELECT player_id FROM claims WHERE user_id = ${who})`, id, key, key),
   ]);
   if (pages.length && pages[0].player_id !== id) return { moved: pages[0].player_id };
   const others = pages.slice(1).map((p) => p.player_id), marks = others.map(() => '?');
@@ -215,8 +217,22 @@ export async function player(c) {
     user: u && { id: u.id, nick: u.nick, country: u.country, seen: u.seen - (u.seen % 3600) }, old: u?.old || undefined, left: former.map((f) => f.clan_id), names: Object.fromEntries([...given, ...renamed].map((n) => [n.clan_id, n.nick])),
     clans: u ? plays : added, // nobody's yet, but a clan can have put them in
     leads: heirs.map((h) => h.clan_id), // made leader there, without an account yet
+    hidden: hidden.map((h) => h.clan_id), // put away on their page
     nick: (!u && called?.nick) || undefined, // what the admin calls them, until the page is someone's
   };
+}
+
+// Puts a clan on a player's page away (on), or back among the others: everyone on their own page, the admin on any
+const MAX_HIDDEN = 500;
+export async function hide(c) {
+  const clan = int(c.body.clan, 'The clan', 1, 1e12), fresh = String(c.body.player || '').match(/^user:(\d{1,12})$/);
+  const P = fresh ? null : (await archivePlayer(c, c.body.player)) || fail('Player not found.', 404);
+  const who = fresh ? Number(fresh[1]) : (await c.db.one('SELECT user_id FROM claims WHERE player_id = ?', P.id))?.user_id;
+  if (who !== c.user.id && !c.owner) fail('This is someone else’s page.', 403);
+  if (fresh && !await c.db.one('SELECT 1 FROM users WHERE id = ? AND ready = 1', who)) fail('Player not found.', 404);
+  const key = who ? `user:${who}` : P.id;
+  if (c.body.on) await c.db.run('INSERT OR IGNORE INTO hidden (player, clan_id) SELECT ?, ? WHERE (SELECT count(*) FROM hidden WHERE player = ?) < ?', key, clan, key, MAX_HIDDEN);
+  else await c.db.run('DELETE FROM hidden WHERE clan_id = ? AND (player = ? OR player IN (SELECT player_id FROM claims WHERE user_id = ?))', clan, key, who || 0);
 }
 
 // For the search page: the nick each old player who is back uses today, or the admin gave their page, and the players who are new here
