@@ -740,6 +740,7 @@ PLAYER_MERGES = {
     'pid:3877829': 'hid:2496699',  # TheSwede (Sweden): Away From Keyboard, El Niño, Spank The Monkey and 1 more
     'pid:4014883': 'hid:2592288',  # tiny.nl (Netherlands): Spetsnaz Kommandos, the Fallen Prophets
     'hid:3141791': 'hid:2752531',  # tommeh (United Kingdom): bubbles, EZ, g y p s i s and 10 more
+    'pid:4552187': 'hid:2752531',  # www.xionz.com (United Kingdom): Anarchy.98 > Mohaa, into tommeh, by request
     'pid:5806726': 'hid:2938122',  # tRiPeiRo>> (Portugal): #diGital, be, bubbles and 11 more
     'pid:5861526': 'hid:2548630',  # tyto (Netherlands): #perrocallejero, [DF] Dutch Fubar, Defiance! and 11 more
     'hid:3437192': 'hid:2182240',  # vsln (Finland): Enemy from hell, EXITUS, homokeikarit valtaa laddun! and 2 more
