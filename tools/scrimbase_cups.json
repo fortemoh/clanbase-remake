@@ -1,0 +1,6022 @@
+[
+ {
+  "lid": 9100001,
+  "name": "MoHAA Quarantine Cup 2020 - Objective Default",
+  "type": "Other",
+  "mode": "Default",
+  "size": "4vs4 – 5vs5",
+  "maps": [
+   "The Hunt",
+   "V2 Rocket Facility",
+   "The Bridge"
+  ],
+  "matches": [
+   {
+    "id": 50100001,
+    "day": "2020-04-29",
+    "c": [
+     631365,
+     694277
+    ],
+    "n": [
+     "-move Quickly!-",
+     "|F|uzileiros"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     20,
+     10
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 1"
+   },
+   {
+    "id": 50100002,
+    "day": "2020-04-29",
+    "c": [
+     951933,
+     495920
+    ],
+    "n": [
+     "simply the best",
+     "Lethal"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 1"
+   },
+   {
+    "id": 50100003,
+    "day": "2020-04-29",
+    "c": [
+     754091,
+     694277
+    ],
+    "n": [
+     "pers0wnages",
+     "|F|uzileiros"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     15,
+     15
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 2"
+   },
+   {
+    "id": 50100004,
+    "day": "2020-04-29",
+    "c": [
+     754091,
+     495920
+    ],
+    "n": [
+     "pers0wnages",
+     "Lethal"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     7
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 3"
+   },
+   {
+    "id": 50100005,
+    "day": "2020-04-29",
+    "c": [
+     694277,
+     951933
+    ],
+    "n": [
+     "|F|uzileiros",
+     "simply the best"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     12,
+     18
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 1, round 3"
+   },
+   {
+    "id": 50100006,
+    "day": "2020-04-29",
+    "c": [
+     754091,
+     951933
+    ],
+    "n": [
+     "pers0wnages",
+     "simply the best"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     21,
+     9
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 4"
+   },
+   {
+    "id": 50100007,
+    "day": "2020-04-29",
+    "c": [
+     754091,
+     631365
+    ],
+    "n": [
+     "pers0wnages",
+     "-move Quickly!-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     16,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 5"
+   },
+   {
+    "id": 50100008,
+    "day": "2020-04-29",
+    "c": [
+     1495414,
+     9000055
+    ],
+    "n": [
+     "syK ' Otic",
+     "Mongolz"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     5,
+     0
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 1"
+   },
+   {
+    "id": 50100009,
+    "day": "2020-04-29",
+    "c": [
+     9000001,
+     9000055
+    ],
+    "n": [
+     "Team Forte",
+     "Mongolz"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     5,
+     0
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 2"
+   },
+   {
+    "id": 50100010,
+    "day": "2020-04-29",
+    "c": [
+     9000001,
+     178383
+    ],
+    "n": [
+     "Team Forte",
+     "Die Laughing"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     25,
+     5
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 4"
+   },
+   {
+    "id": 50100011,
+    "day": "2020-04-29",
+    "c": [
+     1772135,
+     1495414
+    ],
+    "n": [
+     "LeGend",
+     "syK ' Otic"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     15,
+     15
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 2, round 4"
+   },
+   {
+    "id": 50100012,
+    "day": "2020-04-29",
+    "c": [
+     9000001,
+     1495414
+    ],
+    "n": [
+     "Team Forte",
+     "syK ' Otic"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     28,
+     2
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 5"
+   },
+   {
+    "id": 50100013,
+    "day": "2020-04-29",
+    "c": [
+     1772135,
+     9000055
+    ],
+    "n": [
+     "LeGend",
+     "Mongolz"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     5,
+     0
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 5"
+   },
+   {
+    "id": 50100014,
+    "day": "2020-04-29",
+    "c": [
+     750921,
+     1175044
+    ],
+    "n": [
+     "name evolution",
+     "gfx^"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     16,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 2"
+   },
+   {
+    "id": 50100015,
+    "day": "2020-04-29",
+    "c": [
+     178383,
+     1496984
+    ],
+    "n": [
+     "Die Laughing xtra",
+     "Knights"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     4,
+     26
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 3, round 2"
+   },
+   {
+    "id": 50100016,
+    "day": "2020-04-29",
+    "c": [
+     750921,
+     9000017
+    ],
+    "n": [
+     "name evolution",
+     "CLABRIA (2)007"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     8
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 3"
+   },
+   {
+    "id": 50100017,
+    "day": "2020-04-29",
+    "c": [
+     1175044,
+     1496984
+    ],
+    "n": [
+     "gfx^",
+     "Knights"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     3,
+     27
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 3, round 3"
+   },
+   {
+    "id": 50100018,
+    "day": "2020-04-29",
+    "c": [
+     750921,
+     1496984
+    ],
+    "n": [
+     "name evolution",
+     "Knights"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     15,
+     15
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 4"
+   },
+   {
+    "id": 50100019,
+    "day": "2020-04-29",
+    "c": [
+     9000017,
+     178383
+    ],
+    "n": [
+     "CLABRIA (2)007",
+     "Die Laughing xtra"
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     20,
+     10
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 4"
+   },
+   {
+    "id": 50100020,
+    "day": "2020-04-29",
+    "c": [
+     750921,
+     178383
+    ],
+    "n": [
+     "name evolution",
+     "Die Laughing xtra"
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     19,
+     11
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 5"
+   },
+   {
+    "id": 50100021,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     null
+    ],
+    "n": [
+     "Allin Kuntokerho",
+     "OFF- Only for fun"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     20,
+     10
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 1"
+   },
+   {
+    "id": 50100022,
+    "day": "2020-04-29",
+    "c": [
+     1505770,
+     null
+    ],
+    "n": [
+     "#aKa :: also Known as",
+     "OFF- Only for fun"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     26,
+     4
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 2"
+   },
+   {
+    "id": 50100023,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     1001236
+    ],
+    "n": [
+     "Allin Kuntokerho",
+     "#mouZe.AttaCk™"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     16,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 2"
+   },
+   {
+    "id": 50100024,
+    "day": "2020-04-29",
+    "c": [
+     1505770,
+     9000012
+    ],
+    "n": [
+     "#aKa :: also Known as",
+     "Sure 2.0"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     8
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 3"
+   },
+   {
+    "id": 50100025,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     1001236
+    ],
+    "n": [
+     "OFF- Only for fun",
+     "#mouZe.AttaCk™"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     10,
+     20
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 4, round 3"
+   },
+   {
+    "id": 50100026,
+    "day": "2020-04-29",
+    "c": [
+     1505770,
+     1001236
+    ],
+    "n": [
+     "#aKa :: also Known as",
+     "#mouZe.AttaCk™"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     15,
+     15
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 4, round 4"
+   },
+   {
+    "id": 50100027,
+    "day": "2020-04-29",
+    "c": [
+     9000012,
+     null
+    ],
+    "n": [
+     "Sure 2.0",
+     "Allin Kuntokerho"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     9,
+     21
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 4, round 4"
+   },
+   {
+    "id": 50100028,
+    "day": "2020-04-29",
+    "c": [
+     1505770,
+     null
+    ],
+    "n": [
+     "#aKa :: also Known as",
+     "Allin Kuntokerho"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     16,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 5"
+   },
+   {
+    "id": 50100029,
+    "day": "2020-04-29",
+    "c": [
+     9000055,
+     178383
+    ],
+    "n": [
+     "Mongolz",
+     "Die Laughing"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     0,
+     5
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 2, round 3"
+   },
+   {
+    "id": 50100030,
+    "day": "2020-04-29",
+    "c": [
+     495920,
+     631365
+    ],
+    "n": [
+     "Lethal",
+     "-move Quickly!-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     10,
+     20
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 1, round 4"
+   },
+   {
+    "id": 50100031,
+    "day": "2020-04-29",
+    "c": [
+     178383,
+     1772135
+    ],
+    "n": [
+     "Die Laughing",
+     "LeGend"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     9,
+     21
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 2, round 1"
+   },
+   {
+    "id": 50100032,
+    "day": "2020-04-29",
+    "c": [
+     1496984,
+     9000017
+    ],
+    "n": [
+     "Knights",
+     "CLABRIA (2)007"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     21,
+     9
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 1"
+   },
+   {
+    "id": 50100033,
+    "day": "2020-04-30",
+    "c": [
+     495920,
+     694277
+    ],
+    "n": [
+     "Lethal",
+     "|F|uzileiros"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     11,
+     19
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 1, round 5"
+   },
+   {
+    "id": 50100034,
+    "day": "2020-04-30",
+    "c": [
+     631365,
+     951933
+    ],
+    "n": [
+     "-move Quickly!-",
+     "simply the best"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 2"
+   },
+   {
+    "id": 50100035,
+    "day": "2020-04-30",
+    "c": [
+     9000017,
+     1175044
+    ],
+    "n": [
+     "CLABRIA (2)007",
+     "gfx^"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     15,
+     15
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 3, round 5"
+   },
+   {
+    "id": 50100036,
+    "day": "2020-05-01",
+    "c": [
+     1495414,
+     178383
+    ],
+    "n": [
+     "syK ' Otic",
+     "Die Laughing"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     0,
+     0
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 2, round 2"
+   },
+   {
+    "id": 50100037,
+    "day": "2020-05-04",
+    "c": [
+     178383,
+     1175044
+    ],
+    "n": [
+     "Die Laughing xtra",
+     "gfx^"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     20,
+     10
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 1"
+   },
+   {
+    "id": 50100038,
+    "day": "2020-05-04",
+    "c": [
+     1001236,
+     9000012
+    ],
+    "n": [
+     "#mouZe.AttaCk™",
+     "Sure 2.0"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     26,
+     4
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 1"
+   },
+   {
+    "id": 50100039,
+    "day": "2020-05-04",
+    "c": [
+     9000001,
+     1772135
+    ],
+    "n": [
+     "Team Forte",
+     "LeGend"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     20,
+     10
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 3"
+   },
+   {
+    "id": 50100040,
+    "day": "2020-05-05",
+    "c": [
+     9000012,
+     null
+    ],
+    "n": [
+     "Sure 2.0",
+     "OFF- Only for fun"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     4,
+     26
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 4, round 5"
+   },
+   {
+    "id": 50100041,
+    "day": "2020-05-10",
+    "c": [
+     631365,
+     9000017
+    ],
+    "n": [
+     "-move Quickly!-",
+     "CLABRIA (2)007"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     34,
+     8
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100042,
+    "day": "2020-05-11",
+    "c": [
+     1772135,
+     951933
+    ],
+    "n": [
+     "LeGend",
+     "simply the best"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     12,
+     30
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100043,
+    "day": "2020-05-13",
+    "c": [
+     178383,
+     9000012
+    ],
+    "n": [
+     "Die Laughing xtra",
+     "Sure 2.0"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     16,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, quarter-final"
+   },
+   {
+    "id": 50100044,
+    "day": "2020-05-14",
+    "c": [
+     9000001,
+     631365
+    ],
+    "n": [
+     "Team Forte",
+     "-move Quickly!-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     12,
+     18
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, quarter-final"
+   },
+   {
+    "id": 50100045,
+    "day": "2020-05-14",
+    "c": [
+     null,
+     1175044
+    ],
+    "n": [
+     "OFF- Only for fun",
+     "gfx^"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     12,
+     18
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, quarter-final"
+   },
+   {
+    "id": 50100046,
+    "day": "2020-05-15",
+    "c": [
+     1496984,
+     null
+    ],
+    "n": [
+     "Knights",
+     "Allin Kuntokerho"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     36,
+     6
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100047,
+    "day": "2020-05-15",
+    "c": [
+     178383,
+     495920
+    ],
+    "n": [
+     "Die Laughing",
+     "Lethal"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     18
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, quarter-final"
+   },
+   {
+    "id": 50100048,
+    "day": "2020-05-17",
+    "c": [
+     1001236,
+     1495414
+    ],
+    "n": [
+     "#mouZe.AttaCk™",
+     "syK ' Otic"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     14,
+     16
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100049,
+    "day": "2020-05-20",
+    "c": [
+     1505770,
+     951933
+    ],
+    "n": [
+     "#aKa :: also Known as",
+     "simply the best"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     15,
+     27
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, quarter-final"
+   },
+   {
+    "id": 50100050,
+    "day": "2020-05-21",
+    "c": [
+     754091,
+     1496984
+    ],
+    "n": [
+     "pers0wnages",
+     "Knights"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     20,
+     22
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, quarter-final"
+   },
+   {
+    "id": 50100051,
+    "day": "2020-05-23",
+    "c": [
+     178383,
+     1175044
+    ],
+    "n": [
+     "Die Laughing",
+     "gfx^"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     20,
+     22
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, semi-final"
+   },
+   {
+    "id": 50100052,
+    "day": "2020-05-24",
+    "c": [
+     694277,
+     178383
+    ],
+    "n": [
+     "|F|uzileiros",
+     "Die Laughing xtra"
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     14,
+     16
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, semi-final"
+   },
+   {
+    "id": 50100053,
+    "day": "2020-05-24",
+    "c": [
+     750921,
+     1495414
+    ],
+    "n": [
+     "name evolution",
+     "syK ' Otic"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 0,
+    "forfeit": true,
+    "stage": "1st division, quarter-final"
+   },
+   {
+    "id": 50100054,
+    "day": "2020-05-29",
+    "c": [
+     178383,
+     1175044
+    ],
+    "n": [
+     "Die Laughing xtra",
+     "gfx^"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     20,
+     22
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, final"
+   },
+   {
+    "id": 50100055,
+    "day": "2020-06-02",
+    "c": [
+     1496984,
+     951933
+    ],
+    "n": [
+     "Knights",
+     "simply the best"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     28,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, semi-final"
+   },
+   {
+    "id": 50100056,
+    "day": "2020-06-15",
+    "c": [
+     631365,
+     750921
+    ],
+    "n": [
+     "-move Quickly!-",
+     "name evolution"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     20,
+     22
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, semi-final"
+   },
+   {
+    "id": 50100057,
+    "day": "2020-06-24",
+    "c": [
+     631365,
+     951933
+    ],
+    "n": [
+     "-move Quickly!-",
+     "simply the best"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     28,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, third place"
+   },
+   {
+    "id": 50100058,
+    "day": "2020-06-30",
+    "c": [
+     1496984,
+     750921
+    ],
+    "n": [
+     "Knights",
+     "name evolution"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 1,
+    "forfeit": true,
+    "stage": "1st division, final"
+   }
+  ],
+  "groups": {
+   "1": [
+    [
+     754091,
+     "pers0wnages",
+     false,
+     4,
+     0,
+     75,
+     45
+    ],
+    [
+     631365,
+     "-move Quickly!-",
+     false,
+     3,
+     1,
+     71,
+     49
+    ],
+    [
+     951933,
+     "simply the best",
+     false,
+     2,
+     2,
+     57,
+     63
+    ],
+    [
+     694277,
+     "|F|uzileiros",
+     false,
+     1,
+     3,
+     56,
+     64
+    ],
+    [
+     495920,
+     "Lethal",
+     false,
+     0,
+     4,
+     41,
+     79
+    ]
+   ],
+   "2": [
+    [
+     9000001,
+     "Team Forte",
+     false,
+     4,
+     0,
+     78,
+     17
+    ],
+    [
+     1772135,
+     "LeGend",
+     false,
+     2,
+     2,
+     51,
+     44
+    ],
+    [
+     1495414,
+     "syK ' Otic",
+     false,
+     2,
+     2,
+     22,
+     43
+    ],
+    [
+     178383,
+     "Die Laughing",
+     false,
+     2,
+     2,
+     19,
+     46
+    ],
+    [
+     9000055,
+     "Mongolz",
+     false,
+     0,
+     4,
+     0,
+     20
+    ]
+   ],
+   "3": [
+    [
+     750921,
+     "name evolution",
+     false,
+     4,
+     0,
+     72,
+     48
+    ],
+    [
+     1496984,
+     "Knights",
+     false,
+     3,
+     1,
+     89,
+     31
+    ],
+    [
+     9000017,
+     "CLABRIA (2)007",
+     false,
+     1,
+     3,
+     52,
+     68
+    ],
+    [
+     178383,
+     "Die Laughing xtra",
+     true,
+     1,
+     3,
+     45,
+     75
+    ],
+    [
+     1175044,
+     "gfx^",
+     false,
+     1,
+     3,
+     42,
+     78
+    ]
+   ],
+   "4": [
+    [
+     1505770,
+     "#aKa :: also Known as",
+     false,
+     3,
+     1,
+     79,
+     41
+    ],
+    [
+     1001236,
+     "#mouZe.AttaCk™",
+     false,
+     3,
+     1,
+     75,
+     45
+    ],
+    [
+     null,
+     "Allin Kuntokerho",
+     false,
+     3,
+     1,
+     71,
+     49
+    ],
+    [
+     null,
+     "OFF- Only for fun",
+     false,
+     1,
+     3,
+     50,
+     70
+    ],
+    [
+     9000012,
+     "Sure 2.0",
+     false,
+     0,
+     4,
+     25,
+     95
+    ]
+   ]
+  }
+ },
+ {
+  "lid": 9100002,
+  "name": "MoHAA Quarantine Cup 2020 - Objective Realism",
+  "type": "Other",
+  "mode": "Realism",
+  "size": "4vs4 – 5vs5",
+  "maps": [
+   "The Hunt",
+   "V2 Rocket Facility",
+   "The Bridge"
+  ],
+  "matches": [
+   {
+    "id": 50100059,
+    "day": "2020-04-29",
+    "c": [
+     631365,
+     178383
+    ],
+    "n": [
+     "-move Quickly!-",
+     "Die Laughing"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     19,
+     11
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 4"
+   },
+   {
+    "id": 50100060,
+    "day": "2020-04-29",
+    "c": [
+     631365,
+     739730
+    ],
+    "n": [
+     "-move Quickly!-",
+     "Promocja!"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     8
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 3"
+   },
+   {
+    "id": 50100061,
+    "day": "2020-04-29",
+    "c": [
+     631365,
+     null
+    ],
+    "n": [
+     "-move Quickly!-",
+     "4C"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     7
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 2"
+   },
+   {
+    "id": 50100062,
+    "day": "2020-04-29",
+    "c": [
+     631365,
+     null
+    ],
+    "n": [
+     "-move Quickly!-",
+     "OFF- Only for fun"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     25,
+     5
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 5"
+   },
+   {
+    "id": 50100063,
+    "day": "2020-04-29",
+    "c": [
+     178383,
+     739730
+    ],
+    "n": [
+     "Die Laughing",
+     "Promocja!"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     12,
+     18
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 1, round 1"
+   },
+   {
+    "id": 50100064,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     178383
+    ],
+    "n": [
+     "OFF- Only for fun",
+     "Die Laughing"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     9,
+     21
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 1, round 2"
+   },
+   {
+    "id": 50100065,
+    "day": "2020-04-29",
+    "c": [
+     739730,
+     null
+    ],
+    "n": [
+     "Promocja!",
+     "OFF- Only for fun"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     21,
+     9
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 4"
+   },
+   {
+    "id": 50100066,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     null
+    ],
+    "n": [
+     "OFF- Only for fun",
+     "4C"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 1"
+   },
+   {
+    "id": 50100067,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     null
+    ],
+    "n": [
+     "- sinister -",
+     "Kwantum Army"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     5,
+     0
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 1"
+   },
+   {
+    "id": 50100068,
+    "day": "2020-04-29",
+    "c": [
+     9000001,
+     null
+    ],
+    "n": [
+     "Team Forte",
+     "Kwantum Army"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     5,
+     0
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 2"
+   },
+   {
+    "id": 50100069,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     9000031
+    ],
+    "n": [
+     "Kwantum Army",
+     "Triple Z Clan"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     0,
+     5
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 2, round 3"
+   },
+   {
+    "id": 50100070,
+    "day": "2020-04-29",
+    "c": [
+     9000042,
+     null
+    ],
+    "n": [
+     "=|sfora(B)|=",
+     "Kwantum Army"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     5,
+     0
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 5"
+   },
+   {
+    "id": 50100071,
+    "day": "2020-04-29",
+    "c": [
+     9000031,
+     9000042
+    ],
+    "n": [
+     "Triple Z Clan",
+     "=|sfora(B)|="
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     25,
+     5
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 1"
+   },
+   {
+    "id": 50100072,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     9000031
+    ],
+    "n": [
+     "- sinister -",
+     "Triple Z Clan"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     15,
+     15
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 2"
+   },
+   {
+    "id": 50100073,
+    "day": "2020-04-29",
+    "c": [
+     9000001,
+     9000042
+    ],
+    "n": [
+     "Team Forte",
+     "=|sfora(B)|="
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     23,
+     7
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 3"
+   },
+   {
+    "id": 50100074,
+    "day": "2020-04-29",
+    "c": [
+     9000001,
+     9000031
+    ],
+    "n": [
+     "Team Forte",
+     "Triple Z Clan"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 4"
+   },
+   {
+    "id": 50100075,
+    "day": "2020-04-29",
+    "c": [
+     9000042,
+     null
+    ],
+    "n": [
+     "=|sfora(B)|=",
+     "- sinister -"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     7,
+     23
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 2, round 4"
+   },
+   {
+    "id": 50100076,
+    "day": "2020-04-29",
+    "c": [
+     9000001,
+     null
+    ],
+    "n": [
+     "Team Forte",
+     "- sinister -"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     7
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 2, round 5"
+   },
+   {
+    "id": 50100077,
+    "day": "2020-04-29",
+    "c": [
+     754091,
+     743464
+    ],
+    "n": [
+     "pers0wnages",
+     "inCoGnit0s"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     8
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 4"
+   },
+   {
+    "id": 50100078,
+    "day": "2020-04-29",
+    "c": [
+     754091,
+     9000064
+    ],
+    "n": [
+     "pers0wnages",
+     "#oldboyZ"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     28,
+     2
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 2"
+   },
+   {
+    "id": 50100079,
+    "day": "2020-04-29",
+    "c": [
+     754091,
+     null
+    ],
+    "n": [
+     "pers0wnages",
+     "SAMCLAN .RED"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     28,
+     2
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 3"
+   },
+   {
+    "id": 50100080,
+    "day": "2020-04-29",
+    "c": [
+     754091,
+     9000075
+    ],
+    "n": [
+     "pers0wnages",
+     "Procent |"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     24,
+     6
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 5"
+   },
+   {
+    "id": 50100081,
+    "day": "2020-04-29",
+    "c": [
+     9000064,
+     743464
+    ],
+    "n": [
+     "#oldboyZ",
+     "inCoGnit0s"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     13,
+     17
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 3, round 3"
+   },
+   {
+    "id": 50100082,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     9000064
+    ],
+    "n": [
+     "SAMCLAN .RED",
+     "#oldboyZ"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 5"
+   },
+   {
+    "id": 50100083,
+    "day": "2020-04-29",
+    "c": [
+     9000075,
+     9000064
+    ],
+    "n": [
+     "Procent |",
+     "#oldboyZ"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     20,
+     10
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 1"
+   },
+   {
+    "id": 50100084,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     9000075
+    ],
+    "n": [
+     "SAMCLAN .RED",
+     "Procent |"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     13,
+     17
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 3, round 4"
+   },
+   {
+    "id": 50100085,
+    "day": "2020-04-29",
+    "c": [
+     9000029,
+     9000055
+    ],
+    "n": [
+     "Illskillz.",
+     "Mongolz"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     5,
+     0
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 1"
+   },
+   {
+    "id": 50100086,
+    "day": "2020-04-29",
+    "c": [
+     1496984,
+     9000055
+    ],
+    "n": [
+     "Knights",
+     "Mongolz"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     5,
+     0
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 2"
+   },
+   {
+    "id": 50100087,
+    "day": "2020-04-29",
+    "c": [
+     9000055,
+     9000004
+    ],
+    "n": [
+     "Mongolz",
+     "Egram.cairo"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     0,
+     5
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 4, round 3"
+   },
+   {
+    "id": 50100088,
+    "day": "2020-04-29",
+    "c": [
+     1772135,
+     9000055
+    ],
+    "n": [
+     "LeGend",
+     "Mongolz"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     5,
+     0
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 5"
+   },
+   {
+    "id": 50100089,
+    "day": "2020-04-29",
+    "c": [
+     9000029,
+     9000004
+    ],
+    "n": [
+     "Illskillz.",
+     "Egram.cairo"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     7,
+     23
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 4, round 2"
+   },
+   {
+    "id": 50100090,
+    "day": "2020-04-29",
+    "c": [
+     1772135,
+     9000029
+    ],
+    "n": [
+     "LeGend",
+     "Illskillz."
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     9,
+     21
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 4, round 4"
+   },
+   {
+    "id": 50100091,
+    "day": "2020-04-29",
+    "c": [
+     1496984,
+     9000004
+    ],
+    "n": [
+     "Knights",
+     "Egram.cairo"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     19,
+     11
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 4"
+   },
+   {
+    "id": 50100092,
+    "day": "2020-04-29",
+    "c": [
+     1496984,
+     1772135
+    ],
+    "n": [
+     "Knights",
+     "LeGend"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     28,
+     2
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 3"
+   },
+   {
+    "id": 50100093,
+    "day": "2020-04-29",
+    "c": [
+     1654006,
+     9000009
+    ],
+    "n": [
+     "Simian",
+     "SAMCLAN .BLACK"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     7
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 5, round 2"
+   },
+   {
+    "id": 50100094,
+    "day": "2020-04-29",
+    "c": [
+     9000009,
+     9000002
+    ],
+    "n": [
+     "SAMCLAN .BLACK",
+     "Psychotic and Disturbed"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     13,
+     17
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 5, round 1"
+   },
+   {
+    "id": 50100095,
+    "day": "2020-04-29",
+    "c": [
+     9000042,
+     9000009
+    ],
+    "n": [
+     "=|sfora(A)|=",
+     "SAMCLAN .BLACK"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     12,
+     18
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 5, round 3"
+   },
+   {
+    "id": 50100096,
+    "day": "2020-04-29",
+    "c": [
+     1495414,
+     1654006
+    ],
+    "n": [
+     "syK ' Otic",
+     "Simian"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 5, round 5"
+   },
+   {
+    "id": 50100097,
+    "day": "2020-04-29",
+    "c": [
+     9000002,
+     1654006
+    ],
+    "n": [
+     "Psychotic and Disturbed",
+     "Simian"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     11,
+     19
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 5, round 4"
+   },
+   {
+    "id": 50100098,
+    "day": "2020-04-29",
+    "c": [
+     1495414,
+     9000002
+    ],
+    "n": [
+     "syK ' Otic",
+     "Psychotic and Disturbed"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 5, round 3"
+   },
+   {
+    "id": 50100099,
+    "day": "2020-04-29",
+    "c": [
+     1495414,
+     9000042
+    ],
+    "n": [
+     "syK ' Otic",
+     "=|sfora(A)|="
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 5, round 2"
+   },
+   {
+    "id": 50100100,
+    "day": "2020-04-29",
+    "c": [
+     750921,
+     null
+    ],
+    "n": [
+     "name evolution",
+     "G. uK-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     28,
+     2
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 6, round 3"
+   },
+   {
+    "id": 50100101,
+    "day": "2020-04-29",
+    "c": [
+     750921,
+     null
+    ],
+    "n": [
+     "name evolution",
+     "cantinho eSports"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     26,
+     4
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 6, round 4"
+   },
+   {
+    "id": 50100102,
+    "day": "2020-04-29",
+    "c": [
+     750921,
+     null
+    ],
+    "n": [
+     "name evolution",
+     "Team Mistral"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     24,
+     6
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 6, round 2"
+   },
+   {
+    "id": 50100103,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     951933
+    ],
+    "n": [
+     "G. uK-",
+     "simply the best"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     12,
+     18
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 6, round 4"
+   },
+   {
+    "id": 50100104,
+    "day": "2020-04-29",
+    "c": [
+     951933,
+     null
+    ],
+    "n": [
+     "simply the best",
+     "Team Mistral"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     27,
+     3
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 6, round 1"
+   },
+   {
+    "id": 50100105,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     null
+    ],
+    "n": [
+     "cantinho eSports",
+     "G. uK-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     6,
+     24
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 6, round 1"
+   },
+   {
+    "id": 50100106,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     null
+    ],
+    "n": [
+     "G. uK-",
+     "Team Mistral"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     24,
+     6
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 6, round 5"
+   },
+   {
+    "id": 50100107,
+    "day": "2020-04-29",
+    "c": [
+     null,
+     null
+    ],
+    "n": [
+     "Team Mistral",
+     "cantinho eSports"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     9,
+     21
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 6, round 3"
+   },
+   {
+    "id": 50100108,
+    "day": "2020-04-29",
+    "c": [
+     1175044,
+     495920
+    ],
+    "n": [
+     "gfx^",
+     "#LethaL.MoH"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     19,
+     11
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 7, round 4"
+   },
+   {
+    "id": 50100109,
+    "day": "2020-04-29",
+    "c": [
+     495920,
+     911551
+    ],
+    "n": [
+     "#LethaL.MoH",
+     "#aftrekken.moh"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 7, round 1"
+   },
+   {
+    "id": 50100110,
+    "day": "2020-04-29",
+    "c": [
+     694277,
+     911551
+    ],
+    "n": [
+     "|F|uzileiros",
+     "#aftrekken.moh"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     20,
+     10
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 7, round 2"
+   },
+   {
+    "id": 50100111,
+    "day": "2020-04-29",
+    "c": [
+     9000004,
+     1772135
+    ],
+    "n": [
+     "Egram.cairo",
+     "LeGend"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 1"
+   },
+   {
+    "id": 50100112,
+    "day": "2020-04-29",
+    "c": [
+     1175044,
+     911551
+    ],
+    "n": [
+     "gfx^",
+     "#aftrekken.moh"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 7, round 5"
+   },
+   {
+    "id": 50100113,
+    "day": "2020-04-29",
+    "c": [
+     750921,
+     951933
+    ],
+    "n": [
+     "name evolution",
+     "simply the best"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     19,
+     11
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 6, round 5"
+   },
+   {
+    "id": 50100114,
+    "day": "2020-04-30",
+    "c": [
+     null,
+     178383
+    ],
+    "n": [
+     "4C",
+     "Die Laughing"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     12,
+     18
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 1, round 3"
+   },
+   {
+    "id": 50100115,
+    "day": "2020-04-30",
+    "c": [
+     694277,
+     495920
+    ],
+    "n": [
+     "|F|uzileiros",
+     "#LethaL.MoH"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 7, round 5"
+   },
+   {
+    "id": 50100116,
+    "day": "2020-05-01",
+    "c": [
+     1496984,
+     9000029
+    ],
+    "n": [
+     "Knights",
+     "Illskillz."
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     19,
+     11
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 4, round 5"
+   },
+   {
+    "id": 50100117,
+    "day": "2020-05-01",
+    "c": [
+     694277,
+     1175044
+    ],
+    "n": [
+     "|F|uzileiros",
+     "gfx^"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     15,
+     15
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 7, round 3"
+   },
+   {
+    "id": 50100118,
+    "day": "2020-05-03",
+    "c": [
+     739730,
+     null
+    ],
+    "n": [
+     "Promocja!",
+     "4C"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     20,
+     10
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 1, round 5"
+   },
+   {
+    "id": 50100119,
+    "day": "2020-05-04",
+    "c": [
+     495920,
+     1578248
+    ],
+    "n": [
+     "#LethaL.MoH",
+     "Tactical Reconnect"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     9,
+     21
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 7, round 2"
+   },
+   {
+    "id": 50100120,
+    "day": "2020-05-04",
+    "c": [
+     1654006,
+     9000042
+    ],
+    "n": [
+     "Simian",
+     "=|sfora(A)|="
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     20,
+     10
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 5, round 1"
+   },
+   {
+    "id": 50100121,
+    "day": "2020-05-04",
+    "c": [
+     9000002,
+     9000042
+    ],
+    "n": [
+     "Psychotic and Disturbed",
+     "=|sfora(A)|="
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     19,
+     11
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 5, round 5"
+   },
+   {
+    "id": 50100122,
+    "day": "2020-05-04",
+    "c": [
+     1495414,
+     9000009
+    ],
+    "n": [
+     "syK ' Otic",
+     "SAMCLAN .BLACK"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     7
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 5, round 4"
+   },
+   {
+    "id": 50100123,
+    "day": "2020-05-04",
+    "c": [
+     911551,
+     1578248
+    ],
+    "n": [
+     "#aftrekken.moh",
+     "Tactical Reconnect"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     10,
+     20
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 7, round 3"
+   },
+   {
+    "id": 50100124,
+    "day": "2020-05-04",
+    "c": [
+     694277,
+     1578248
+    ],
+    "n": [
+     "|F|uzileiros",
+     "Tactical Reconnect"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     12,
+     18
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Group 7, round 4"
+   },
+   {
+    "id": 50100125,
+    "day": "2020-05-04",
+    "c": [
+     743464,
+     null
+    ],
+    "n": [
+     "inCoGnit0s",
+     "SAMCLAN .RED"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     7
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 1"
+   },
+   {
+    "id": 50100126,
+    "day": "2020-05-04",
+    "c": [
+     1578248,
+     1175044
+    ],
+    "n": [
+     "Tactical Reconnect",
+     "gfx^"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 7, round 1"
+   },
+   {
+    "id": 50100127,
+    "day": "2020-05-04",
+    "c": [
+     9000075,
+     743464
+    ],
+    "n": [
+     "Procent |",
+     "inCoGnit0s"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     15,
+     15
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 3, round 2"
+   },
+   {
+    "id": 50100128,
+    "day": "2020-05-05",
+    "c": [
+     951933,
+     null
+    ],
+    "n": [
+     "simply the best",
+     "cantinho eSports"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     7
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Group 6, round 2"
+   },
+   {
+    "id": 50100129,
+    "day": "2020-05-08",
+    "c": [
+     null,
+     911551
+    ],
+    "n": [
+     "SAMCLAN .RED",
+     "#aftrekken.moh"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     5,
+     25
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, round 2"
+   },
+   {
+    "id": 50100130,
+    "day": "2020-05-08",
+    "c": [
+     9000002,
+     9000064
+    ],
+    "n": [
+     "Psychotic and Disturbed",
+     "#oldboyZ"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     7
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, round 2"
+   },
+   {
+    "id": 50100131,
+    "day": "2020-05-10",
+    "c": [
+     754091,
+     9000031
+    ],
+    "n": [
+     "pers0wnages",
+     "Triple Z Clan"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     29,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100132,
+    "day": "2020-05-10",
+    "c": [
+     495920,
+     9000042
+    ],
+    "n": [
+     "#LethaL.MoH",
+     "=|sfora(B)|="
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     28,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, round 2"
+   },
+   {
+    "id": 50100133,
+    "day": "2020-05-10",
+    "c": [
+     750921,
+     1175044
+    ],
+    "n": [
+     "name evolution",
+     "gfx^"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     21,
+     9
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100134,
+    "day": "2020-05-13",
+    "c": [
+     null,
+     null
+    ],
+    "n": [
+     "Team Mistral",
+     "4C"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 1,
+    "forfeit": true,
+    "stage": "2nd division, round 1"
+   },
+   {
+    "id": 50100135,
+    "day": "2020-05-13",
+    "c": [
+     1495414,
+     739730
+    ],
+    "n": [
+     "syK ' Otic",
+     "Promocja!"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     26,
+     16
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100136,
+    "day": "2020-05-13",
+    "c": [
+     9000009,
+     null
+    ],
+    "n": [
+     "SAMCLAN .BLACK",
+     "OFF- Only for fun"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     13,
+     17
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, round 2"
+   },
+   {
+    "id": 50100137,
+    "day": "2020-05-14",
+    "c": [
+     631365,
+     694277
+    ],
+    "n": [
+     "-move Quickly!-",
+     "|F|uzileiros"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     20,
+     10
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100138,
+    "day": "2020-05-17",
+    "c": [
+     178383,
+     9000042
+    ],
+    "n": [
+     "Die Laughing",
+     "=|sfora(A)|="
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, round 2"
+   },
+   {
+    "id": 50100139,
+    "day": "2020-05-17",
+    "c": [
+     743464,
+     null
+    ],
+    "n": [
+     "inCoGnit0s",
+     "4C"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 1,
+    "forfeit": true,
+    "stage": "2nd division, round 2"
+   },
+   {
+    "id": 50100140,
+    "day": "2020-05-17",
+    "c": [
+     1578248,
+     null
+    ],
+    "n": [
+     "Tactical Reconnect",
+     "- sinister -"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 0,
+    "forfeit": true,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100141,
+    "day": "2020-05-17",
+    "c": [
+     1496984,
+     9000075
+    ],
+    "n": [
+     "Knights",
+     "Procent |"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     28,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100142,
+    "day": "2020-05-19",
+    "c": [
+     750921,
+     1495414
+    ],
+    "n": [
+     "name evolution",
+     "syK ' Otic"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     20
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, quarter-final"
+   },
+   {
+    "id": 50100143,
+    "day": "2020-05-19",
+    "c": [
+     1654006,
+     9000004
+    ],
+    "n": [
+     "Simian",
+     "Egram.cairo"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     24,
+     18
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100144,
+    "day": "2020-05-20",
+    "c": [
+     null,
+     1772135
+    ],
+    "n": [
+     "G. uK-",
+     "LeGend"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     27,
+     15
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, round 2"
+   },
+   {
+    "id": 50100145,
+    "day": "2020-05-21",
+    "c": [
+     495920,
+     null
+    ],
+    "n": [
+     "#LethaL.MoH",
+     "OFF- Only for fun"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     28,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, quarter-final"
+   },
+   {
+    "id": 50100146,
+    "day": "2020-05-22",
+    "c": [
+     911551,
+     null
+    ],
+    "n": [
+     "#aftrekken.moh",
+     "G. uK-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     20
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, quarter-final"
+   },
+   {
+    "id": 50100147,
+    "day": "2020-05-23",
+    "c": [
+     null,
+     178383
+    ],
+    "n": [
+     "4C",
+     "Die Laughing"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     6,
+     24
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, quarter-final"
+   },
+   {
+    "id": 50100148,
+    "day": "2020-05-24",
+    "c": [
+     9000029,
+     null
+    ],
+    "n": [
+     "Illskillz.",
+     "cantinho eSports"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, round 2"
+   },
+   {
+    "id": 50100149,
+    "day": "2020-05-24",
+    "c": [
+     9000029,
+     9000002
+    ],
+    "n": [
+     "Illskillz.",
+     "Psychotic and Disturbed"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     10,
+     20
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, quarter-final"
+   },
+   {
+    "id": 50100150,
+    "day": "2020-05-25",
+    "c": [
+     9000001,
+     951933
+    ],
+    "n": [
+     "Team Forte",
+     "simply the best"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     29,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, round 1"
+   },
+   {
+    "id": 50100151,
+    "day": "2020-05-27",
+    "c": [
+     178383,
+     9000002
+    ],
+    "n": [
+     "Die Laughing",
+     "Psychotic and Disturbed"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     14,
+     16
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, semi-final"
+   },
+   {
+    "id": 50100152,
+    "day": "2020-05-27",
+    "c": [
+     911551,
+     495920
+    ],
+    "n": [
+     "#aftrekken.moh",
+     "#LethaL.MoH"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     14,
+     28
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, semi-final"
+   },
+   {
+    "id": 50100153,
+    "day": "2020-05-31",
+    "c": [
+     754091,
+     1654006
+    ],
+    "n": [
+     "pers0wnages",
+     "Simian"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     38,
+     40
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, quarter-final"
+   },
+   {
+    "id": 50100154,
+    "day": "2020-06-01",
+    "c": [
+     9000002,
+     495920
+    ],
+    "n": [
+     "Psychotic and Disturbed",
+     "#LethaL.MoH"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     14,
+     28
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, final"
+   },
+   {
+    "id": 50100155,
+    "day": "2020-06-01",
+    "c": [
+     1578248,
+     1496984
+    ],
+    "n": [
+     "Tactical Reconnect",
+     "Knights"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     15,
+     27
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, quarter-final"
+   },
+   {
+    "id": 50100156,
+    "day": "2020-06-14",
+    "c": [
+     9000001,
+     631365
+    ],
+    "n": [
+     "Team Forte",
+     "-move Quickly!-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     14,
+     28
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, quarter-final"
+   },
+   {
+    "id": 50100157,
+    "day": "2020-06-23",
+    "c": [
+     1654006,
+     631365
+    ],
+    "n": [
+     "Simian",
+     "-move Quickly!-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     14,
+     28
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, semi-final"
+   },
+   {
+    "id": 50100158,
+    "day": "2020-06-30",
+    "c": [
+     750921,
+     1496984
+    ],
+    "n": [
+     "name evolution",
+     "Knights"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 0,
+    "forfeit": true,
+    "stage": "1st division, semi-final"
+   },
+   {
+    "id": 50100159,
+    "day": "2020-06-30",
+    "c": [
+     1496984,
+     1654006
+    ],
+    "n": [
+     "Knights",
+     "Simian"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 1,
+    "forfeit": true,
+    "stage": "1st division, third place"
+   },
+   {
+    "id": 50100160,
+    "day": "2020-06-30",
+    "c": [
+     911551,
+     178383
+    ],
+    "n": [
+     "#aftrekken.moh",
+     "Die Laughing"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 0,
+    "forfeit": true,
+    "stage": "2nd division, third place"
+   },
+   {
+    "id": 50100161,
+    "day": "2020-07-10",
+    "c": [
+     631365,
+     750921
+    ],
+    "n": [
+     "-move Quickly!-",
+     "name evolution"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     16,
+     26
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, final"
+   }
+  ],
+  "groups": {
+   "1": [
+    [
+     631365,
+     "-move Quickly!-",
+     false,
+     4,
+     0,
+     89,
+     31
+    ],
+    [
+     739730,
+     "Promocja!",
+     false,
+     3,
+     1,
+     67,
+     53
+    ],
+    [
+     178383,
+     "Die Laughing",
+     false,
+     2,
+     2,
+     62,
+     58
+    ],
+    [
+     null,
+     "OFF- Only for fun",
+     false,
+     1,
+     3,
+     41,
+     79
+    ],
+    [
+     null,
+     "4C",
+     false,
+     0,
+     4,
+     41,
+     79
+    ]
+   ],
+   "2": [
+    [
+     9000001,
+     "Team Forte",
+     false,
+     4,
+     0,
+     69,
+     26
+    ],
+    [
+     null,
+     "- sinister -",
+     false,
+     3,
+     1,
+     50,
+     45
+    ],
+    [
+     9000031,
+     "Triple Z Clan",
+     false,
+     2,
+     2,
+     57,
+     38
+    ],
+    [
+     9000042,
+     "=|sfora(B)|=",
+     true,
+     1,
+     3,
+     24,
+     71
+    ],
+    [
+     null,
+     "Kwantum Army",
+     false,
+     0,
+     4,
+     0,
+     20
+    ]
+   ],
+   "3": [
+    [
+     754091,
+     "pers0wnages",
+     false,
+     4,
+     0,
+     102,
+     18
+    ],
+    [
+     9000075,
+     "Procent |",
+     false,
+     3,
+     1,
+     58,
+     62
+    ],
+    [
+     743464,
+     "inCoGnit0s",
+     false,
+     2,
+     2,
+     63,
+     57
+    ],
+    [
+     null,
+     "SAMCLAN .RED",
+     false,
+     1,
+     3,
+     40,
+     80
+    ],
+    [
+     9000064,
+     "#oldboyZ",
+     false,
+     0,
+     4,
+     37,
+     83
+    ]
+   ],
+   "4": [
+    [
+     1496984,
+     "Knights",
+     false,
+     4,
+     0,
+     71,
+     24
+    ],
+    [
+     9000004,
+     "Egram.cairo",
+     false,
+     3,
+     1,
+     57,
+     38
+    ],
+    [
+     9000029,
+     "Illskillz.",
+     false,
+     2,
+     2,
+     44,
+     51
+    ],
+    [
+     1772135,
+     "LeGend",
+     false,
+     1,
+     3,
+     28,
+     67
+    ],
+    [
+     9000055,
+     "Mongolz",
+     false,
+     0,
+     4,
+     0,
+     20
+    ]
+   ],
+   "5": [
+    [
+     1495414,
+     "syK ' Otic",
+     false,
+     4,
+     0,
+     74,
+     46
+    ],
+    [
+     1654006,
+     "Simian",
+     false,
+     3,
+     1,
+     75,
+     45
+    ],
+    [
+     9000002,
+     "Psychotic and Disturbed",
+     false,
+     2,
+     2,
+     60,
+     60
+    ],
+    [
+     9000009,
+     "SAMCLAN .BLACK",
+     false,
+     1,
+     3,
+     45,
+     75
+    ],
+    [
+     9000042,
+     "=|sfora(A)|=",
+     true,
+     0,
+     4,
+     46,
+     74
+    ]
+   ],
+   "6": [
+    [
+     750921,
+     "name evolution",
+     false,
+     4,
+     0,
+     97,
+     23
+    ],
+    [
+     951933,
+     "simply the best",
+     false,
+     3,
+     1,
+     79,
+     41
+    ],
+    [
+     null,
+     "G. uK-",
+     false,
+     2,
+     2,
+     62,
+     58
+    ],
+    [
+     null,
+     "cantinho eSports",
+     false,
+     1,
+     3,
+     38,
+     82
+    ],
+    [
+     null,
+     "Team Mistral",
+     false,
+     0,
+     4,
+     24,
+     96
+    ]
+   ],
+   "7": [
+    [
+     1578248,
+     "Tactical Reconnect",
+     false,
+     4,
+     0,
+     77,
+     43
+    ],
+    [
+     694277,
+     "|F|uzileiros",
+     false,
+     3,
+     1,
+     65,
+     55
+    ],
+    [
+     1175044,
+     "gfx^",
+     false,
+     2,
+     2,
+     64,
+     56
+    ],
+    [
+     495920,
+     "#LethaL.MoH",
+     false,
+     1,
+     3,
+     49,
+     71
+    ],
+    [
+     911551,
+     "#aftrekken.moh",
+     false,
+     0,
+     4,
+     45,
+     75
+    ]
+   ]
+  }
+ },
+ {
+  "lid": 9100003,
+  "name": "MoHAA Summer Cup 2020 - Objective Default",
+  "type": "SummerCup",
+  "mode": "Default",
+  "size": null,
+  "matches": [
+   {
+    "id": 50100162,
+    "day": "2020-07-12",
+    "c": [
+     9000001,
+     9000013
+    ],
+    "n": [
+     "Team Forte",
+     "TheBrawlers"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     24,
+     6
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Winners bracket, round 1"
+   },
+   {
+    "id": 50100163,
+    "day": "2020-07-14",
+    "c": [
+     1382465,
+     178383
+    ],
+    "n": [
+     "constant attacks",
+     "Die Laughing - Kwallen"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     19,
+     11
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Winners bracket, round 1"
+   },
+   {
+    "id": 50100164,
+    "day": "2020-07-14",
+    "c": [
+     631365,
+     283902
+    ],
+    "n": [
+     "-move Quickly!-",
+     "|Fatal-Finns|"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Winners bracket, round 1"
+   },
+   {
+    "id": 50100165,
+    "day": "2020-07-15",
+    "c": [
+     750921,
+     495920
+    ],
+    "n": [
+     "name evolution",
+     "#LethaL.MoH"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Winners bracket, round 1"
+   },
+   {
+    "id": 50100166,
+    "day": "2020-07-16",
+    "c": [
+     1175044,
+     9000020
+    ],
+    "n": [
+     "graphix^",
+     "SENSATION!"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Winners bracket, round 1"
+   },
+   {
+    "id": 50100167,
+    "day": "2020-07-17",
+    "c": [
+     329411,
+     9000100
+    ],
+    "n": [
+     "|R|avage!",
+     "rootz ' OG"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     7,
+     23
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Winners bracket, round 1"
+   },
+   {
+    "id": 50100168,
+    "day": "2020-07-19",
+    "c": [
+     750921,
+     911551
+    ],
+    "n": [
+     "name evolution B",
+     "#aftr.moh"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     23,
+     7
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Winners bracket, round 1"
+   },
+   {
+    "id": 50100169,
+    "day": "2020-07-20",
+    "c": [
+     1495414,
+     1578248
+    ],
+    "n": [
+     "syK ' Otic",
+     "deleters"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 0,
+    "forfeit": true,
+    "stage": "Winners bracket, round 1"
+   },
+   {
+    "id": 50100170,
+    "day": "2020-07-21",
+    "c": [
+     9000001,
+     9000100
+    ],
+    "n": [
+     "Team Forte",
+     "rootz ' OG"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     25,
+     5
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Winners bracket, round 2"
+   },
+   {
+    "id": 50100171,
+    "day": "2020-07-21",
+    "c": [
+     178383,
+     1578248
+    ],
+    "n": [
+     "Die Laughing - Kwallen",
+     "deleters"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 0,
+    "forfeit": true,
+    "stage": "Losers bracket, round 1"
+   },
+   {
+    "id": 50100172,
+    "day": "2020-07-22",
+    "c": [
+     495920,
+     283902
+    ],
+    "n": [
+     "#LethaL.MoH",
+     "|Fatal-Finns|"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Losers bracket, round 1"
+   },
+   {
+    "id": 50100173,
+    "day": "2020-07-23",
+    "c": [
+     329411,
+     9000013
+    ],
+    "n": [
+     "|R|avage!",
+     "TheBrawlers"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     14,
+     16
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Losers bracket, round 1"
+   },
+   {
+    "id": 50100174,
+    "day": "2020-07-24",
+    "c": [
+     9000020,
+     911551
+    ],
+    "n": [
+     "SENSATION!",
+     "#aftr.moh"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     21,
+     9
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Losers bracket, round 1"
+   },
+   {
+    "id": 50100175,
+    "day": "2020-07-25",
+    "c": [
+     750921,
+     1175044
+    ],
+    "n": [
+     "name evolution B",
+     "graphix^"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     12,
+     18
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Winners bracket, round 2"
+   },
+   {
+    "id": 50100176,
+    "day": "2020-07-26",
+    "c": [
+     1495414,
+     1382465
+    ],
+    "n": [
+     "syK ' Otic",
+     "constant attacks"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     8
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Winners bracket, round 2"
+   },
+   {
+    "id": 50100177,
+    "day": "2020-07-27",
+    "c": [
+     9000001,
+     1175044
+    ],
+    "n": [
+     "Team Forte",
+     "graphix^"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     16,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Winners bracket, round 3"
+   },
+   {
+    "id": 50100178,
+    "day": "2020-07-27",
+    "c": [
+     631365,
+     750921
+    ],
+    "n": [
+     "-move Quickly!-",
+     "name evolution"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Winners bracket, round 2"
+   },
+   {
+    "id": 50100179,
+    "day": "2020-07-28",
+    "c": [
+     9000100,
+     178383
+    ],
+    "n": [
+     "rootz ' OG",
+     "Die Laughing - Kwallen"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     16,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Losers bracket, round 2"
+   },
+   {
+    "id": 50100180,
+    "day": "2020-07-28",
+    "c": [
+     750921,
+     9000020
+    ],
+    "n": [
+     "name evolution",
+     "SENSATION!"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Losers bracket, round 2"
+   },
+   {
+    "id": 50100181,
+    "day": "2020-08-02",
+    "c": [
+     750921,
+     495920
+    ],
+    "n": [
+     "name evolution B",
+     "#LethaL.MoH"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     13,
+     17
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Losers bracket, round 2"
+   },
+   {
+    "id": 50100182,
+    "day": "2020-08-02",
+    "c": [
+     1382465,
+     9000013
+    ],
+    "n": [
+     "constant attacks",
+     "TheBrawlers"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Losers bracket, round 2"
+   },
+   {
+    "id": 50100183,
+    "day": "2020-08-03",
+    "c": [
+     1495414,
+     631365
+    ],
+    "n": [
+     "syK ' Otic",
+     "-move Quickly!-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     26
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Winners bracket, round 3"
+   },
+   {
+    "id": 50100184,
+    "day": "2020-08-05",
+    "c": [
+     495920,
+     9000100
+    ],
+    "n": [
+     "#LethaL.MoH",
+     "rootz ' OG"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     25
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Losers bracket, round 3"
+   },
+   {
+    "id": 50100185,
+    "day": "2020-08-09",
+    "c": [
+     1495414,
+     9000100
+    ],
+    "n": [
+     "syK ' Otic",
+     "rootz ' OG"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Losers bracket, round 4"
+   },
+   {
+    "id": 50100186,
+    "day": "2020-08-11",
+    "c": [
+     750921,
+     1382465
+    ],
+    "n": [
+     "name evolution",
+     "constant attacks"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     8
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Losers bracket, round 3"
+   },
+   {
+    "id": 50100187,
+    "day": "2020-08-14",
+    "c": [
+     1175044,
+     750921
+    ],
+    "n": [
+     "graphix^",
+     "name evolution"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     10,
+     20
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Losers bracket, round 4"
+   },
+   {
+    "id": 50100188,
+    "day": "2020-08-21",
+    "c": [
+     1495414,
+     750921
+    ],
+    "n": [
+     "syK ' Otic",
+     "name evolution"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Losers bracket, round 5"
+   },
+   {
+    "id": 50100189,
+    "day": "2020-08-26",
+    "c": [
+     9000001,
+     631365
+    ],
+    "n": [
+     "Team Forte",
+     "-move Quickly!-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     25,
+     17
+    ],
+    "won": 1,
+    "forfeit": true,
+    "stage": "Winners bracket, round 4"
+   },
+   {
+    "id": 50100190,
+    "day": "2020-09-03",
+    "c": [
+     9000001,
+     1495414
+    ],
+    "n": [
+     "Team Forte",
+     "syK ' Otic"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     19
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "Losers bracket, round 6"
+   },
+   {
+    "id": 50100191,
+    "day": "2020-10-05",
+    "c": [
+     631365,
+     9000001
+    ],
+    "n": [
+     "-move Quickly!-",
+     "Team Forte"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     17,
+     25
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "Grand final"
+   }
+  ],
+  "groups": {}
+ },
+ {
+  "lid": 9100004,
+  "name": "MoHAA Summer Cup 2020 - Objective Realism",
+  "type": "SummerCup",
+  "mode": "Realism",
+  "size": null,
+  "matches": [
+   {
+    "id": 50100192,
+    "day": "2020-07-15",
+    "c": [
+     9000109,
+     9000042
+    ],
+    "n": [
+     "Stormtroopers",
+     "=|sfora|="
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     16,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 1"
+   },
+   {
+    "id": 50100193,
+    "day": "2020-07-15",
+    "c": [
+     329411,
+     9000013
+    ],
+    "n": [
+     "|R|avage!",
+     "TheBrawlers#2"
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     21,
+     9
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 1"
+   },
+   {
+    "id": 50100194,
+    "day": "2020-07-17",
+    "c": [
+     911551,
+     9000023
+    ],
+    "n": [
+     "#aftrekken.moh",
+     "t0x Gaming 04"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 1"
+   },
+   {
+    "id": 50100195,
+    "day": "2020-07-17",
+    "c": [
+     9000002,
+     null
+    ],
+    "n": [
+     "Psychotic & Disturbed",
+     "War Spirit"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     21,
+     9
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 1"
+   },
+   {
+    "id": 50100196,
+    "day": "2020-07-19",
+    "c": [
+     1495414,
+     1175044
+    ],
+    "n": [
+     "syK ' Otic",
+     "graphix^"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     8
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, winners bracket, round 1"
+   },
+   {
+    "id": 50100197,
+    "day": "2020-07-19",
+    "c": [
+     9000013,
+     9000025
+    ],
+    "n": [
+     "TheBrawlers#1",
+     "Reformados"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     21,
+     9
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 1"
+   },
+   {
+    "id": 50100198,
+    "day": "2020-07-19",
+    "c": [
+     1746807,
+     739730
+    ],
+    "n": [
+     "The Eternity Clan",
+     "Promocja"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     16,
+     14
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, winners bracket, round 1"
+   },
+   {
+    "id": 50100199,
+    "day": "2020-07-19",
+    "c": [
+     9000001,
+     750921
+    ],
+    "n": [
+     "Forte",
+     "name evolution B"
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     21,
+     9
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, winners bracket, round 1"
+   },
+   {
+    "id": 50100200,
+    "day": "2020-07-20",
+    "c": [
+     1838519,
+     495920
+    ],
+    "n": [
+     "senseless esports",
+     "#LethaL.MoH |"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     19,
+     11
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, winners bracket, round 1"
+   },
+   {
+    "id": 50100201,
+    "day": "2020-07-20",
+    "c": [
+     9000002,
+     9000109
+    ],
+    "n": [
+     "Psychotic & Disturbed",
+     "Stormtroopers"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     14,
+     16
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 2"
+   },
+   {
+    "id": 50100202,
+    "day": "2020-07-23",
+    "c": [
+     9000007,
+     911551
+    ],
+    "n": [
+     "underRated!",
+     "#aftrekken.moh"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 2"
+   },
+   {
+    "id": 50100203,
+    "day": "2020-07-24",
+    "c": [
+     9000100,
+     329411
+    ],
+    "n": [
+     "rootz ' OG",
+     "|R|avage!"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     20,
+     10
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 2"
+   },
+   {
+    "id": 50100204,
+    "day": "2020-07-24",
+    "c": [
+     750921,
+     1838519
+    ],
+    "n": [
+     "name evolution",
+     "senseless esports"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     23,
+     7
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, winners bracket, round 2"
+   },
+   {
+    "id": 50100205,
+    "day": "2020-07-24",
+    "c": [
+     9000004,
+     1746807
+    ],
+    "n": [
+     "Egram.cairo",
+     "The Eternity Clan"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     39,
+     45
+    ],
+    "won": 0,
+    "forfeit": true,
+    "stage": "1st division, winners bracket, round 2"
+   },
+   {
+    "id": 50100206,
+    "day": "2020-07-25",
+    "c": [
+     9000042,
+     null
+    ],
+    "n": [
+     "=|sfora|=",
+     "War Spirit"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 1,
+    "forfeit": true,
+    "stage": "2nd division, losers bracket, round 1"
+   },
+   {
+    "id": 50100207,
+    "day": "2020-07-26",
+    "c": [
+     178383,
+     9000013
+    ],
+    "n": [
+     "Die Laughing - Kwallen",
+     "TheBrawlers#1"
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     11,
+     19
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 2"
+   },
+   {
+    "id": 50100208,
+    "day": "2020-07-28",
+    "c": [
+     1746807,
+     495920
+    ],
+    "n": [
+     "The Eternity Clan",
+     "#LethaL.MoH |"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 1,
+    "forfeit": true,
+    "stage": "1st division, losers bracket, round 1"
+   },
+   {
+    "id": 50100209,
+    "day": "2020-07-28",
+    "c": [
+     1838519,
+     739730
+    ],
+    "n": [
+     "senseless esports",
+     "Promocja"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, losers bracket, round 1"
+   },
+   {
+    "id": 50100210,
+    "day": "2020-07-28",
+    "c": [
+     631365,
+     1495414
+    ],
+    "n": [
+     "-move Quickly!-",
+     "syK ' Otic"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     25,
+     23
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, winners bracket, round 2"
+   },
+   {
+    "id": 50100211,
+    "day": "2020-07-28",
+    "c": [
+     1531406,
+     9000001
+    ],
+    "n": [
+     "mindHack",
+     "Forte"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     11,
+     19
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, winners bracket, round 2"
+   },
+   {
+    "id": 50100212,
+    "day": "2020-07-29",
+    "c": [
+     178383,
+     9000023
+    ],
+    "n": [
+     "Die Laughing - Kwallen",
+     "t0x Gaming 04"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 1,
+    "forfeit": true,
+    "stage": "2nd division, losers bracket, round 2"
+   },
+   {
+    "id": 50100213,
+    "day": "2020-07-30",
+    "c": [
+     9000007,
+     9000100
+    ],
+    "n": [
+     "underRated!",
+     "rootz ' OG"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     11,
+     19
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 3"
+   },
+   {
+    "id": 50100214,
+    "day": "2020-07-30",
+    "c": [
+     911551,
+     9000025
+    ],
+    "n": [
+     "#aftrekken.moh",
+     "Reformados"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     8
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, losers bracket, round 2"
+   },
+   {
+    "id": 50100215,
+    "day": "2020-07-31",
+    "c": [
+     750921,
+     9000001
+    ],
+    "n": [
+     "name evolution",
+     "Forte"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, winners bracket, round 3"
+   },
+   {
+    "id": 50100216,
+    "day": "2020-07-31",
+    "c": [
+     329411,
+     null
+    ],
+    "n": [
+     "|R|avage!",
+     "War Spirit"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     17,
+     13
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, losers bracket, round 2"
+   },
+   {
+    "id": 50100217,
+    "day": "2020-08-03",
+    "c": [
+     9000002,
+     9000013
+    ],
+    "n": [
+     "Psychotic & Disturbed",
+     "TheBrawlers#2"
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     26,
+     22
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, losers bracket, round 2"
+   },
+   {
+    "id": 50100218,
+    "day": "2020-08-04",
+    "c": [
+     329411,
+     911551
+    ],
+    "n": [
+     "|R|avage!",
+     "#aftrekken.moh"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     11,
+     19
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, losers bracket, round 3"
+   },
+   {
+    "id": 50100219,
+    "day": "2020-08-05",
+    "c": [
+     9000002,
+     9000023
+    ],
+    "n": [
+     "Psychotic & Disturbed",
+     "t0x Gaming 04"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, losers bracket, round 3"
+   },
+   {
+    "id": 50100220,
+    "day": "2020-08-06",
+    "c": [
+     9000007,
+     9000002
+    ],
+    "n": [
+     "underRated!",
+     "Psychotic & Disturbed"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     22,
+     8
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, losers bracket, round 4"
+   },
+   {
+    "id": 50100221,
+    "day": "2020-08-06",
+    "c": [
+     9000013,
+     9000109
+    ],
+    "n": [
+     "TheBrawlers#1",
+     "Stormtroopers"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     13,
+     17
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 3"
+   },
+   {
+    "id": 50100222,
+    "day": "2020-08-06",
+    "c": [
+     9000004,
+     631365
+    ],
+    "n": [
+     "Egram.cairo",
+     "-move Quickly!-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     9,
+     21
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, winners bracket, round 3"
+   },
+   {
+    "id": 50100223,
+    "day": "2020-08-07",
+    "c": [
+     1531406,
+     1175044
+    ],
+    "n": [
+     "mindHack",
+     "graphix^"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     14,
+     16
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, losers bracket, round 1"
+   },
+   {
+    "id": 50100224,
+    "day": "2020-08-08",
+    "c": [
+     1495414,
+     750921
+    ],
+    "n": [
+     "syK ' Otic",
+     "name evolution B"
+    ],
+    "own_name": [
+     false,
+     true
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 0,
+    "forfeit": true,
+    "stage": "1st division, losers bracket, round 1"
+   },
+   {
+    "id": 50100225,
+    "day": "2020-08-12",
+    "c": [
+     1175044,
+     1838519
+    ],
+    "n": [
+     "graphix^",
+     "senseless esports"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     13,
+     17
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, losers bracket, round 2"
+   },
+   {
+    "id": 50100226,
+    "day": "2020-08-13",
+    "c": [
+     9000013,
+     911551
+    ],
+    "n": [
+     "TheBrawlers#1",
+     "#aftrekken.moh"
+    ],
+    "own_name": [
+     true,
+     false
+    ],
+    "s": [
+     12,
+     18
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, losers bracket, round 4"
+   },
+   {
+    "id": 50100227,
+    "day": "2020-08-17",
+    "c": [
+     9000004,
+     1838519
+    ],
+    "n": [
+     "Egram.cairo",
+     "senseless esports"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     null,
+     null
+    ],
+    "won": 0,
+    "forfeit": true,
+    "stage": "1st division, losers bracket, round 3"
+   },
+   {
+    "id": 50100228,
+    "day": "2020-08-17",
+    "c": [
+     1495414,
+     495920
+    ],
+    "n": [
+     "syK ' Otic",
+     "#LethaL.MoH |"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     18,
+     12
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "1st division, losers bracket, round 2"
+   },
+   {
+    "id": 50100229,
+    "day": "2020-08-23",
+    "c": [
+     9000007,
+     911551
+    ],
+    "n": [
+     "underRated!",
+     "#aftrekken.moh"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     21,
+     9
+    ],
+    "won": 0,
+    "forfeit": false,
+    "stage": "2nd division, losers bracket, round 5"
+   },
+   {
+    "id": 50100230,
+    "day": "2020-08-23",
+    "c": [
+     9000001,
+     1495414
+    ],
+    "n": [
+     "Forte",
+     "syK ' Otic"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     13,
+     17
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, losers bracket, round 3"
+   },
+   {
+    "id": 50100231,
+    "day": "2020-08-26",
+    "c": [
+     9000109,
+     9000100
+    ],
+    "n": [
+     "Stormtroopers",
+     "rootz ' OG"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     11,
+     19
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, winners bracket, round 4"
+   },
+   {
+    "id": 50100232,
+    "day": "2020-08-31",
+    "c": [
+     750921,
+     631365
+    ],
+    "n": [
+     "name evolution",
+     "-move Quickly!-"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     13,
+     29
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, winners bracket, round 4"
+   },
+   {
+    "id": 50100233,
+    "day": "2020-09-05",
+    "c": [
+     9000004,
+     1495414
+    ],
+    "n": [
+     "Egram.cairo",
+     "syK ' Otic"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     10,
+     20
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, losers bracket, round 4"
+   },
+   {
+    "id": 50100234,
+    "day": "2020-09-05",
+    "c": [
+     9000109,
+     9000007
+    ],
+    "n": [
+     "Stormtroopers",
+     "underRated!"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     8,
+     16
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, losers bracket, round 6"
+   },
+   {
+    "id": 50100235,
+    "day": "2020-09-07",
+    "c": [
+     750921,
+     1495414
+    ],
+    "n": [
+     "name evolution",
+     "syK ' Otic"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     14,
+     16
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, losers bracket, round 5"
+   },
+   {
+    "id": 50100236,
+    "day": "2020-09-15",
+    "c": [
+     9000100,
+     9000007
+    ],
+    "n": [
+     "rootz ' OG",
+     "underRated!"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     29,
+     31
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "2nd division, grand final"
+   },
+   {
+    "id": 50100237,
+    "day": "2020-09-27",
+    "c": [
+     631365,
+     1495414
+    ],
+    "n": [
+     "-move Quickly!-",
+     "syK ' Otic"
+    ],
+    "own_name": [
+     false,
+     false
+    ],
+    "s": [
+     19,
+     23
+    ],
+    "won": 1,
+    "forfeit": false,
+    "stage": "1st division, grand final"
+   }
+  ],
+  "groups": {}
+ }
+]

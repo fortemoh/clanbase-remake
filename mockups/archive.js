@@ -422,7 +422,7 @@
 
   function rankingPane(L, el) {
     if (!L.snaps.length) {
-      el.innerHTML = note('No ranking page for this one was saved. Its matches are under <a href="#matches">Matches</a>.');
+      el.innerHTML = note(`${L.knockout ? 'A knock-out cup, without groups.' : 'No ranking page for this one was saved.'} Its matches are under <a href="#matches">Matches</a>.`);
       return;
     }
     const snaps = L.snaps.slice().reverse();
@@ -559,7 +559,7 @@
       ['Supervisors', L.sups.length && L.sups.map((s) => esc(s.nick)).join(', ')],
       ['IRC', L.irc && esc(L.irc)],
       ['Saved', L.first && `${day(L.first)} – ${day(L.last)}`],
-      ['Snapshots', L.snaps.length && plural(L.snaps.length, 'ranking page')],
+      ['Snapshots', L.first && L.snaps.length && plural(L.snaps.length, 'ranking page')],
     ];
     const parts = info.some(([, v]) => v) ? [kv(info)] : [];
     if (L.map_pool.length || L.settings.length || L.top_maps.length) {

@@ -32,6 +32,7 @@ from pathlib import Path
 from add_players import add as add_players
 from solo_accounts import hide as hide_solo
 from scrimbase import add as add_scrimbase
+from scrimbase_cups import add as add_scrimbase_cups
 from later_cups import add as add_later_cups
 from cup_facts import add as add_cup_facts
 from clan_requests import apply as apply_clan_requests
@@ -1850,6 +1851,7 @@ def main():
     merge_later(OUT)  # players' pages that are one with a ScrimBase player's, by request
     add_later_cups(OUT)  # cups of later years, by request
     add_cup_facts(OUT, DATASET)  # every cup's first three and top scorers, every ladder's number ones
+    add_scrimbase_cups(OUT)  # ScrimBase's own cups of 2020
 
     files = list(OUT.rglob('*.json'))
     size = sum(f.stat().st_size for f in files)

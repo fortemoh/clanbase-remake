@@ -584,6 +584,26 @@ test('ScrimBase: its clans, players and matches are in the archive, and lead to 
   }
 });
 
+test('ScrimBase\'s cups of 2020 have a page, their matches are with both clans, and the awards lead to them', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`../mockups/data/${f}.json`, import.meta.url), 'utf8'));
+  const clan = (id) => read(`c/${id % 500}`)[id], names = read('ladders'), index = read('index').ladders;
+  for (const cup of JSON.parse(readFileSync(new URL('../tools/scrimbase_cups.json', import.meta.url), 'utf8'))) {
+    const L = read(`l/${cup.lid}`), rows = read(`lm/${cup.lid}-2020`);
+    assert.deepEqual([names[cup.lid][0], L.match_total, rows.length, index.find((x) => x.id === cup.lid).matches], [cup.name, ...Array(3).fill(cup.matches.length)]);
+    assert.equal(L.snaps.length ? L.snaps[0].rows.length : 0, Object.values(cup.groups).flat().length);
+    for (const [place, cid] of L.top) {
+      const award = clan(cid).awards.find((a) => a[2] === cup.name && a[1] === 'Premier');
+      if (cid !== 9000001) assert.deepEqual([award[3], award[5]], [cup.lid, ['1st', '2nd', '3rd'][place - 1]]); // Forte's page stays as it was
+    }
+    for (const r of rows) {
+      const M = read(`m/${r[0] % 1000}`)[r[0]];
+      assert.deepEqual([M.lid, M.c1, M.c2, M.s1, M.s2, M.result], [cup.lid, r[2], r[4], r[6], r[7], r[8]]);
+      for (const cid of [M.c1, M.c2]) if (cid && cid !== 9000001) assert.ok(clan(cid).matches.some((m) => m[0] === r[0]), `${cid} ${r[0]}`);
+    }
+  }
+  assert.ok(!clan(9000001).matches.some((m) => m[2] >= 9100001));
+});
+
 test('the cups of 2025 are with the clans that won them, and with who played in them', () => {
   const read = (f) => JSON.parse(readFileSync(new URL(`../mockups/${f}.json`, import.meta.url), 'utf8'));
   const clan = (id) => read(`data/c/${id % 500}`)[id], player = (id) => read(`data/p/${id.slice(4) % 200}`)[id];
