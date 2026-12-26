@@ -37,7 +37,7 @@ from cup_facts import add as add_cup_facts
 from clan_requests import apply as apply_clan_requests
 from earlier_members import add as add_earlier_members
 from merge_ladders import merge as merge_ladders
-from merge_players import merge as merge_players, now
+from merge_players import merge as merge_players, merge_later, now
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = Path(os.environ.get('CB_DB') or ROOT / 'data' / 'clanbase-mohaa' / 'clanbase-mohaa.sqlite')  # CB_DB: a trial build
@@ -1847,6 +1847,7 @@ def main():
     clan_icons(OUT)
     hide_solo(OUT)
     add_scrimbase(OUT)  # ScrimBase's clans, players and matches after ClanBase
+    merge_later(OUT)  # players' pages that are one with a ScrimBase player's, by request
     add_later_cups(OUT)  # cups of later years, by request
     add_cup_facts(OUT, DATASET)  # every cup's first three and top scorers, every ladder's number ones
 

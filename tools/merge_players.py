@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Merge player pages of the same person in the exported archive (mockups/data), by request.
 
-To merge two more: add a line to PLAYER_MERGES and run this. tools/export_archive.py calls merge() at the
-end of every export; players merged already are skipped, so running it again changes nothing.
+To merge two more: add a line to PLAYER_MERGES (LATER_MERGES when one of them is ScrimBase's) and run this.
+tools/export_archive.py calls merge() at the end of every export, and merge_later() after ScrimBase's players;
+players merged already are skipped, so running it again changes nothing.
 
 MEMBERSHIP_MOVES moves some clans of one page to another instead. The kept page gets the other's nicknames, clans and games. Member lists, forum posts and clan logs link to
 it, a clan lists the person once, and the other page becomes {"moved": id}, which the pages and the backend
@@ -755,6 +756,10 @@ PLAYER_MERGES = {
     'pid:1598322': 'pid:1239613',  # {TDB}richie (United Kingdom): TDB, TDB Elite
     'pid:3858281': 'hid:2222652',  # ÜberLame (Belgium): Belgian Skilled Veterans, Conspiracy of Independent Assassins
 }
+# The same for pages that come with ScrimBase's players (pid:9700001 and up, tools/scrimbase.py), so joined after those
+LATER_MERGES = {
+    'hid:3008738': 'pid:9700001',  # Fil1z (United Kingdom, but Israel in #fisk.moh, as its leader) into miri (Israel), leader of ScrimBase's fisk.moh, by request
+}
 # Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
 MEMBERSHIP_MOVES = {
     # Ubermensch's ClanBase account was MoffenMoller's where it went by YOUSSEF, MoffenMoller or mr (c) l, by request
@@ -981,6 +986,20 @@ def merge(out=DATA):
     for player, renames in NICK_RENAMES.items():
         for old, new, stays in renames:
             rename_nick(out, player, old, new, stays)
+    straight(out)
+
+
+def merge_later(out=DATA):
+    from export_archive import PLAYER_NICKS
+    found = mentions(out)
+    for gone, kept in LATER_MERGES.items():
+        one_player(out, gone, kept, now(out, kept) in PLAYER_NICKS, found)
+    straight(out)
+    rows = load(out / 'search-players.json')
+    dump(out / 'search-players.json', sorted(rows, key=lambda r: (-r[3], (r[1] or '').lower())))
+
+
+def straight(out):
     pages = {f: load(f) for f in (out / 'p').glob('*.json')}  # an old id leads straight to the page, not over another old one
     moved = {pl: page['moved'] for shard in pages.values() for pl, page in shard.items() if 'moved' in page}
     for f, shard in pages.items():
@@ -993,4 +1012,6 @@ def merge(out=DATA):
 
 
 if __name__ == '__main__':
-    merge(Path(sys.argv[1]) if len(sys.argv) > 1 else DATA)
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else DATA
+    merge(out)
+    merge_later(out)
