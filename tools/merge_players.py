@@ -18,6 +18,7 @@ DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
 PINS = Path(__file__).resolve().parent.parent / 'data' / 'extra' / 'pins-2026-12-25.json'  # as in export_archive.py
 TWICE = Path(__file__).resolve().parent / 'same_members.json'  # people a clan listed twice, found by same_members.py: joined after all others
 SPLIT = Path(__file__).resolve().parent / 'same_players.json'  # players with a page per clan, found by same_players.py: joined after those
+NAMED = Path(__file__).resolve().parent / 'named_players.json'  # pages of one ClanBase account, as its own membership pages say: last
 # page that goes -> page that stays
 PLAYER_MERGES = {
     'hid:3271557': 'hid:2740888',  # ihqhevonen (SODE!, klaun, pumperniklas; Finland, 2009-2020) into Lutka (LutkahZ; Finland, 2007-2009), by request
@@ -1011,6 +1012,7 @@ def merge_later(out=DATA):
         one_player(out, gone, kept, now(out, kept) in PLAYER_NICKS, found)
     many(out, load(TWICE))
     many(out, load(SPLIT), 'of players with a page per clan')
+    many(out, load(NAMED), 'of an account ClanBase names')
     straight(out)
     rows = load(out / 'search-players.json')
     dump(out / 'search-players.json', sorted(rows, key=lambda r: (-r[3], (r[1] or '').lower())))

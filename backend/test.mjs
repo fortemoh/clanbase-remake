@@ -627,7 +627,7 @@ test('the cups of 2025 are with the clans that won them, and with who played in 
 test('a clan lists a person once, also with another sign in their nick on an older page', () => {
   const read = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
   const pages = new Map(), page = (id) => { const n = Number(id.slice(4)) % 200; return (pages.get(n) || pages.set(n, read(`mockups/data/p/${n}.json`)).get(n))[id]; };
-  for (const [gone, kept] of ['members', 'players'].flatMap((list) => Object.entries(read(`tools/same_${list}.json`)))) {
+  for (const [gone, kept] of ['same_members', 'same_players', 'named_players'].flatMap((list) => Object.entries(read(`tools/${list}.json`)))) {
     const to = page(gone).moved;
     assert.ok(to && !page(to).moved, `${gone} leads to a page`);
     assert.equal(to, page(kept).moved || kept, gone);
