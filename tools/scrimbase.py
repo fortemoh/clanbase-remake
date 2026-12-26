@@ -37,6 +37,30 @@ def save(p, data):
     p.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
 
+# Forte was number 1 on ScrimBase's two small ladders, which hid that one's rating: it gets what number 2 had there (Team seQuence,
+# n0name), the least it can have been, and its record from the same pages (saved in 2025 and 2026), by request
+FORTE_FIRST = {588: (1633, 131, 6, 8, 35), 898: (1535, 33, 4, 10, 9)}  # rating, W, L, D, streak
+
+
+def forte_first(out=DATA, cid=9000001):
+    """Puts Forte in the All clans list of both, and its rating and record there on its own page. Doing it twice changes nothing."""
+    f = out / 'c' / f'{cid % CLANS}.json'
+    shard = load(f)
+    big = next(r for r in load(out / 'l' / '560.json')['all'] if r[1] == cid)  # its row on Objective Default, for the name and award
+    for lid, (rating, w, l, d, streak) in FORTE_FIRST.items():
+        page = out / 'l' / f'{lid}.json'
+        L = load(page)
+        L['all'] = [r for r in L['all'] if r[1] != cid]
+        at = next((i for i, r in enumerate(L['all']) if r[5] is not None and r[5] < rating), len(L['all']))
+        L['all'].insert(at, [*big[:5], rating, w, l, d, streak, *big[10:]])
+        save(page, L)
+        for row in shard[str(cid)]['ladders']:
+            if row[0] == lid:
+                row[4:8] = [rating, w, l, d]
+    save(f, shard)
+    print(f'Forte: its rating and record on {len(FORTE_FIRST)} ladders where it was number 1')
+
+
 class Shards:
     """The files of one kind (clans, matches or players), read when needed and written once."""
     def __init__(self, folder, n):

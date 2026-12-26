@@ -77,7 +77,7 @@ The gold, silver and bronze cups and ladders next to clan names are ClanBase's a
 
 Member lists don't show ClanBase's trustee asterisks, and nicknames are shown without ClanBase's "(wa)" suffix.
 
-forte's ScrimBase ladders are shown as the ClanBase ladders of the same kind (`SCRIM_LADDERS`): Objective as Objective Default, Objective Realism as Objective Realism, and the 2s & 3s ladders as the 2on2 ones.
+forte's ScrimBase ladders are shown as the ClanBase ladders of the same kind (`SCRIM_LADDERS`): Objective as Objective Default, Objective Realism as Objective Realism, and the 2s & 3s ladders as the 2on2 ones. On the two small ladders it was number 1, whose rating ScrimBase hid too: there it has what number 2 had, the least it can have been, by request (`FORTE_FIRST` in `tools/scrimbase.py`).
 
 The other ScrimBase clans (2016–2021) come in the same way, near the end of the export ([`tools/scrimbase.py`](tools/scrimbase.py), from `tools/scrimbase.json`): 50 clans ClanBase had too have their ScrimBase matches, members and cups on their old page, the others with five or more matches got a page of their own, and smaller ones are only named by their opponents. An old clan keeps its rating unless ScrimBase's is higher. Players are joined with their ClanBase page where nick and clan, teammates or country match; the others have a page of their own (`pid:9700001` and up). By request, the pages of Forte, inCredible Gaming, Team seQuence and The Knights stay as they were.
 

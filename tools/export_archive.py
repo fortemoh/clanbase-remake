@@ -31,7 +31,7 @@ from pathlib import Path
 
 from add_players import add as add_players
 from solo_accounts import hide as hide_solo
-from scrimbase import add as add_scrimbase
+from scrimbase import add as add_scrimbase, forte_first
 from scrimbase_cups import add as add_scrimbase_cups
 from scrimbase_comments import add as add_scrimbase_comments
 from later_cups import add as add_later_cups
@@ -1836,6 +1836,7 @@ def main():
     clan_icons(OUT)
     hide_solo(OUT)
     add_scrimbase(OUT)  # ScrimBase's clans, players and matches after ClanBase
+    forte_first(OUT)  # Forte's two ladders where ScrimBase hid its rating
     merge_later(OUT)  # players' pages that are one with a ScrimBase player's, by request
     add_later_cups(OUT)  # cups of later years, by request
     add_cup_facts(OUT, DATASET)  # every cup's first three and top scorers, every ladder's number ones
