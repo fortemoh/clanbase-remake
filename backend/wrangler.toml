@@ -13,7 +13,7 @@ routes = [
 directory = "../mockups"
 binding = "ASSETS"
 html_handling = "auto-trailing-slash"  # /account shows account.html; /account.html leads to /account
-run_worker_first = ["/", "/account", "/messages", "/archive", "/archive.html", "/archive-*", "/team", "/team.html", "/war", "/war.html", "/admin", "/404",
+run_worker_first = ["/", "/account", "/messages", "/challenge", "/archive", "/archive.html", "/archive-*", "/team", "/team.html", "/war", "/war.html", "/admin", "/404",
   "/data/*", "/old-nicks.json", "/clan-facts.json", "/style.css", "/league.css", "/partials.js", "/league.js", "/archive.js"]  # older addresses: pages.js; every page and what browsers keep: site.js
 
 [[d1_databases]]

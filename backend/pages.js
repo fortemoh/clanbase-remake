@@ -10,6 +10,7 @@ const PAGES = [
   [/^\/forum(\/spearhead)?$/, 'archive-forum'],
   [/^\/thread\/[\w-]{1,40}$/, 'archive-thread'],
   [/^\/war\/\d{1,12}$/, 'war'],
+  [/^\/challenge$/, 'challenge'],
   [/^\/messages(\/\d{1,12})?$/, 'messages'],
   [/^\/account$/, 'account'],
   [/^\/admin$/, 'admin'],

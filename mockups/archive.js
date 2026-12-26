@@ -350,7 +350,7 @@
       if (!L.now.has(cid) || own.some((k) => k.id === cid)) return '';
       const war = (k) => me.wars.find((x) => x.lid === id && [x.c1, x.c2].includes(cid) && [x.c1, x.c2].includes(k.id) && ['challenge', 'accepted'].includes(x.state));
       const free = own.find((k) => !war(k)), w = war(own[0]);
-      const [url, what, cls] = free ? [`${cbUrl.clan(free.id)}?dare=${cid}&ladder=${id}`, 'Challenge', ''] : [matchUrl(w.id), w.state === 'accepted' ? 'War planned with' : 'You challenged', w.state === 'accepted' ? ' planned' : ' asked'];
+      const [url, what, cls] = free ? [`/challenge?clan=${free.id}&opponent=${cid}&ladder=${id}`, 'Challenge', ''] : [matchUrl(w.id), w.state === 'accepted' ? 'War planned with' : 'You challenged', w.state === 'accepted' ? ' planned' : ' asked'];
       const label = esc(`${what} ${nameNow(cid, L.all.find((r) => r[1] === cid)?.[2] || 'this clan')}`);
       return `<a class="dare${cls}" href="${url}" title="${label}" aria-label="${label}">${SWORDS}</a>`;
     });

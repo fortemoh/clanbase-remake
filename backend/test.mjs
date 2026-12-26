@@ -177,7 +177,7 @@ test('every page has a short address, and the older ones lead there', async () =
   const at = (path, host = 'mohbase.com') => worker.fetch(new Request(`https://${host}${path}`), env);
   for (const [path, name] of Object.entries({
     '/': 'home', '/search': 'search', '/search?q=x': 'search', '/clan/5': 'clan', '/clan/5/matches': 'clan', '/player/5': 'player', '/player/p5': 'player', '/player/u5': 'player', '/ladder/560': 'ladder',
-    '/match/5': 'match', '/forum': 'forum', '/forum/spearhead': 'forum', '/thread/IyEwnzr_': 'thread', '/allied-assault': 'home', '/spearhead': 'home', '/war/5': 'war', '/messages': 'messages', '/messages/5': 'messages',
+    '/match/5': 'match', '/forum': 'forum', '/forum/spearhead': 'forum', '/thread/IyEwnzr_': 'thread', '/allied-assault': 'home', '/spearhead': 'home', '/war/5': 'war', '/challenge': 'challenge', '/challenge?clan=5&ladder=595': 'challenge', '/messages': 'messages', '/messages/5': 'messages',
   })) {
     const res = await at(path);
     assert.equal(res.status, 200, path);
@@ -2145,7 +2145,7 @@ const get = (path) => worker.fetch(new Request(SITE + path), env);
 const KEPT = /immutable/;
 
 test('browsers keep scripts, stylesheets and data by their version, and nothing else', async () => {
-  for (const path of ['/', '/clan/503584', '/account', '/admin', '/war/5', '/nothing-here']) {
+  for (const path of ['/', '/clan/503584', '/account', '/challenge', '/admin', '/war/5', '/nothing-here']) {
     const res = await get(path), html = await res.text();
     assert.doesNotMatch(res.headers.get('cache-control'), KEPT);
     assert.match(html, /<script>window\.cbSite=\{"v":"\w+","open":\[\d/, path);

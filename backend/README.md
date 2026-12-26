@@ -18,7 +18,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `schema.sql` | The tables |
 | `extract.mjs` | Writes `mockups/old-nicks.json` (the other nicknames people can find their old account by), `mockups/clan-facts.json` (every clan's flag, games and Medal of Honor awards, for the players' pages), `mockups/old-standings.json` (the archived ratings on the open ladders), `mockups/sitemap.txt` (the pages for search engines) and `version.js`. Run it after every new export of `mockups/data`; a test fails if they're out of date |
 
-The pages are `account.html`, `war.html` and `admin.html` in `mockups/`, drawn by `mockups/league.js`. A clan has one page, `archive-clan.html`: `archive.js` draws it, and `league.js` its Home when the clan is back or new here. Every page has a short address, such as `/player/2647486`, `/clan/503584/matches` or `/ladder/560`: `pages.js` says which file it shows and leads the older ones (`/archive-player.html?id=…`) there; in the pages, `cbUrl` and `cbParams` (`mockups/partials.js`) make and read them.
+The pages are `account.html`, `challenge.html` (`/challenge`, where a clan's leader challenges another one; `?clan=&opponent=&ladder=` fill it in), `war.html` and `admin.html` in `mockups/`, drawn by `mockups/league.js`. A clan has one page, `archive-clan.html`: `archive.js` draws it, and `league.js` its Home when the clan is back or new here. Every page has a short address, such as `/player/2647486`, `/clan/503584/matches` or `/ladder/560`: `pages.js` says which file it shows and leads the older ones (`/archive-player.html?id=…`) there; in the pages, `cbUrl` and `cbParams` (`mockups/partials.js`) make and read them.
 
 ## On your own computer
 
