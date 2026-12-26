@@ -12,7 +12,8 @@ of every export (merge_later). Accounts on the live site refer to these ids, so 
 A page someone has back on the live site stays (it asks mohbase.com whose are). Two people with a ClanBase account of
 their own (hid) are only one when they share more than this clan, or the nick is a rare one, and never when a clan had
 both under different nicks at the same time, or under different nicks and flags: friends took over each other's nicks.
-A nick under two flags is left apart, and so are the ones in APART.
+A nick under two flags is one person when next to nobody else had it, by request, but never two accounts; the others are
+left apart, and so are the ones in APART.
 """
 import json
 import re
@@ -158,7 +159,14 @@ def find(out=DATA, back=()):
                 continue
             for pl in list(ps)[1:]:
                 join(pl, list(ps)[0])
-        if not one or len(flags) > 1:
+        if one and len(flags) > 1:  # people changed their flag for fun: with a nick next to nobody else had, it's one person, by request
+            both = [pl for ps in flags.values() for pl in ps]
+            one = (len(nick) > 3 and len(called[nick] - set(both)) < 2 and (cid, nick) not in APART and sum(pl[0] == 'h' for pl in both) < 2
+                   and not any(two_people(a, b) for a in both for b in both if a < b))
+            if one:
+                for pl in both[1:]:
+                    join(pl, both[0])
+        if not one:
             apart.append((cid, C, nick, rows))
     for a, b in BACK.items():
         if now(a) != now(b):
