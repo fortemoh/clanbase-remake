@@ -64,8 +64,7 @@
   const gi = (g) => `<img class="i-game" src="${(GAMES[g] || GAMES.aa).icon}" alt="">`;
   const homeUrl = (g, q = '') => `${cbUrl.game(g)}${q ? `?${q}` : ''}`;
   const sizes = (s) => s.replace(' - ', ' – '); // '4vs4 - 12vs12'
-  const gameNames = (gs) => (gs && gs.length ? gs : ['aa']).map((g) => `${gi(g)}${GAMES[g].name}`);
-  const gameList = (gs) => gameNames(gs).join(' · ');
+  const gameList = (gs) => (gs && gs.length ? gs : ['aa']).map((g) => `${gi(g)}${GAMES[g].name}`).join(' · ');
   let game = 'aa';
   let icon = '';
   let crumbsBase = '';
@@ -170,7 +169,7 @@
   const frame = ({ crumbs, title, sub = [], actions = '', tabs = '' }) => `
     <nav class="crumbs">${crumbs}</nav>
     <div class="pagetitle">
-      ${title.includes('clan-id') ? title : `<div>${title}<div class="pt-sub">${sub.filter(Boolean).map((s) => `<span>${s}</span>`).join('')}</div></div>`}
+      ${title.includes('clan-id') ? title : `<div>${title}${sub.some(Boolean) ? `<div class="pt-sub">${sub.filter(Boolean).map((s) => `<span>${s}</span>`).join('')}</div>` : ''}</div>`}
       ${actions ? `<div class="pt-actions">${actions}</div>` : ''}
       ${tabs}
     </div>`;
@@ -650,8 +649,7 @@
     const tab = (v, label, n) => `<a href="${cbUrl.clan(id, v)}"${v === view ? ' class="on"' : ''}>${label}${n ? ` <em>${num(n)}</em>` : ''}</a>`;
     const top = (name, actions = '') => frame({
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › ${view === 'home' ? `<span>${esc(name)}</span>` : `<a href="${cbUrl.clan(id)}">${esc(name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
-      title: `<h1>${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span></h1>`,
-      sub: [C.country && esc(C.country), ...gameNames(C.games), C.solo && 'One player’s 1on1 account', C.source && `From ${esc(C.source)}`, T?.clan.killed && 'No longer active'],
+      title: `<h1 class="name">${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span></h1>`,
       actions,
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
@@ -798,6 +796,7 @@
       [(C.games || []).length > 1 ? 'Games' : 'Game', gameList(C.games)],
       ['Homepage', homepage && esc(homepage)], ['IRC', C.irc && esc(C.irc)],
       ['Country', C.country && `${flag(C.country)}${esc(C.country)}`], ['Last modified', C.modified && esc(C.modified)],
+      ['Source', C.source && esc(C.source)], ['Status', killed ? 'No longer active' : C.solo && 'One player’s 1on1 account'],
     ].filter(([, v]) => v);
     // General with the clan's ladders and best awards next to it, as many rows each. `ladders`: those it's on now, by default
     // the ones it was on when ClanBase was last saved, most played first
@@ -990,8 +989,7 @@
     app.innerHTML = `${frame({
       actions: me?.user?.id === R.user.id ? '<button class="btn-ghost" id="rename">Change nick</button>' : `${me?.user?.owner ? renameAny : ''}${writeTo(me, R.user)}`,
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
-      title: `<h1 class="nick">${flag(country)}<span>${esc(nick)}</span></h1>`,
-      sub: [country && esc(country)],
+      title: `<h1 class="name nick">${flag(country)}<span>${esc(nick)}</span></h1>`,
     })}
       ${boxes}`;
     wireAwards();
@@ -1037,8 +1035,7 @@
     app.innerHTML = `${frame({
       actions: youtube(id) + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user)),
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
-      title: `<h1 class="nick">${flag(P.country)}<span>${esc(nick)}</span></h1>`,
-      sub: [P.country && esc(P.country), ...gameNames(games)],
+      title: `<h1 class="name nick">${flag(P.country)}<span>${esc(nick)}</span></h1>`,
     })}
       ${boxes}
       ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>

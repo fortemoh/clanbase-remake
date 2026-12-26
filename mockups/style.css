@@ -181,7 +181,8 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 }
 .main > .pagetitle:first-child, .crumbs + .pagetitle { margin-top: 0; }
 .pagetitle h1 { font: 400 24px/1.2 var(--font); color: #fff; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
-.pagetitle h1.nick { font-size: 27px; font-weight: 700; }
+.pagetitle h1.name { gap: 12px; font-size: 28px; } /* a clan or player: only the name, without a line under it */
+.pagetitle h1.nick { font-weight: 700; }
 .pagetitle h1 .gi { height: 20px; min-width: 28px; font-size: 10px; }
 .pagetitle h1 .tag { font-size: 12px; letter-spacing: 0; }
 .pt-links { font-size: 11.5px; color: #4a4a50; }
@@ -596,7 +597,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .masthead { padding: 8px 12px; gap: 10px; }
   .pagetitle { padding: 10px 14px; }
   .pagetitle h1 { font-size: 21px; }
-  .pagetitle h1.nick { font-size: 23px; }
+  .pagetitle h1.name { gap: 10px; font-size: 24px; }
   .pagetitle h1 .t-icon { width: 26px; height: 26px; }
   .pagetitle > div:has(+ .pt-actions), .pt-actions { flex-basis: 100%; }
   .pt-actions { margin-left: 0; flex-wrap: wrap; }
@@ -816,6 +817,7 @@ img.flag { display: inline-block; flex: none; width: 16px; height: 12px; object-
 
 /* On top of a clan's or player's page: the flag in front of the name, as in the lists, and big */
 .pagetitle h1 .flag { width: 28px; height: 21px; margin: 0; border-radius: 3px; }
+.pagetitle h1.name .flag { width: 32px; height: 24px; }
 .pagetitle h1 > span { min-width: 0; overflow-wrap: anywhere; }
 .as-link { padding: 0; border: 0; background: none; color: var(--gold); font: inherit; cursor: pointer; }
 .as-link:hover { color: var(--gold-hi); }
