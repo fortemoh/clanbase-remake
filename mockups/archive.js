@@ -426,15 +426,19 @@
     return out;
   }
 
+  let onlyReclaimed = false; // kept when the page is drawn again with today's answers
   function rankingPane(L, el) {
     if (!L.snaps.length) {
       el.innerHTML = note(`${L.knockout ? 'A knock-out cup, without groups.' : 'No ranking page for this one was saved.'} Its matches are under <a href="#matches">Matches</a>.`);
       return;
     }
     const snaps = L.snaps.slice().reverse();
-    // No date picker or search above it, by request: a ladder shows its All clans list, a cup its last saved standings
-    el.innerHTML = '<div class="list"></div>';
+    // No date picker or search above it, by request: a ladder shows its All clans list, a cup its last saved standings.
+    // Above a ladder is only the choice to see just the clans someone runs again, by request
     const sel = { value: L.all && L.all.length ? 'all' : '0' };
+    const reclaimed = (r) => !!clansNow.get(r[1])?.led || !!L.now?.has(r[1]);
+    const back = L.kind !== 'cup' && sel.value === 'all' ? L.all.filter(reclaimed).length : 0;
+    el.innerHTML = `${back ? `<div class="toolbar"><span class="seg"><a href="#ranking" data-only="">All clans</a><a href="#ranking" data-only="1" title="Clans someone runs again">Reclaimed ${num(back)}</a></span></div>` : ''}<div class="list"></div>`;
     const input = { value: '' };
     // rows: [rank, cid, name, tag, country, rating, w, l, d, streak, act30, nr1, group, rounds, cupIcon, cupTitle]
     const cols = [
@@ -456,7 +460,7 @@
         // Every clan ever saved in this ladder, once, at its last saved rating, ranked together:
         // the ladder as if every clan were back from hibernation.
         const qq = input.value.trim().toLowerCase();
-        const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => sel.value === 'all' || L.now.has(r[1])).filter(([r]) => !qq || [r[2], r[3], nameNow(r[1])].some((v) => v && String(v).toLowerCase().includes(qq)));
+        const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => sel.value === 'all' || L.now.has(r[1])).filter(([r]) => !(back && onlyReclaimed) || reclaimed(r)).filter(([r]) => !qq || [r[2], r[3], nameNow(r[1])].some((v) => v && String(v).toLowerCase().includes(qq)));
         paged(el.querySelector('.list'), [
           { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
           { h: 'Streak', cls: 'num', hide: 'xs' },
@@ -525,6 +529,12 @@
         : rankRow(m.r, m.pos ? place(m.pos, L.kind === 'cup') : '<span class="rank-n">·</span>', m.pos))),
       { per: 50, cls: 'compact' });
     };
+    const pick = () => el.querySelectorAll('[data-only]').forEach((a) => {
+      a.classList.toggle('on', !!a.dataset.only === onlyReclaimed);
+      a.setAttribute('aria-current', !!a.dataset.only === onlyReclaimed);
+    });
+    el.querySelectorAll('[data-only]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); onlyReclaimed = !!a.dataset.only; pick(); draw(); }));
+    pick();
     draw();
   }
 
