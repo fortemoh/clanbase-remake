@@ -808,12 +808,16 @@
     const lists = squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${esc(sq.name)}</h4>`}${roster(sq.rows)}`).join('');
 
     const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) && C.home.replace(/^https?:\/\//i, '').replace(/\/$/, '');
-    // edit: with its name, tag and country to change, for whoever runs it (league.js)
+    // What its leader gave it here instead: a link, which ClanBase's old ones are not (long gone, or someone else's by now)
+    const site = T?.clan.site, siteText = site && site.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+    const discord = /^https?:\/\/((www|ptb|canary)\.)?(discord\.gg|discord(app)?\.com)\//i.test(site || '');
+    const web = site ? `<a class="site" href="${esc(site)}" target="_blank" rel="nofollow ugc noopener">${esc(siteText)}</a>` : site === '' ? '' : homepage && esc(homepage);
+    // edit: with its name, tag, website and country to change, for whoever runs it (league.js)
     const factsOf = (edit) => [
       ['Full name', edit ? esc(C.name) + window.cbPen('data-fact="name"', C.name, 'fact', 'Change the name') : esc(C.name)],
       ['Tag', edit ? `${C.tag ? esc(C.tag) : '<span class="dim">None</span>'}${window.cbPen('data-fact="tag"', C.tag || '', 'fact', 'Change the tag')}` : C.tag && esc(C.tag)], ['Founded', C.founded && esc(C.founded)],
       [(C.games || []).length > 1 ? 'Games' : 'Game', gameList(C.games)],
-      ['Homepage', homepage && esc(homepage)], ['IRC', C.irc && esc(C.irc)],
+      [discord ? 'Discord' : edit ? 'Website' : 'Homepage', edit ? `${web || '<span class="dim">None</span>'}${window.cbPen('data-fact="site"', site ?? (homepage || ''), 'fact', 'Change the website or Discord link')}` : web], ['IRC', C.irc && esc(C.irc)],
       ['Country', edit ? `${window.cbLand('clan', C.country)}<span>${esc(C.country || 'Not shown')}</span>` : C.country && `${flag(C.country)}${esc(C.country)}`], ['Last modified', C.modified && esc(C.modified)],
       ['Source', C.source && esc(C.source)], ['Status', killed ? 'No longer active' : C.solo && 'One player’s 1on1 account'],
     ].filter(([, v]) => v);

@@ -1,5 +1,5 @@
 // Clans: registering, taking over an old one, members, and which ladders a clan plays in.
-import { FIRST_CLAN, LADDERS, PLAYER_ID, archiveClan, archivePlayer, archiveStanding, country, fail, int, ladder as openLadder, nickOf, optional, text, token } from './lib.js';
+import { FIRST_CLAN, LADDERS, PLAYER_ID, address, archiveClan, archivePlayer, archiveStanding, country, fail, int, ladder as openLadder, nickOf, optional, text, token } from './lib.js';
 import { freeNick } from './account.js';
 import { OPEN, WAR, forViewer } from './wars.js';
 
@@ -80,7 +80,7 @@ export async function which(c) { // ?ids=1,2,3: which of these clans are back, r
 }
 
 export async function show(c, id) {
-  const [k, mine, members, ladders, wars, invitations, former, heirs, names, added, list] = await Promise.all([ // all at once: the database can be far away
+  const [k, mine, members, ladders, wars, invitations, former, heirs, names, added, list, web] = await Promise.all([ // all at once: the database can be far away
     find(c, id, 2), // a killed clan still has its wars
     role(c, id),
     c.db.all(`SELECT u.id, u.nick, u.country, m.leader, (SELECT group_concat(player_id) FROM (SELECT player_id FROM claims x WHERE x.user_id = u.id ORDER BY x.created, x.player_id)) AS players
@@ -93,10 +93,11 @@ export async function show(c, id) {
     c.db.all('SELECT player, nick FROM names WHERE clan_id = ?', id),
     c.db.all('SELECT player, nick, country FROM added WHERE clan_id = ?', id),
     sections(c, id),
+    c.db.one('SELECT site FROM sites WHERE clan_id = ?', id),
   ]);
   const me = invitations.find((i) => i.id === c.user?.id);
   return {
-    clan: { id: k.id, name: k.name, tag: k.tag, country: k.country, old: k.id < FIRST_CLAN, killed: !!k.removed, join: mine?.leader || c.owner ? k.join_token : undefined },
+    clan: { id: k.id, name: k.name, tag: k.tag, country: k.country, site: web?.site, old: k.id < FIRST_CLAN, killed: !!k.removed, join: mine?.leader || c.owner ? k.join_token : undefined },
     role: mine ? (mine.leader ? 'leader' : 'member') : null,
     me: c.user?.id, ladders, ...list,
     members: members.map((m) => ({ ...m, players: (m.players || '').split(',').filter(Boolean) })),
@@ -228,7 +229,11 @@ export async function update(c, id) {
   await mustRun(c, id);
   const name = text(c.body.name, 'The clan name', 40, 2);
   await freeName(c, name, id);
-  await c.db.run('UPDATE clans SET name = ?, tag = ?, country = ? WHERE id = ?', name, optional(c.body.tag, 'The tag', 12), country(c.body.country), id);
+  const site = c.body.site === undefined ? null : address(c.body.site, 'The website'); // not sent: stays as it is
+  await c.db.batch([
+    ['UPDATE clans SET name = ?, tag = ?, country = ? WHERE id = ?', name, optional(c.body.tag, 'The tag', 12), country(c.body.country), id],
+    ...(site == null ? [] : [['INSERT INTO sites (clan_id, site) VALUES (?, ?) ON CONFLICT (clan_id) DO UPDATE SET site = excluded.site', id, site]]),
+  ]);
 }
 
 // ---------- members
@@ -354,6 +359,7 @@ export async function kill(c, id) {
     ['DELETE FROM heirs WHERE clan_id = ?', id],
     ['DELETE FROM sections WHERE clan_id = ?', id],
     ['DELETE FROM placed WHERE clan_id = ?', id],
+    ['DELETE FROM sites WHERE clan_id = ?', id],
     ['DELETE FROM members WHERE clan_id = ?', id],
     ['UPDATE clans SET removed = ? WHERE id = ?', c.owner ? 1 : 2, id],
   ]);

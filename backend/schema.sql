@@ -81,6 +81,12 @@ CREATE TABLE clans (
   created INTEGER NOT NULL
 );
 
+-- The website or Discord invite a clan's leader gave it, instead of the homepage on its ClanBase page. '' shows none
+CREATE TABLE sites (
+  clan_id INTEGER PRIMARY KEY REFERENCES clans(id),
+  site TEXT NOT NULL                   -- a whole http(s) address
+);
+
 CREATE TABLE members (
   clan_id INTEGER NOT NULL REFERENCES clans(id),
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

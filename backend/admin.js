@@ -90,6 +90,7 @@ export async function clan(c) {
       ['DELETE FROM invitations WHERE clan_id = ?', id],
       ['DELETE FROM heirs WHERE clan_id = ?', id],
       ['DELETE FROM added WHERE clan_id = ?', id],
+      ['DELETE FROM sites WHERE clan_id = ?', id],
       ['DELETE FROM members WHERE clan_id = ?', id],
       ['UPDATE clans SET removed = 1 WHERE id = ?', id],
     ]);

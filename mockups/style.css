@@ -369,6 +369,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .kv dd { background: #252528; }
 .kv dt:first-of-type, .kv dt:first-of-type + dd { border-top: 0; }
 .kv dd.wrap-ok { line-height: 1.5; }
+.kv .site { overflow-wrap: anywhere; }
 
 /* Ladder page */
 .ladder-top { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 14px; }

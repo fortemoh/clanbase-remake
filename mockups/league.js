@@ -675,11 +675,11 @@
     const name = $('.pagetitle h1');
     $$('.land, .flag, select', name).forEach((x) => x.remove());
     name.insertAdjacentHTML('afterbegin', full ? window.cbLand('clan', k.country) : flag(k.country));
-    // Its name, tag and country: in the title and in General (archive.js), saved one by one
+    // Its name, tag, website and country: in the title and in General (archive.js), saved one by one
     const save = async (change) => { await api(`clans/${id}`, { name: k.name, tag: k.tag || '', country: k.country || '', ...change }); };
     const again = () => { location.href = `${cbUrl.clan(id)}?edit=1`; }; // (what is under its name is drawn by archive.js)
     click('.pen.fact', async (b) => {
-      const what = b.dataset.fact, now = prompt(what === 'name' ? 'Name of the clan' : 'Tag of the clan. Leave it empty for none.', b.dataset.nick)?.trim();
+      const what = b.dataset.fact, now = prompt({ name: 'Name of the clan', tag: 'Tag of the clan. Leave it empty for none.', site: 'Website or Discord invite link of the clan. Leave it empty for none.' }[what], b.dataset.nick)?.trim();
       if (now == null || now === b.dataset.nick) return;
       await save({ [what]: now });
       again();

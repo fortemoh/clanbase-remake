@@ -44,6 +44,15 @@ export const lines = (v, label, max) => {
   return s;
 };
 export const optional = (v, label, max) => (v == null || v === '' ? null : text(v, label, max, 0) || null);
+// A web address, whole: https:// goes before one without; '' for none
+export const address = (v, label, max = 200) => {
+  const s = optional(v, label, max);
+  if (!s) return '';
+  let u;
+  try { u = new URL(/^[a-z][a-z\d+.-]*:/i.test(s) && !/^[^/:]+:\d/.test(s) ? s : `https://${s}`); } catch { /* below */ }
+  if (/\s/.test(s) || !u || !/^https?:$/.test(u.protocol) || !/^[^.]+(\.[^.]+)*\.[a-z][a-z\d-]+$/i.test(u.hostname) || u.username || u.password) fail(`${label} is not a web address, like https://example.com or https://discord.gg/abc.`);
+  return u.href;
+};
 export const country = (v) => {
   if (v == null || v === '') return null;
   if (typeof v !== 'string' || !/^[A-Z][A-Za-z ,.]{1,39}$/.test(v)) fail('Unknown country.');

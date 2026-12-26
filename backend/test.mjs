@@ -523,6 +523,28 @@ test('an old member takes over an old clan, with its old rating; others need its
   assert.equal((await x.ok(`clans/${ICR}`)).role, 'member');
 });
 
+test('a leader gives the clan a website or Discord link, instead of the homepage ClanBase had', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+  await become(a, admin, PSTN);
+  await become(b, admin, BOOMER);
+  await a.ok('clans/take', { id: ICR });
+  const k = { name: 'inCredible Gaming', tag: 'x', country: 'Belgium' }, site = async () => (await b.ok(`clans/${ICR}`)).clan.site;
+  assert.equal(await site(), undefined, 'the old one until then');
+  await b.no(403, `clans/${ICR}`, { ...k, site: 'https://example.com' });
+  for (const [put, kept] of [['discord.gg/abc', 'https://discord.gg/abc'], ['https://discord.gg/QRhfyQ53Dy', 'https://discord.gg/QRhfyQ53Dy'], ['http://example.com:8080/a?b=c', 'http://example.com:8080/a?b=c']]) {
+    await a.ok(`clans/${ICR}`, { ...k, site: put });
+    assert.equal(await site(), kept);
+  }
+  await a.ok(`clans/${ICR}`, k);
+  assert.equal(await site(), 'http://example.com:8080/a?b=c', 'a change of something else keeps it');
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'ftp://example.com', 'hello', 'two words.com', 'https://me:pass@example.com', 'https://1.2.3.4', `https://example.com/${'x'.repeat(200)}`]) await a.no(400, `clans/${ICR}`, { ...k, site: bad });
+  assert.equal(await site(), 'http://example.com:8080/a?b=c');
+  await admin.ok(`clans/${ICR}`, { ...k, site: '' });
+  assert.equal(await site(), '', 'none, also not the old one');
+  await a.ok(`clans/${ICR}/kill`, {});
+  assert.equal((await b.ok(`clans/${ICR}`)).clan.site, undefined);
+});
+
 const MQ = 631365, EMPEROR = 'hid:2160278'; // -move Quickly!-, ranked on all three ladders; also in inCredible Gaming
 const on = async (who, clan) => Object.fromEntries((await who.ok(`clans/${clan}`)).ladders.map((s) => [s.lid, s.active]));
 
