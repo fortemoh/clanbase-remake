@@ -1746,19 +1746,6 @@ def main():
             clan['log'] = len(entries)
             dump(OUT / 'c' / f'{cid % CLAN_SHARDS}.json', shards[cid % CLAN_SHARDS])
 
-    # --- a player's own log: every clan they joined and left, for whoever saved theirs
-    logs_file = DATASET / 'player-logs.json'
-    for pl, entries in (json.loads(logs_file.read_text()) if logs_file.exists() else {}).items():
-        def to_clan(m):
-            cid = canon(int(m.group(1)))
-            name = m.group(2).strip() or html_lib.escape(clan_label(cid))
-            return f'<a href="archive-clan?id={cid}">{name}</a>' if cid in kept_cids else name
-        page = pshards[player_shard(pl)].get(pl)
-        if page:
-            page['log'] = len(entries)
-            dump(OUT / 'log' / f"{pl.replace(':', '-')}.json", [[e[0], e[1], re.sub(r'<a data-cid="(\d+)">(.*?)</a>', to_clan, e[2])] for e in entries])
-            dump(OUT / 'p' / f'{player_shard(pl)}.json', pshards[player_shard(pl)])
-
     # --- forums (scraper/build_forum.py): one file per thread, every post on it
     for game, name in (('aa', 'forum.json'), ('sh', 'forum-sh.json')):
         forum_file = DATASET / name
@@ -1852,6 +1839,26 @@ def main():
     add_later_cups(OUT)  # cups of later years, by request
     add_cup_facts(OUT, DATASET)  # every cup's first three and top scorers, every ladder's number ones
     add_scrimbase_cups(OUT)  # ScrimBase's own cups of 2020
+
+    # --- players' own logs (scraper/build_logs.py): every clan they joined and left. Last, when it is settled which pages are one
+    logs_file = DATASET / 'player-logs.json'
+    own_logs = defaultdict(list)
+    for pl, entries in (json.loads(logs_file.read_text()) if logs_file.exists() else {}).items():
+        own_logs[now(OUT, pl)] += entries
+
+    def to_clan(m):
+        cid = canon(int(m.group(1)))
+        name = m.group(2).strip() or html_lib.escape(clan_label(cid))
+        return f'<a href="archive-clan?id={cid}">{name}</a>' if cid in kept_cids else name
+    for pl, entries in own_logs.items():
+        f = OUT / 'p' / f'{player_shard(pl)}.json'
+        shard = json.loads(f.read_text(encoding='utf-8'))
+        if pl not in shard:
+            continue
+        entries = sorted({(e[0], e[2]): e for e in entries}.values(), key=lambda e: e[0], reverse=True)
+        shard[pl]['log'] = len(entries)
+        dump(f, shard)
+        dump(OUT / 'log' / f"{pl.replace(':', '-')}.json", [[e[0], e[1], re.sub(r'<a data-cid="(\d+)">(.*?)</a>', to_clan, e[2])] for e in entries])
 
     files = list(OUT.rglob('*.json'))
     size = sum(f.stat().st_size for f in files)
