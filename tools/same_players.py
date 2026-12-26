@@ -8,8 +8,9 @@ Two pages are one player, by request, when all of this holds:
   - both their clans had another member in common, by nick and flag; if that is one person only, with a nick of the same kind
   - with a first name or an everyday word (COMMON), three such members
   - no clan had both under different nicks at the same time, or on its current list, or under different flags
-Tried on memberships whose account ClanBase named: 92 of 100 such nicks were one account or accounts with more in common, and
-most of the others a rare nick with a new account.
+Checked afterwards against ClanBase's own membership pages (scraper/check_joins.py), which name the account: of the 232 joins with
+two or more accounts named, 163 were one account, 4 were wrong (split since) and 65 had another account under the same nick, mostly
+from years apart: a new account, as far as can be told. Where the named account has a page here, the player went there.
 
 tools/same_players.json has the pages to join, {page that goes: page that stays}: tools/merge_players.py does it at the end of
 every export (merge_later). To take one apart again, take its line out and add the nick to APART, then export. Accounts on the
@@ -28,7 +29,9 @@ from pathlib import Path
 from same_members import DATA, NOBODY, core, decorations, letters, load
 
 PAIRS = Path(__file__).resolve().parent / 'same_players.json'
-APART = set()  # (nick, flag): two people after all
+# (nick, flag): two people after all, or one page of it is of an account with another flag. ClanBase's own membership pages say so
+APART = {('trixey', 'United Kingdom'), ('haydn', 'United Kingdom'), ('smrn', 'Belgium'), ('overton', 'Portugal'),
+         ('davon', 'Portugal'), ('deoreanarchy', 'Belgium'), ('fev3r', 'Israel'), ('fuck', 'Poland'), ('gigsiu', 'Poland'), ('upatyler', 'Poland')}
 # First names and everyday words: with these, three shared teammates
 COMMON = set('''andrzej jasper lisanne elias hubert isak simone clement kurtis jarvis berg neves guida garibaldi richo champion challenger project toad lobster hotdog
     options optical failure loverboy bitches deathrow banks housewife ambasador cutter explo'''.split())
