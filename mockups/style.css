@@ -182,6 +182,7 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 .main > .pagetitle:first-child, .crumbs + .pagetitle { margin-top: 0; }
 .pagetitle h1 { font: 400 24px/1.2 var(--font); color: #fff; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
 .pagetitle h1.name { gap: 12px; font-size: 28px; } /* a clan or player: only the name, without a line under it */
+.pagetitle .clan-tag { flex: none; padding: 1px 7px; border: 1px solid #45454c; border-radius: 6px; font-size: 13px; letter-spacing: 0; color: var(--muted); }
 .pagetitle h1.nick { font-weight: 700; }
 .pagetitle h1 .gi { height: 20px; min-width: 28px; font-size: 10px; }
 .pagetitle h1 .tag { font-size: 12px; letter-spacing: 0; }
@@ -192,6 +193,7 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 .pt-sub > span::before { content: ""; position: absolute; left: 8px; top: calc(.7em - 1.5px); width: 3px; height: 3px; border-radius: 50%; background: var(--amber); } /* a dot between two; the one before the first of a line is cut off */
 .pt-actions { margin-left: auto; align-self: center; display: flex; gap: 8px; }
 .pagetitle > div:has(+ .pt-actions) { flex: 1 1 55%; min-width: 0; } /* a long line under the name wraps, the buttons stay next to it */
+.pagetitle > div:has(> .name) { flex: 1 1 auto; min-width: 0; } /* only a name: the buttons go under it when both don't fit */
 .tabs { flex-basis: 100%; display: flex; gap: 0; margin: 4px -8px -10px; overflow-x: auto; scrollbar-width: none; }
 .tabs a { position: relative; padding: 8px 8px 10px; font-size: 12px; white-space: nowrap; }
 .tabs a.on { color: #fff; }
@@ -370,6 +372,9 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .kv dt:first-of-type, .kv dt:first-of-type + dd { border-top: 0; }
 .kv dd.wrap-ok { line-height: 1.5; }
 .kv .site { overflow-wrap: anywhere; }
+.kv dd:has(> .val) { display: flex; align-items: center; }
+.kv .val { min-width: 0; }
+.kv .fact-back { flex: none; margin: -3px 0 -3px 6px; }
 
 /* Ladder page */
 .ladder-top { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 14px; }

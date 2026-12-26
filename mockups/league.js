@@ -264,7 +264,8 @@
   });
   window.cbInvite = createInvite; // for the old player pages, archive.js
   const icon = (path) => `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
-  const pen = window.cbPen = (who, nick, kind = 'nick', title = 'Rename') => `<button class="pen ${kind}" ${who} data-nick="${esc(nick)}" title="${title}" aria-label="${title}${kind === 'nick' ? ` ${esc(nick)}` : ''}">${icon('M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')}</button>`;
+  const CROSS = 'M3.6 2.2L8 6.6l4.4-4.4 1.4 1.4L9.4 8l4.4 4.4-1.4 1.4L8 9.4l-4.4 4.4-1.4-1.4L6.6 8 2.2 3.6z';
+  const pen = window.cbPen = (who, nick, kind = 'nick', title = 'Rename') => `<button class="pen ${kind}" ${who} data-nick="${esc(nick)}" title="${title}" aria-label="${title}${kind === 'nick' ? ` ${esc(nick)}` : ''}">${icon(kind === 'fact-off' ? CROSS : 'M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')}</button>`;
   window.cbSend = { api, run, loginUrl, header }; // for the forums, archive.js
   window.cbRename = (button, user) => run(button, async () => {
     const nick = prompt('New nick', user.nick);
@@ -559,7 +560,7 @@
       lead && playing.length && !editing ? '<button class="btn" id="dare">Challenge a clan</button>' : '',
       T.role || admin ? `<button class="${editing ? 'btn' : 'btn-ghost'}" id="edit">${editing ? 'Done' : 'Edit clan'}</button>` : '',
       T.role && !editing ? '<button class="btn-ghost danger" id="leave">Leave</button>' : '', // (while editing it's at the end of the page)
-      admin && !editing ? '<button class="btn-ghost danger" id="kill">Kill clan</button>' : '',
+      admin && k.killed ? '<button class="btn-ghost danger" id="kill">Kill clan</button>' : '', // (else at the end of the page, while editing)
       // One button even for a leader of several clans: the form it opens has a "Your clan" choice
       rivals.length ? `<a class="btn" href="${dareUrl(rivals[0])}">Challenge</a>` : '', joining].join('');
 
@@ -675,15 +676,17 @@
     const name = $('.pagetitle h1');
     $$('.land, .flag, select', name).forEach((x) => x.remove());
     name.insertAdjacentHTML('afterbegin', full ? window.cbLand('clan', k.country) : flag(k.country));
-    // Its name, tag, website and country: in the title and in General (archive.js), saved one by one
+    // Its name, tag, country and the rest: in the title and in General (archive.js), saved one by one
     const save = async (change) => { await api(`clans/${id}`, { name: k.name, tag: k.tag || '', country: k.country || '', ...change }); };
     const again = () => { location.href = `${cbUrl.clan(id)}?edit=1`; }; // (what is under its name is drawn by archive.js)
     click('.pen.fact', async (b) => {
-      const what = b.dataset.fact, now = prompt({ name: 'Name of the clan', tag: 'Tag of the clan. Leave it empty for none.', site: 'Website or Discord invite link of the clan. Leave it empty for none.' }[what], b.dataset.nick)?.trim();
+      const what = b.dataset.fact, now = prompt({ name: 'Name of the clan', tag: 'Tag of the clan. Leave it empty for none.', discord: 'Discord invite link, like https://discord.gg/abc', youtube: 'YouTube channel: its link, or its @name', site: 'Website of the clan', irc: 'IRC channel' }[what], b.dataset.nick)?.trim();
       if (now == null || now === b.dataset.nick) return;
-      await save({ [what]: now });
+      await save(what === 'name' || what === 'tag' ? { [what]: now } : { facts: { [what]: now } });
       again();
     });
+    click('.pen.fact-off', async (b) => { await save({ facts: { [b.dataset.fact]: '' } }); again(); });
+    click('.fact-back', async (b) => { await save({ facts: { [b.dataset.fact]: null } }); again(); });
     window.cbWireLand(document, (who) => (who === 'clan' ? again() : redraw()), (who, country) => (who === 'clan' ? save({ country }) : api('admin/country', { player: who, country })));
     click('.old-kick', async (b) => { if (confirm(`Kick ${b.dataset.nick} from the clan?`)) await go('member', { player: b.dataset.player, do: 'remove' }); });
     click('.pen.nick', async (b) => {
@@ -757,7 +760,7 @@
       show('<button class="btn-ghost" id="edit-old">Edit clan</button>');
       click('#edit-old', () => editOld(id));
     }
-    if (me.user.owner && !$('#kill')) { // and take any off the site, also one its leader killed
+    if (me.user.owner && !$('#kill') && !$('#edit, #edit-old')) { // and take any off the site, also one its leader killed
       show('<button class="btn-ghost danger" id="kill">Kill clan</button>');
       click('#kill', () => kill(id, name, { admin: true }));
     }

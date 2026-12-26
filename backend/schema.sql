@@ -81,10 +81,12 @@ CREATE TABLE clans (
   created INTEGER NOT NULL
 );
 
--- The website or Discord invite a clan's leader gave it, instead of the homepage on its ClanBase page. '' shows none
-CREATE TABLE sites (
-  clan_id INTEGER PRIMARY KEY REFERENCES clans(id),
-  site TEXT NOT NULL                   -- a whole http(s) address
+-- What a clan's leader put on its page, or took off it ('' shows nothing). Without a row the page shows what ClanBase had
+CREATE TABLE facts (
+  clan_id INTEGER NOT NULL REFERENCES clans(id),
+  what TEXT NOT NULL,                  -- discord, youtube, site (whole addresses), irc; founded and modified can only be taken off
+  value TEXT NOT NULL,
+  PRIMARY KEY (clan_id, what)
 );
 
 CREATE TABLE members (

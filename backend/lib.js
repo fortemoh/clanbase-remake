@@ -53,6 +53,21 @@ export const address = (v, label, max = 200) => {
   if (/\s/.test(s) || !u || !/^https?:$/.test(u.protocol) || !/^[^.]+(\.[^.]+)*\.[a-z][a-z\d-]+$/i.test(u.hostname) || u.username || u.password) fail(`${label} is not a web address, like https://example.com or https://discord.gg/abc.`);
   return u.href;
 };
+const at = (host, what) => (v) => {
+  const u = address(v, `The ${what} link`);
+  if (u && (!host.test(new URL(u).hostname) || new URL(u).pathname === '/')) fail(`This is not a link to a ${what === 'Discord' ? 'Discord server, like https://discord.gg/abc' : 'YouTube channel, like https://www.youtube.com/@name'}.`);
+  return u;
+};
+const youtube = at(/^((www|m)\.)?youtube\.com$|^youtu\.be$/i, 'YouTube');
+const gone = (v) => (v === '' ? '' : fail('This can only be removed or put back.'));
+// What a leader can put on the clan's page or take off it (table facts): the check of each
+export const FACTS = {
+  discord: at(/^((www|ptb|canary)\.)?(discord\.gg|discord(app)?\.com)$/i, 'Discord'),
+  youtube: (v) => youtube(typeof v === 'string' && /^\s*@[\w.-]+\s*$/.test(v) ? `https://www.youtube.com/${v.trim()}` : v),
+  site: (v) => address(v, 'The website'),
+  irc: (v) => optional(v, 'The IRC channel', 60) || '',
+  founded: gone, modified: gone,
+};
 export const country = (v) => {
   if (v == null || v === '') return null;
   if (typeof v !== 'string' || !/^[A-Z][A-Za-z ,.]{1,39}$/.test(v)) fail('Unknown country.');
