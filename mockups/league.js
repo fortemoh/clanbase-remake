@@ -778,7 +778,7 @@
     const [text] = waiting(w, mine ? [mine] : []);
     const pts = (p) => (p == null || !done ? '' : `<span class="delta ${p >= 0 ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${Math.abs(p)}</span> pts`);
     const side = (cid, name, c, p, away) => `<div class="sb-team${away ? ' away' : ''}"><div><div class="sb-name">${flag(c)}${clanA(cid, name)}</div><div class="sb-meta">${pts(p)}</div></div></div>`;
-    const status = done ? (w.noshow ? 'No-show' : w.result ? `${w.result === 1 ? w.n1 : w.n2} won` : 'Draw') : text;
+    const status = done ? (w.result ? `${w.result === 1 ? w.n1 : w.n2} won${w.noshow ? ' (no-show)' : ''}` : 'Draw') : text;
     const sc = has ? (w.noshow ? [w.result === 1 ? 1 : 0, w.result === 2 ? 1 : 0] : [w.a1 + w.a2, w.b1 + w.b2]) : ['', ''];
 
     const rounds = () => `<div class="rounds"><span></span><span class="h" title="${esc(w.n1)}">${esc(w.n1)}</span><span class="h" title="${esc(w.n2)}">${esc(w.n2)}</span>

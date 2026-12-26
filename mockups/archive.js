@@ -839,7 +839,7 @@
     const D = M.detail;
     // The match list's date is the reliable one; some match pages were parsed with the capture's year.
     const when = M.date ? (M.date.length > 10 || !D || !D.time ? M.date : `${M.date}${D.time.slice(10)}`) : (D && D.time) || null;
-    const status = /noshow/.test(M.result || '') ? 'No-show' : r1 === 'd' ? 'Draw' : r1 ? `${esc(r1 === 'w' ? M.n1 : M.n2)} won` : 'Result unknown';
+    const status = r1 === 'd' ? 'Draw' : r1 ? `${esc(r1 === 'w' ? M.n1 : M.n2)} won${/noshow/.test(M.result) ? ' (no-show)' : ''}` : 'Result unknown';
     const delta = (p) => (p == null ? '' : `<span class="delta ${p >= 0 ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${Math.abs(p)}</span>`);
     const team = (cid, name, C, pts, away) => `
       <div class="sb-team${away ? ' away' : ''}">
