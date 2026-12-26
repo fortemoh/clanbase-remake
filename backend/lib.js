@@ -59,14 +59,12 @@ const at = (host, what) => (v) => {
   return u;
 };
 const youtube = at(/^((www|m)\.)?youtube\.com$|^youtu\.be$/i, 'YouTube');
-const gone = (v) => (v === '' ? '' : fail('This can only be removed or put back.'));
 // What a leader can put on the clan's page or take off it (table facts): the check of each
 export const FACTS = {
   discord: at(/^((www|ptb|canary)\.)?(discord\.gg|discord(app)?\.com)$/i, 'Discord'),
   youtube: (v) => youtube(typeof v === 'string' && /^\s*@[\w.-]+\s*$/.test(v) ? `https://www.youtube.com/${v.trim()}` : v),
   site: (v) => address(v, 'The website'),
   irc: (v) => optional(v, 'The IRC channel', 60) || '',
-  founded: gone,
 };
 export const country = (v) => {
   if (v == null || v === '') return null;

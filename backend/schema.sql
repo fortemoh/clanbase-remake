@@ -84,7 +84,7 @@ CREATE TABLE clans (
 -- What a clan's leader put on its page, or took off it ('' shows nothing). Without a row the page shows what ClanBase had
 CREATE TABLE facts (
   clan_id INTEGER NOT NULL REFERENCES clans(id),
-  what TEXT NOT NULL,                  -- discord, youtube, site (whole addresses), irc; founded can only be taken off
+  what TEXT NOT NULL,                  -- discord, youtube, site (whole addresses), irc
   value TEXT NOT NULL,
   PRIMARY KEY (clan_id, what)
 );

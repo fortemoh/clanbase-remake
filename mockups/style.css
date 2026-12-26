@@ -182,7 +182,7 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 .main > .pagetitle:first-child, .crumbs + .pagetitle { margin-top: 0; }
 .pagetitle h1 { font: 400 24px/1.2 var(--font); color: #fff; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
 .pagetitle h1.name { gap: 12px; font-size: 28px; } /* a clan or player: only the name, without a line under it */
-.pagetitle h1.name .i-game { width: 19px; height: 19px; margin: 0 -4px 0 0; }
+.pagetitle h1.name .i-game { width: 25px; height: 25px; margin: 0 -5px 0 0; } /* as high as the cup */
 .pagetitle .clan-tag { flex: none; padding: 1px 7px; border: 1px solid #45454c; border-radius: 6px; font-size: 13px; letter-spacing: 0; color: var(--muted); }
 .pagetitle h1.nick { font-weight: 700; }
 .pagetitle h1 .gi { height: 20px; min-width: 28px; font-size: 10px; }
@@ -194,9 +194,13 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 .pt-sub > span::before { content: ""; position: absolute; left: 8px; top: calc(.7em - 1.5px); width: 3px; height: 3px; border-radius: 50%; background: var(--amber); } /* a dot between two; the one before the first of a line is cut off */
 .pt-actions { margin-left: auto; align-self: center; display: flex; gap: 8px; }
 .pagetitle > div:has(+ .pt-actions) { flex: 1 1 55%; min-width: 0; } /* a long line under the name wraps, the buttons stay next to it */
-.pagetitle > div:has(> .name) { flex: 1 1 0; min-width: 450px; } /* a long name wraps, the buttons stay next to it; without room for both they start under the flag */
+.pagetitle > div:has(> .name) { flex: 1 1 0; min-width: 425px; } /* a long name wraps, the buttons stay next to it; without room for both they start under the flag */
 .pagetitle > div:has(> .name) + .pt-actions { margin-left: 0; }
-.btn-ghost.logo { flex: none; justify-content: center; width: 38px; padding-left: 0; padding-right: 0; } /* Discord, YouTube: only the logo */
+.btn-ghost.logo { flex: none; justify-content: center; width: 34px; padding-left: 0; padding-right: 0; } /* Discord, YouTube, website, IRC: only the logo */
+.logos { display: flex; gap: 4px; }
+.logo.irc { position: relative; }
+.logo .bubble { position: absolute; z-index: 5; top: calc(100% + 7px); left: 50%; transform: translateX(-50%); padding: 6px 11px; border: 1px solid var(--gold); border-radius: 7px; background: #0d0d0f; color: #fff; cursor: text; user-select: text; }
+.logo .bubble small { margin-left: 4px; font-weight: normal; color: var(--muted); }
 .logo svg { margin: -3px 0; }
 .tabs { flex-basis: 100%; display: flex; gap: 0; margin: 4px -8px -10px; overflow-x: auto; scrollbar-width: none; }
 .tabs a { position: relative; padding: 8px 8px 10px; font-size: 12px; white-space: nowrap; }
@@ -615,7 +619,8 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .pagetitle h1.name { flex-wrap: wrap; row-gap: 5px; } /* the tag and the games go under a name that needs the room */
   .pagetitle h1.name > span { max-width: calc(100% - 46px); }
   .pt-actions > * { flex: 1; }
-  .pt-actions > .logo { flex: none; width: 46px; }
+  .pt-actions > .logo, .pt-actions > .logos { flex: none; }
+  .btn-ghost.logo { width: 42px; }
   .clan-id { gap: 12px; }
   .clan-id .clan-logo { width: 52px; height: 52px; border-radius: 13px; }
   .clan-id .clan-logo svg { width: 34px; height: 34px; }

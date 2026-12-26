@@ -183,10 +183,18 @@
 
   // A clan's or player's own place elsewhere, as a button in the page's title
   const LOGOS = {
+    Website: '<svg viewBox="0 0 18 18" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="7.4"/><path d="M1.6 9h14.8M9 1.6c2.2 2 3.3 4.500 3.300 7.400S11.200 14.400 9 16.400C6.800 14.400 5.700 11.900 5.700 9S6.800 3.600 9 1.600z"/></svg>',
+    IRC: '<svg viewBox="0 0 18 18" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2.500L5 15.500M13 2.500l-2 13M2.800 6.300h13M2.200 11.700h13"/></svg>',
     YouTube: '<svg viewBox="0 0 24 17" width="20" height="14" fill="currentColor" aria-hidden="true"><path d="M23.5 2.7A3 3 0 0 0 21.4.5C19.5 0 12 0 12 0S4.5 0 2.6.5A3 3 0 0 0 .5 2.7 31 31 0 0 0 0 8.4a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-5.8 31 31 0 0 0-.5-5.7zM9.6 12V4.8l6.3 3.6z"/></svg>',
     Discord: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>',
   };
-  const linkButton = (where, url) => `<a class="btn-ghost logo" href="${esc(url)}" target="_blank" rel="nofollow ugc noopener" title="${where}" aria-label="${where}">${LOGOS[where]}</a>`;
+  const linkButton = (where, url, what = '') => `<a class="btn-ghost logo" href="${esc(url)}" target="_blank" rel="nofollow ugc noopener" title="${where}${what ? `: ${esc(what)}` : ''}" aria-label="${where}${what ? `: ${esc(what)}` : ''}">${LOGOS[where]}</a>`;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('.irc[data-copy]');
+    if (!b || b.classList.contains('open')) return;
+    const say = (copied) => { b.insertAdjacentHTML('beforeend', `<span class="bubble" role="status">${esc(b.dataset.copy)}${copied ? ' <small>copied</small>' : ''}</span>`); b.classList.add('open'); setTimeout(() => { b.querySelector('.bubble')?.remove(); b.classList.remove('open'); }, 4000); };
+    (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.copy).then(() => true, () => false) : Promise.resolve(false)).then(say);
+  });
 
   const note = (html) => `<p class="arch-note">${html}</p>`;
   const kv = (pairs) => `<dl class="kv">${pairs.filter(([, v]) => v != null && v !== '' && v !== false && v !== 0).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
@@ -670,12 +678,19 @@
         w.noshow ? 'no-show' : `${w.map1} / ${w.map2}`, w.points == null ? null : us ? -w.points : w.points, null, T.open[w.lid]?.max <= 3 ? `${w.size}on${w.size}` : null];
     }).concat(C.matches).filter((m) => !goneClan(m[3]));
     const F = T?.clan.facts || {}; // what its leader put on the page, or took off it
+    const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) && C.home.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+    // Its places elsewhere, as buttons. ClanBase's old homepages are long gone, or someone else's by now: theirs opens the copy
+    // the Wayback Machine saved around the time the clan last changed its page. IRC has nothing to open: it shows the channel, and copies it
+    const irc = F.irc ?? C.irc, year = /\b(20\d\d)\b/.exec(C.modified || '')?.[1] || 2007;
+    const places = () => (F.discord ? linkButton('Discord', F.discord) : '') + (F.youtube ? linkButton('YouTube', F.youtube) : '')
+      + (F.site ? linkButton('Website', F.site, F.site.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')) : F.site == null && homepage ? linkButton('Website', `https://web.archive.org/web/${year}/http://${homepage}`, `${homepage}, as saved by the Wayback Machine`) : '')
+      + (irc ? `<button class="btn-ghost logo irc" data-copy="${esc(irc)}" title="IRC: ${esc(irc)}" aria-label="IRC: ${esc(irc)}">${LOGOS.IRC}</button>` : '');
     document.title = `ClanBase — ${C.name}${view === 'home' ? '' : ` ${view}`}`;
     const tab = (v, label, n) => `<a href="${cbUrl.clan(id, v)}"${v === view ? ' class="on"' : ''}>${label}${n ? ` <em>${num(n)}</em>` : ''}</a>`;
     const top = (name, actions = '') => frame({
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › ${view === 'home' ? `<span>${esc(name)}</span>` : `<a href="${cbUrl.clan(id)}">${esc(name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
-      title: `<h1 class="name">${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span>${C.tag && C.tag !== name ? `<small class="clan-tag" title="Tag">${esc(C.tag)}</small>` : ''}${(C.games || []).map((g) => `<img class="i-game" src="${(GAMES[g] || GAMES.aa).icon}" alt="${GAMES[g]?.name || ''}" title="${GAMES[g]?.name || ''}">`).join('')}</h1>`,
-      actions: (F.discord ? linkButton('Discord', F.discord) : '') + (F.youtube ? linkButton('YouTube', F.youtube) : '') + actions,
+      title: `<h1 class="name">${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span>${C.tag && C.tag !== name ? `<small class="clan-tag" title="Tag">${esc(C.tag)}</small>` : ''}${[[T?.clan.killed, 'No longer active'], [C.solo, '1on1 account', 'One player’s own account'], [C.source, C.source, `Known from ${C.source}${C.founded ? `, founded ${C.founded}` : ''}`]].filter((x) => x[0]).map(([, what, why = '']) => `<small class="clan-tag" title="${esc(why)}">${esc(what)}</small>`).join('')}${(C.games || []).map((g) => `<img class="i-game" src="${(GAMES[g] || GAMES.aa).icon}" alt="${GAMES[g]?.name || ''}" title="${GAMES[g]?.name || ''}">`).join('')}</h1>`,
+      actions: ((at) => at && `<span class="logos">${at}</span>`)(places()) + actions,
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
     const head = top(C.name);
@@ -815,29 +830,23 @@
     const oneList = squads.length === 1 && !squads[0].key;
     const lists = squads.map((sq) => `${oneList ? '' : `<h4 class="squad-h">${esc(sq.name)}</h4>`}${roster(sq.rows)}`).join('');
 
-    const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) && C.home.replace(/^https?:\/\//i, '').replace(/\/$/, '');
     // What its leader put here instead is a link, which ClanBase's old ones are not: long gone, or someone else's by now
     const bare = (u) => u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
     const link = (u) => `<a class="site" href="${esc(u)}" target="_blank" rel="nofollow ugc noopener">${esc(bare(u))}</a>`;
     const none = '<span class="dim">None</span>';
     // One of the facts a leader can change (table facts): `was` is what ClanBase had, '' here that it was taken off the page
-    const fact = (what, name, was, edit, show = esc) => {
+    const fact = (what, name, was, show = esc) => {
       const own = F[what], now = own ?? was;
-      if (!edit) return now && (own ? show(own) : esc(was));
-      const fixed = what === 'founded';
-      if (fixed && !was) return '';
-      return `<span class="val">${now ? (own ? show(own) : esc(was)) : own === '' && was ? '<span class="dim">Removed</span>' : none}</span>${fixed ? '' : window.cbPen(`data-fact="${what}"`, now || '', 'fact', `${now ? 'Change' : 'Add'} ${name}`)}${
+      return `<span class="val">${now ? (own ? show(own) : esc(was)) : own === '' && was ? '<span class="dim">Removed</span>' : none}</span>${window.cbPen(`data-fact="${what}"`, now || '', 'fact', `${now ? 'Change' : 'Add'} ${name}`)}${
         now ? window.cbPen(`data-fact="${what}"`, '', 'fact-off', `Remove ${name}`) : own === '' && was ? `<button class="btn-ghost btn-xs fact-back" data-fact="${what}">Put back</button>` : ''}`;
     };
-    // edit: with what whoever runs it can change (league.js). Otherwise its name, tag, flag and games are in the title, and Discord and YouTube are buttons next to it
-    const factsOf = (edit) => [
-      ...(edit ? [['Name', esc(C.name) + window.cbPen('data-fact="name"', C.name, 'fact', 'Change the name')], ['Tag', `${C.tag ? esc(C.tag) : none}${window.cbPen('data-fact="tag"', C.tag || '', 'fact', 'Change the tag')}`],
-        ['Discord', fact('discord', 'Discord', '', true, link)], ['YouTube', fact('youtube', 'YouTube', '', true, link)]] : []),
-      ...(edit ? [['Country', `${window.cbLand('clan', C.country)}<span>${esc(C.country || 'Not shown')}</span>`]] : []),
-      [F.site || edit ? 'Website' : 'Homepage', fact('site', 'website', homepage, edit, link)], ['IRC', fact('irc', 'IRC', C.irc, edit)],
-      ['Founded', fact('founded', 'the founding date', C.founded, edit)],
-      ['Source', C.source && esc(C.source)], ['Status', killed ? 'No longer active' : C.solo && 'One player’s 1on1 account'],
-    ].filter(([, v]) => v);
+    // What whoever runs it can change (league.js). Everyone else sees all of it in the title
+    const general = () => [
+      ['Name', esc(C.name) + window.cbPen('data-fact="name"', C.name, 'fact', 'Change the name')], ['Tag', `${C.tag ? esc(C.tag) : none}${window.cbPen('data-fact="tag"', C.tag || '', 'fact', 'Change the tag')}`],
+      ['Country', `${window.cbLand('clan', C.country)}<span>${esc(C.country || 'Not shown')}</span>`],
+      ['Discord', fact('discord', 'Discord', '', link)], ['YouTube', fact('youtube', 'YouTube', '', link)],
+      ['Website', fact('site', 'website', homepage, link)], ['IRC', fact('irc', 'IRC', C.irc)],
+    ];
     // The ladders it's on now come from league.js; by default the ones it was on when ClanBase was last saved, most played first
     const wasOn = () => {
       const played = (l) => (l[5] || 0) + (l[6] || 0) + (l[7] || 0);
@@ -845,12 +854,10 @@
       const rows = C.ladders.filter((l) => (l[4] != null || first(l)) && all[l[0]]?.[1] === 'ladder').sort((x, y) => played(y) - played(x)).slice(0, 4);
       return rows.length && `<h3 class="sec-h">Ladders</h3><ul class="facts">${rows.map((l) => `<li${l[5] == null ? '' : ` title="${l[5]}–${l[6]}–${l[7]}"`}><span>${ladderA(l[0], short(lname.get(l[0])))}</span><b class="rating">${first(l) ? place(1) : rating(l[4])}</b></li>`).join('')}</ul>`;
     };
-    // One card with the title: the ladders and best awards next to each other, and what else is known about the clan in a line under
-    // them. While editing (buttons), General comes first, with everything there is to change
+    // One card with the title: the ladders and best awards next to each other. While editing (buttons), General comes first, with everything there is to change
     const overview = (ladders = wasOn(), buttons) => {
-      const cols = [buttons && `<h3 class="sec-h">General</h3>${kv(factsOf(true))}`, ladders, bestAwards(4)].filter(Boolean);
-      const line = buttons ? [] : factsOf();
-      return cols.length || line.length ? `<div class="clan-card with-${cols.length}">${cols.map((x) => `<section>${x}</section>`).join('')}${line.length ? `<p class="more-facts">${line.map(([k, v]) => `<span><b>${k}</b> ${v}</span>`).join('')}</p>` : ''}</div>` : '';
+      const cols = [buttons && `<h3 class="sec-h">General</h3>${kv(general())}`, ladders, bestAwards(4)].filter(Boolean);
+      return cols.length ? `<div class="clan-card with-${cols.length}">${cols.map((x) => `<section>${x}</section>`).join('')}</div>` : '';
     };
 
     // Back, or new here: its members, ladders and wars of today (league.js), with what ClanBase saved around it
