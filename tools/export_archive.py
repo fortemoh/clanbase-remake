@@ -330,7 +330,7 @@ RATING_FIXES = {(161074, 560): 1718,  # 27th Rifle Regiment: its best saved rati
                 (428502, 560): 1800,  # Team KnockOut | Area51: raised by request to rank 2, just above MyGspot Gaming (1.799)
                 (164475, 560): 1117,  # FORCES OF HONOR: as its page had it (Oct 2002) before FOH was merged into it, not its last (1.026)
                 (434107, 1426): 1261,  # 3xFclan: as 3xF's page had it (Apr 2007) before it was merged in
-                (1276714, 560): 1612,  # Team seQuence: number 1 on ScrimBase, which hid its rating: what number 2 (Forte) had
+                (1276714, 560): 1611,  # Team seQuence: number 1 on ScrimBase, which hid its rating; just below number 2 there (Forte, 1.612), by request
                 (1561766, 559): 1070,  # inCredible Gaming: as European Unit's page had it before it was merged in
                 # Merged clans that were 1st when last saved, where ClanBase hid the rating: one point more than number 2 had,
                 # not an older saved rating of theirs, by request
