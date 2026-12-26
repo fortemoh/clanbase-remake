@@ -878,6 +878,28 @@ test('the admin changes a player’s country, and a clan’s new one is known ev
   await admin.ok(`clans/${ICR}`, { name: k.name, tag: k.tag || '', country: 'C.I.S.' }); // as ClanBase wrote it
 });
 
+test('someone back on the site renames themselves in an old clan nobody runs, and so does the admin', async () => {
+  const [admin, a, x] = [await login('11111'), await login('22222'), await login('44444')];
+  const INS = 1207493, path = `clans/${INS}/member`, names = async () => (await (await call(`player?id=${PSTN}`)).json()).names;
+  await x.no(403, path, { user: x.id, do: 'rename', nick: 'me too' }); // was never in it
+  await become(a, admin, PSTN);
+  const nick = (await a.ok('me')).user.nick;
+  await a.ok(path, { user: a.id, do: 'rename', nick: 'ins.pstN' });
+  assert.deepEqual(await names(), { [INS]: 'ins.pstN' });
+  assert.equal((await x.ok(`clans/${INS}`)).names[`user:${a.id}`], 'ins.pstN', 'on the clan\'s page too');
+  await x.no(403, path, { user: a.id, do: 'rename', nick: 'no' });
+  await admin.ok(path, { user: a.id, do: 'rename', nick: 'INS pstN' });
+  assert.deepEqual(await names(), { [INS]: 'INS pstN' });
+  // By the nick of their account, where ClanBase had another one
+  const old = JSON.parse(readFileSync(new URL(`../mockups/data/p/${PSTN.slice(4) % 200}.json`, import.meta.url)))[PSTN].clans.find((k) => k.nick !== nick && k.cid !== INS && k.cid < 9000000);
+  await a.ok(`clans/${old.cid}/member`, { user: a.id, do: 'rename', nick });
+  assert.equal((await names())[old.cid], nick);
+  await a.ok(path, { user: a.id, do: 'rename', nick: '' });
+  assert.equal((await names())[INS], undefined, 'the original one again');
+  await admin.ok(path, { player: PSTN, do: 'remove' });
+  await a.no(403, path, { user: a.id, do: 'rename', nick: 'back' }); // out of it
+});
+
 test('players put clans away on their own page, the admin on any', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333', { fresh: true })];
   const away = async (id) => (await (await call(`player?id=${id}`)).json()).hidden;
@@ -925,10 +947,10 @@ test('everyone with an account can go by another nick in one clan', async () => 
   await b.no(400, path, { user: b.id, do: 'rename', nick: 'x'.repeat(33) });
   await a.ok(path, { user: a.id, do: 'rename', nick: 'boss' }); // a leader too
   assert.equal((await names())[`user:${a.id}`], 'boss');
-  for (const same of ['', nick]) {
+  for (const [same, kept] of [['', undefined], [nick, nick]]) { // the account's own is kept: their page would show the one of old
     await b.ok(path, { user: b.id, do: 'rename', nick: 'b00m' });
     await b.ok(path, { user: b.id, do: 'rename', nick: same });
-    assert.equal((await names())[`user:${b.id}`], undefined, 'the account\'s again');
+    assert.equal((await names())[`user:${b.id}`], kept);
   }
 
   // Someone new here, without an old page; and nothing stays when the account goes

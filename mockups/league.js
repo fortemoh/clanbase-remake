@@ -594,7 +594,7 @@
     const oldRow = (p) => {
       const now = back.get(p[0]), heir = T.heirs.includes(p[0]);
       const nick = p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1]);
-      const name = `${land(p[0], p[2])}${chief(p) ? `<b title="Leader">${nick}</b>` : nick}${editing && p[0] && !now ? pen(`data-player="${esc(p[0])}"`, p[1]) : ''}`;
+      const name = `${land(p[0], p[2])}${chief(p) ? `<b title="Leader">${nick}</b>` : nick}${!editing || !p[0] ? '' : !now ? pen(`data-player="${esc(p[0])}"`, p[1]) : admin || now.id === me.user?.id ? pen(`data-user="${now.id}"`, p[1]) : ''}`;
       return row(name, !editing ? '' : more(p[1], // with an account or without, they are in the clan
         // A personal link gives the old account away without the admin, so members only make one for their clan's own old members
         !now && p[0] && ((T.role && own.has(p[0])) || me.user?.owner) ? `<button class="btn-ghost btn-xs old-link" data-id="${p[0]}" data-nick="${esc(p[1])}">Invite</button>` : '',

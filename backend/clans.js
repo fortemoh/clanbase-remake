@@ -19,10 +19,10 @@ const mustBeIn = async (c, clan) => {
 };
 const mustRun = async (c, clan) => (await mustBeIn(c, clan)).leader || fail('Only a leader of this clan can do this.', 403);
 // Whether it's the admin; an old clan nobody has touched yet gets its row then
-async function byAdmin(c, id) {
-  if (!c.owner) return false;
+const byAdmin = async (c, id) => !!c.owner && opened(c, id);
+async function opened(c, id) {
   const k = await c.db.one('SELECT removed FROM clans WHERE id = ?', id);
-  if (k?.removed) fail('This clan is closed. Open it again on the admin page first.', 403);
+  if (k?.removed) fail(`This clan is closed.${c.owner ? ' Open it again on the admin page first.' : ''}`, 403);
   if (!k) {
     const C = id < FIRST_CLAN && await archiveClan(c, id);
     if (!C || C.id !== id || C.solo) fail('Clan not found.', 404);
@@ -406,7 +406,28 @@ export async function inherit(c, player, who) {
   ]);
 }
 
+// The nick someone with an account goes by in one clan only: chosen by themselves, or by the admin. Also in a clan of old that nobody
+// runs here, which is only on their old pages
+async function rename(c, id) {
+  const who = int(c.body.user, 'The player', 1, 1e12);
+  if (who !== c.user.id && !c.owner) fail('This player has an account and chooses their own nick.', 403);
+  const [m, u, pages, former] = await Promise.all([role(c, id, { id: who }), c.db.one('SELECT nick FROM users WHERE id = ? AND ready = 1', who),
+    c.db.all('SELECT player_id FROM claims WHERE user_id = ?', who), c.db.all('SELECT player FROM former WHERE clan_id = ? AND player IN (SELECT player_id FROM claims WHERE user_id = ?)', id, who)]);
+  const old = id < FIRST_CLAN ? (await Promise.all(pages.map((x) => archivePlayer(c, x.player_id)))).flatMap((P) => (P?.clans || []).filter((k) => k.cid === id).map((k) => ({ ...k, by: P.id }))) : [];
+  if (!u || !(m || old.some((k) => !former.some((f) => f.player === k.by)))) fail('This player is not in the clan.', 403);
+  if (!m) await opened(c, id);
+  const nick = c.body.nick ? await freeNick(c, c.body.nick, who) : '';
+  // Nothing: the account's again, not what the clan called them before they had one, and the one of old on their page. The account's own
+  // is only kept where their page would show another one
+  const keep = nick && (nick !== u.nick || old.some((k) => k.nick !== nick));
+  await c.db.batch([
+    ['DELETE FROM names WHERE clan_id = ? AND (player = ? OR player IN (SELECT player_id FROM claims WHERE user_id = ?))', id, `user:${who}`, who],
+    ...(keep ? [['INSERT INTO names (clan_id, player, nick) VALUES (?, ?, ?)', id, `user:${who}`, nick]] : []),
+  ]);
+}
+
 export async function member(c, id) {
+  if (c.body.do === 'rename' && c.body.user != null) return rename(c, id);
   const { leader } = await mustBeIn(c, id);
   if (!['rename', 'remove'].includes(c.body.do)) await mustRun(c, id);
   const spare = () => leader || fail('Only a leader can kick a leader.', 403);
@@ -441,15 +462,6 @@ export async function member(c, id) {
   }
   const who = int(c.body.user, 'The player', 1, 1e12);
   const m = (await c.db.one('SELECT leader FROM members WHERE clan_id = ? AND user_id = ?', id, who)) || fail('This player is not in the clan.');
-  if (c.body.do === 'rename') { // the nick they go by in this clan only: chosen by themselves, or by the admin
-    if (who !== c.user.id && !c.owner) fail('This player has an account and chooses their own nick.', 403);
-    const nick = c.body.nick ? await freeNick(c, c.body.nick, who) : '';
-    await c.db.batch([ // nothing: the account's again, not what the clan called them before they had one
-      ['DELETE FROM names WHERE clan_id = ? AND (player = ? OR player IN (SELECT player_id FROM claims WHERE user_id = ?))', id, `user:${who}`, who],
-      ["INSERT INTO names (clan_id, player, nick) SELECT ?, ?, ? FROM users WHERE id = ? AND ? NOT IN ('', nick)", id, `user:${who}`, nick, who, nick],
-    ]);
-    return;
-  }
   if (m.leader) spare();
   if (c.body.do === 'remove') await drop(c, id, who);
   else if (c.body.do === 'leader') {

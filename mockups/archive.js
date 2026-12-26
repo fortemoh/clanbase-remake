@@ -1020,16 +1020,15 @@
     app.querySelector('#rename-any')?.addEventListener('click', (e) => window.cbRenamePlayer(e.target, player, nick, old));
   };
   const renameAny = '<button class="btn-ghost" id="rename-any">Rename</button>';
-  // Everyone can put clans away on their own page. The admin can on any, and changes the country there, takes the player out of clans, or
-  // gives them another nick in one, as on the clan's own page. clans: with the ids of their pages that are in it; back: what the live
+  // Everyone can put clans away on their own page, and go by another nick in one. The admin can on any, and changes the country there or
+  // takes the player out of clans, as on the clan's own page. clans: with the ids of their pages that are in it; back: what the live
   // league knows (names: {clan: nick there}); draw: the page again
   const editButton = (editing) => `<button class="${editing ? 'btn' : 'btn-ghost'}" id="edit-player">${editing ? 'Done' : 'Edit'}</button>`;
   const clanEditor = (id, nick, clans, back, admin) => {
     const here = (c) => back.user && back.clans.some((k) => String(k.id) === String(c.cid)); // in it with their account
-    const change = async (c, body) => { for (const who of here(c) ? [{ user: back.user.id }] : c.ids.map((player) => ({ player }))) await window.cbSend.api(`clans/${c.cid}/member`, { ...who, ...body }); };
+    const change = async (c, body) => { for (const who of back.user && (here(c) || body.do === 'rename') ? [{ user: back.user.id }] : c.ids.map((player) => ({ player }))) await window.cbSend.api(`clans/${c.cid}/member`, { ...who, ...body }); };
     return {
-      // Someone back on the site chooses their own nick in the clans of old they are not in here
-      edit: (c) => [!admin || (back.user && !here(c)) ? '' : window.cbPen(`data-cid="${c.cid}"`, c.nick || nick), `<span class="acts"><button class="btn-ghost btn-xs away" data-cid="${c.cid}" aria-label="${c.hidden ? 'Show' : 'Hide'} ${esc(c.clan)}">${c.hidden ? 'Show' : 'Hide'}</button>${
+      edit: (c) => [window.cbPen(`data-cid="${c.cid}"`, c.nick || nick), `<span class="acts"><button class="btn-ghost btn-xs away" data-cid="${c.cid}" aria-label="${c.hidden ? 'Show' : 'Hide'} ${esc(c.clan)}">${c.hidden ? 'Show' : 'Hide'}</button>${
         admin ? `<button class="btn-ghost btn-xs danger out" data-cid="${c.cid}" aria-label="Remove ${esc(c.clan)}">Remove</button>` : ''}</span>`],
       wire: (editing, draw) => {
         app.querySelector('#edit-player')?.addEventListener('click', () => draw(!editing));
