@@ -19,6 +19,7 @@ PINS = Path(__file__).resolve().parent.parent / 'data' / 'extra' / 'pins-2026-12
 TWICE = Path(__file__).resolve().parent / 'same_members.json'  # people a clan listed twice, found by same_members.py: joined after all others
 # page that goes -> page that stays
 PLAYER_MERGES = {
+    'hid:3271557': 'hid:2740888',  # ihqhevonen (SODE!, klaun, pumperniklas; Finland, 2009-2020) into Lutka (LutkahZ; Finland, 2007-2009), by request
     # Diamondback (United Kingdom), by request: their clans of 2004 and 2005, whose old lists name a membership only. The same teammates
     # were in most of them (JimmaH, Cali^, glimma, RaCheEnGeL!), and nobody else there used the nick. The one of the USA (pid:2835084) is someone else
     'pid:3538660': 'hid:2888753', 'pid:3540749': 'hid:2888753',  # between YOUR eyes, D! (Echo7)
