@@ -628,7 +628,6 @@
       ${overview(ladders, full)}
       ${k.killed ? '' : `<div id="members">${h3(`Members${everyone.length ? ` <small>${everyone.length}</small>` : ''}`)}</div>`}
       ${members}
-      ${leaders || T.heirs.length || k.killed ? '' : note('Nobody runs this clan right now.')}
       ${editing ? '<div id="add" style="margin-top:12px"></div><div class="acts" style="margin-top:10px"><button class="btn-ghost" id="new-section">Add a section</button></div>' : ''}
       ${former}
       ${full ? `${note('New to ClanBase? Send them this link:')}${linkRow(`${location.origin}/account#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>')}` : ''}
