@@ -478,7 +478,7 @@
         $('select', li).addEventListener('change', (e) => go(li, e.target.value));
       });
       li.addEventListener('pointerdown', (e) => {
-        if (e.button || !(e.target.closest('.grip') || (e.pointerType === 'mouse' && !e.target.closest('button, select')))) return;
+        if (e.button || !(e.target.closest('.grip') || (e.pointerType === 'mouse' && !e.target.closest('button:not(.land), select')))) return;
         let [x, y, ghost, over, frame] = [e.clientX, e.clientY];
         const from = [x, y], stop = new AbortController();
         const aim = () => {
@@ -602,10 +602,11 @@
         !me.players?.includes(p[0]) && (full || (editing && !chief(p))) ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''), key(p));
     };
     // Leaders first, then everyone A to Z; signs before a nick don't count
-    // Former members are in a list of their own, folded until someone opens it; whoever changes the list can drag them up from there
+    // Former members are in a list of their own, folded until someone opens it; whoever changes the list can drag them up from there, and
+    // others to it, also when there are none yet
     const isFormer = formerIn(C?.roster, T), were = [], stay = [];
     (await window.cbToday(old, T.names, editing)).forEach((p) => (isFormer(p.ids || [key(p)]) ? were : stay).push(p));
-    const move = editing && (S.list.length > 0 || were.length > 0), unfolded = !!$('.were')?.open;
+    const move = editing && (S.list.length > 0 || were.length > 0 || stay.length > 0), unfolded = !!$('.were')?.open;
     const az = (nick) => String(nick || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(nick || '');
     const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, nickOf(m), memberRow(m), S.of([`user:${m.id}`, ...m.players])]), ...stay.map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p), S.of(p.ids || [key(p)])])]
       .sort((a, b) => a[0] - b[0] || az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true }));
@@ -630,8 +631,8 @@
           + (i ? tool('up', 'Move this section up', 'M8 2.5l5.2 5.6-1.5 1.4L9 6.6v7H7v-7L4.3 9.5 2.8 8.1z') : '')
           + tool('remove', 'Remove this section', 'M3.6 2.2L8 6.6l4.4-4.4 1.4 1.4L9.4 8l4.4 4.4-1.4 1.4L8 9.4l-4.4 4.4-1.4-1.4L6.6 8 2.2 3.6z') : ''}</h4>${box(rows)}</section>`;
       }).join('');
-    const former = !were.length ? '' : `<details class="were${move ? ' sect' : ''}" data-section="${FORMER}" data-name="Former members"${unfolded ? ' open' : ''}><summary class="sec-h">Former members <small>${were.length}</small></summary>
-      ${move ? '<p class="hint">Drag someone into the list above to make them a member again, or press the handle in front of their name.</p>' : ''}${box(were.map(oldRow), were.length)}</details>`;
+    const former = !were.length && !(move && stay.length) ? '' : `<details class="were${move ? ' sect' : ''}" data-section="${FORMER}" data-name="Former members"${unfolded || !were.length ? ' open' : ''}><summary class="sec-h">Former members${were.length ? ` <small>${were.length}</small>` : ''}</summary>
+      ${move && were.length ? '<p class="hint">Drag someone into the list above to make them a member again, or press the handle in front of their name.</p>' : ''}${box(were.map(oldRow), were.length)}</details>`;
     // What is still to be played or settled, and the last results; Matches has them all
     const soon = Date.now() / 1000 - 3 * 86400;
     const wars = [...T.wars.filter((w) => w.state !== 'final' && (!['declined', 'cancelled'].includes(w.state) || w.at > soon)), ...T.wars.filter((w) => w.state === 'final').slice(0, 5)];
