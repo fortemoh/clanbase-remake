@@ -599,7 +599,7 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .pagetitle h1.nick { font-size: 23px; }
   .pagetitle h1 .t-icon { width: 26px; height: 26px; }
   .pagetitle > div:has(+ .pt-actions), .pt-actions { flex-basis: 100%; }
-  .pt-actions { margin-left: 0; }
+  .pt-actions { margin-left: 0; flex-wrap: wrap; }
   .pt-actions > * { flex: 1; }
   .clan-id { gap: 12px; }
   .clan-id .clan-logo { width: 52px; height: 52px; border-radius: 13px; }

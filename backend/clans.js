@@ -339,9 +339,10 @@ export async function leave(c, id) {
 // Ends a clan: everyone is out, it leaves its ladders and its planned wars are off. Reported results
 // still count. Its page says so. An old member can bring an old one back by taking it over, and whoever killed
 // it has left it; a new one is gone for good (the admin can open it again). Killed by the admin, it is closed (removed = 1):
-// an old one is then off the site, its page, the players' pages and the search too.
+// an old one is then off the site, its page, the players' pages and the search too. The admin can do that with every clan,
+// also one nobody runs, or that its leader killed.
 export async function kill(c, id) {
-  await mustRun(c, id);
+  if (!c.owner || !await c.db.one('SELECT 1 FROM clans WHERE id = ? AND removed = 2', id)) await mustRun(c, id);
   await c.db.batch([
     ["UPDATE wars SET state = 'cancelled' WHERE state IN ('challenge', 'accepted') AND (c1 = ? OR c2 = ?)", id, id],
     ['UPDATE standings SET active = 2 WHERE clan_id = ? AND active = 1', id],

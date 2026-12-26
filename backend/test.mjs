@@ -1378,6 +1378,33 @@ test('a killed old clan is no longer active, whoever killed it is out, and an ol
   await b.no(403, 'clans/take', { id: ICR });
 });
 
+test('the admin kills any clan: it is off the site, until the admin opens it again', async () => {
+  const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
+  const state = async (id) => { const r = await admin.ok('clans'); return [r.gone.includes(id), r.clans.some((k) => k.id === id)]; };
+  await become(a, admin, PSTN);
+  await a.no(403, `clans/${SWE}/kill`, {});
+  await admin.ok(`clans/${SWE}/kill`, {}); // nobody has touched it before
+  assert.deepEqual(await state(SWE), [true, false]);
+  await a.no(404, `clans/${SWE}`);
+  await admin.no(403, `clans/${SWE}/kill`, {}); // it is closed already
+
+  // Someone else's, with a war planned; and one its leader has killed
+  const p = await pair(), war = await agreed(p);
+  await admin.ok(`clans/${p.A}/kill`, {});
+  assert.deepEqual([(await p.b.ok(`wars/${war}`)).war.state, (await p.a.ok('me')).clans], ['cancelled', []]);
+  await a.ok('clans/take', { id: ICR });
+  await a.ok(`clans/${ICR}/kill`, {});
+  await b.no(403, `clans/${ICR}/kill`, {});
+  assert.deepEqual(await state(ICR), [false, false]);
+  await admin.ok(`clans/${ICR}/kill`, {});
+  assert.deepEqual(await state(ICR), [true, false]);
+  await a.no(403, 'clans/take', { id: ICR });
+
+  await admin.ok('admin/clan', { id: ICR, do: 'open' });
+  await a.ok('clans/take', { id: ICR });
+  assert.equal((await a.ok(`clans/${ICR}`)).role, 'leader');
+});
+
 test('a player\'s page says which clans they lead', async () => {
   const admin = await login('11111');
   const see = async (id) => (await call(`player?id=${id}`)).json(), led = async () => (await admin.ok('clans')).clans.find((k) => k.id === ICR)?.led;

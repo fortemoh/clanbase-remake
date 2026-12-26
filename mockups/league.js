@@ -298,6 +298,13 @@
   }
 
   // An old clan nobody runs: whoever was in it can change it as a member, without becoming its leader
+  // Killed by its leader a clan is no longer active; by the admin it is off the site (backend/clans.js)
+  const kill = async (id, name, { admin, old }) => {
+    if (!confirm(admin ? `Kill ${name}?\n\nThe clan is taken off the site: its page, the rankings, the search and its players’ pages. Everyone is out and its planned wars are called off.\n\nYou can open it again on the admin page, but without the members and changes it has here now.`
+      : `Kill ${name}? Everyone is out, it leaves its ladders and its planned wars are called off.${old ? ' An old member can bring it back later.' : ' You can’t undo this.'}`)) return;
+    await api(`clans/${id}/kill`, {});
+    location.href = admin ? '/admin' : '/account';
+  };
   const editOld = async (id) => { await api('clans/edit', { id }); location.href = `${cbUrl.clan(id)}?edit=1`; };
 
   async function accountPage(me) {
@@ -540,6 +547,7 @@
       lead && playing.length && !editing ? '<button class="btn" id="dare">Challenge a clan</button>' : '',
       T.role || admin ? `<button class="${editing ? 'btn' : 'btn-ghost'}" id="edit">${editing ? 'Done' : 'Edit clan'}</button>` : '',
       T.role && !editing ? '<button class="btn-ghost danger" id="leave">Leave</button>' : '', // (while editing it's at the end of the page)
+      admin && !editing ? '<button class="btn-ghost danger" id="kill">Kill clan</button>' : '',
       // One button even for a leader of several clans: the form it opens has a "Your clan" choice
       rivals.length ? `<a class="btn" href="${dareUrl(rivals[0])}">Challenge</a>` : '', joining].join('');
 
@@ -636,7 +644,7 @@
         ${field('Tag', `<input class="input" name="tag" maxlength="12" value="${esc(k.tag)}">`)}
         ${field('Country', countrySelect(k.country))}
         <div class="acts"><button class="btn">Save</button></div></form>` : ''}
-      ${editing ? `<div class="acts" style="margin-top:24px"><button class="btn" id="done">Done</button>${T.role ? '<button class="btn-ghost danger" id="leave">Leave the clan</button>' : ''}${lead ? '<button class="btn-ghost danger" id="kill">Kill the clan</button>' : ''}</div>` : ''}`;
+      ${editing ? `<div class="acts" style="margin-top:24px"><button class="btn" id="done">Done</button>${T.role ? '<button class="btn-ghost danger" id="leave">Leave the clan</button>' : ''}${lead || admin ? '<button class="btn-ghost danger" id="kill">Kill the clan</button>' : ''}</div>` : ''}`;
 
     const go = async (path, body = {}) => { await api(`clans/${id}/${path}`, body); await redraw(); };
     copy('.copy');
@@ -703,11 +711,7 @@
     click('#renew', async () => { if (confirm('Make a new link? The old one stops working.')) await go('link'); });
     submit('#clan-form', async (v) => { await api(`clans/${id}`, v); location.href = `${cbUrl.clan(id)}?edit=1`; }); // (what is under its name is drawn by archive.js)
     click('#leave', async () => { if (await leave({ id, name: k.name, old: k.old, leader: lead, members: T.role && T.members.length, leaders })) location.href = '/account'; });
-    click('#kill', async () => {
-      if (!confirm(`Kill ${k.name}? Everyone is out, it leaves its ladders and its planned wars are called off.${k.old ? ' An old member can bring it back later.' : ' You can’t undo this.'}`)) return;
-      await api(`clans/${id}/kill`, {});
-      location.href = '/account';
-    });
+    click('#kill', () => kill(id, k.name, { admin, old: k.old }));
     const dare = async (pick) => {
       const f = $('#dare-form');
       f.hidden = pick ? false : !f.hidden;
@@ -733,6 +737,10 @@
     if (me.user.owner && !killed && !$('#edit') && !$('#edit-old')) { // the admin can change any clan
       show('<button class="btn-ghost" id="edit-old">Edit clan</button>');
       click('#edit-old', () => editOld(id));
+    }
+    if (me.user.owner && !$('#kill')) { // and take any off the site, also one its leader killed
+      show('<button class="btn-ghost danger" id="kill">Kill clan</button>');
+      click('#kill', () => kill(id, name, { admin: true }));
     }
     // A member here, listed by the clan, or on their own page: a few old memberships are only in one of the two
     const was = T?.role || (C.roster || []).some((p) => me.players.includes(p[0])) || (await Promise.all(me.players.map(oldPlayer))).some((p) => p.clans.some((c) => c.cid === id));
