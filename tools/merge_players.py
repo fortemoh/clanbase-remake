@@ -21,6 +21,9 @@ SPLIT = Path(__file__).resolve().parent / 'same_players.json'  # players with a 
 NAMED = Path(__file__).resolve().parent / 'named_players.json'  # pages of one ClanBase account, as its own membership pages say: last
 # page that goes -> page that stays
 PLAYER_MERGES = {
+    # gimba (2006-2007) is raise, and reaXion (2004-2005) is pscl
+    **dict.fromkeys(('pid:5192492', 'pid:5080586', 'pid:5862434', 'pid:5953983', 'pid:5849597', 'pid:5246824', 'pid:5519508'), 'hid:3086536'),
+    'pid:3518734': 'pid:5219549', 'pid:4590850': 'pid:5219549',
     'hid:3271557': 'hid:2740888',  # ihqhevonen (SODE!, klaun, pumperniklas; Finland, 2009-2020) into Lutka (LutkahZ; Finland, 2007-2009), by request
     # Diamondback (United Kingdom), by request: their clans of 2004 and 2005, whose old lists name a membership only. The same teammates
     # were in most of them (JimmaH, Cali^, glimma, RaCheEnGeL!), and nobody else there used the nick. The one of the USA (pid:2835084) is someone else
@@ -784,6 +787,10 @@ MEMBERSHIP_MOVES = {
                                     1341441, 294138, 1163656, 394772, 1496984, 2096467, 1759936, 1582526, 1556203, 238681,
                                     1175044, 1414746, 1172256, 1571060, 1642767, 425130, 1672055, 1559423, 1430462, 1571148],
                       [1561766, 631365, 1328200, 350332, 727871]),
+    # gimba is raise and pscl is reaXion, by request: this account was gimba's until raise had one of their own (November 2007), and
+    # pscl's from February 2008 (then furiaN and FrankTheTank, on ScrimBase pscl); same_players.json joins the rest with pscl's pages
+    'hid:2707940': ('hid:3086536', [958729, 1131930, 1328200, 768778, 1033344, 1302433, 432071, 617757, 1246847, 1009641,
+                                    1322014, 541746, 1227756, 1165349, 1304505, 724698, 380155, 1325005], []),
 }
 
 # One nick of a player shown as another, on their page and in their clans, by request: {page: [(nick, nick it becomes,
