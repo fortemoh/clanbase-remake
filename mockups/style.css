@@ -194,7 +194,10 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 .pt-sub > span::before { content: ""; position: absolute; left: 8px; top: calc(.7em - 1.5px); width: 3px; height: 3px; border-radius: 50%; background: var(--amber); } /* a dot between two; the one before the first of a line is cut off */
 .pt-actions { margin-left: auto; align-self: center; display: flex; gap: 8px; }
 .pagetitle > div:has(+ .pt-actions) { flex: 1 1 55%; min-width: 0; } /* a long line under the name wraps, the buttons stay next to it */
-.pagetitle > div:has(> .name) { flex: 1 1 auto; min-width: 0; } /* only a name: the buttons go under it when both don't fit */
+.pagetitle > div:has(> .name) { flex: 1 1 0; min-width: 450px; } /* a long name wraps, the buttons stay next to it; without room for both they start under the flag */
+.pagetitle > div:has(> .name) + .pt-actions { margin-left: 0; }
+.btn-ghost.logo { flex: none; justify-content: center; width: 38px; padding-left: 0; padding-right: 0; } /* Discord, YouTube: only the logo */
+.logo svg { margin: -3px 0; }
 .tabs { flex-basis: 100%; display: flex; gap: 0; margin: 4px -8px -10px; overflow-x: auto; scrollbar-width: none; }
 .tabs a { position: relative; padding: 8px 8px 10px; font-size: 12px; white-space: nowrap; }
 .tabs a.on { color: #fff; }
@@ -608,9 +611,11 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   .pagetitle h1 .t-icon { width: 26px; height: 26px; }
   .pagetitle > div:has(+ .pt-actions), .pt-actions { flex-basis: 100%; }
   .pt-actions { margin-left: 0; flex-wrap: wrap; }
+  .pagetitle > div:has(> .name) { min-width: 0; }
   .pagetitle h1.name { flex-wrap: wrap; row-gap: 5px; } /* the tag and the games go under a name that needs the room */
   .pagetitle h1.name > span { max-width: calc(100% - 46px); }
   .pt-actions > * { flex: 1; }
+  .pt-actions > .logo { flex: none; width: 46px; }
   .clan-id { gap: 12px; }
   .clan-id .clan-logo { width: 52px; height: 52px; border-radius: 13px; }
   .clan-id .clan-logo svg { width: 34px; height: 34px; }
