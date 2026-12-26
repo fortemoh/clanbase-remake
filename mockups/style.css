@@ -802,6 +802,10 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .talk { margin-top: 18px; }
 .talk summary { cursor: pointer; }
 .talk .posts { margin-top: 10px; }
+/* Former members of a clan, folded in under the others */
+.were summary { cursor: pointer; font-weight: 700; }
+.were summary::before { content: "Show »"; order: 1; margin-left: auto; font-size: 11px; font-weight: normal; color: var(--gold); }
+.were[open] summary::before { content: "Hide"; }
 .read-on summary { display: inline-block; margin-top: 6px; color: var(--gold); cursor: pointer; list-style: none; }
 .read-on summary::-webkit-details-marker { display: none; }
 .read-on summary:hover { text-decoration: underline; }

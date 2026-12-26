@@ -16,12 +16,13 @@ export async function overview(c) {
     // (not the old clans nobody is in: they only have a row because someone left)
     c.db.all(`SELECT * FROM (SELECT k.id, k.name, k.country, k.removed, (SELECT count(*) FROM members m WHERE m.clan_id = k.id) AS members,
       (SELECT json_group_array(x.player_id) FROM members m JOIN claims x ON x.user_id = m.user_id WHERE m.clan_id = k.id) AS back,
-      (SELECT json_group_array(player) FROM former WHERE clan_id = k.id) AS former, (SELECT json_group_array(player) FROM added WHERE clan_id = k.id) AS added
+      (SELECT json_group_array(player) FROM former WHERE clan_id = k.id) AS former, (SELECT json_group_array(player) FROM added WHERE clan_id = k.id) AS added,
+      (SELECT json_group_object(player, section) FROM placed WHERE clan_id = k.id) AS placed, (SELECT json_group_array(player) FROM heirs WHERE clan_id = k.id) AS heirs
       FROM clans k ORDER BY k.created DESC) WHERE members > 0 OR removed > 0 OR id >= ?`, FIRST_CLAN),
     c.db.all('SELECT id, nick, country, discord_name AS discord, ready, banned, coalesce((SELECT at FROM visits WHERE user_id = users.id), created) AS seen FROM users ORDER BY created DESC'),
   ]);
   return { disputes, requests, joins, invites, claims, users,
-    clans: clans.map(({ back, former, added, ...k }) => ({ ...k, added: JSON.parse(added), gone: [...JSON.parse(former), ...JSON.parse(back)] })) }; // gone: not to be counted as one of ClanBase's list
+    clans: clans.map(({ back, former, added, placed, heirs, ...k }) => ({ ...k, added: JSON.parse(added), placed: JSON.parse(placed), heirs: JSON.parse(heirs), gone: [...JSON.parse(former), ...JSON.parse(back)] })) }; // gone: not to be counted as one of ClanBase's list
 }
 
 const playerId = (c) => (PLAYER_ID.test(c.body.player || '') ? c.body.player : fail('Player not found.', 404));

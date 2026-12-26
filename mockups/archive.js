@@ -773,7 +773,9 @@
       .concat((T?.added || []).filter((p) => !C.roster.some((r) => r[0] === p.player)).map((p) => [p.player, T.names[p.player] || p.nick, p.country])), T?.names);
     // In the clan's sections; for those on older saved pages only, or in none, see sectionsOf
     const S = sectionsOf(C, T);
-    const squads = [...S.list, { key: '', name: 'Members' }].map((sq) => ({ ...sq, rows: people.filter((p) => S.of(p.ids || [p[0] || `nick:${p[1]}`]) === sq.key) })).filter((sq) => sq.rows.length);
+    const ids = (p) => p.ids || [p[0] || `nick:${p[1]}`], isFormer = window.cbFormerIn(C.roster, T || {}); // former members: folded in under the others
+    const were = people.filter((p) => isFormer(ids(p))), stay = people.filter((p) => !were.includes(p));
+    const squads = [...S.list, { key: '', name: 'Members' }].map((sq) => ({ ...sq, rows: stay.filter((p) => S.of(ids(p)) === sq.key) })).filter((sq) => sq.rows.length);
     const nick = (p) => {
       const a = p[0] ? `<a href="${cbUrl.player(p[0])}">${esc(p[1])}</a>` : esc(p[1]);
       return `${flag(p[2])}${p[4] ? `<b>${a}</b>` : a}`;
@@ -781,9 +783,9 @@
     // Flag and nick, the leader in bold; A to Z (signs before a nick don't count). In a clan of more than ten in two
     // columns, down the left one, then the right
     const az = (p) => String(p[1] || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(p[1] || '');
-    const roster = (rows) => {
+    const roster = (rows, count = stay.length) => {
       const all = [...rows].sort((a, b) => az(a).localeCompare(az(b), 'en', { numeric: true }));
-      const half = people.length > 10 ? Math.ceil(all.length / 2) : all.length;
+      const half = count > 10 ? Math.ceil(all.length / 2) : all.length;
       const col = (part) => `<ul>${part.map((p) => `<li><span class="r-name">${nick(p)}</span></li>`).join('')}</ul>`;
       return `<div class="roster${half < all.length ? '' : ' one'}">${col(all.slice(0, half))}${half < all.length ? col(all.slice(half)) : ''}</div>`;
     };
@@ -820,7 +822,8 @@
       ${overview()}
       <h3 class="sec-h">${killed ? 'Former members' : 'Members'}</h3>
       ${C.roster.length || people.length ? lists || note('Everyone has left this clan.')
-        : note(C.profile ? 'No member list was on the saved page.' : 'No member list was saved for this clan.')}`;
+        : note(C.profile ? 'No member list was on the saved page.' : 'No member list was saved for this clan.')}
+      ${were.length ? `<details class="were"><summary class="sec-h">Former members <small>${were.length}</small></summary>${roster(were, were.length)}</details>` : ''}`;
     wayBack();
   }
 

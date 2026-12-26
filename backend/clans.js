@@ -288,7 +288,11 @@ export async function put(c, id) {
   }
   const C = id < FIRST_CLAN ? await archiveClan(c, id) : null;
   if ((C?.roster || []).some((r) => r[0] === P.id)) { // its own old member: back on the list
-    if (!await c.db.run('DELETE FROM former WHERE clan_id = ? AND player = ?', id, P.id)) fail(`${P.nick} is already in this clan.`);
+    const back = await c.db.run('DELETE FROM former WHERE clan_id = ? AND player = ?', id, P.id);
+    const [{ placed }, heirs] = await Promise.all([sections(c, id), c.db.all('SELECT player FROM heirs WHERE clan_id = ?', id)]);
+    const was = formerIn(C, placed, heirs.map((h) => h.player))(P.id); // among the former members: now with the others
+    if (was) await c.db.run("INSERT OR REPLACE INTO placed (clan_id, player, section) VALUES (?, ?, '')", id, P.id);
+    if (!back && !was) fail(`${P.nick} is already in this clan.`);
     return;
   }
   const n = await c.db.one('SELECT count(*) AS n, coalesce(sum(player = ?), 0) AS here FROM added WHERE clan_id = ?', P.id, id);
@@ -460,6 +464,15 @@ function oldSections(C) {
   return [...all.values()].sort((a, b) => a.no - b.no);
 }
 
+// Which of an old clan's list are former members, by id: only in it on older saved pages, unless someone put them in the list here
+// (placed) or made them leader, or no page has a later list; and who was dragged to them (formerIn in league.js does the same)
+const FORMER = 'former';
+export const idOf = (r) => r[0] || `nick:${r[1]}`;
+export function formerIn(C, placed, heirs) {
+  const latest = new Map((C?.roster || []).map((r) => [idOf(r), r[11]])), later = [...latest.values()].some(Boolean);
+  return (x) => !heirs.includes(x) && (placed[x] != null ? placed[x] === FORMER : later && latest.get(x) === 0);
+}
+
 const MAX_SECTIONS = 60;
 export async function section(c, id) {
   await mustBeIn(c, id);
@@ -469,11 +482,12 @@ export async function section(c, id) {
   const key = String(c.body.section ?? '');
   const at = list.findIndex((s) => s.key === key);
 
-  if (c.body.do === 'place') { // puts a member in a section, or in none
-    if (key && at < 0) fail('This section is gone. Reload the page.', 409);
+  if (c.body.do === 'place') { // puts a member in a section, or in none; or with the former members, and one of those back in the list
+    if (key && key !== FORMER && at < 0) fail('This section is gone. Reload the page.', 409);
     const who = String(c.body.player || ''), user = who.match(/^user:(\d{1,12})$/);
     if (user ? !await role(c, id, { id: Number(user[1]) })
       : !(C?.roster || []).some((r) => (r[0] || `nick:${r[1]}`) === who) && !await c.db.one('SELECT 1 FROM added WHERE clan_id = ? AND player = ?', id, who)) fail('This player is not in the clan.');
+    if (user && key === FORMER) fail('They have an account, so they are in the clan until they leave or are kicked.');
     // With an account also under their old pages, so they stay there whether they have it or not
     const keys = user ? [who, ...(await c.db.all('SELECT player_id FROM claims WHERE user_id = ?', Number(user[1]))).map((x) => x.player_id)] : [who];
     await c.db.batch(keys.map((k) => ['INSERT OR REPLACE INTO placed (clan_id, player, section) VALUES (?, ?, ?)', id, k, key]));

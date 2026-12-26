@@ -129,7 +129,7 @@ CREATE TABLE sections (
   PRIMARY KEY (clan_id, key)
 );
 
--- Who was put in which section; the others are where ClanBase had them. '' is no section.
+-- Who was put in which section; the others are where ClanBase had them. '' is no section, 'former' the list of former members.
 CREATE TABLE placed (
   clan_id INTEGER NOT NULL REFERENCES clans(id),
   player TEXT NOT NULL,                -- hid:<n>, pid:<n>, "nick:<nick>" or user:<id>

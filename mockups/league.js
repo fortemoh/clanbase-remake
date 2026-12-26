@@ -186,6 +186,19 @@
     }).filter(Boolean);
   };
 
+  // Which of an old clan's list are former members: only in it on older saved pages, unless someone put them in the list here (placed) or
+  // made them leader, or no page has a later list; and who was dragged to them. Tells for someone's ids on that list. In a killed clan
+  // everyone is one. backend/clans.js does the same (formerIn)
+  const FORMER = 'former';
+  const formerIn = window.cbFormerIn = (roster, { placed = {}, heirs = [], clan } = {}) => {
+    const latest = new Map((roster || []).map((p) => [p[0] || `nick:${p[1]}`, p[11]])), later = [...latest.values()].some(Boolean);
+    return (ids) => {
+      if (clan?.killed || ids.some((x) => heirs.includes(x))) return false;
+      const to = ids.map((x) => placed[x]).find((x) => x != null);
+      return to != null ? to === FORMER : later && ids.every((x) => latest.get(x) === 0);
+    };
+  };
+
   // Someone's old pages are one player, by the first they got: that one has the clans of all and is found by every name
   const joinPages = window.cbJoinPages = (saved, nicks, today) => { // the search's players, their other names, /api/nicks
     const to = new Map((today?.joined || []).flatMap(([main, , others]) => others.map((x) => [x, main]))), clans = new Map((today?.joined || []).map(([main, n]) => [main, n]));
@@ -433,13 +446,14 @@
   // and pick one. to(row, section) does it.
   function moving(to) {
     const sectOf = (el) => el?.closest('.sect');
+    const fits = (li, section) => section !== FORMER || !li.dataset.key.startsWith('user:'); // with an account they are in it, or kicked
     const go = (li, section) => run($('.grip', li), () => to(li, section));
     $$('.sect li[data-key]').forEach((li) => {
       li.addEventListener('dragstart', (e) => e.preventDefault()); // the browser's own dragging of links
       $('.grip', li).addEventListener('click', () => {
         if ($('select', li)) return void $('select', li).remove();
         const here = sectOf(li).dataset.section;
-        $('.r-name', li).insertAdjacentHTML('afterend', `<select class="input pick" aria-label="Section">${$$('.sect').map(({ dataset: d }) => `<option value="${esc(d.section)}"${d.section === here ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`);
+        $('.r-name', li).insertAdjacentHTML('afterend', `<select class="input pick" aria-label="Section">${$$('.sect').filter(({ dataset: d }) => fits(li, d.section)).map(({ dataset: d }) => `<option value="${esc(d.section)}"${d.section === here ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`);
         $('select', li).focus();
         $('select', li).addEventListener('change', (e) => go(li, e.target.value));
       });
@@ -448,7 +462,7 @@
         let [x, y, ghost, over, frame] = [e.clientX, e.clientY];
         const from = [x, y], stop = new AbortController();
         const aim = () => {
-          const now = sectOf(document.elementFromPoint(x, y));
+          const at = sectOf(document.elementFromPoint(x, y)), now = at && fits(li, at.dataset.section) ? at : null;
           if (now === over) return;
           over?.classList.remove('over');
           (over = now)?.classList.add('over');
@@ -531,7 +545,7 @@
 
     const player = (m) => { const nick = `<a href="${cbUrl.player(m.players?.[0] || `user:${m.id}`)}">${esc(m.nick)}</a>`; return `${flag(m.country)}${m.leader ? `<b title="Leader">${nick}</b>` : nick}`; };
     // Whoever changes the member list can move everyone to another section: by dragging, or with the button in front
-    const S = sectionsOf(C, T), move = editing && S.list.length > 0;
+    const S = sectionsOf(C, T);
     const row = (who, buttons, id) => `<li${move && id ? ` data-key="${esc(id)}"` : ''}>${move && id ? '<button class="pen grip" title="Drag to another section, or press to pick one" aria-label="Move to another section"><svg viewBox="0 0 10 16" width="9" height="14" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg></button>' : ''}<span class="r-name">${who}</span>${buttons ? `<span class="acts">${buttons}</span>` : ''}</li>`;
     const more = (nick, first, ...rest) => { // the buttons of a row: the first in view, two or more others behind the dots
       const others = rest.filter(Boolean);
@@ -568,28 +582,36 @@
         !me.players?.includes(p[0]) && (full || (editing && !chief(p))) ? `<button class="btn-ghost btn-xs danger old-kick" data-player="${esc(key(p))}" data-nick="${esc(p[1])}">Kick</button>` : ''), key(p));
     };
     // Leaders first, then everyone A to Z; signs before a nick don't count
+    // Former members are in a list of their own, folded until someone opens it; whoever changes the list can drag them up from there
+    const isFormer = formerIn(C?.roster, T), were = [], stay = [];
+    (await window.cbToday(old, T.names, editing)).forEach((p) => (isFormer(p.ids || [key(p)]) ? were : stay).push(p));
+    const move = editing && (S.list.length > 0 || were.length > 0), unfolded = !!$('.were')?.open;
     const az = (nick) => String(nick || '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase() || String(nick || '');
-    const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, nickOf(m), memberRow(m), S.of([`user:${m.id}`, ...m.players])]), ...(await window.cbToday(old, T.names, editing)).map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p), S.of(p.ids || [key(p)])])]
+    const everyone = [...T.members.map((m) => [m.leader ? 0 : 1, nickOf(m), memberRow(m), S.of([`user:${m.id}`, ...m.players])]), ...stay.map((p) => [chief(p) ? 0 : 1, p[1], oldRow(p), S.of(p.ids || [key(p)])])]
       .sort((a, b) => a[0] - b[0] || az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true }));
+    were.sort((a, b) => az(a[1]).localeCompare(az(b[1]), 'en', { numeric: true }));
     const [asking, invited] = [invitations.filter((m) => m.asked).map(openRow), invitations.filter((m) => !m.asked).map(openRow)]; // who wants to join comes first
     const rowsIn = (section) => everyone.filter((x) => x[3] === section).map((x) => x[2]);
     // More than ten in two columns, down the left one first, as on every clan's page; with buttons where there is room for them (league.css)
     const count = everyone.length + asking.length + invited.length;
-    const box = (rows) => {
-      const half = count > 10 ? Math.ceil(rows.length / 2) : rows.length;
+    const box = (rows, all = count) => {
+      const half = all > 10 ? Math.ceil(rows.length / 2) : rows.length;
       const wide = half === rows.length ? ' one' : full ? ' wider' : rows.some((x) => x.includes('class="acts"')) ? ' wide' : '';
       const col = (part) => (part.length ? `<ul class="people">${part.join('')}</ul>` : '');
       return rows.length ? `<div class="roster${wide}">${col(rows.slice(0, half))}${col(rows.slice(half))}</div>` : '<div class="roster one"><p class="none">Nobody yet. Drag a member here.</p></div>';
     };
     const tool = (what, title, path) => `<button class="pen sec" data-do="${what}" title="${title}" aria-label="${title}">${icon(path)}</button>`;
     // The clan's sections (sectionsOf in archive.js); an empty one is only there for who can fill it
-    const members = !S.list.length ? (count ? box([...asking, ...everyone.map((x) => x[2]), ...invited]) : '') : (asking.length ? box(asking) : '')
+    const oneList = () => { const list = box([...asking, ...everyone.map((x) => x[2]), ...invited]); return move ? `<section class="sect" data-section="" data-name="Members">${list}</section>` : list; };
+    const members = !S.list.length ? (count || move ? oneList() : '') : (asking.length ? box(asking) : '')
       + [...S.list, { key: '', name: 'Members' }].map((x, i) => {
         const rows = [...rowsIn(x.key), ...(x.key ? [] : invited)];
         return !rows.length && (!editing || (!x.key && S.home)) ? '' : `<section class="sect" data-section="${esc(x.key)}" data-name="${esc(x.name)}"><h4 class="squad-h">${esc(x.name)}${editing && x.key ? tool('rename', 'Rename this section', 'M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')
           + (i ? tool('up', 'Move this section up', 'M8 2.5l5.2 5.6-1.5 1.4L9 6.6v7H7v-7L4.3 9.5 2.8 8.1z') : '')
           + tool('remove', 'Remove this section', 'M3.6 2.2L8 6.6l4.4-4.4 1.4 1.4L9.4 8l4.4 4.4-1.4 1.4L8 9.4l-4.4 4.4-1.4-1.4L6.6 8 2.2 3.6z') : ''}</h4>${box(rows)}</section>`;
       }).join('');
+    const former = !were.length ? '' : `<details class="were${move ? ' sect' : ''}" data-section="${FORMER}" data-name="Former members"${unfolded ? ' open' : ''}><summary class="sec-h">Former members <small>${were.length}</small></summary>
+      ${move ? '<p class="hint">Drag someone into the list above to make them a member again, or press the handle in front of their name.</p>' : ''}${box(were.map(oldRow), were.length)}</details>`;
     // What is still to be played or settled, and the last results; Matches has them all
     const soon = Date.now() / 1000 - 3 * 86400;
     const wars = [...T.wars.filter((w) => w.state !== 'final' && (!['declined', 'cancelled'].includes(w.state) || w.at > soon)), ...T.wars.filter((w) => w.state === 'final').slice(0, 5)];
@@ -608,6 +630,7 @@
       ${members}
       ${leaders || T.heirs.length || k.killed ? '' : note('Nobody runs this clan right now.')}
       ${editing ? '<div id="add" style="margin-top:12px"></div><div class="acts" style="margin-top:10px"><button class="btn-ghost" id="new-section">Add a section</button></div>' : ''}
+      ${former}
       ${full ? `${note('New to ClanBase? Send them this link:')}${linkRow(`${location.origin}/account#join=${k.join}`, '<button class="btn-ghost" id="renew">New link</button>')}` : ''}
       ${full ? `${h3('Clan details')}<form class="form" id="clan-form">
         ${field('Name', `<input class="input" name="name" maxlength="40" required value="${esc(k.name)}">`)}
@@ -673,7 +696,7 @@
       return li.nextElementSibling;
     }, me.user?.owner ? 0 : id)));
     if (editing) { // any player, old or new; they don't have to agree
-      const here = new Set([...T.members.flatMap((m) => [...m.players, `user:${m.id}`]), ...old.map(key)]);
+      const here = new Set([...T.members.flatMap((m) => [...m.players, `user:${m.id}`]), ...stay.map(key)]); // (a former member can be added again)
       oldPicker($('#add'), { placeholder: 'Add a member: type a nickname…', button: 'Add', everyone: true, none: `Nobody has this nickname.${full ? ' New to ClanBase? Send them the link below.' : ''}`,
         status: (x) => (here.has(x) ? '<span class="dim">Member</span>' : ''),
         pick: (hits, x, p, nick, again, b) => run(b, async () => { await go('add', { player: x }); $('#add input')?.focus(); }) }); // ready for the next one
@@ -883,7 +906,8 @@
 
     // All its members, as on its page (clanHome): with an account, ClanBase's own list, and those put in here
     A.clans.filter((k) => k.id < NEW_CLAN).forEach(async (k) => {
-      const list = new Set(((await archive(`c/${k.id % 500}.json`))?.[k.id]?.roster || []).map((p) => p[0] || `nick:${p[1]}`).filter((p) => !k.gone.includes(p)));
+      const roster = (await archive(`c/${k.id % 500}.json`))?.[k.id]?.roster || [], isFormer = formerIn(roster, k);
+      const list = new Set(roster.map((p) => p[0] || `nick:${p[1]}`).filter((p) => !k.gone.includes(p) && !isFormer([p])));
       const box = $(`[data-count="${k.id}"]`);
       if (box) box.textContent = k.members + list.size + k.added.filter((p) => !list.has(p)).length;
     });

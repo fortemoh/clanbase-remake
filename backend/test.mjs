@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import worker from './worker.js';
 import { points } from './wars.js';
 import { archiveClan, archiveStanding } from './lib.js';
+import { formerIn, idOf } from './clans.js';
 import { assets, openDb } from './local.mjs';
 import vm from 'node:vm';
 import { clanFacts, dataVersion, oldNicks, oldStandings, sitemap } from './extract.mjs';
@@ -1098,6 +1099,63 @@ test('the sections of a member list are ClanBase\'s until someone changes them, 
   assert.deepEqual(await now(), { names: undefined, placed: {}, sections: null });
 });
 
+test('who is only on older pages of a clan is a former member, and whoever edits the clan can put them back in the list', async () => {
+  const [admin, a, x] = [await login('11111'), await login('22222'), await login('44444')];
+  const C = JSON.parse(await (await assets.fetch(new Request(`${SITE}/data/c/${ICR % 500}.json`))).text())[ICR];
+  const [one, two, three] = C.roster.filter((r) => !r[11] && r[0]).map((r) => r[0]), here = C.roster.find((r) => r[11] && ![PSTN, BOOMER].includes(r[0]))[0];
+  const list = async () => { const T = await a.ok(`clans/${ICR}`); return [one, two, three, here].map((id) => formerIn(C, T.placed, T.heirs)(id)); };
+  const place = (player, section) => ({ do: 'place', player, section });
+  await become(a, admin, PSTN);
+  await a.ok('clans/take', { id: ICR });
+  assert.deepEqual(await list(), [true, true, true, false]);
+
+  // Dragged up by a leader and by the admin, or added by name; and made leader
+  await x.no(403, `clans/${ICR}/section`, place(one, ''));
+  await a.ok(`clans/${ICR}/section`, place(one, ''));
+  await admin.ok(`clans/${ICR}/add`, { player: two });
+  await a.no(400, `clans/${ICR}/add`, { player: two }); // in it already
+  await a.no(400, `clans/${ICR}/add`, { player: here });
+  await a.ok(`clans/${ICR}/member`, { player: three, do: 'leader' });
+  assert.deepEqual(await list(), [false, false, false, false]);
+
+  // And the other way; not someone with an account, who is in the clan
+  await admin.ok(`clans/${ICR}/section`, place(one, 'former'));
+  await a.ok(`clans/${ICR}/section`, place(here, 'former'));
+  assert.deepEqual(await list(), [true, false, false, true]);
+  await a.no(400, `clans/${ICR}/section`, place(`user:${a.id}`, 'former'));
+  await a.ok(`clans/${ICR}/add`, { player: here });
+  assert.deepEqual(await list(), [true, false, false, false]);
+
+  // Kicked, and added again: with the others
+  await a.ok(`clans/${ICR}/member`, { player: one, do: 'remove' });
+  await a.ok(`clans/${ICR}/add`, { player: one });
+  assert.deepEqual(await list(), [false, false, false, false]);
+  const row = (await admin.ok('admin')).clans.find((k) => k.id === ICR);
+  assert.deepEqual([row.placed[one], row.heirs], ['', [three]], 'for the number of members on the admin page');
+});
+
+test('the pages and the server agree on who is a former member', async () => {
+  const league = readFileSync(new URL('../mockups/league.js', import.meta.url), 'utf8');
+  const theirs = vm.runInNewContext(`${league.match(/const FORMER = 'former';\n\s*const formerIn = [\s\S]*?\n  };\n/)[0]}; formerIn`, { window: {} });
+  const seen = { former: 0, later: 0, none: 0 };
+  for (const f of readdirSync(new URL('../mockups/data/c/', import.meta.url)).slice(0, 60)) {
+    for (const C of Object.values(JSON.parse(readFileSync(new URL(`../mockups/data/c/${f}`, import.meta.url), 'utf8')))) {
+      const ids = (C.roster || []).map(idOf);
+      if (!ids.length) continue;
+      const placed = { [ids[0]]: '', [ids.at(-1)]: 'former' }, heirs = ids.slice(1, 2);
+      for (const T of [{ placed: {}, heirs: [] }, { placed, heirs }]) {
+        const ours = ids.map(formerIn(C, T.placed, T.heirs));
+        assert.deepEqual(ids.map((x) => theirs(C.roster, T)([x])), ours, C.name);
+        if (T.heirs.length || ids.length < 2) continue;
+        const n = ours.filter(Boolean).length;
+        assert.ok(n < ids.length, 'never everyone');
+        seen[n ? 'former' : C.roster.some((r) => r[11]) ? 'later' : 'none'] += 1;
+      }
+    }
+  }
+  assert.ok(Object.values(seen).every(Boolean), JSON.stringify(seen));
+});
+
 test('a new clan can have sections too', async () => {
   const { a, b, A } = await pair();
   await a.no(409, `clans/${A}/section`, { do: 'rename', section: '', name: 'x' });
@@ -1706,17 +1764,19 @@ const shared = async (path, agent = DISCORD, headers = {}) => {
   const tag = (k) => html.match(new RegExp(`<meta property="og:${k}" content="([^"]*)">`))?.[1];
   return { html, title: tag('title'), about: tag('description'), image: tag('image') };
 };
-test("a clan's preview counts its old members, as its page does", async () => {
+test("a clan's preview counts its old members, as its page does: not the former ones", async () => {
   const [admin, a, x] = [await login('11111'), await login('22222'), await login('44444')];
   await become(a, admin, PSTN);
   await a.ok('clans/take', { id: ICR });
-  const listed = (await archiveClan({ env, url: new URL(SITE) }, ICR)).roster;
+  const roster = (await archiveClan({ env, url: new URL(SITE) }, ICR)).roster, listed = roster.filter((r) => r[11]), once = roster.find((r) => !r[11] && r[0])[0];
   const members = async () => Number((await shared(`/clan/${ICR}`)).about.match(/(\d+) members/)[1]);
   assert.equal(await members(), listed.length, 'someone back counts once');
   await x.ok('clans/join', { token: (await a.ok(`clans/${ICR}`)).clan.join });
   assert.equal(await members(), listed.length + 1);
   await a.ok(`clans/${ICR}/member`, { player: listed.find((r) => r[0] !== PSTN)[0], do: 'remove' });
   assert.equal(await members(), listed.length, 'and someone kicked no longer');
+  await a.ok(`clans/${ICR}/section`, { do: 'place', player: once, section: '' });
+  assert.equal(await members(), listed.length + 1, 'a former member who was put in the list does');
 });
 
 test('a shared link shows what the page is about', async () => {
