@@ -770,12 +770,18 @@ PLAYER_MERGES = {
 LATER_MERGES = {
     'hid:3008738': 'pid:9700001',  # Fil1z (United Kingdom, but Israel in #fisk.moh, as its leader) into miri (Israel), leader of ScrimBase's fisk.moh, by request
 }
-# Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids)
+# Some clans of one page belong to another person's page: page they leave -> (page they go to, clan ids, clans where that person
+# is listed already: there the entry goes, and theirs stays as it is)
 MEMBERSHIP_MOVES = {
     # Ubermensch's ClanBase account was MoffenMoller's where it went by YOUSSEF, MoffenMoller or mr (c) l, by request
     # (prjkt uk and mindcontrollers by the clan their account was merged into)
     'hid:2154478': ('hid:2729922', [1417238, 1207493, 1379840, 1165349, 1546782, 1747718, 1053189, 1014743, 1598958,
-                                    2079723, 349361, 1771341, 164499, 1446997]),
+                                    2079723, 349361, 1771341, 164499, 1446997,
+                                    # and all its other clans but Reloaded, phased.nl and Dutch Fubar, by request
+                                    759363, 1412415, 724698, 951933, 503584, 1397480, 1370132, 1478779, 1521315, 1107468,
+                                    1341441, 294138, 1163656, 394772, 1496984, 2096467, 1759936, 1582526, 1556203, 238681,
+                                    1175044, 1414746, 1172256, 1571060, 1642767, 425130, 1672055, 1559423, 1430462, 1571148],
+                      [1561766, 631365, 1328200, 350332, 727871]),
 }
 
 # One nick of a player shown as another, on their page and in their clans, by request: {page: [(nick, nick it becomes,
@@ -897,19 +903,22 @@ def one_player(out, gone, kept, one_nick, found):
     return True
 
 
-def move_clans(out, src, dst, cids):
-    """Moves these clans from page src to page dst: its member lists and their logs then link the person there."""
+def move_clans(out, src, dst, cids, drop=()):
+    """Moves these clans from page src to page dst: its member lists, their logs and line-ups then link the person there.
+    drop: clans of both, where only the entry of dst stays."""
     pages = {f: load(f) for f in {shard(out, src), shard(out, dst)}}
     S, T = pages[shard(out, src)][src], pages[shard(out, dst)][dst]
     moving = [c for c in S['clans'] if c['cid'] in cids]
     if not moving:
         return False
+    drop = {c['cid'] for c in S['clans'] if c['cid'] in drop} & {c['cid'] for c in T['clans']}
+    dropped = {c['nick'] for c in S['clans'] if c['cid'] in drop}
     games_of = {}
     for c in S['clans'] + T['clans']:
         f = out / 'c' / f'{c["cid"] % 500}.json'
         games_of[c['cid']] = (load(f).get(str(c['cid'])) or {}).get('games') or []
     before = {id(P): set(P['games']) for P in (S, T)}
-    S['clans'] = [c for c in S['clans'] if c['cid'] not in cids]
+    S['clans'] = [c for c in S['clans'] if c['cid'] not in cids and c['cid'] not in drop]
     mine = {c['cid']: c for c in T['clans']}
     for c in moving:
         if c['cid'] in mine:  # in both: once, from the first to the last time seen
@@ -921,7 +930,7 @@ def move_clans(out, src, dst, cids):
     names = {n.lower() for n in [T['nick'], *T['nicks']]}
     T['nicks'] += [n for n in dict.fromkeys(c['nick'] for c in moving) if n and n.lower() not in names]
     left = {c['nick'] for c in S['clans']} | {S['nick']}
-    S['nicks'] = [n for n in S['nicks'] if n not in {c['nick'] for c in moving} or n in left]
+    S['nicks'] = [n for n in S['nicks'] if n not in {c['nick'] for c in moving} | dropped or n in left]
     more = {}
     for P, sign in ((S, -1), (T, 1)):
         P['games'] = [g for g in ('aa', 'sh') if any(g in games_of.get(c['cid'], []) for c in P['clans'])]
@@ -936,12 +945,14 @@ def move_clans(out, src, dst, cids):
             row[3] = len((S if row[0] == src else T)['clans'])
     rows.sort(key=lambda x: (-x[3], (x[1] or '').lower()))
     dump(out / 'search-players.json', rows)
-    for cid in cids:  # the member list: the person once, under their page's nick if listed so
+    for cid in [*cids, *drop]:  # the member list: the person once, under their page's nick if listed so
         f = out / 'c' / f'{cid % 500}.json'
         clans = load(f)
         C = clans.get(str(cid))
         if not C or 'roster' not in C:
             continue
+        if cid in drop:
+            C['roster'] = [row for row in C['roster'] if row[0] != src]
         for row in C['roster']:
             row[0] = dst if row[0] == src else row[0]
         his = sorted((row for row in C['roster'] if row[0] == dst), key=lambda row: (-row[11], row[1].lower() != T['nick'].lower()))
@@ -951,12 +962,23 @@ def move_clans(out, src, dst, cids):
         log = out / 'log' / f'{cid}.json'
         if log.exists() and re.search(rf'{src}(?!\d)', log.read_text(encoding='utf-8')):
             log.write_text(re.sub(rf'{src}(?!\d)', dst, log.read_text(encoding='utf-8')), encoding='utf-8')
+    for f in (out / 'm').glob('*.json'):
+        text = f.read_text(encoding='utf-8')
+        if not re.search(rf'{src}(?!\d)', text):
+            continue
+        matches = json.loads(text)
+        for m in matches.values():
+            for side in (m.get('cup') or {}).get('lineups') or []:
+                if side['cid'] in cids or side['cid'] in drop:
+                    for r in side['players']:
+                        r[1] = dst if r[1] == src else r[1]
+        dump(f, matches)
     for g, name in (('aa', 'index.json'), ('sh', 'index-sh.json')):
         if more.get(g) and (out / name).exists():
             idx = load(out / name)
             idx['totals']['players'] += more[g]
             dump(out / name, idx)
-    print(f"{len(moving)} clans of {src} moved to {dst}: {', '.join(c['clan'] for c in moving)}")
+    print(f"{len(moving)} clans of {src} moved to {dst}: {', '.join(c['clan'] for c in moving)}; {len(drop)} of both dropped")
     return True
 
 
@@ -997,8 +1019,8 @@ def merge(out=DATA):
     found = mentions(out)
     for gone, kept in PLAYER_MERGES.items():
         one_player(out, gone, kept, now(out, kept) in PLAYER_NICKS, found)
-    for src, (dst, cids) in MEMBERSHIP_MOVES.items():
-        move_clans(out, src, dst, cids)
+    for src, (dst, cids, drop) in MEMBERSHIP_MOVES.items():
+        move_clans(out, src, dst, cids, drop)
     for player, renames in NICK_RENAMES.items():
         for old, new, stays in renames:
             rename_nick(out, player, old, new, stays)
