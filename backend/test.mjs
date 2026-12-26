@@ -802,6 +802,26 @@ test('a leader renames an old member without an account, in that clan only', asy
   await a.no(400, path, { player: BOOMER, do: 'rename', nick: 'Other' });
 });
 
+test('the admin edits a player’s clans from their page', async () => {
+  const [admin, x] = [await login('11111'), await login('44444')];
+  const page = async (id) => (await call(`player?id=${id}`)).json();
+  const data = (x) => JSON.parse(readFileSync(new URL(`../mockups/data/${x}.json`, import.meta.url)));
+  // Someone whose page has a clan that is on no saved list of it
+  const has = (cid, id) => (data(`c/${cid % 500}`)[cid]?.roster || []).some((r) => r[0] === id);
+  let who, cid;
+  for (let n = 0; n < 200 && !who; n++) for (const [id, P] of Object.entries(data(`p/${n}`))) { const k = (P.clans || []).find((c) => c.cid < 9000000 && !has(c.cid, id)); if (k) { [who, cid] = [id, k.cid]; break; } }
+  for (const [id, player] of [[ICR, BOOMER], [cid, who]]) {
+    const path = `clans/${id}/member`;
+    await x.no(403, path, { player, do: 'remove' });
+    await admin.ok(path, { player, do: 'rename', nick: 'Boom' });
+    assert.equal((await page(player)).names[id], 'Boom');
+    await admin.ok(path, { player, do: 'remove' });
+    assert.deepEqual((await page(player)).left, [id]);
+    await admin.no(400, path, { player, do: 'remove' });
+  }
+  await admin.no(400, `clans/${ICR}/member`, { player: who, do: 'remove' }); // not a clan of theirs
+});
+
 test('everyone with an account can go by another nick in one clan', async () => {
   const [admin, a, b, x] = [await login('11111'), await login('22222'), await login('33333'), await login('44444')];
   const path = `clans/${ICR}/member`;

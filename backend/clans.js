@@ -401,7 +401,11 @@ export async function member(c, id) {
   if (c.body.player != null) { // a member who has no account in the clan: archived, or put in by a leader
     const extra = await c.db.one('SELECT player, nick FROM added WHERE clan_id = ? AND player = ?', id, String(c.body.player));
     const C = !extra && id < FIRST_CLAN && await archiveClan(c, id);
-    const p = extra ? [extra.player, extra.nick] : ((C && C.roster) || []).find((r) => (r[0] || `nick:${r[1]}`) === c.body.player);
+    let p = extra ? [extra.player, extra.nick] : ((C && C.roster) || []).find((r) => (r[0] || `nick:${r[1]}`) === c.body.player);
+    if (!p && C && c.owner && PLAYER_ID.test(c.body.player)) { // on their page only: a few clans' lists were never saved with them in it
+      const P = await archivePlayer(c, c.body.player), k = P?.clans?.find((x) => x.cid === id);
+      if (k) p = [P.id, k.nick];
+    }
     if (!p || (!extra && await c.db.one('SELECT 1 FROM former WHERE clan_id = ? AND player = ?', id, c.body.player))) fail('This player is not in the clan.');
     if (c.body.do === 'leader') return lead(c, id, c.body.player);
     if (c.body.do === 'rename') {

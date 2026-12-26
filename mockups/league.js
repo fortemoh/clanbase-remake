@@ -263,6 +263,8 @@
     $$('.copy', box).forEach((b) => b.addEventListener('click', () => run(b, async () => { await navigator.clipboard.writeText(got.link); b.textContent = 'Copied'; })));
   });
   window.cbInvite = createInvite; // for the old player pages, archive.js
+  const icon = (path) => `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
+  const pen = window.cbPen = (who, nick) => `<button class="pen nick" ${who} data-nick="${esc(nick)}" title="Rename" aria-label="Rename ${esc(nick)}">${icon('M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')}</button>`;
   window.cbSend = { api, run, loginUrl, header }; // for the forums, archive.js
   window.cbRename = (button, user) => run(button, async () => {
     const nick = prompt('New nick', user.nick);
@@ -560,8 +562,6 @@
       return first + (others.length < 2 ? others.join('') : `<button class="btn-ghost btn-xs more" aria-expanded="false" title="More" aria-label="More for ${esc(nick)}">⋯</button><span class="rest" hidden>${others.join('')}</span>`);
     };
     const kick = (m) => (m.id === T.me ? '' : `<button class="btn-ghost btn-xs danger member" data-user="${m.id}" data-do="remove" data-nick="${esc(m.nick)}">Kick</button>`);
-    const icon = (path) => `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
-    const pen = (who, nick) => `<button class="pen nick" ${who} data-nick="${esc(nick)}" title="Rename" aria-label="Rename ${esc(nick)}">${icon('M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L5.6 13.8 1.5 14.5l.7-4.1z')}</button>`;
     // Everyone can go by another nick in this clan only, and the admin can give them one; or it's what the clan called them before they had an account
     const nickOf = (m) => T.names[`user:${m.id}`] || m.players.map((x) => T.names[x]).find(Boolean) || m.nick;
     const memberRow = (m) => row(`${player({ ...m, nick: nickOf(m) })}${!editing ? '' : m.id === T.me ? pen('data-me="1"', nickOf(m)) : full && admin ? pen(`data-user="${m.id}"`, nickOf(m)) : ''}`, !editing || (!many && !admin) ? '' : !full ? (m.leader ? '' : kick(m))

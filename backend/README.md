@@ -10,7 +10,7 @@ Log in with Discord, old accounts, clans, wars and ratings for the ClanBase rema
 | `wars.js` | Challenges, results, disputes, rating points |
 | `messages.js` | Private messages between two players with an account: at most 60 an hour, and 20 new people a day, except for the admin |
 | `forum.js` | The forums: new threads, and answers in those and in ClanBase's old ones: at most 20 posts an hour, and 5 new threads a day |
-| `admin.js` | Approving old accounts, personal links, renaming any player page (table `renames` for those nobody has back), disputes, closing clans, blocking players |
+| `admin.js` | Approving old accounts, personal links, renaming any player page (table `renames` for those nobody has back), changing the clans on one (Edit clans, by `clans/:id/member`), disputes, closing clans, blocking players |
 | `preview.js` | What a shared link shows on Discord: for apps that ask for a preview, the page gets a title, a few words and a picture (drawn by `tools/preview_images.py`) |
 | `site.js` | Pages, scripts, stylesheets and data: what browsers may keep, and until when |
 | `version.js` | The version of the archive's data, written by `extract.mjs` |
