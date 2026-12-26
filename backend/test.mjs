@@ -623,6 +623,24 @@ test('the cups of 2025 are with the clans that won them, and with who played in 
   assert.deepEqual(lately.sort(), ['hid:2612606', 'hid:3047641']);
 });
 
+test('a clan lists a person once, also with another sign in their nick on an older page', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
+  const pages = new Map(), page = (id) => { const n = Number(id.slice(4)) % 200; return (pages.get(n) || pages.set(n, read(`mockups/data/p/${n}.json`)).get(n))[id]; };
+  for (const [gone, kept] of Object.entries(read('tools/same_members.json'))) {
+    const to = page(gone).moved;
+    assert.ok(to && !page(to).moved, `${gone} leads to a page`);
+    assert.equal(to, page(kept).moved || kept, gone);
+  }
+  for (const f of readdirSync(new URL('../mockups/data/c/', import.meta.url))) {
+    for (const [cid, C] of Object.entries(read(`mockups/data/c/${f}`))) {
+      const ids = (C.roster || []).map((r) => r[0]).filter(Boolean);
+      assert.equal(new Set(ids).size, ids.length, `clan ${cid} lists someone twice`);
+    }
+  }
+  const princey = read(`mockups/data/c/${503584 % 500}.json`)[503584].roster.filter((r) => /princey/i.test(r[1]));
+  assert.deepEqual(princey.map((r) => [r[0], r[11]]), [['hid:2532270', 1]]);
+});
+
 test('a ladder its leader left stays off, also after the clan changes hands; one that went off with the clan comes back', async () => {
   const [admin, a, b] = [await login('11111'), await login('22222'), await login('33333')];
   await become(a, admin, PSTN);

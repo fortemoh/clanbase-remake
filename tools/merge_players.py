@@ -16,6 +16,7 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / 'mockups' / 'data'
 PINS = Path(__file__).resolve().parent.parent / 'data' / 'extra' / 'pins-2026-12-25.json'  # as in export_archive.py
+TWICE = Path(__file__).resolve().parent / 'same_members.json'  # people a clan listed twice, found by same_members.py: joined after all others
 # page that goes -> page that stays
 PLAYER_MERGES = {
     # fcuk:'s own old lists (the pages of North America's clans) name two people it already had
@@ -808,18 +809,8 @@ def mentions(out):
     return found
 
 
-def one_player(out, gone, kept, one_nick, found):
-    asked, (gone, kept) = (gone, kept), (now(out, gone), now(out, kept))
-    if gone == kept:
-        return False
-    if asked != (gone, kept):
-        print(f'{asked[0]} into {asked[1]}: their pages are {gone} and {kept} now')
-    pages = {f: load(f) for f in {shard(out, gone), shard(out, kept)}}
-    A, B = pages[shard(out, kept)].get(kept), pages[shard(out, gone)].get(gone)
-    if not A and not B:  # joined before, and taken off since (tools/clan_requests.py)
-        return False
-    if not A or not B:
-        sys.exit(f'no page for {kept if not A else gone}')
+def add_page(A, B, one_nick):
+    """Puts page B's nicknames, clans and games on page A. The games both had."""
     both = set(A.get('games') or []) & set(B.get('games') or [])
     seen = {A['nick'].lower()}
     nicks = []
@@ -838,6 +829,22 @@ def one_player(out, gone, kept, one_nick, found):
             mine['last'] = max(filter(None, (mine['last'], c['last'])), default=None)
         else:
             A['clans'].append(c)
+    return both
+
+
+def one_player(out, gone, kept, one_nick, found):
+    asked, (gone, kept) = (gone, kept), (now(out, gone), now(out, kept))
+    if gone == kept:
+        return False
+    if asked != (gone, kept):
+        print(f'{asked[0]} into {asked[1]}: their pages are {gone} and {kept} now')
+    pages = {f: load(f) for f in {shard(out, gone), shard(out, kept)}}
+    A, B = pages[shard(out, kept)].get(kept), pages[shard(out, gone)].get(gone)
+    if not A and not B:  # joined before, and taken off since (tools/clan_requests.py)
+        return False
+    if not A or not B:
+        sys.exit(f'no page for {kept if not A else gone}')
+    both = add_page(A, B, one_nick)
     pages[shard(out, gone)][gone] = {'moved': kept}
     for f, page in pages.items():
         dump(f, page)
@@ -994,9 +1001,82 @@ def merge_later(out=DATA):
     found = mentions(out)
     for gone, kept in LATER_MERGES.items():
         one_player(out, gone, kept, now(out, kept) in PLAYER_NICKS, found)
+    many(out, load(TWICE))
     straight(out)
     rows = load(out / 'search-players.json')
     dump(out / 'search-players.json', sorted(rows, key=lambda r: (-r[3], (r[1] or '').lower())))
+
+
+def many(out, pairs):
+    """one_player() for a lot of pages at once ({page that goes: page that stays}): each file is read and written once."""
+    from export_archive import PLAYER_NICKS
+    pages = {f: load(f) for f in (out / 'p').glob('*.json')}
+    all_pages = {pl: P for shard in pages.values() for pl, P in shard.items()}
+
+    def at(pl):
+        return at(all_pages[pl]['moved']) if 'moved' in all_pages.get(pl, ()) else pl
+    gone, fewer = set(), {'aa': 0, 'sh': 0}
+    for a, b in pairs.items():
+        a, b = at(a), at(b)
+        if a == b:
+            continue
+        if a not in all_pages or b not in all_pages:  # a later export can know whose it was, or leave it out
+            print(f'{a} into {b}: no such page, so left as it is')
+            continue
+        for g in add_page(all_pages[b], all_pages[a], b in PLAYER_NICKS):
+            fewer[g] += 1
+        all_pages[a] = {'moved': b}
+        gone.add(a)
+    if not gone:
+        return 0
+    for f, shard in pages.items():
+        if shard.keys() & gone:
+            shard.update({pl: all_pages[pl] for pl in shard.keys() & gone})
+    into = {pl: at(pl) for pl in gone}
+    kept = set(into.values())
+
+    for f in (out / 'c').glob('*.json'):  # member lists: once, as on the latest page
+        clans, changed = load(f), False
+        for cid, C in clans.items():
+            rows = {}
+            for r in C.get('roster') or []:
+                if into.get(r[0], r[0]) in kept:
+                    rows.setdefault(into.get(r[0], r[0]), []).append(r)
+            for pl, mine in rows.items():
+                if all(r[0] == pl for r in mine):
+                    continue
+                changed = True
+                stays = max(mine, key=lambda r: (r[11], r[1] == shown_there(cid, r[0]), r[7] or '9'))
+                stays[0], stays[2] = pl, stays[2] or all_pages[pl]['country']
+                if all(r[6] for r in mine):  # (no dates: on a list the site keeps by hand)
+                    stays[6], stays[7] = min(r[6] for r in mine), max(r[7] for r in mine)
+                if any(r[4] for r in mine):
+                    stays[4] = 1
+                    for c in all_pages[pl]['clans']:
+                        if str(c['cid']) == cid:
+                            c['leader'] = 1
+                stays[3], stays[8] = next(((r[3], r[8]) for r in [stays, *mine] if r[3] and r[11] == stays[11]), (stays[3], stays[8]))  # its section
+                C['roster'] = [r for r in C['roster'] if r is stays or not any(r is x for x in mine)]
+        if changed:
+            dump(f, clans)
+    for f in pages:
+        dump(f, pages[f])
+    for f in [*(x for d in ('forum', 'log', 'm', 'x', 'l', 'n') for x in (out / d).glob('*.json')), *out.glob('forum-index*.json')]:
+        text = f.read_text(encoding='utf-8')
+        new = re.sub(r'\b[hp]id:\d+', lambda m: into.get(m[0], m[0]), text)
+        if new != text:
+            f.write_text(new, encoding='utf-8')
+    rows = [r for r in load(out / 'search-players.json') if r[0] not in gone]
+    for r in rows:
+        if r[0] in kept:
+            r[2], r[3] = r[2] or all_pages[r[0]]['country'], len(all_pages[r[0]]['clans'])
+    dump(out / 'search-players.json', rows)
+    for g, name in (('aa', 'index.json'), ('sh', 'index-sh.json')):
+        idx = load(out / name)
+        idx['totals']['players'] -= fewer[g]
+        dump(out / name, idx)
+    print(f'{len(gone)} pages of people a clan listed twice are part of their other one now')
+    return len(gone)
 
 
 def straight(out):
