@@ -6,8 +6,7 @@ Two pages are one player, by request, when they have the same nick under the sam
   - their clans had two other members in common, by nick and flag, or one with a rare nick; with an everyday word or a first name,
     also at most two years apart, or four such members
   - the nick is a rare one, and it was used at most two years apart
-  - the nick was used at most eight months apart, and either nobody had it under another flag, or it is no everyday word and was
-    seen under three flags at most
+  - the nick was used at most eight months apart, is no word or first name either, and was seen under three flags at most
 A rare nick has five letters or digits at least, was used under one flag only, and is no word, first name or famous figure (an English
 dictionary and tools/common_nicks.txt). And always, for all pages of a player together:
   - at most one of them is a ClanBase account (hid): that one stays. Nor does ClanBase name another account for a loose page (OWNERS)
@@ -27,7 +26,7 @@ live site refer to these ids, so pairs are only added, never turned around.
                                             live site (taken back, renamed, invited, in a clan there): those stay, never two of them.
                                             OWNERS is the scraper's work/more/owners-all.json: {membership: [account, ...]}
   python3 tools/same_players.py LIVE [OWNERS] --add  adds them to tools/same_players.json; then run merge_players.merge_later()
-  --surest  only those with teammates in common. On 26 December 2026 those were joined; the user has yet to approve the others
+  --surest  only those with teammates in common. All three kinds were joined by request, on 26 December 2026
 """
 import json
 import sys
@@ -121,7 +120,7 @@ def find(out=DATA, live=(), owners=None, reasons=REASONS):
             return None
         if 'rare nick' in reasons and rare(nick) and gap <= YEARS:
             return 'rare nick', len(both)
-        if 'same time' in reasons and gap <= MONTHS and (len(flags[nick]) == 1 or nick not in words and len(flags[nick]) <= 3):
+        if 'same time' in reasons and gap <= MONTHS and nick not in words and len(flags[nick]) <= 3:
             return 'same time', len(both)
         return None
     groups, apart = [], Counter()
