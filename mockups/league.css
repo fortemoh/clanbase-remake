@@ -116,8 +116,8 @@ h1 .land + select.input { flex: none; font: 400 13px/1.4 var(--font); letter-spa
 .dare.asked { color: #77777f; }
 .dare.planned { color: var(--win); }
 /* On top of a clan's page: General, its ladders and its best awards, next to each other where they fit */
-/* A clan's ladders and awards are part of the title's box: one card */
-.pagetitle:has(+ .clan-card) { margin-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
+/* A clan's ladders and awards, or a player's clans, are part of the title's box: one card */
+.pagetitle:has(+ .clan-card), .pagetitle:has(+ .player-clans) { margin-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
 .clan-card { margin-bottom: 14px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); background: #1b1b1e; }
 .clan-card > section { min-width: 0; padding: 12px 18px 10px; }
 .clan-card > section + section { border-top: 1px solid var(--line); }
@@ -126,9 +126,6 @@ h1 .land + select.input { flex: none; font: 400 13px/1.4 var(--font); letter-spa
 .clan-card .facts { margin: 0 -8px; border: 0; border-radius: 0; background: none; }
 .clan-card .facts li, .clan-card .facts li:first-child { min-height: 29px; padding: 2px 8px; border-top: 1px solid #29292d; }
 .clan-card .facts li:first-child { border-top: 0; }
-.clan-card .facts li > b { color: #fff; }
-.clan-card.all > section { grid-column: 1 / -1; border-left: 0; } /* all of a player's awards: over the whole width */
-.clan-card.all > section + section { border-top: 1px solid var(--line); border-left: 0; }
 .clan-card .kv { margin: 4px 0 0; grid-template-columns: 78px 1fr; }
 @media (min-width: 700px) {
   .clan-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -149,7 +146,19 @@ h1 .land + select.input { flex: none; font: 400 13px/1.4 var(--font); letter-spa
 .facts li > .of { flex: none; max-width: 40%; font-size: 10.5px; }
 .facts .of a { color: var(--muted); }
 .facts .of a:hover { color: var(--gold-hi); }
-/* A player's clans */
+/* A player's clans: one card with the title, and "Clans N" as the table's own first header */
+.player-clans { margin-bottom: 14px; }
+.pagetitle + .player-clans > .tbl-wrap { border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
+.player-clans .tbl th { padding: 9px 10px 8px; background: #1a1a1d; border-bottom: 1px solid var(--line); color: var(--muted); vertical-align: baseline; }
+.player-clans .tbl th.clans-h { font-size: 13.5px; color: var(--orange); }
+.player-clans .tbl th.clans-h small { margin-left: 5px; font-size: 11.5px; font-weight: normal; color: var(--muted); }
+.player-clans .tbl td { padding: 7px 10px; }
+.player-clans .tbl th:first-child, .player-clans .tbl td:first-child { padding-left: 18px; }
+.player-clans .tbl th:last-child, .player-clans .tbl td:last-child { padding-right: 18px; }
+@media (max-width: 600px) {
+  .player-clans .tbl th:first-child, .player-clans .tbl td:first-child { padding-left: 14px; }
+  .player-clans .tbl th:last-child, .player-clans .tbl td:last-child { padding-right: 14px; }
+}
 .theirs .name { width: 26%; white-space: normal; overflow-wrap: anywhere; }
 @container main (max-width: 456px) { .theirs .name { width: 30%; } }
 .theirs .clan-cell:not(:has(.flag)) { padding-left: 22px; } /* no flag: its name still under the others */
@@ -158,10 +167,11 @@ h1 .land + select.input { flex: none; font: 400 13px/1.4 var(--font); letter-spa
 .tbl.theirs td.years { white-space: nowrap; }
 .theirs .acts { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
 @container main (max-width: 456px) { .theirs .acts { flex-direction: column; align-items: stretch; } }
-.theirs .game { width: 64px; }
+.theirs .game { width: 64px; white-space: nowrap; }
 .theirs .years { width: 82px; }
 .theirs td.years { color: var(--muted); }
 .theirs .i-game { margin-right: 4px; }
+.theirs .i-game:last-child { margin-right: 0; }
 @media (max-width: 700px) { .facts { font-size: 13px; } }
 /* A member's other buttons, behind the dots */
 .rest { display: inline-flex; gap: 5px; }
