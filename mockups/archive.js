@@ -481,13 +481,13 @@
         const qq = input.value.trim().toLowerCase();
         const rows = L.all.map((r, k) => [r, k + 1]).filter(([r]) => sel.value === 'all' || L.now.has(r[1])).filter(([r]) => !(back && onlyReclaimed) || reclaimed(r)).filter(([r]) => !qq || [r[2], r[3], nameNow(r[1])].some((v) => v && String(v).toLowerCase().includes(qq)));
         paged(el.querySelector('.list'), [
-          { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, ...(L.dare ? [{ h: '', cls: 'c dares' }] : []), { h: 'Rating', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
-          { h: 'Streak', cls: 'num', hide: 'xs' },
+          { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
+          { h: 'Streak', cls: 'num', hide: 'xs' }, ...(L.dare ? [{ h: '', cls: 'c dares' }] : []),
         ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
           `<span class="rank-cell">${place(pos, L.kind === 'cup')}</span>`,
-          `<span class="clan-cell">${clanFlag(r[1], r[4])}${rankedA(r)}</span>`, ...(L.dare ? [L.dare(r[1])] : []),
+          `<span class="clan-cell">${clanFlag(r[1], r[4])}${rankedA(r)}</span>`,
           r[5] == null && L.least.has(r[1]) ? `<span class="rating" title="At least ${rating(L.least.get(r[1]))}: ClanBase hid the rating of number 1">${rating(L.least.get(r[1]))}</span>` : `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
-          streak(r[9]),
+          streak(r[9]), ...(L.dare ? [L.dare(r[1])] : []),
         ] })), { per: 50, cls: 'compact' });
         return;
       }

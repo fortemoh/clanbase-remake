@@ -109,8 +109,8 @@ h1 .land + select.input { flex: none; font: 400 13px/1.4 var(--font); letter-spa
   .scoreboard.versus { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .versus .sb-center { grid-column: auto; order: 0; }
 }
-/* Challenge, on a ladder: a column of its own in front of the rating */
-.tbl .dares { width: 30px; padding-left: 0; padding-right: 0; }
+/* Challenge, on a ladder: a column of its own at the end */
+.tbl .dares { width: 30px; padding-left: 0; padding-right: 8px; }
 .dare { flex: none; display: grid; place-items: center; width: 30px; height: 24px; margin: -3px 0; border: 1px solid transparent; border-radius: 6px; color: #b8921a; }
 .dare:hover, .dare:focus-visible { border-color: var(--gold); color: var(--gold); background: #19191c; }
 .dare.asked { color: #77777f; }
