@@ -395,7 +395,7 @@ def wayback(sources, sid):
 
 
 # The games share one dataset (many clans played more than one of them); every ladder and cup has its game.
-# Breakthrough's one ladder is shown with Allied Assault's (the site has no Breakthrough section).
+# Only Allied Assault and Spearhead are kept; Breakthrough is left out.
 GAME_KEYS = {'MoH: Allied Assault': 'aa', 'MoH: Spearhead': 'sh', 'MoH: Breakthrough': 'bt'}
 GAME_TAGS = {'aa': 'MoHAA', 'sh': 'MoH:SH'}
 GAME_NAMES = {k: name for name, k in GAME_KEYS.items()}
@@ -704,9 +704,11 @@ def more_name(name, region):
 
 
 def covered(r, e):
-    """Every ladder (the ones shown_first() leaves out come after the others), and the international cups ClanBase
+    """Every AA/SH ladder (the ones shown_first() leaves out come after the others), and the international cups ClanBase
     ran itself (EuroCup, OpenCup, NationsCup, SummerCup); hosted cups are left out. A few 2013 cups have no series
     name; those with a hosted-style short name ("MoH 5on5") are treated as hosted."""
+    if game_of(e) not in GAME_TAGS:
+        return False
     if r['kind'] == 'ladder':
         return True
     return shown_first(r, e)
@@ -963,8 +965,7 @@ def main():
         ladders[r['lid']] = (r, e, ladder_name(r, e))
     more = {lid for lid, (r, e, _) in ladders.items() if r['kind'] == 'ladder' and not shown_first(r, e)}  # shown after the others
     dropped = {lid: v for lid, v in ladders.items() if not covered(v[0], v[1]) or (lid in more and lid not in with_data)}
-    ladders = {lid: (r, {**e, 'game': GAME_NAMES['aa']} if game_of(e) == 'bt' else e, name)  # Breakthrough's: with Allied Assault's
-               for lid, (r, e, name) in ladders.items() if lid not in dropped}
+    ladders = {lid: (r, e, name) for lid, (r, e, name) in ladders.items() if lid not in dropped}
     raw_name = {lid: v[2] for lid, v in ladders.items()}  # ClanBase's own name, which awards refer to
 
     def shown_name(lid, r, e, name):
