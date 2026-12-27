@@ -1113,18 +1113,18 @@
     const asked = me?.requests?.find((q) => q.player_id === id);
     const claim = !me || invite ? '' : asked ? (asked.refused ? '' : '<span class="now">Waiting for the admin</span>') : `<a class="btn" href="/account#claim=${id}">This is me</a>`;
     const admin = !!viewer?.user?.owner, editor = (admin || (mine && clans.length)) && clanEditor(id, nick, clans, back, admin);
-    const draw = async (editing = false) => {
+    const draw = async (editing = false, showingLog = false) => {
       const land = landNow(id, P.country);
-      const boxes = await playerBoxes({ nick, edit: editing ? editor.edit : null, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c), hidden: back?.hidden?.includes(Number(c.cid)) })) });
+      const boxes = showingLog ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>${logBox('Find a clan…')}`
+        : await playerBoxes({ nick, edit: editing ? editor.edit : null, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c), hidden: back?.hidden?.includes(Number(c.cid)) })) });
       app.innerHTML = `${frame({
-        actions: youtube(id) + (editor ? editButton(editing) : '') + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user)),
+        actions: youtube(id) + (log.length ? `<button class="${showingLog ? 'btn' : 'btn-ghost'}" id="toggle-log" aria-pressed="${showingLog}">Log</button>` : '') + (editor ? editButton(editing) : '') + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user)),
         crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
         title: `<h1 class="name nick">${editing && admin ? window.cbLand(id, land) : flag(land)}<span>${esc(nick)}</span>${gameIcons(games)}</h1>`,
       })}
-        ${boxes}
-        ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
-        ${logBox('Find a clan…')}` : ''}`;
-      if (log.length) drawLog(log, 25);
+        ${boxes}`;
+      if (showingLog) drawLog(log, 25);
+      app.querySelector('#toggle-log')?.addEventListener('click', () => draw(false, !showingLog));
       wireRename(viewer?.user, id, nick, !back?.user);
       app.querySelector('#invite')?.addEventListener('click', (e) => window.cbInvite(e.target, id, nick, (html) => {
         app.querySelector('.made')?.remove();

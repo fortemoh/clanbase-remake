@@ -182,7 +182,8 @@ input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 .main > .pagetitle:first-child, .crumbs + .pagetitle { margin-top: 0; }
 .pagetitle h1 { font: 400 24px/1.2 var(--font); color: #fff; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
 .pagetitle h1.name { gap: 12px; font-size: 28px; } /* a clan or player: only the name, without a line under it */
-.pagetitle h1.name .i-game { width: 25px; height: 25px; margin: 0 -5px 0 0; } /* as high as the cup */
+.pagetitle h1.name .i-game { width: 24px; height: 24px; margin: 0 -5px 0 0; } /* matches the 24px flag */
+.pagetitle h1.name > .flag, .pagetitle h1.name > .land, .pagetitle h1.name > .i-game, .pagetitle h1.name > .clan-tag { position: relative; top: .06em; } /* optically centred on cap height, matching the baseline cup */
 .pagetitle .clan-tag { flex: none; padding: 1px 7px; border: 1px solid #45454c; border-radius: 6px; font-size: 13px; letter-spacing: 0; color: var(--muted); }
 .pagetitle h1.nick { font-weight: 700; }
 .pagetitle h1 .gi { height: 20px; min-width: 28px; font-size: 10px; }
@@ -740,7 +741,6 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
   a:has(+ .cb-cup) { padding-right: 1.6em; }
   a + .cb-cup { margin-left: -1.18em; width: 1.2em; object-fit: contain; object-position: left; } /* as wide as what it takes back, or the name breaks too soon */
 }
-@container main (min-width: 701px) { .clan-cell > .cb-cup { position: relative; top: -1px; } } /* in the middle of the row otherwise */
 .squad-h { margin: 14px 0 6px; font: 700 11px/1.3 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--amber); }
 .squad-h .dim { font: 10.5px var(--font); letter-spacing: 0; text-transform: none; }
 /* Member list: names A to Z (leader in bold), down the left column, then the right */
