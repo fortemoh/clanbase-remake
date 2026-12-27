@@ -268,3 +268,40 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 #step .btn { flex: none; }
 .lead { max-width: 68ch; margin: 14px 0 12px; font-size: 13.5px; line-height: 1.6; color: #e2e2e6; }
 @media (max-width: 700px) { #step { flex-wrap: wrap; width: calc(100% - 24px); } #step p { flex-basis: 100%; } #step .btn { flex: 1; text-align: center; } .lead { font-size: 14.5px; } }
+
+/* Sidebar: My clans folded into Menu, and Challenge a clan at the top of Competitions */
+#my-menu { display: contents; }
+.menu-div { height: 1px; margin: 9px -14px 0; background: var(--line-soft); }
+.menu h4 { display: flex; align-items: baseline; gap: 6px; }
+.menu-div + h4 { margin-top: 8px; }
+.menu h4 small { font-size: 11px; font-weight: normal; color: var(--muted); }
+.my-clans a { display: flex; align-items: center; }
+.my-clans a[hidden] { display: none; }
+.my-clans .cn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.my-clans .me-dot { flex: none; margin-left: 5px; }
+.menu-more { display: block; width: calc(100% + 16px); margin: 2px -8px 0; padding: 2px 8px; border: 0; border-radius: 5px; background: none; font: 11px/1.55 var(--font); color: var(--muted); text-align: left; cursor: pointer; }
+.menu-more:hover, .menu-more:focus-visible { background: #2e2e33; color: var(--gold-hi); }
+.mob-clans, .mob-drawer { display: none; }
+
+.side-dare { margin: -4px -14px 8px; padding: 0 14px 8px; border-bottom: 1px solid var(--line-soft); }
+.side-dare a { display: flex; align-items: center; gap: 9px; padding: 4px 8px; margin: 0 -8px; border-radius: 5px; font-size: 11.5px; font-weight: bold; }
+.side-dare a:hover { background: #2e2e33; }
+.side-dare a.active { color: #fff; background: linear-gradient(90deg, rgba(255, 204, 0, .16), transparent); box-shadow: inset 2px 0 0 var(--gold); }
+.side-dare svg { flex: none; color: #d4b43a; }
+.side-dare a:hover svg { color: var(--gold-hi); }
+.side-dare a.active svg { color: var(--gold); }
+
+@media (max-width: 700px) {
+  .mob-clans { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 9px 7px; border: 0; background: none; font: 13px/1.55 var(--font); color: var(--gold); cursor: pointer; }
+  .mob-clans small { font-size: 11px; color: var(--muted); }
+  .mob-clans .chev { font-size: 10px; color: var(--muted); }
+  .mob-clans.active, .mob-clans.open { color: #fff; box-shadow: inset 0 -2px 0 var(--gold); }
+  .mob-drawer:not([hidden]) { display: flex; flex-wrap: wrap; gap: 5px 6px; flex: 1 0 100%; padding: 6px 4px 8px; border-top: 1px solid var(--line-soft); }
+  #site-menu .mob-drawer a { display: inline-flex; align-items: center; max-width: 100%; margin: 0; padding: 4px 8px; border: 1px solid #2a2a30; border-radius: 5px; background: #17171a; font-size: 12px; }
+  #site-menu .mob-drawer a .cn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #site-menu .mob-drawer a .me-dot { flex: none; margin-left: 5px; }
+  #site-menu .mob-drawer a.active { color: #fff; border-color: var(--gold); background: rgba(255, 204, 0, .12); box-shadow: none; }
+  .side-dare { margin: 0; padding: 0; border-bottom: 1px solid var(--line-soft); }
+  .side-dare a { margin: 0; padding: 9px 7px; border-radius: 0; font-size: 13px; }
+  .side-dare a.active { background: none; box-shadow: inset 0 -2px 0 var(--gold); }
+}

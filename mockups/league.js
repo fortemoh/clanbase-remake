@@ -109,6 +109,8 @@
       <b class="score">${sc ? (away ? sc.reverse() : sc).join('–') : ''}</b>${me ? `<a class="btn btn-xs" href="${cbUrl.war(w.id)}">${esc(text)}</a>` : `<span class="state">${esc(text)}</span>`}</li>`; // yours to do: a button
   }).join('')}</ul>`;
 
+  const SWORDS = '<svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.500L12.6 12.600M15.5 2.500L5.4 12.600M10 14.600L14.6 10M3.4 10L8 14.600M12.8 12.800L15.7 15.700M5.2 12.800L2.3 15.7"/></svg>';
+
   function header(me) {
     const box = document.querySelector('.mast-actions');
     if (!box) return;
@@ -117,9 +119,15 @@
       el.hidden = !!me.user?.ready;
       if (me.user) el.textContent = me.requests.some((q) => !q.refused) ? 'See your request' : 'Choose your player';
     });
+    const wasDeskOpen = document.getElementById('my-clans-more')?.getAttribute('aria-expanded') === 'true';
+    const wasMobOpen = document.getElementById('my-clans-toggle')?.getAttribute('aria-expanded') === 'true';
     document.getElementById('my-menu')?.remove();
+    document.getElementById('side-dare')?.remove();
+    const here = document.body.dataset.archive === 'clan' ? Number(params.get('id')) : null;
+    const searchLink = document.querySelector(`#site-menu a[href="${cbUrl.search()}"]`);
+    if (searchLink && here) searchLink.classList.add('active');
     if (!me.user) { box.innerHTML = `<a class="btn" href="${esc(loginUrl())}">Log in</a>`; return; }
-    const dot = (n, title) => (n ? ` <span class="me-dot" title="${title}">${n}</span>` : '');
+    const dot = (n, title, cls = '') => (n ? ` <span class="me-dot${cls ? ` ${cls}` : ''}" title="${title}">${n}</span>` : '');
     const admin = me.user.owner ? `<a class="btn-ghost" href="/admin">Admin${dot(me.user.todo, 'Waiting for you')}</a>` : '';
     if (!me.user.ready) {
       const asked = me.requests.some((q) => !q.refused);
@@ -143,12 +151,46 @@
     forums?.querySelector('.me-dot')?.remove();
     if (me.user.answers) forums?.insertAdjacentHTML('beforeend', ` <span class="me-dot always" title="New replies to you">${me.user.answers}</span>`);
 
-    // Your clans, at the top of the menu
-    const here = document.body.dataset.archive === 'clan' ? Number(params.get('id')) : null;
-    document.getElementById('site-menu')?.insertAdjacentHTML('afterbegin', `<section class="panel" id="my-menu">
-      <h3 class="panel-h">My ClanBase</h3>
-      <nav class="panel-b menu"><a href="/account" class="lg${document.body.dataset.page === 'account' ? ' active' : ''}">My account${dot(invited, 'Invitations')}</a>${me.clans.some((k) => k.leader && k.lids.length) ? `<a href="/challenge"${document.body.dataset.page === 'challenge' ? ' class="active"' : ''}>Challenge<span class="lg"> a clan</span></a>` : ''}
-      ${me.clans.length ? `<h4>My clans</h4>${me.clans.map((k) => `<a href="${cbUrl.clan(k.id)}"${k.id === here ? ' class="active"' : ''}>${esc(k.name)}${cup(k.id)}${dot(mine(k), 'Waiting for you')}</a>`).join('')}` : ''}</nav></section>`);
+    // Your clans, folded into Menu: waiting items first, then clans you lead, then A to Z (top 5 on desktop, 1-tap drawer on phone)
+    if (me.clans.length) {
+      const SHOW = 5;
+      const clans = [...me.clans].sort((a, b) => (mine(b) > 0) - (mine(a) > 0) || (b.leader ? 1 : 0) - (a.leader ? 1 : 0) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+      const ownIdx = clans.findIndex((k) => k.id === here);
+      if (searchLink && ownIdx >= 0) searchLink.classList.remove('active');
+      const open = wasDeskOpen || ownIdx >= SHOW;
+      const more = clans.length > SHOW && clans.some((k, i) => i >= SHOW && !mine(k));
+      const row = (k, i, mob) => {
+        const hide = !mob && !open && i >= SHOW && !mine(k) ? ' hidden' : '';
+        return `<a href="${cbUrl.clan(k.id)}"${k.id === here ? ' class="active"' : ''} title="${esc(k.name)}"${hide}><span class="cn">${esc(k.name)}</span>${cup(k.id)}${dot(mine(k), 'Waiting for you', mob ? 'always' : '')}</a>`;
+      };
+      document.querySelector('#site-menu .menu')?.insertAdjacentHTML('beforeend', `<div id="my-menu">
+        <div class="menu-div lg"></div>
+        <h4 class="lg">My clans <small>${clans.length}</small></h4>
+        <div class="my-clans lg">${clans.map((k, i) => row(k, i, false)).join('')}${more ? `<button type="button" class="menu-more" id="my-clans-more" aria-expanded="${open}">${open ? 'Show fewer' : `All ${clans.length} clans »`}</button>` : ''}</div>
+        <button type="button" class="mob-clans${ownIdx >= 0 ? ' active' : ''}${wasMobOpen ? ' open' : ''}" id="my-clans-toggle" aria-expanded="${wasMobOpen}">My clans <small>${clans.length}</small> <span class="chev" aria-hidden="true">${wasMobOpen ? '▴' : '▾'}</span></button>
+        <div class="mob-drawer" id="my-clans-drawer"${wasMobOpen ? '' : ' hidden'}>${clans.map((k, i) => row(k, i, true)).join('')}</div>
+      </div>`);
+      document.getElementById('my-clans-more')?.addEventListener('click', (e) => {
+        const b = e.currentTarget, show = b.getAttribute('aria-expanded') !== 'true';
+        b.setAttribute('aria-expanded', String(show));
+        b.textContent = show ? 'Show fewer' : `All ${clans.length} clans »`;
+        document.querySelectorAll('#my-menu .my-clans a').forEach((a, i) => { a.hidden = !show && i >= SHOW && !mine(clans[i]); });
+      });
+      document.getElementById('my-clans-toggle')?.addEventListener('click', (e) => {
+        const b = e.currentTarget, drawer = document.getElementById('my-clans-drawer');
+        const show = b.getAttribute('aria-expanded') !== 'true';
+        b.setAttribute('aria-expanded', String(show));
+        b.classList.toggle('open', show);
+        b.querySelector('.chev').textContent = show ? '▴' : '▾';
+        drawer.hidden = !show;
+      });
+    }
+
+    // Challenge a clan: at the top of Competitions for leaders of a clan on a ladder
+    if (me.clans.some((k) => k.leader && k.lids.length)) {
+      document.querySelector('#site-menu .comp')?.insertAdjacentHTML('afterbegin',
+        `<div class="side-dare" id="side-dare"><a href="/challenge"${document.body.dataset.page === 'challenge' ? ' class="active"' : ''}>${SWORDS}<span>Challenge a clan</span></a></div>`);
+    }
   }
 
   // The front page: the old clans someone runs again, those with a cup or ladder award, and the players who have their old account back
