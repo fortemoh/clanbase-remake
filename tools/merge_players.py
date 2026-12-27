@@ -24,6 +24,7 @@ PLAYER_MERGES = {
     # ANGERANT is Medion, Med- and dynamiC, all from the United Kingdom, and )zeyalz is reyalz (their two old pages are in same_players.json)
     **dict.fromkeys(('hid:3293579', 'pid:5936303', 'pid:3776045', 'pid:4031583', 'pid:3578196', 'pid:4031925', 'pid:3389843', 'pid:3949784', 'pid:3594563'), 'hid:2944196'),
     'pid:4545419': 'hid:2363860',
+    'pid:4575329': 'hid:2898266',  # 6s.spuD! (2005, in 984805 -> Sixth Sense^) into spud (UK), by request
     # gimba (2006-2007) is raise, and reaXion (2004-2005) is pscl
     **dict.fromkeys(('pid:5192492', 'pid:5080586', 'pid:5862434', 'pid:5953983', 'pid:5849597', 'pid:5246824', 'pid:5519508'), 'hid:3086536'),
     'pid:3518734': 'pid:5219549', 'pid:4590850': 'pid:5219549',
@@ -922,6 +923,8 @@ def move_clans(out, src, dst, cids, drop=()):
     drop: clans of both, where only the entry of dst stays."""
     pages = {f: load(f) for f in {shard(out, src), shard(out, dst)}}
     S, T = pages[shard(out, src)][src], pages[shard(out, dst)][dst]
+    if 'moved' in S or 'moved' in T:
+        return False
     moving = [c for c in S['clans'] if c['cid'] in cids]
     if not moving:
         return False
