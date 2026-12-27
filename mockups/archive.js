@@ -69,9 +69,9 @@
     sh: { name: 'Spearhead', icon: '/img/mohaa-spearhead.svg', index: 'index-sh.json', forum: 'forum-index-sh.json' },
   };
   const gi = (g) => `<img class="i-game" src="${(GAMES[g] || GAMES.aa).icon}" alt="">`;
+  const gameIcons = (gs) => (gs || []).map((g) => `<img class="i-game" src="${(GAMES[g] || GAMES.aa).icon}" alt="${GAMES[g]?.name || ''}" title="${GAMES[g]?.name || ''}">`).join(''); // in a clan's or player's title
   const homeUrl = (g, q = '') => `${cbUrl.game(g)}${q ? `?${q}` : ''}`;
   const sizes = (s) => s.replace(' - ', ' – '); // '4vs4 - 12vs12'
-  const gameList = (gs) => (gs && gs.length ? gs : ['aa']).map((g) => `${gi(g)}${GAMES[g].name}`).join(' · ');
   let game = 'aa';
   let icon = '';
   let crumbsBase = '';
@@ -693,7 +693,7 @@
     const tab = (v, label, n) => `<a href="${cbUrl.clan(id, v)}"${v === view ? ' class="on"' : ''}>${label}${n ? ` <em>${num(n)}</em>` : ''}</a>`;
     const top = (name, actions = '') => frame({
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › ${view === 'home' ? `<span>${esc(name)}</span>` : `<a href="${cbUrl.clan(id)}">${esc(name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
-      title: `<h1 class="name">${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span>${C.tag && C.tag !== name ? `<small class="clan-tag" title="Tag">${esc(C.tag)}</small>` : ''}${[[T?.clan.killed, 'No longer active'], [C.solo, '1on1 account', 'One player’s own account'], [C.source, C.source, `Known from ${C.source}${C.founded ? `, founded ${C.founded}` : ''}`]].filter((x) => x[0]).map(([, what, why = '']) => `<small class="clan-tag" title="${esc(why)}">${esc(what)}</small>`).join('')}${(C.games || []).map((g) => `<img class="i-game" src="${(GAMES[g] || GAMES.aa).icon}" alt="${GAMES[g]?.name || ''}" title="${GAMES[g]?.name || ''}">`).join('')}</h1>`,
+      title: `<h1 class="name">${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span>${C.tag && C.tag !== name ? `<small class="clan-tag" title="Tag">${esc(C.tag)}</small>` : ''}${[[T?.clan.killed, 'No longer active'], [C.solo, '1on1 account', 'One player’s own account'], [C.source, C.source, `Known from ${C.source}${C.founded ? `, founded ${C.founded}` : ''}`]].filter((x) => x[0]).map(([, what, why = '']) => `<small class="clan-tag" title="${esc(why)}">${esc(what)}</small>`).join('')}${gameIcons(C.games)}</h1>`,
       actions: ((at) => at && `<span class="logos">${at}</span>`)(places()) + actions,
       tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
@@ -990,14 +990,14 @@
   // best awards of those clans. clans: [{cid, clan, nick, first, last, leads}], without dates for one they are only in here
   // The clans they put away (hidden) are in a section of their own at the end, folded in, and what those won is left out.
   // edit: (clan) => [a pen to go after the name, buttons], while the page is edited; pick: with their country to press
-  async function playerBoxes({ nick, country, games, id, clans, user, solo = [], edit, pick }) {
+  async function playerBoxes({ nick, id, clans, user, solo = [], edit }) {
     const { countries = [], clans: facts = {}, awards = {} } = await window.cbFetch(window.cbDataUrl('clan-facts.json', '/')).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); // backend/extract.mjs
     const year = (d) => (d || '').slice(0, 4), till = (y) => (y > '2025' ? 'now' : y), span = (a, b) => (till(a) === till(b) ? till(a) : `${a}–${till(b)}`); // (Forte's own list is of today; the last cup was in 2025)
     const seen = clans.flatMap((c) => [year(c.first), year(c.last)]).filter((y) => y && y <= '2013').sort(); // when ClanBase closed
-    const profile = [['Nick', esc(nick)], ['Country', pick ? `${window.cbLand(id, country)}<span>${esc(country || 'Not shown')}</span>` : country && `${flag(country)}${esc(country)}`], [(games || []).length > 1 ? 'Games' : 'Game', games && gameList(games)],
-      ['ClanBase ID', id.startsWith('hid') && id.slice(4)], ['On ClanBase', seen.length && span(seen[0], seen.at(-1))], ['Last seen', lastSeen(user)]].filter(([, v]) => v);
+    // The card under the title, as on a clan's page. The nick, flag and games are in the title
+    const profile = [['Clans', clans.filter((c) => !c.hidden).length], ['On ClanBase', seen.length && span(seen[0], seen.at(-1))], ['Last seen', lastSeen(user)], ['ClanBase ID', id.startsWith('hid') && id.slice(4)]].filter(([, v]) => v);
 
-    const room = Math.max(4, profile.length);
+    const room = 4;
     // A clan both ClanBase and ScrimBase had: who was in it on one of them only doesn't get what it won years before or after
     const then = (c, a) => !a[4] || !c.last || !((c.first > '2014' && a[4] < '2014') || (c.last < '2014' && a[4] > '2014'));
     const won = [...clans.filter((c) => !c.hidden), ...solo].flatMap((c) => (awards[c.cid] || []).filter((a) => then(c, a)).map((a) => [...a, c])) // [GIF, name, ladder or cup, 1: first league, date, clan]: by importance (byImportance)
@@ -1012,12 +1012,13 @@
         [...played].map((g) => gi(g === 's' ? 'sh' : 'aa')).join(''), c.first ? span(year(c.first), year(c.last)) : 'now', ...(edit ? [out] : [])]; });
     const clanList = (list) => table([{ h: 'Clan' }, { h: 'Name', cls: 'name' }, { h: 'Game', cls: 'game', hide: 'xs' }, { h: 'Years', cls: 'years', hide: edit && 'xs' }, ...(edit ? [{ h: '', cls: 'num' }] : [])], rows(list), 'compact theirs');
     const shown = clans.filter((c) => !c.hidden), away = clans.filter((c) => c.hidden);
-    return `<div class="overview with-${won.length ? 1 : 0}"><section><h3 class="sec-h">Profile</h3>${kv(profile)}</section>
-        ${won.length ? `<section><h3 class="sec-h">Awards <small>${won.length}</small>${won.length > room ? '<button class="r as-link" id="all-awards">All awards »</button>' : ''}</h3><ul class="facts">${list.join('')}</ul></section>` : ''}</div>
+    const cols = [profile.length && `<h3 class="sec-h">Profile</h3><ul class="facts">${profile.map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('')}</ul>`,
+      won.length && `<h3 class="sec-h">Awards <small>${won.length}</small>${won.length > room ? '<button class="r as-link" id="all-awards">All awards »</button>' : ''}</h3><ul class="facts">${list.join('')}</ul>`].filter(Boolean);
+    return `${cols.length ? `<div class="clan-card with-${cols.length}">${cols.map((x) => `<section>${x}</section>`).join('')}</div>` : ''}
       ${shown.length ? `<h3 class="sec-h">Clans <small>${shown.length}</small></h3>${clanList(shown)}` : ''}
       ${away.length ? `<details class="were"${edit ? ' open' : ''}><summary class="sec-h">Hidden clans <small>${away.length}</small></summary>${clanList(away)}</details>` : ''}`;
   }
-  const wireAwards = () => app.querySelector('#all-awards')?.addEventListener('click', (e) => { app.querySelectorAll('.facts [hidden]').forEach((li) => { li.hidden = false; }); e.target.remove(); });
+  const wireAwards = () => app.querySelector('#all-awards')?.addEventListener('click', (e) => { app.querySelectorAll('.facts [hidden]').forEach((li) => { li.hidden = false; }); e.target.closest('.clan-card').classList.add('all'); e.target.remove(); });
   // Your own page, or with `player` any, for the admin: `old` when nobody has it
   const wireRename = (user, player, nick, old) => {
     app.querySelector('#rename')?.addEventListener('click', (e) => window.cbRename(e.target, user));
@@ -1084,7 +1085,7 @@
     const admin = !!me?.user?.owner, mine = me?.user?.id === R.user.id, editor = (admin || (mine && clans.length)) && clanEditor(id, nick, clans, R, admin);
     const draw = async (editing = false) => {
       const land = landNow(id, country);
-      const boxes = await playerBoxes({ nick, country: land, id, user: R.user, edit: editing ? editor.edit : null, pick: editing && admin, clans: clans.map((c) => ({ ...c, nick: R.names?.[c.cid], hidden: R.hidden?.includes(Number(c.cid)) })) });
+      const boxes = await playerBoxes({ nick, id, user: R.user, edit: editing ? editor.edit : null, clans: clans.map((c) => ({ ...c, nick: R.names?.[c.cid], hidden: R.hidden?.includes(Number(c.cid)) })) });
       app.innerHTML = `${frame({
         actions: (editor ? editButton(editing) : '') + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : `${admin ? renameAny : ''}${writeTo(me, R.user)}`),
         crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
@@ -1136,11 +1137,11 @@
     const admin = !!viewer?.user?.owner, editor = (admin || (mine && clans.length)) && clanEditor(id, nick, clans, back, admin);
     const draw = async (editing = false) => {
       const land = landNow(id, P.country);
-      const boxes = await playerBoxes({ nick, country: land, games, id, solo, user: back?.user, edit: editing ? editor.edit : null, pick: editing && admin, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c), hidden: back?.hidden?.includes(Number(c.cid)) })) });
+      const boxes = await playerBoxes({ nick, id, solo, user: back?.user, edit: editing ? editor.edit : null, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c), hidden: back?.hidden?.includes(Number(c.cid)) })) });
       app.innerHTML = `${frame({
         actions: youtube(id) + (editor ? editButton(editing) : '') + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user)),
         crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
-        title: `<h1 class="name nick">${editing && admin ? window.cbLand(id, land) : flag(land)}<span>${esc(nick)}</span></h1>`,
+        title: `<h1 class="name nick">${editing && admin ? window.cbLand(id, land) : flag(land)}<span>${esc(nick)}</span>${gameIcons(games)}</h1>`,
       })}
         ${boxes}
         ${log.length ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>
@@ -1150,7 +1151,7 @@
       wireRename(viewer?.user, id, nick, !back?.user);
       app.querySelector('#invite')?.addEventListener('click', (e) => window.cbInvite(e.target, id, nick, (html) => {
         app.querySelector('.made')?.remove();
-        app.querySelector('.pagetitle').insertAdjacentHTML('afterend', `<div class="form made" style="max-width:none;margin-top:14px">${html}</div>`);
+        (app.querySelector('.clan-card') || app.querySelector('.pagetitle')).insertAdjacentHTML('afterend', `<div class="form made" style="max-width:none;margin-top:14px">${html}</div>`);
         return app.querySelector('.made');
       }));
       if (editor) editor.wire(editing, draw);

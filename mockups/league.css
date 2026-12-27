@@ -116,8 +116,6 @@ h1 .land + select.input { flex: none; font: 400 13px/1.4 var(--font); letter-spa
 .dare.asked { color: #77777f; }
 .dare.planned { color: var(--win); }
 /* On top of a clan's page: General, its ladders and its best awards, next to each other where they fit */
-.overview > section { min-width: 0; }
-.overview .kv { margin: 0; }
 /* A clan's ladders and awards are part of the title's box: one card */
 .pagetitle:has(+ .clan-card) { margin-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
 .clan-card { margin-bottom: 14px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); background: #1b1b1e; }
@@ -128,6 +126,9 @@ h1 .land + select.input { flex: none; font: 400 13px/1.4 var(--font); letter-spa
 .clan-card .facts { margin: 0 -8px; border: 0; border-radius: 0; background: none; }
 .clan-card .facts li, .clan-card .facts li:first-child { min-height: 29px; padding: 2px 8px; border-top: 1px solid #29292d; }
 .clan-card .facts li:first-child { border-top: 0; }
+.clan-card .facts li > b { color: #fff; }
+.clan-card.all > section { grid-column: 1 / -1; border-left: 0; } /* all of a player's awards: over the whole width */
+.clan-card.all > section + section { border-top: 1px solid var(--line); border-left: 0; }
 .clan-card .kv { margin: 4px 0 0; grid-template-columns: 78px 1fr; }
 @media (min-width: 700px) {
   .clan-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -161,21 +162,6 @@ h1 .land + select.input { flex: none; font: 400 13px/1.4 var(--font); letter-spa
 .theirs .years { width: 82px; }
 .theirs td.years { color: var(--muted); }
 .theirs .i-game { margin-right: 4px; }
-@container main (min-width: 560px) {
-  .overview:not(.with-0) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; }
-  .pagetitle + .overview:not(.with-0), .form[hidden] + .overview:not(.with-0) { margin-top: -14px; } /* a grid's space doesn't melt into the title's */
-  .overview.with-2 > :last-child { grid-column: 1 / -1; }
-}
-@container main (min-width: 560px) and (max-width: 839px) { /* the awards under the other two, in two columns */
-  .overview.with-2 > :last-child .facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .overview.with-2 > :last-child .facts li:nth-child(2) { border-top: 0; }
-}
-@container main (min-width: 840px) {
-  .overview.with-2 { grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr) minmax(0, 1fr); }
-  .overview.with-2.buttons { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, .9fr); } /* Join and Leave need room */
-  .overview.with-2 > :last-child { grid-column: auto; }
-  .overview.with-2 .kv { grid-template-columns: 98px 1fr; }
-}
 @media (max-width: 700px) { .facts { font-size: 13px; } }
 /* A member's other buttons, behind the dots */
 .rest { display: inline-flex; gap: 5px; }
