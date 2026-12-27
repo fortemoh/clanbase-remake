@@ -172,15 +172,15 @@
 
   // Which old player pages are someone's again: page -> { id, nick, country } of the account
   const whoIsBack = async () => new Map(((await window.cbLive('clans'))?.back || []).map(([page, id, nick, country]) => [page, { id, nick, country }]));
-  // The people on an old clan's list as they are today: whoever is back goes by the nick they use now, unless they have one for this
-  // clan (names), and by their country now; the admin can have changed anyone else's (flags). Someone with several old accounts on it is there once; with `all` every one of them stays, to edit the list
+  // The people on an old clan's list as they are today: each keeps the nick they used in this clan, unless changed here (names),
+  // and goes by their country now; the admin can have changed anyone else's (flags). Someone with several old accounts on it is there once; with `all` every one of them stays, to edit the list
   window.cbToday = async (people, names = {}, all = false) => {
     const back = await whoIsBack(), once = new Map(), flags = new Map((await window.cbLive('clans'))?.flags || []);
     return people.map((p) => {
       const now = back.get(p[0]), first = !all && now && once.get(now.id);
       if (!now) return flags.has(p[0]) ? Object.assign([...p], { 2: flags.get(p[0]) }) : p;
       if (first) { first.ids.push(p[0]); first[4] ||= p[4]; return null; }
-      const today = Object.assign([...p], { 1: names[`user:${now.id}`] || names[p[0]] || now.nick, 2: now.country === undefined ? p[2] : now.country, ids: [p[0]] });
+      const today = Object.assign([...p], { 1: names[`user:${now.id}`] || names[p[0]] || p[1] || now.nick, 2: now.country === undefined ? p[2] : now.country, ids: [p[0]] });
       once.set(now.id, today);
       return today;
     }).filter(Boolean);
@@ -574,8 +574,9 @@
       return first + (others.length < 2 ? others.join('') : `<button class="btn-ghost btn-xs more" aria-expanded="false" title="More" aria-label="More for ${esc(nick)}">⋯</button><span class="rest" hidden>${others.join('')}</span>`);
     };
     const kick = (m) => (m.id === T.me ? '' : `<button class="btn-ghost btn-xs danger member" data-user="${m.id}" data-do="remove" data-nick="${esc(m.nick)}">Kick</button>`);
-    // Everyone can go by another nick in this clan only, and the admin can give them one; or it's what the clan called them before they had an account
-    const nickOf = (m) => T.names[`user:${m.id}`] || m.players.map((x) => T.names[x]).find(Boolean) || m.nick;
+    // Everyone can go by another nick in this clan only, and the admin can give them one; otherwise the nick they had in this clan on ClanBase, or their account's
+    const was = new Map((C?.roster || []).filter((p) => p[0] && p[1]).map((p) => [p[0], p[1]]));
+    const nickOf = (m) => T.names[`user:${m.id}`] || m.players.map((x) => T.names[x]).find(Boolean) || m.players.map((x) => was.get(x)).find(Boolean) || m.nick;
     const memberRow = (m) => row(`${player({ ...m, nick: nickOf(m) })}${!editing ? '' : m.id === T.me ? pen('data-me="1"', nickOf(m)) : full && admin ? pen(`data-user="${m.id}"`, nickOf(m)) : ''}`, !editing || (!many && !admin) ? '' : !full ? (m.leader ? '' : kick(m))
       : more(nickOf(m), '', m.leader && leaders < 2 ? '' : `<button class="btn-ghost btn-xs member" data-user="${m.id}" data-do="${m.leader ? 'member' : 'leader'}">${m.leader ? 'Demote' : 'Make leader'}</button>`, kick(m)), `user:${m.id}`);
     const openRow = (m) => row(`${player(m)} <span class="${m.asked ? 'now' : 'dim'}">${m.asked ? 'wants to join' : 'invited'}</span>`, m.asked
@@ -691,7 +692,7 @@
     click('.old-kick', async (b) => { if (confirm(`Kick ${b.dataset.nick} from the clan?`)) await go('member', { player: b.dataset.player, do: 'remove' }); });
     click('.pen.nick', async (b) => {
       const own = !!b.dataset.me, user = own ? T.me : Number(b.dataset.user); // (the admin renames a whole account on the player's page)
-      const nick = prompt(own ? 'Your nick in this clan only. Leave it empty for the one of your account.' : user ? 'New nick in this clan only. Leave it empty for the one of their account.' : 'New nick in this clan. Leave it empty for the original one.', b.dataset.nick);
+      const nick = prompt(own ? 'Your nick in this clan only. Leave it empty for the original one.' : 'New nick in this clan only. Leave it empty for the original one.', b.dataset.nick);
       if (nick == null || nick.trim() === b.dataset.nick) return;
       if (user) return void await go('member', { user, do: 'rename', nick: nick.trim() });
       await go('member', { player: b.dataset.player, do: 'rename', nick });
