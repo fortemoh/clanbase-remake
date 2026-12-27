@@ -51,14 +51,18 @@
   // Runs a button's or form's work once, and shows what went wrong under it
   const run = async (el, work) => {
     const box = el.closest('form, .acts, .link-row') || el;
+    if (box.dataset.busy) return;
+    box.dataset.busy = '1';
     const buttons = [...box.querySelectorAll('button'), ...(el.matches('button') ? [el] : [])];
     if (box.nextElementSibling?.matches('.msg')) box.nextElementSibling.remove();
     buttons.forEach((b) => { b.disabled = true; });
     try { await work(); } catch (e) {
       if (box.nextElementSibling?.matches('.msg')) box.nextElementSibling.remove();
       box.insertAdjacentHTML('afterend', `<p class="msg" role="alert">${esc(e.message)}</p>`);
+    } finally {
+      delete box.dataset.busy;
+      buttons.forEach((b) => { b.disabled = false; });
     }
-    buttons.forEach((b) => { b.disabled = false; });
   };
   const click = (sel, work) => $$(sel).forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); run(el, () => work(el)); }));
   const submit = (sel, work) => $$(sel).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); run(f, () => work(Object.fromEntries(new FormData(f)), f)); }));
@@ -1060,14 +1064,22 @@
       chat.innerHTML = T.messages.length ? T.messages.map((m) => `<div class="say${m.mine ? ' mine' : ''}"><p>${esc(m.text)}</p><time>${day(m.sent)}</time></div>`).join('') : '<p class="none">No messages yet.</p>';
       if (low) chat.scrollTop = chat.scrollHeight;
       if (document.visibilityState !== 'visible' || !T.messages.some((m) => m.unread)) return;
-      await api(`messages/${id}/seen`, { last: T.messages.at(-1).id });
-      header(await api('me'));
+      try {
+        await api(`messages/${id}/seen`, { last: T.messages.at(-1).id });
+        T.messages.forEach((m) => { m.unread = false; });
+        header(await api('me'));
+      } catch { /* no connection: try again next poll */ }
     };
+    let looking = false;
     const look = async () => {
-      const now = await api(`messages/${id}`).catch(() => null); // no connection: next time
-      if (!now || (JSON.stringify(now.messages) === JSON.stringify(T.messages) && !now.messages.some((m) => m.unread))) return;
-      T = now;
-      await draw();
+      if (looking) return;
+      looking = true;
+      try {
+        const now = await api(`messages/${id}`).catch(() => null); // no connection: next time
+        if (!now || (JSON.stringify(now.messages) === JSON.stringify(T.messages) && !now.messages.some((m) => m.unread))) return;
+        T = now;
+        await draw();
+      } finally { looking = false; }
     };
     await draw();
     chat.scrollTop = chat.scrollHeight;

@@ -67,16 +67,22 @@ export async function clanInvite(c, id) {
 }
 export async function uninvite(c) { await c.db.run('DELETE FROM invites WHERE player_id = ?', playerId(c)); }
 
-// Takes an old account back. Someone left with no old account and no clan chooses again.
+// Takes an old account back, drops them from old clans that came from it, and resets them if no account or clan stays.
 export async function unclaim(c) {
   const id = playerId(c);
   const x = await c.db.one('SELECT user_id FROM claims WHERE player_id = ?', id);
   if (!x) return;
-  await c.db.batch([
-    ['DELETE FROM claims WHERE player_id = ?', id],
-    [`UPDATE users SET ready = 0, nick = discord_name, country = NULL, created = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM claims WHERE user_id = users.id)
-      AND NOT EXISTS (SELECT 1 FROM members WHERE user_id = users.id)`, c.now, x.user_id],
+  await c.db.run('DELETE FROM claims WHERE player_id = ?', id);
+  const [P, rest, mems] = await Promise.all([
+    archivePlayer(c, id),
+    c.db.all('SELECT player_id FROM claims WHERE user_id = ?', x.user_id),
+    c.db.all('SELECT clan_id FROM members WHERE user_id = ? AND clan_id < ?', x.user_id, FIRST_CLAN),
   ]);
+  const oldCids = new Set((P?.clans || []).map((k) => k.cid));
+  const keepCids = new Set((await Promise.all(rest.map((r) => archivePlayer(c, r.player_id)))).flatMap((p) => (p?.clans || []).map((k) => k.cid)));
+  for (const { clan_id } of mems) if (oldCids.has(clan_id) && !keepCids.has(clan_id)) await drop(c, clan_id, x.user_id, true);
+  await c.db.run(`UPDATE users SET ready = 0, nick = discord_name, country = NULL, created = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM claims WHERE user_id = users.id)
+    AND NOT EXISTS (SELECT 1 FROM members WHERE user_id = users.id)`, c.now, x.user_id);
 }
 
 // Close a clan (it disappears from the live pages; an old one goes back to its archived self),
@@ -92,7 +98,7 @@ export async function clan(c) {
       ['DELETE FROM added WHERE clan_id = ?', id],
       ['DELETE FROM facts WHERE clan_id = ?', id],
       ['DELETE FROM members WHERE clan_id = ?', id],
-      ['UPDATE clans SET removed = 1 WHERE id = ?', id],
+      ['UPDATE clans SET removed = 1, join_token = ? WHERE id = ?', token(), id],
     ]);
   } else if (c.body.do === 'open') {
     // An old clan can be taken over again; a new one has nobody left, so it goes to the admin

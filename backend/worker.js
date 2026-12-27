@@ -96,7 +96,7 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 // address there. Ten minutes at most, for changes made in the database by hand. (On your own computer there is no such place.)
 async function kept(c, ctx, answer) {
   const store = globalThis.caches?.default;
-  if (!store || c.url.searchParams.has('ids')) return json(await answer()); // ?ids=: about who asks
+  if (!store || (c.url.pathname === '/api/clans' && c.url.searchParams.has('ids'))) return json(await answer()); // ?ids=: about who asks
   const now = await c.db.one('SELECT n FROM stamp');
   const at = `${c.url.origin}${c.url.pathname}?game=${c.url.searchParams.get('game') === 'sh' ? 'sh' : 'aa'}&n=${now?.n}&v=${c.env.VERSION?.id || ''}`;
   const had = await store.match(at);
@@ -107,7 +107,7 @@ async function kept(c, ctx, answer) {
   return json(out);
 }
 const changed = (c) => c.db.run('UPDATE stamp SET n = n + 1').catch(() => {});
-const QUIET = /^\/api\/(messages|answers)\b/; // changes nothing in those lists
+const QUIET = /^\/api\/(messages|answers|logout|clans\/peek|invite\/peek)\b/; // changes nothing in those lists
 
 // A page with the menu around it for people, a few words for a missing file
 async function notFound(env, url) {
@@ -169,8 +169,8 @@ export default {
 
       const run = () => route.run(c, ...route.path.exec(url.pathname).slice(1).map(Number));
       if (route.who === 'kept') return await kept(c, ctx, run);
-      let out;
-      try { out = await run(); } finally { if (req.method === 'POST' && !QUIET.test(url.pathname)) await changed(c); }
+      const out = await run();
+      if (req.method === 'POST' && !QUIET.test(url.pathname)) await changed(c);
       return out instanceof Response ? out : json(out ?? { ok: true });
     } catch (e) {
       if (e instanceof Fail) return json({ error: e.message }, e.status);

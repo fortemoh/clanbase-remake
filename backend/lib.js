@@ -132,4 +132,4 @@ export const LADDERS = {
   588: { name: 'Objective Default 2on2 & 3on3', min: 2, max: 3, maps: MAPS },
   898: { name: 'Objective Realism 2on2 & 3on3', min: 2, max: 3, maps: MAPS }, // merged by tools/merge_ladders.py, as 588
 };
-export const ladder = (lid) => LADDERS[lid] || fail('This ladder is not open.');
+export const ladder = (lid) => (Number.isInteger(lid) && Object.hasOwn(LADDERS, lid) ? LADDERS[lid] : fail('This ladder is not open.'));

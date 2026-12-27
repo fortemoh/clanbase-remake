@@ -2250,3 +2250,89 @@ test('a page is drawn with the last answer of the league, and again when today\'
   w.cbForget();
   assert.deepEqual(Object.keys(store), []);
 });
+
+test('audit fixes: started wars survive kill/leave, strict ladder ids, cache hygiene, active member guard, unclaim, join_token rotation, solo leave, and early.js hover', async () => {
+  // H1: killing or leaving a clan after an accepted war starts does not cancel the war
+  const p = await pair();
+  const startedWar = await agreed(p);
+  const w1 = (await p.a.ok(`wars/${startedWar}`)).war;
+  clock = w1.at + 60;
+  await p.a.ok(`clans/${p.A}/leave`, {}); // sole member leaves -> clan empty
+  assert.equal((await p.b.ok(`wars/${startedWar}`)).war.state, 'accepted', 'leaving after start does not dodge the war');
+  await p.b.ok(`wars/${startedWar}/report`, { rounds: [10, 4, 10, 4] });
+  assert.equal((await p.b.ok(`wars/${startedWar}`)).war.state, 'reported');
+
+  const c1 = await login('66661'), c2 = await login('66662');
+  const C1 = await clanOf(c1, 'Gamma', 595), C2 = await clanOf(c2, 'Delta', 595);
+  const wKill = await agreed({ a: c1, b: c2, A: C1, B: C2 });
+  const atKill = (await c1.ok(`wars/${wKill}`)).war.at;
+  clock = atKill + 60;
+  await c1.ok(`clans/${C1}/kill`, {});
+  assert.equal((await c2.ok(`wars/${wKill}`)).war.state, 'accepted', 'leader killing clan after start does not dodge the war');
+
+  // H2: prototype property names and string ladder ids are rejected
+  for (const bad of ['constructor', 'toString', '595', null]) {
+    await c2.no(400, `clans/${C2}/ladder`, { lid: bad, on: true });
+    await c2.no(400, 'wars', { clan: C2, opponent: p.B, lid: bad, at: clock + DAY, size: 5, map1: 'The Bridge' });
+  }
+
+  // H3: ?ids= only bypasses edge cache on /api/clans; peek & failed POSTs do not bump stamp
+  const asked = [], { prepare } = env.DB;
+  env.DB.prepare = (sql) => { asked.push(sql); return prepare(sql); };
+  const reads = async (path) => { asked.length = 0; await (await call(path)).json(); return asked.length; };
+  await reads('nicks');
+  assert.equal(await reads('nicks?ids=1'), 1, '?ids= on /api/nicks stays cached');
+  const beforeStamp = env.DB.sql.prepare('SELECT n FROM stamp').get().n;
+  await call('clans/peek', { method: 'POST', headers: { origin: SITE, 'content-type': 'application/json' }, body: JSON.stringify({ token: 'nope' }) });
+  await c2.no(400, `clans/${C2}/ladder`, { lid: 'constructor', on: true });
+  await c2.ok('logout', {});
+  assert.equal(env.DB.sql.prepare('SELECT n FROM stamp').get().n, beforeStamp, 'peek, failed POSTs, and logout do not bust edge cache');
+  env.DB.prepare = prepare;
+
+  // H4: non-leader cannot mark an active claimed leader as former via archived player id or section place
+  const [admin, a, b] = [await login('11111'), await login('55551'), await login('55552')];
+  await become(a, admin, PSTN);
+  await become(b, admin, BOOMER);
+  await a.ok('clans/take', { id: ICR });
+  await b.no(400, `clans/${ICR}/member`, { player: PSTN, do: 'remove' });
+  await b.no(400, `clans/${ICR}/section`, { do: 'place', player: PSTN, section: 'former' });
+  assert.deepEqual((await a.ok(`clans/${ICR}`)).former, []);
+
+  // M6: join_token rotates on kill, close, and empty drop; empty drop clears invitations
+  const tok1 = (await a.ok(`clans/${ICR}`)).clan.join_token;
+  const outsider = await login('55553');
+  await outsider.ok(`clans/${ICR}/ask`, {});
+  await a.ok(`clans/${ICR}/leave`, {});
+  await b.ok(`clans/${ICR}/leave`, {}); // now empty
+  await outsider.no(404, 'clans/peek', { token: tok1 });
+  assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM invitations WHERE clan_id = ?').get(ICR).n, 0);
+  await a.ok('clans/take', { id: ICR });
+  const tok2 = (await a.ok(`clans/${ICR}`)).clan.join_token;
+  await a.ok(`clans/${ICR}/kill`, {});
+  await a.ok('clans/take', { id: ICR });
+  await outsider.no(404, 'clans/peek', { token: tok2 });
+  const tok3 = (await a.ok(`clans/${ICR}`)).clan.join_token;
+  await admin.ok('admin/clan', { id: ICR, do: 'close' });
+  await admin.ok('admin/clan', { id: ICR, do: 'open' });
+  await outsider.no(404, 'clans/peek', { token: tok3 });
+
+  // M2: admin unclaim drops user from old clans inherited from that player and resets them
+  await a.ok('clans/take', { id: ICR });
+  await admin.ok('admin/unclaim', { player: PSTN });
+  const aMe = await a.ok('me');
+  assert.deepEqual([aMe.user.ready, aMe.clans], [false, []], 'unclaim drops inherited old clans and resets user');
+  assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM members WHERE clan_id = ? AND user_id = ?').get(ICR, a.id).n, 0);
+
+  // M7: leaving a solo 1on1 account does not insert it into clans
+  const soloUser = await login('55554');
+  await become(soloUser, admin, PSTN);
+  await soloUser.no(400, 'clans/867216/leave', {});
+  assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM clans WHERE id = 867216').get().n, 0);
+
+  // H6: early.js hover prefetch skips /war and /messages API endpoints
+  const { asked: warmed, on } = early('/');
+  const n0 = warmed.length;
+  on.pointerdown({ target: { closest: () => ({ origin: SITE, pathname: '/messages/5' }) } });
+  on.pointerdown({ target: { closest: () => ({ origin: SITE, pathname: '/war/100000001' }) } });
+  assert.deepEqual(warmed.slice(n0), [], 'hovering /messages and /war does not prefetch private APIs');
+});

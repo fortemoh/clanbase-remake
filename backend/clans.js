@@ -334,16 +334,18 @@ export const drop = (c, clan, user, deleted = false) => c.db.batch([
     AND EXISTS (SELECT 1 FROM members WHERE clan_id = ? AND user_id = ? AND leader = 1)
     AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ? AND user_id <> ? AND leader = 1)`, clan, clan, user, clan, user, clan, user],
   ['DELETE FROM members WHERE clan_id = ? AND user_id = ?', clan, user],
-  ["UPDATE wars SET state = 'cancelled' WHERE state IN ('challenge', 'accepted') AND (c1 = ? OR c2 = ?) AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ?)", clan, clan, clan],
+  ["UPDATE wars SET state = 'cancelled' WHERE (state = 'challenge' OR (state = 'accepted' AND at > ?)) AND (c1 = ? OR c2 = ?) AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ?)", c.now, clan, clan, clan],
   ['UPDATE standings SET active = 2 WHERE clan_id = ? AND active = 1 AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ?)', clan, clan],
   ['DELETE FROM added WHERE clan_id = ? AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ?)', clan, clan],
+  ['DELETE FROM invitations WHERE clan_id = ? AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ?)', clan, clan],
+  ['UPDATE clans SET join_token = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ?)', token(), clan, clan],
 ]);
 
 export async function leave(c, id) {
   if (await role(c, id)) return void await drop(c, id, c.user.id);
   // Listed among its old members, without having joined again, whether someone runs it or not: off the list
   const C = id < FIRST_CLAN && await archiveClan(c, id);
-  if (!C || !await wasIn(c, C) || await c.db.one('SELECT 1 FROM clans WHERE id = ? AND removed > 0', C.id)) fail('You are not in this clan.');
+  if (!C || C.solo || !await wasIn(c, C) || await c.db.one('SELECT 1 FROM clans WHERE id = ? AND removed > 0', C.id)) fail('You are not in this clan.');
   await c.db.batch([openOld(c, C), ['INSERT OR IGNORE INTO former (clan_id, player) SELECT ?, player_id FROM claims WHERE user_id = ?', C.id, c.user.id]]);
 }
 
@@ -355,7 +357,8 @@ export async function leave(c, id) {
 export async function kill(c, id) {
   if (!c.owner || !await c.db.one('SELECT 1 FROM clans WHERE id = ? AND removed = 2', id)) await mustRun(c, id);
   await c.db.batch([
-    ["UPDATE wars SET state = 'cancelled' WHERE state IN ('challenge', 'accepted') AND (c1 = ? OR c2 = ?)", id, id],
+    c.owner ? ["UPDATE wars SET state = 'cancelled' WHERE state IN ('challenge', 'accepted') AND (c1 = ? OR c2 = ?)", id, id]
+      : ["UPDATE wars SET state = 'cancelled' WHERE (state = 'challenge' OR (state = 'accepted' AND at > ?)) AND (c1 = ? OR c2 = ?)", c.now, id, id],
     ['UPDATE standings SET active = 2 WHERE clan_id = ? AND active = 1', id],
     ['DELETE FROM invitations WHERE clan_id = ?', id],
     ['DELETE FROM former WHERE clan_id = ?', id],
@@ -366,7 +369,7 @@ export async function kill(c, id) {
     ['DELETE FROM placed WHERE clan_id = ?', id],
     ['DELETE FROM facts WHERE clan_id = ?', id],
     ['DELETE FROM members WHERE clan_id = ?', id],
-    ['UPDATE clans SET removed = ? WHERE id = ?', c.owner ? 1 : 2, id],
+    ['UPDATE clans SET removed = ?, join_token = ? WHERE id = ?', c.owner ? 1 : 2, token(), id],
   ]);
 }
 
@@ -453,6 +456,9 @@ export async function member(c, id) {
     // A leader here: who will be one once back, or, while nobody runs the clan, who was one on ClanBase
     if (await c.db.one('SELECT 1 FROM heirs WHERE clan_id = ? AND player = ?', id, c.body.player)
       || (!extra && p[4] && !await c.db.one('SELECT 1 FROM members WHERE clan_id = ? AND leader = 1', id))) spare();
+    if (p[0] && await c.db.one('SELECT 1 FROM claims x JOIN members m ON m.user_id = x.user_id WHERE x.player_id = ? AND m.clan_id = ?', p[0], id)) {
+      fail('This player has an account in this clan.');
+    }
     await c.db.run('DELETE FROM heirs WHERE clan_id = ? AND player = ?', id, c.body.player);
     if (c.body.do === 'remove') {
       await c.db.batch(extra ? [['DELETE FROM added WHERE clan_id = ? AND player = ?', id, extra.player], ['DELETE FROM names WHERE clan_id = ? AND player = ?', id, extra.player]]
@@ -516,7 +522,9 @@ export async function section(c, id) {
     const who = String(c.body.player || ''), user = who.match(/^user:(\d{1,12})$/);
     if (user ? !await role(c, id, { id: Number(user[1]) })
       : !(C?.roster || []).some((r) => (r[0] || `nick:${r[1]}`) === who) && !await c.db.one('SELECT 1 FROM added WHERE clan_id = ? AND player = ?', id, who)) fail('This player is not in the clan.');
-    if (user && key === FORMER) fail('They have an account, so they are in the clan until they leave or are kicked.');
+    if (key === FORMER && (user || (PLAYER_ID.test(who) && await c.db.one('SELECT 1 FROM claims x JOIN members m ON m.user_id = x.user_id WHERE x.player_id = ? AND m.clan_id = ?', who, id)))) {
+      fail('They have an account, so they are in the clan until they leave or are kicked.');
+    }
     // With an account also under their old pages, so they stay there whether they have it or not
     const keys = user ? [who, ...(await c.db.all('SELECT player_id FROM claims WHERE user_id = ?', Number(user[1]))).map((x) => x.player_id)] : [who];
     await c.db.batch(keys.map((k) => ['INSERT OR REPLACE INTO placed (clan_id, player, section) VALUES (?, ?, ?)', id, k, key]));

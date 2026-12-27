@@ -124,11 +124,12 @@
   };
 
   // Renders rows into el, `per` at a time, with a pager under the table.
-  const paged = (el, cols, rows, { per = 50, cls = '', empty } = {}) => {
+  const paged = (el, cols, rows, { per = 50, cls = '', empty, render } = {}) => {
     let p = 0;
     const draw = () => {
       const pages = Math.max(1, Math.ceil(rows.length / per));
-      el.innerHTML = table(cols, rows.slice(p * per, (p + 1) * per), cls, empty) + (pages > 1 ? pager(p, pages) : '');
+      const slice = rows.slice(p * per, (p + 1) * per);
+      el.innerHTML = table(cols, render ? slice.map(render) : slice, cls, empty) + (pages > 1 ? pager(p, pages) : '');
       el.querySelectorAll('[data-p]').forEach((a) => a.addEventListener('click', (e) => {
         e.preventDefault();
         p = Number(a.dataset.p);
@@ -150,8 +151,8 @@
       const qq = input.value.trim().toLowerCase();
       const rows = qq ? entries.filter((e) => e[2].replace(/<[^>]+>/g, '').toLowerCase().includes(qq)) : entries;
       app.querySelector('.count').textContent = plural(rows.length, 'entry', 'entries');
-      paged(app.querySelector('.list'), [{ h: 'Date' }, { h: '', cls: 'c' }, { h: 'Event' }],
-        rows.map((e) => [`<span class="dim">${day(e[0], true)}</span>`, ico(e[1]), link(e[2])]), { per, cls: 'compact clan-log' });
+      paged(app.querySelector('.list'), [{ h: 'Date' }, { h: '', cls: 'c' }, { h: 'Event' }], rows,
+        { per, cls: 'compact clan-log', render: (e) => [`<span class="dim">${day(e[0], true)}</span>`, ico(e[1]), link(e[2])] });
     };
     input.addEventListener('input', debounce(draw));
     draw();
@@ -483,12 +484,12 @@
         paged(el.querySelector('.list'), [
           { h: 'Rank', cls: 'c rk' }, { h: 'Clan' }, { h: 'Rating', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' },
           { h: 'Streak', cls: 'num', hide: 'xs' }, ...(L.dare ? [{ h: '', cls: 'c dares' }] : []),
-        ], rows.map(([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
+        ], rows, { per: 50, cls: 'compact', render: ([r, pos]) => ({ cls: pos <= 3 ? `r${pos}` : '', cells: [
           `<span class="rank-cell">${place(pos, L.kind === 'cup')}</span>`,
           `<span class="clan-cell">${clanFlag(r[1], r[4])}${rankedA(r)}</span>`,
           r[5] == null && L.least.has(r[1]) ? `<span class="rating" title="At least ${rating(L.least.get(r[1]))}: ClanBase hid the rating of number 1">${rating(L.least.get(r[1]))}</span>` : `<span class="rating">${rating(r[5])}</span>`, `<span class="rec">${wld(r[6], r[7], r[8])}</span>`, pct(r[6], r[7], r[8]),
           streak(r[9]), ...(L.dare ? [L.dare(r[1])] : []),
-        ] })), { per: 50, cls: 'compact' });
+        ] }) });
         return;
       }
       const i = Number(sel.value);
@@ -573,7 +574,7 @@
     const draw = () => {
       const shown = filterRows(rows, input.value, (m) => [m[3], m[5], nameNow(m[2]), nameNow(m[4])]);
       el.querySelector('.count').textContent = plural(shown.length, 'match', 'matches');
-      paged(el.querySelector('.list'), matchCols, shown.map(matchCells));
+      paged(el.querySelector('.list'), matchCols, shown, { render: matchCells });
     };
     const load = async (y) => {
       el.querySelectorAll('[data-y]').forEach((a) => a.classList.toggle('on', a.dataset.y === y));
@@ -742,13 +743,12 @@
       // [wid, date, lid, opp, oppName, myScore, oppScore, res, maps, points, ladderName]: ScrimBase
       // matches (forte) have no match page or ClanBase ladder, so m[10] names the ladder
       const pts = (n) => (n == null ? '<span class="dim">—</span>' : `<span class="delta ${n >= 0 ? 'up' : 'dn'}">${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n)}</span>`);
-      const matchRows = (list) => list.map((m) => [
+      const matchRow = (m) => [
         `<span class="dim">${day(m[1])}</span>`, clanA(m[3], m[4]),
-        `${gi(lgame(m[2]))}${m[2] ? ladderA(m[2], lname.get(m[2])) : esc(m[10] || '')}`,
         `<span class="maps">${sizeOf(m)}${esc(m[8])}</span>`,
         m[0] ? `<a class="score" href="${matchUrl(m[0])}">${esc(m[5])}–${esc(m[6])}</a>` : `<span class="score">${esc(m[5])}–${esc(m[6])}</span>`, resLabel[m[7]],
         pts(m[9]),
-      ]);
+      ];
       const ladderKey = (m) => String(m[2] ?? m[10]);
       const mCols = [{ h: 'Date' }, { h: 'Opponent' }, { h: 'Maps', hide: 'sm' }, { h: 'Score', cls: 'c' }, { h: 'Result', cls: 'c' }, { h: 'Points', cls: 'num', hide: 'xs' }];
       // Like ClanBase's own Matches tab: first the ladders and cups the clan played in, then a
@@ -781,8 +781,8 @@
         const draw = () => {
           const rows = filterRows(picked.list, input.value, (m) => [m[4], nameNow(m[3])]);
           app.querySelector('.count').textContent = plural(rows.length, 'match', 'matches');
-          paged(app.querySelector('.list'), mCols, matchRows(rows).map((cells) => cells.filter((_, i) => i !== 2)),
-            { empty: 'No matches of this clan in this one were saved.' });
+          paged(app.querySelector('.list'), mCols, rows,
+            { empty: 'No matches of this clan in this one were saved.', render: matchRow });
         };
         input.addEventListener('input', debounce(draw));
         draw();
@@ -1153,16 +1153,17 @@
     const [saved, nicks] = window.cbJoinPages(players, aka, renamed);
     const now = new Map(renamed?.nicks); // players who are back go by the nick they use today, and are still found by the old one
     const split = (x) => (x ? x.split(' | ') : []);
-    // [row, its name and tag, its other names]
+    // [row, its name and tag, lowercased name/tag, its other names, lowercased other names]
+    const prep = (r, names, other) => [r, names, names.map((n) => n.toLowerCase()), other, other.map((n) => n.toLowerCase())];
     const all = [
       { title: 'Clans', cols: [{ h: 'Clan' }, { h: 'Tag', hide: 'xs' }, { h: 'Matches', cls: 'num' }],
         list: clans.filter((r) => !goneClan(r[0])).map((r) => {
           const k = clansNow.get(r[0]);
-          return k && k.name !== r[1] ? [r, [k.name, k.tag || ''], [r[1], r[2] || '', ...split(r[5])]] : [r, [r[1], r[2] || ''], split(r[5])];
+          return k && k.name !== r[1] ? prep(r, [k.name, k.tag || ''], [r[1], r[2] || '', ...split(r[5])]) : prep(r, [r[1], r[2] || ''], split(r[5]));
         }),
         cells: (r, aka, name, tag) => [`<span class="clan-cell">${clanFlag(r[0], r[3])}${clanA(r[0], name)}</span>${aka}`, esc(tag), num(r[4])] },
       { title: 'Players', cols: [{ h: 'Player' }, { h: 'Clans', cls: 'num' }],
-        list: saved.map((r) => [r, [now.get(r[0]) || r[1]], [r[1], ...split(r[4]), ...(nicks[r[0]] || [])]]).concat((renamed?.fresh || []).map((r) => [r, [r[1]], []])),
+        list: saved.map((r) => prep(r, [now.get(r[0]) || r[1]], [r[1], ...split(r[4]), ...(nicks[r[0]] || [])])).concat((renamed?.fresh || []).map((r) => prep(r, [r[1]], []))),
         cells: (r, aka, name) => [`${flag(landNow(r[0], r[2]))}<a href="${cbUrl.player(r[0])}">${esc(name)}</a>${aka}`, num(r[3])] },
     ];
     // Exactly what you typed first, then what starts with it; within those, most matches or clans first, as the files are
@@ -1170,14 +1171,18 @@
     const draw = () => {
       const q = input.value.trim().toLowerCase();
       history.replaceState(null, '', cbUrl.search(input.value.trim()));
-      const hits = all.map((k) => (q ? k.list.map(([r, names, other]) => {
-        const at = names.map((n) => n.toLowerCase());
+      const hits = all.map((k) => (q ? k.list.map(([r, names, at, other, otherLow]) => {
         if (at.some((n) => n.includes(q))) return [r, names, '', place(at, q)];
-        const aka = other.find((n) => n.toLowerCase().includes(q));
-        return aka && [r, names, aka === r[1] || aka === r[2] ? '' : ` <span class="dim small">aka ${esc(aka)}</span>`, 3]; // found by a name changed here too, but that isn't shown
+        const idx = otherLow.findIndex((n) => n.includes(q));
+        if (idx < 0) return null;
+        const aka = other[idx];
+        return [r, names, aka === r[1] || aka === r[2] ? '' : ` <span class="dim small">aka ${esc(aka)}</span>`, 3]; // found by a name changed here too, but that isn't shown
       }).filter(Boolean).sort((a, b) => a[3] - b[3]) : k.list.map(([r, names]) => [r, names, ''])));
       found.innerHTML = all.map((k, i) => (hits[i].length ? `<h3 class="sec-h">${k.title} <small>${num(hits[i].length)}</small></h3><div data-of="${i}"></div>` : '')).join('') || note('No clan or player matches that.');
-      found.querySelectorAll('[data-of]').forEach((el) => paged(el, all[el.dataset.of].cols, hits[el.dataset.of].map(([r, names, aka]) => all[el.dataset.of].cells(r, aka, ...names)), { per: 10 }));
+      found.querySelectorAll('[data-of]').forEach((el) => {
+        const k = all[el.dataset.of];
+        paged(el, k.cols, hits[el.dataset.of], { per: 10, render: ([r, names, aka]) => k.cells(r, aka, ...names) });
+      });
     };
     input.addEventListener('input', debounce(draw, 150));
     draw();

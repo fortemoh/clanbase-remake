@@ -79,7 +79,7 @@
     warmed.add(a.pathname);
     const { files, league } = needs(a);
     files.forEach((url) => fetch(url, { priority: 'low' }).catch(() => {}));
-    league.filter((path) => kept(path) == null).forEach(ask);
+    league.filter((path) => !/^(wars|messages)\b/.test(path) && kept(path) == null).forEach(ask);
   };
   let pointing;
   const linkAt = (e) => e.target.closest?.('a[href]');
