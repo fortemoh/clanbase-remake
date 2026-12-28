@@ -2679,12 +2679,16 @@ test('mix ELO and clan teams: Mix vs Mix, Clan vs Mix, Clan vs Clan, roster enfo
   assert.equal(ladAfter.clans.find((k) => k.id === B).rating, betaBefore + ccDone.points_b);
   assert.equal((await a1.ok('mixes')).rankings.realism.length, 2, 'Clan vs Clan does not touch individual mix_ratings');
 
-  // 4) Edge guards: changing mode/size clears invalid clan; leaving empty clan side clears clan
+  // 4) Edge guards: cannot hijack opposing side or non-empty side as outsider; mode/size change & empty leave clear clan
   const edge = await a1.ok('mixes', { mode: 'realism', size: 4, clan: A });
   await m1.ok(`mixes/${edge.code}/join`, { side: 'b' });
+  const a1View = await a1.ok(`mixes/${edge.code}`);
+  assert.deepEqual(a1View.claimable, { a: [], b: [] }, 'player already on Team A cannot claim opposing Team B');
+  await b1.no(409, `mixes/${edge.code}/clan`, { side: 'b', clan: B }); // outsider cannot claim non-empty Team B
   const switchedMode = await a1.ok(`mixes/${edge.code}/settings`, { mode: 'default' });
   assert.equal(switchedMode.clan_a, null, 'switching to a mode without clan ladder clears clan claim');
   await a1.ok(`mixes/${edge.code}/settings`, { mode: 'realism' });
+  await a1.no(409, `mixes/${edge.code}/clan`, { side: 'b', clan: A }); // already on Team A -> cannot claim opposing Team B
   await a1.ok(`mixes/${edge.code}/clan`, { side: 'a', clan: A });
   await a1.ok(`mixes/${edge.code}/leave`, {}); // a1 was sole player on Team A; m1 stays on Team B
   const afterLeave = await m1.ok(`mixes/${edge.code}`);

@@ -242,11 +242,11 @@ async function serialize(c, mix) {
         if (!inClan.has(p.clan_id)) inClan.set(p.clan_id, new Set());
         inClan.get(p.clan_id).add(p.user_id);
       }
-      const limit = sideLimit(mix.size);
       for (const [side, sideList, curClan, otherClan] of [['a', aMembers, mix.clan_a, mix.clan_b], ['b', bMembers, mix.clan_b, mix.clan_a]]) {
         if (curClan) continue;
-        const alreadyOn = mine?.side === side;
-        if (!alreadyOn && (sideList.length >= limit || (!mine && members.length >= maxPlayers(mix.size)))) continue;
+        // A player already in the mix can only claim their own side; an outsider can only claim an empty side.
+        if (mine && mine.side !== side) continue;
+        if (!mine && (sideList.length > 0 || members.length >= maxPlayers(mix.size))) continue;
         for (const k of led) {
           if (k.id === otherClan) continue;
           const set = inClan.get(k.id);
@@ -462,7 +462,7 @@ export async function setClan(c, rawCode) {
     const name = await clanNameOf(c, curClan);
     await c.db.batch([
       [`UPDATE mixes SET ${col} = NULL, rev = rev + 1, updated = ? WHERE code = ?`, c.now, mix.code],
-      eventStmt(mix.code, `${name} left Team ${side.toUpperCase()} (now Mix).`, c.now),
+      eventStmt(mix.code, `${c.user.nick} cleared ${name} from Team ${side.toUpperCase()} (now Mix).`, c.now),
     ]);
     return serialize(c, await find(c, mix.code));
   }
@@ -487,12 +487,14 @@ export async function setClan(c, rawCode) {
 
   const members = await loadMembers(c, mix.code);
   const onSide = members.filter((m) => m.side === side);
+  const mine = members.find((m) => m.id === c.user.id);
+  if (mine && mine.side !== side) fail('Switch to that team before claiming it for a clan.', 409);
+  if (!mine && onSide.length > 0) fail('Join that team before claiming it for a clan.', 409);
   if (onSide.length) {
     const allowed = await clanMembersSet(c, clanId, onSide.map((m) => m.id));
     if (allowed.size < onSide.length) fail(`Everyone on Team ${side.toUpperCase()} must be in ${k.name}.`, 409);
   }
 
-  const mine = members.find((m) => m.id === c.user.id);
   const limit = sideLimit(mix.size);
   const stmts = [];
   if (!mine) {
@@ -502,15 +504,10 @@ export async function setClan(c, rawCode) {
     if (onSide.length >= limit || members.length >= maxPlayers(mix.size)) fail(`Team ${side.toUpperCase()} is full.`, 409);
     await leaveOtherOpen(c, c.user.id, mix.code);
     stmts.push(['INSERT OR IGNORE INTO mix_members (mix_code, user_id, side, ready, joined, team_since, seen) VALUES (?, ?, ?, 0, ?, ?, ?)', mix.code, c.user.id, side, c.now, c.now, c.now]);
-  } else if (mine.side !== side) {
-    if (onSide.length >= limit) fail(`Team ${side.toUpperCase()} is full.`, 409);
-    stmts.push(['UPDATE mix_members SET side = ?, team_since = ? WHERE mix_code = ? AND user_id = ?', side, c.now, mix.code, c.user.id]);
-    const rest = members.map((m) => (m.id === c.user.id ? { ...m, side } : m));
-    stmts.push(...(await clearEmptyClanStmts(c, mix, mine.side, rest)));
   }
 
   stmts.push([`UPDATE mixes SET ${col} = ?, rev = rev + 1, updated = ? WHERE code = ?`, clanId, c.now, mix.code]);
-  stmts.push(eventStmt(mix.code, `${k.name} took Team ${side.toUpperCase()}.`, c.now));
+  stmts.push(eventStmt(mix.code, `${c.user.nick} set Team ${side.toUpperCase()} to ${k.name}.`, c.now));
   await c.db.batch(stmts);
   return serialize(c, await find(c, mix.code));
 }
