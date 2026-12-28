@@ -766,8 +766,10 @@
       const pageUrl = (k) => `${cbUrl.clan(id, 'matches')}${k ? `?ladder=${encodeURIComponent(k)}` : ''}`;
       const tally = (list) => wld(...['w', 'l', 'd'].map((r) => list.filter((m) => m[7] === r).length));
       const picked = groups.get(params.get('ladder') || '');
+      const stTotal = (st) => (st && st[5] != null ? (st[5] || 0) + (st[6] || 0) + (st[7] || 0) : null);
       if (picked) {
         const st = standing.get(picked.key);
+        const total = stTotal(st);
         app.innerHTML = `${head}
           <p class="back"><a href="${pageUrl()}">‹ All ladders &amp; cups</a></p>
           <h3 class="sec-h">${picked.lid ? ladderA(picked.lid, picked.name) : esc(picked.name)}</h3>
@@ -780,7 +782,9 @@
         const input = app.querySelector('.toolbar .input');
         const draw = () => {
           const rows = filterRows(picked.list, input.value, (m) => [m[4], nameNow(m[3])]);
-          app.querySelector('.count').textContent = plural(rows.length, 'match', 'matches');
+          app.querySelector('.count').textContent = !input.value.trim() && total != null && total > rows.length
+            ? `${num(rows.length)} saved of ${num(total)} matches`
+            : plural(rows.length, 'match', 'matches');
           paged(app.querySelector('.list'), mCols, rows,
             { empty: 'No matches of this clan in this one were saved.', render: matchRow });
         };
@@ -790,14 +794,23 @@
         return;
       }
       const isCup = (g) => kind.get(g.key) === 'cup';
-      const order = [...groups.values()].sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name));
+      const weight = (g) => Math.max(g.list.length, stTotal(standing.get(g.key)) || 0);
+      const order = [...groups.values()].sort((a, b) => weight(b) - weight(a) || a.name.localeCompare(b.name));
       const list = (title, gs) => (gs.length ? `<h3 class="sec-h">${title}</h3>
         ${table([{ h: title === 'Cups' ? 'Cup' : 'Ladder' }, { h: 'Matches', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Best rank', cls: 'c', hide: 'xs' }, { h: 'Rating', cls: 'num', hide: 'sm' }],
-          gs.map((g) => { const st = standing.get(g.key); return { cls: st && st[2] === 1 ? 'r1' : '', cells: [
-            `${gi(lgame(g.lid))}<a href="${pageUrl(g.key)}">${esc(g.name)}</a>`,
-            g.list.length ? num(g.list.length) : '<span class="dim">—</span>', `<span class="rec">${g.list.length ? tally(g.list) : wld()}</span>`,
-            st && st[2] ? place(st[2], isCup(g)) : '<span class="dim">—</span>', `<span class="rating">${rating(st && st[4])}</span>`,
-          ] }; }), 'compact')}` : '');
+          gs.map((g) => {
+            const st = standing.get(g.key), total = stTotal(st), saved = g.list.length;
+            const useSt = total != null && total >= saved;
+            const matches = useSt && total > saved
+              ? `<span title="${saved} saved matches of ${total} played">${num(saved)} <span class="dim">/ ${num(total)}</span></span>`
+              : (useSt ? total : saved) ? num(useSt ? total : saved) : '<span class="dim">—</span>';
+            const rec = useSt ? wld(st[5], st[6], st[7]) : (saved ? tally(g.list) : wld());
+            return { cls: st && st[2] === 1 ? 'r1' : '', cells: [
+              `${gi(lgame(g.lid))}<a href="${pageUrl(g.key)}">${esc(g.name)}</a>`,
+              matches, `<span class="rec">${rec}</span>`,
+              st && st[2] ? place(st[2], isCup(g)) : '<span class="dim">—</span>', `<span class="rating">${rating(st && st[4])}</span>`,
+            ] };
+          }), 'compact')}` : '');
       app.innerHTML = `${head}
         ${list('Ladders', order.filter((g) => !isCup(g)))}
         ${list('Cups', order.filter(isCup))}
