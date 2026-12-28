@@ -116,7 +116,7 @@
 
   // ---------- icons
   const CROWN = '<svg class="mx-i" viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M1.5 12.5h13l-1-7-3 2.5L8 3 5.5 8l-3-2.5-1 7z"/></svg>';
-  const SHARE = '<svg class="mx-i" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="3.5" r="2"/><circle cx="4" cy="8" r="2"/><circle cx="12" cy="12.5" r="2"/><path d="M5.8 7l4.4-2.5M5.8 9l4.4 2.5"/></svg>';
+  const SHARE = '<svg class="mx-i" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11.2" cy="3.5" r="2"/><circle cx="3.6" cy="8" r="2"/><circle cx="11.2" cy="12.5" r="2"/><path d="M5.4 7l4-2.5M5.4 9l4 2.5"/></svg>';
   const TRASH = '<svg class="mx-i" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M4 4.5l.7 8.5a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9l.7-8.5"/></svg>';
   const COPY = '<svg class="mx-i" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>';
 
@@ -342,6 +342,8 @@
     let ownActionAt = 0;
     let titleAlert = '';
     let noticeTimer = 0;
+    let copiedUntil = 0;
+    let copiedTimer = 0;
     let serverFormOpen = false;
     let scoreFormOpen = false;
     let pollStale = false;
@@ -771,6 +773,7 @@
               ${edits ? `<input class="mx-name-in" data-setting="name" value="${esc(M.name)}" maxlength="60" size="${Math.max(8, Math.min(36, M.name.length + 1))}" aria-label="Mix name" title="Click to rename">` : `<span>${esc(M.name)}</span>`}
               <button type="button" class="mx-icon-btn" id="mx-share" title="Copy link to share">${SHARE}</button>
               ${canDelete ? `<button type="button" class="mx-icon-btn is-danger" data-act="delete" title="Delete mix">${TRASH}</button>` : ''}
+              <span class="mx-copied" id="mx-copied" role="status"${copiedUntil > Date.now() ? '' : ' hidden'}>Link copied!</span>
             </h1>
             <div class="mx-chips">
               <span>${CROWN} <strong>${esc(M.host_nick)}</strong></span>
@@ -845,13 +848,26 @@
       const share = e.target.closest('#mx-share');
       if (share) {
         const url = `${location.origin}${cbUrl.mix(code)}`;
-        showNotice((await copyText(url)) ? 'Link copied — send it to your players.' : `Copy this link: ${url}`);
+        if (await copyText(url)) {
+          copiedUntil = Date.now() + 3000;
+          const el = $('#mx-copied');
+          if (el) el.hidden = false;
+          clearTimeout(copiedTimer);
+          copiedTimer = setTimeout(() => { copiedUntil = 0; const c = $('#mx-copied'); if (c) c.hidden = true; }, 3000);
+        } else {
+          showNotice(`Copy this link: ${url}`);
+        }
         return;
       }
       const cp = e.target.closest('[data-copy]');
       if (cp) {
-        const ok = await copyText(cp.dataset.copy);
-        showNotice(ok ? `Copied: ${cp.dataset.copy}` : 'Could not copy to clipboard.', !ok, 4);
+        if (await copyText(cp.dataset.copy)) {
+          const prev = cp.innerHTML;
+          cp.textContent = 'Copied!';
+          setTimeout(() => { if (cp.isConnected) cp.innerHTML = prev; }, 2000);
+        } else {
+          showNotice('Could not copy to clipboard.', true, 4);
+        }
         return;
       }
       const tog = e.target.closest('[data-toggle]');

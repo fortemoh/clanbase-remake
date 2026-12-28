@@ -335,9 +335,12 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .mx-name-in { min-width: 140px; max-width: 340px; padding: 2px 7px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #fff; font: inherit; }
 .mx-name-in:hover { border-color: var(--line); background: #19191c; }
 .mx-name-in:focus { outline: none; border-color: var(--gold); background: #161619; }
-.mx-icon-btn { display: inline-grid; place-items: center; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: #19191c; color: var(--muted); font: 700 11px/1 var(--font); cursor: pointer; }
+.mx-icon-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 5px; border: 1px solid var(--line); border-radius: 6px; background: #19191c; color: var(--muted); font: 700 11px/1 var(--font); cursor: pointer; }
+.mx-icon-btn .mx-i { display: block; vertical-align: 0; }
 .mx-icon-btn:hover { border-color: var(--gold); color: var(--gold); }
 .mx-icon-btn.is-danger:hover { border-color: var(--loss); color: var(--loss); }
+.mx-copied { font: 400 11.5px/1 var(--font); color: var(--win); white-space: nowrap; }
+.mx-copied[hidden] { display: none; }
 .mx-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; font-size: 11.5px; color: var(--muted); }
 .mx-chips strong { color: #ececf0; }
 .mx-chips .mx-i { color: var(--gold); margin-right: 3px; }
