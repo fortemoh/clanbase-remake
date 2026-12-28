@@ -1,5 +1,8 @@
 # For the files Cloudflare sends by itself; backend/site.js does the pages, scripts, stylesheets and data.
 # Pictures come from the browser's own copy at once; one that has changed is seen from the next page on.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
 /fonts/*
   Cache-Control: public, max-age=2592000
 /img/*

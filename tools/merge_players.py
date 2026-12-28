@@ -25,6 +25,7 @@ PLAYER_MERGES = {
     **dict.fromkeys(('hid:3293579', 'pid:5936303', 'pid:3776045', 'pid:4031583', 'pid:3578196', 'pid:4031925', 'pid:3389843', 'pid:3949784', 'pid:3594563'), 'hid:2944196'),
     'pid:4545419': 'hid:2363860',
     'pid:4575329': 'hid:2898266',  # 6s.spuD! (2005, in 984805 -> Sixth Sense^) into spud (UK), by request
+    'pid:3918777': 'pid:3604629', 'pid:3879804': 'pid:3604629',  # ISS | eowyn^ and Melanie (ISS, 2005) into $toney^ (eowyn^ aka $toney^), by request
     # gimba (2006-2007) is raise, and reaXion (2004-2005) is pscl
     **dict.fromkeys(('pid:5192492', 'pid:5080586', 'pid:5862434', 'pid:5953983', 'pid:5849597', 'pid:5246824', 'pid:5519508'), 'hid:3086536'),
     'pid:3518734': 'pid:5219549', 'pid:4590850': 'pid:5219549',

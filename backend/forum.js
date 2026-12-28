@@ -67,9 +67,11 @@ export async function reply(c) {
   const out = await c.db.batch([
     ...(T && !t ? [['INSERT OR IGNORE INTO threads (old, game, title) VALUES (?, ?, ?)', id, T.game, T.title || '']] : []),
     [`${add} ${T ? 'old' : 'id'} = ? RETURNING id`, parent, c.user.id, said, c.now, T ? id : t.id],
-    ...(whose && whose !== c.user.id ? [['INSERT INTO unread (post, user_id) SELECT max(id), ? FROM posts', whose]] : []),
   ]);
-  return { id: out[T && !t ? 1 : 0].results[0].id };
+  const row = out[T && !t ? 1 : 0].results[0];
+  if (!row) fail('Thread not found.', 404);
+  if (whose && whose !== c.user.id) await c.db.run('INSERT OR IGNORE INTO unread (post, user_id) VALUES (?, ?)', row.id, whose);
+  return { id: row.id };
 }
 
 // The answers to you that you haven't seen, the last one first

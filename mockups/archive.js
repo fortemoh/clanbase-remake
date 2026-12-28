@@ -17,7 +17,7 @@
       cache.set(path, window.cbFetch(window.cbDataUrl(path)).then((r) => {
         if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
         return r.json();
-      }));
+      }).catch((e) => { cache.delete(path); throw e; }));
     }
     return cache.get(path);
   };

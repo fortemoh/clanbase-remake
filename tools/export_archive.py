@@ -1735,8 +1735,9 @@ def main():
         def linked(html):
             def a(m):
                 pl, _ = poster(int(m.group(1)))
-                nick = m.group(2) or (html_lib.escape(player_nick.get(pl) or '') or '(no name)')  # a nick of spaces only
-                return f'<a href="archive-player?id={pl}">{nickname(pl, nick)}</a>' if pl else nick
+                raw = html_lib.unescape(m.group(2)) if m.group(2) else (player_nick.get(pl) or '(no name)')  # a nick of spaces only
+                shown = html_lib.escape(nickname(pl, raw) or '(no name)')
+                return f'<a href="archive-player?id={pl}">{shown}</a>' if pl else html_lib.escape(raw)
             return re.sub(r'<a data-pid="(\d+)">(.*?)</a>', a, html)
         merged_logs = defaultdict(list)  # merged accounts' logs join the clan they were merged into
         for cid, entries in json.loads(logs_file.read_text()).items():

@@ -2,3 +2,8 @@
 mockups/.data-new/
 mockups/.data-old/
 __pycache__/
+.wrangler/
+data/
+scraper/
+teaser/
+/HANDOFF.md

@@ -12,13 +12,17 @@ export const fail = (message, status) => { throw new Fail(message, status); };
 const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const token = () => b64(crypto.getRandomValues(new Uint8Array(24)));
 // Encrypts a short text so it can pass through someone else's hands, and back; null when it isn't ours or over an hour old
-const sealKey = async (secret) => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`seal ${secret}`)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+const sealKey = async (secret) => {
+  if (!secret) fail('Server secret is not configured.', 500);
+  return crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`seal ${secret}`)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+};
 export const seal = async (secret, s) => {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await sealKey(secret), new TextEncoder().encode(`${now()} ${s}`));
   return b64(new Uint8Array([...iv, ...new Uint8Array(box)]));
 };
 export const unseal = async (secret, sealed) => {
+  if (!secret || !sealed) return null;
   try {
     const bytes = Uint8Array.from(atob(sealed.replace(/-/g, '+').replace(/_/g, '/')), (x) => x.charCodeAt(0));
     const [, at, s] = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, await sealKey(secret), bytes.slice(12))).match(/^(\d+) (.*)$/);

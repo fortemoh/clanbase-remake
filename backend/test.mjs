@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import worker from './worker.js';
 import { points } from './wars.js';
-import { archiveClan, archiveStanding } from './lib.js';
+import { archiveClan, archiveStanding, unseal } from './lib.js';
 import { formerIn, idOf } from './clans.js';
 import { assets, openDb } from './local.mjs';
 import vm from 'node:vm';
@@ -2335,4 +2335,77 @@ test('audit fixes: started wars survive kill/leave, strict ladder ids, cache hyg
   on.pointerdown({ target: { closest: () => ({ origin: SITE, pathname: '/messages/5' }) } });
   on.pointerdown({ target: { closest: () => ({ origin: SITE, pathname: '/war/100000001' }) } });
   assert.deepEqual(warmed.slice(n0), [], 'hovering /messages and /war does not prefetch private APIs');
+});
+
+test('hardening pass: security headers, safe cookies/seal, banned filtering, closed clan previews, forum unread, sitemap, and early.js JSON safety', async () => {
+  // M8: security headers on HTML pages and cache-control on logout/delete
+  const homeRes = await worker.fetch(new Request(`${SITE}/`), env);
+  assert.equal(homeRes.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(homeRes.headers.get('x-frame-options'), 'DENY');
+  assert.equal(homeRes.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  assert.match(homeRes.headers.get('strict-transport-security') || '', /^max-age=31536000/);
+  assert.equal(homeRes.headers.get('vary'), 'User-Agent');
+
+  const tmp = await login('77771');
+  const outRes = await call('logout', { cookie: tmp.cookie, body: {} });
+  assert.equal(outRes.headers.get('cache-control'), 'no-store');
+  assert.equal(outRes.headers.get('x-content-type-options'), 'nosniff');
+
+  // L1: malformed % in cookies does not throw 500; unseal fails closed with empty secret
+  assert.equal((await call('login', { cookie: 'cb-link=%E0%A4%A' })).status, 302);
+  assert.equal((await call('callback?error=access_denied', { cookie: '__Host-cb-login=abc.%E0%A4%A' })).status, 302);
+  assert.equal(await unseal('', 'anything'), null);
+  assert.equal(await unseal('y', ''), null);
+
+  // L2: banned users are hidden from clan asking counts, invitations, and admin request counts
+  const [admin, lead, bad, freshBad] = [await login('11111'), await login('77772'), await login('77773'), await login('77774', { fresh: true })];
+  const K = await clanOf(lead, 'GuardClan');
+  await bad.ok(`clans/${K}/ask`, {});
+  await freshBad.ok('request', { player: PSTN, note: 'hi' });
+  assert.equal((await lead.ok('me')).clans.find((x) => x.id === K).asking, 1);
+  assert.equal((await admin.ok('me')).user.todo, 1);
+  await admin.ok('admin/user', { id: bad.id, banned: true });
+  await admin.ok('admin/user', { id: freshBad.id, banned: true });
+  assert.equal((await lead.ok('me')).clans.find((x) => x.id === K).asking, 0);
+  assert.deepEqual((await lead.ok(`clans/${K}`)).invitations, []);
+  assert.equal((await admin.ok('me')).user.todo, 0);
+  assert.deepEqual((await admin.ok('admin')).requests, []);
+
+  // L3: closed old clan (removed = 1) and killed new clan (removed = 2) fall back to HOME preview
+  const homeTitle = (await shared('/')).title;
+  const oldLead = await login('77775');
+  await become(oldLead, admin, PSTN);
+  await oldLead.ok('clans/take', { id: ICR });
+  await admin.ok('admin/clan', { id: ICR, do: 'close' });
+  assert.equal((await shared(`/clan/${ICR}`)).title, homeTitle, 'closed old clan has no preview');
+  assert.equal((await shared(`/clan/${ICR}/matches`)).title, homeTitle, 'closed old clan subview has no preview');
+  await lead.ok(`clans/${K}/kill`, {});
+  assert.equal((await shared(`/clan/${K}`)).title, homeTitle, 'killed new clan has no preview');
+
+  // L5: leaving a new clan does not pollute former; admin open does not reopen a solo (removed = 3) clan
+  const K2 = await clanOf(oldLead, 'FreshClan');
+  await oldLead.ok(`clans/${K2}/leave`, {});
+  assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM former WHERE clan_id = ?').get(K2).n, 0);
+  env.DB.sql.prepare("INSERT INTO clans (id, name, join_token, removed, created) VALUES (867216, 'Solo', 'tok-solo', 3, 1)").run();
+  await admin.ok('admin/clan', { id: 867216, do: 'open' });
+  assert.equal(env.DB.sql.prepare('SELECT removed FROM clans WHERE id = 867216').get().removed, 3);
+
+  // M5 & M9: forum reply writes exact unread row, and account delete removes unread rows + sets no-store
+  const [f1, f2] = [await login('77776'), await login('77777')];
+  const { id: tid } = await f1.ok('forum', { game: 'aa', title: 'Test', text: 'first' });
+  const firstPost = (await f1.ok(`thread?id=${tid}`)).posts[0].id;
+  const { id: replyId } = await f2.ok('thread', { id: String(tid), parent: firstPost, text: 'second' });
+  assert.deepEqual(env.DB.sql.prepare('SELECT post, user_id FROM unread WHERE user_id = ?').all(f1.id).map((r) => [r.post, r.user_id]), [[replyId, f1.id]]);
+  const delRes = await call('me/delete', { cookie: f1.cookie, body: {} });
+  assert.equal(delRes.headers.get('cache-control'), 'no-store');
+  assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM unread WHERE user_id = ?').get(f1.id).n, 0);
+
+  // L10: sitemap excludes merged ladders 2248 and 2249
+  const sm = sitemap();
+  assert.ok(!sm.includes('/ladder/2248\n') && !sm.includes('/ladder/2249\n'), 'merged ladders excluded from sitemap');
+
+  // M12: early.js survives corrupt sessionStorage and non-JSON API responses
+  const { window: w, store } = early('/clan/5', { answers: { '/api/clans': '<html>502</html>', '/api/me': '{"user":null}' }, kept: { 'cb clans': '{broken' } });
+  assert.equal(await w.cbLive('clans'), null);
+  assert.equal(store['cb clans'], undefined, 'corrupt cache cleared and non-JSON response not stored');
 });

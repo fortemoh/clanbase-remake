@@ -22,13 +22,14 @@ const redirect = (to, ...cookies) => {
 
 // DISCORD_URL is only set by the local server (dev.mjs), which stands in for Discord.
 const discord = (env) => env.DISCORD_URL || 'https://discord.com';
+const dec = (s) => { try { return decodeURIComponent(s || ''); } catch { return ''; } };
 const back = (next) => (/^\/(?!api\/)(?:[\w-]+(?:\/[\w-]+){0,2}(?:\.html)?)?(\?[\w=&:%.+-]*)?$/.test(next || '') ? next : '/account');
 
 // On a phone the Discord app takes over the log in and comes back in the phone's own browser, which may not be
 // the one the invite was opened in. So the link's code (cookie cb-link, set by the page) travels along in `state`,
 // encrypted as Discord sees it: that browser then gets the link too, and one more press logs in there.
 export async function login(c) {
-  const link = decodeURIComponent(readCookie(c.req, 'cb-link') || '');
+  const link = dec(readCookie(c.req, 'cb-link'));
   const state = token() + (LINK.test(link) ? await seal(c.env.DISCORD_CLIENT_SECRET, link) : '');
   const to = new URL(`${discord(c.env)}/oauth2/authorize`);
   to.search = new URLSearchParams({
@@ -41,12 +42,12 @@ export async function login(c) {
 export async function callback(c) {
   const q = c.url.searchParams;
   const [state, next] = (readCookie(c.req, STATE) || '').split(/\.(.*)/);
-  const to = back(decodeURIComponent(next || ''));
+  const to = back(dec(next));
   const clear = setCookie(STATE, '', 0);
   if (q.get('error')) return redirect(to, clear); // pressed Cancel at Discord
   if (!state || state !== q.get('state') || !q.get('code')) {
     const link = await unseal(c.env.DISCORD_CLIENT_SECRET, (q.get('state') || '').slice(token().length));
-    return redirect(link ? `/account?login=again#${link}` : '/account?login=failed', clear);
+    return redirect(link && LINK.test(link) ? `/account?login=again#${link}` : '/account?login=failed', clear);
   }
 
   const got = await fetch(`${discord(c.env)}/api/oauth2/token`, {
@@ -73,7 +74,7 @@ export async function callback(c) {
 
 export async function logout(c) {
   await c.db.run('DELETE FROM sessions WHERE token_hash = ?', c.session);
-  return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': setCookie(SESSION, '', 0) } });
+  return new Response('{"ok":true}', { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'set-cookie': setCookie(SESSION, '', 0) } });
 }
 
 export async function me(c) {
@@ -85,14 +86,14 @@ export async function me(c) {
     c.db.all(`SELECT k.id, k.name, k.tag, k.country, m.leader,
         (SELECT group_concat(lid) FROM standings s WHERE s.clan_id = k.id AND s.active = 1) AS lids,
         (SELECT count(*) FROM members x WHERE x.clan_id = k.id) AS members, (SELECT count(*) FROM members x WHERE x.clan_id = k.id AND x.leader = 1) AS leaders,
-        CASE m.leader WHEN 1 THEN (SELECT count(*) FROM invitations i WHERE i.clan_id = k.id AND i.asked = 1) ELSE 0 END AS asking
+        CASE m.leader WHEN 1 THEN (SELECT count(*) FROM invitations i JOIN users u ON u.id = i.user_id WHERE i.clan_id = k.id AND i.asked = 1 AND u.banned = 0) ELSE 0 END AS asking
       FROM members m JOIN clans k ON k.id = m.clan_id
       WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE`, u.id),
     c.db.all(`${WAR} WHERE w.state IN (${OPEN}) AND (w.c1 IN (SELECT clan_id FROM members WHERE user_id = ?) OR w.c2 IN (SELECT clan_id FROM members WHERE user_id = ?)) ORDER BY w.at`, u.id, u.id),
     c.db.all('SELECT k.id, k.name, k.country, i.asked FROM invitations i JOIN clans k ON k.id = i.clan_id WHERE i.user_id = ? AND k.removed = 0 ORDER BY i.created', u.id),
     c.db.one('SELECT count(*) AS n FROM messages m JOIN users u ON u.id = m.sender WHERE m.receiver = ? AND m.seen = 0 AND u.ready = 1 AND u.banned = 0', u.id),
     c.db.one(`SELECT count(*) AS n ${UNREAD} WHERE x.user_id = ?`, u.id),
-    c.owner ? c.db.one("SELECT (SELECT count(*) FROM requests WHERE refused = 0) + (SELECT count(*) FROM wars WHERE state = 'disputed') AS n") : null,
+    c.owner ? c.db.one("SELECT (SELECT count(*) FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 AND u.banned = 0) + (SELECT count(*) FROM wars WHERE state = 'disputed') AS n") : null,
     c.db.run('INSERT INTO visits (user_id, at) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET at = excluded.at WHERE at < excluded.at - 600', u.id, c.now), // every page asks for this one
   ]);
   return {
@@ -115,10 +116,12 @@ export async function update(c) {
 // Leaves every clan (the longest-standing member takes over where needed), then deletes everything
 // about this person. Wars belong to clans, so they stay.
 export async function remove(c) {
+  await c.db.run('DELETE FROM sessions WHERE user_id = ?', c.user.id);
   for (const m of await c.db.all('SELECT clan_id FROM members WHERE user_id = ?', c.user.id)) await drop(c, m.clan_id, c.user.id, true);
   await wipe(c, 'user_id = ?', c.user.id); // their posts
   await c.db.batch([
     ['DELETE FROM sessions WHERE user_id = ?', c.user.id],
+    ['DELETE FROM unread WHERE user_id = ?', c.user.id],
     ['DELETE FROM claims WHERE user_id = ?', c.user.id],
     ['DELETE FROM requests WHERE user_id = ?', c.user.id],
     ['DELETE FROM invitations WHERE user_id = ?', c.user.id],
@@ -129,7 +132,7 @@ export async function remove(c) {
     ['DELETE FROM visits WHERE user_id = ?', c.user.id],
     ['DELETE FROM users WHERE id = ?', c.user.id],
   ]);
-  return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'set-cookie': setCookie(SESSION, '', 0) } });
+  return new Response('{"ok":true}', { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'set-cookie': setCookie(SESSION, '', 0) } });
 }
 
 // ---------- who you are: an old player, once the admin approves it, or a new one
@@ -194,7 +197,7 @@ export async function player(c) {
   // Who has it, as part of the other questions, so they all go to the database at once: it can be far away
   const who = fresh ? '?' : '(SELECT x.user_id FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0)', key = fresh ? Number(fresh[1]) : id;
   const [u, former, renamed, plays, added, called, heirs, pages, hidden] = await Promise.all([
-    c.db.one(`SELECT id, nick, country, coalesce((SELECT at FROM visits WHERE user_id = users.id), created) AS seen, ${fresh ? '(SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created LIMIT 1)' : 'NULL'} AS old FROM users WHERE id = ${who} AND banned = 0${fresh ? ' AND ready = 1' : ''}`, key),
+    c.db.one(`SELECT id, nick, country, coalesce((SELECT at FROM visits WHERE user_id = users.id), created) AS seen, ${fresh ? '(SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created, player_id LIMIT 1)' : 'NULL'} AS old FROM users WHERE id = ${who} AND banned = 0${fresh ? ' AND ready = 1' : ''}`, key),
     // The old clans they are no longer in: their page leaves those out
     fresh ? [] : c.db.all('SELECT clan_id FROM former WHERE player = ?', id),
     // What they are called in a clan since a member renamed them there, or as they chose themselves, which goes first: {clan: nick}

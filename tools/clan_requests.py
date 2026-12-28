@@ -244,7 +244,7 @@ def names_only(out):
             names += 1
             return m.group(2)
         return link.sub(name, x) if 'archive-player?id=' in x else x
-    for d in ('log', 'm', 'forum'):
+    for d in ('log', 'm', 'forum', 'x', 'n'):
         for f in (out / d).glob('*.json'):
             if set(ident.findall(f.read_text(encoding='utf-8'))) - pages:
                 dump(f, cut(load(f)))

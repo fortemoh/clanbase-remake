@@ -61,7 +61,7 @@ export function clanFacts() {
 export function sitemap() {
   const read = (f) => JSON.parse(readFileSync(new URL(`data/${f}`, SITE), 'utf8'));
   const clans = read('search-clans.json').filter((c) => c[4] >= 5).map((c) => `clan/${c[0]}`); // [id, name, tag, country, matches]; with less there is little to see
-  const ladders = Object.keys(read('ladders.json')).map((lid) => `ladder/${lid}`);
+  const ladders = Object.keys(read('ladders.json')).filter((lid) => !read(`l/${lid}.json`).merged_into).map((lid) => `ladder/${lid}`);
   return `${['', 'allied-assault', 'spearhead', 'search', 'forum', 'forum/spearhead', ...ladders, ...clans].map((p) => `https://mohbase.com/${p}`).join('\n')}\n`;
 }
 

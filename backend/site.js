@@ -34,9 +34,20 @@ async function readParts(env, url) {
 export async function page(env, url, name, status) {
   const [res, p] = await Promise.all([env.ASSETS.fetch(new Request(new URL(`/${name}`, url))), parts || readParts(env, url)]);
   if (!res.ok) return res;
-  if (!env.ASSETS.local) parts = p;
+  if (!env.ASSETS.local && p.early && [...p.v.values()].every(Boolean)) parts = p;
   const html = (await res.text())
     .replace(/(href|src)="(\/[a-z]+\.(?:css|js))"/g, (link, at, path) => (p.v.get(path) ? `${at}="${path}?v=${p.v.get(path)}"` : link))
     .replace('<script src="/early.js"></script>', (tag) => p.early || tag);
-  return new Response(html, { status: status || res.status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' } });
+  return new Response(html, {
+    status: status || res.status,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'public, max-age=0, must-revalidate',
+      'x-content-type-options': 'nosniff',
+      'x-frame-options': 'DENY',
+      'referrer-policy': 'strict-origin-when-cross-origin',
+      'strict-transport-security': 'max-age=31536000; includeSubDomains',
+      vary: 'User-Agent',
+    },
+  });
 }

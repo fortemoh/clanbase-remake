@@ -20,8 +20,14 @@
   };
   const files = new Map();
   const archive = (path, dir = '/data/') => {
-    if (!files.has(path)) files.set(path, window.cbFetch(window.cbDataUrl(path, dir)).then((r) => (r.ok ? r.json() : null)));
-    return files.get(path);
+    const key = dir + path;
+    if (!files.has(key)) {
+      files.set(key, window.cbFetch(window.cbDataUrl(path, dir)).then((r) => {
+        if (!r.ok) { files.delete(key); return null; }
+        return r.json();
+      }).catch(() => { files.delete(key); return null; }));
+    }
+    return files.get(key);
   };
   const oldPlayer = async (id) => {
     const P = ((await archive(`p/${Number(id.slice(4)) % 200}.json`)) || {})[id];
@@ -127,6 +133,8 @@
     const wasMobOpen = document.getElementById('my-clans-toggle')?.getAttribute('aria-expanded') === 'true';
     document.getElementById('my-menu')?.remove();
     document.getElementById('side-dare')?.remove();
+    document.querySelector(`#site-menu a[href="${cbUrl.forum()}"] .me-dot`)?.remove();
+    if (!me.user || me.user.ready || me.requests.some((q) => !q.refused)) document.getElementById('step')?.remove();
     const here = document.body.dataset.archive === 'clan' ? Number(params.get('id')) : null;
     const searchLink = document.querySelector(`#site-menu a[href="${cbUrl.search()}"]`);
     if (searchLink && here) searchLink.classList.add('active');
@@ -152,7 +160,6 @@
 
     // Forums in the menu: replies to you that you haven't seen
     const forums = document.querySelector(`#site-menu a[href="${cbUrl.forum()}"]`);
-    forums?.querySelector('.me-dot')?.remove();
     if (me.user.answers) forums?.insertAdjacentHTML('beforeend', ` <span class="me-dot always" title="New replies to you">${me.user.answers}</span>`);
 
     // Your clans, folded into Menu: waiting items first, then clans you lead, then A to Z (top 5 on desktop, 1-tap drawer on phone)

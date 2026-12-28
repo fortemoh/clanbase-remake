@@ -33,18 +33,24 @@
   const KEY = 'cb ';
   const kept = (path) => { try { return sessionStorage.getItem(KEY + path); } catch { return null; } };
   const keep = (path, text) => { try { sessionStorage.setItem(KEY + path, text); } catch { /* full, or not allowed */ } };
+  const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
   // As text; 'null' for what doesn't exist, null when there was no answer
   const ask = (path) => window.cbFetch(`/api/${path}`).then(async (r) => {
     const text = r.ok ? await r.text() : r.status === 404 ? 'null' : null;
-    if (text) keep(path, text);
+    if (text) {
+      try { JSON.parse(text); keep(path, text); } catch { return null; }
+    }
     return text;
   }).catch(() => null);
   const asked = new Map(); // path -> { was: what it's drawn with, now: the answer of today }
   // The answer, or null. `guess`: what it most likely is, when it wasn't asked before
   const live = window.cbLive = async (path, guess) => {
     if (!asked.has(path)) asked.set(path, { was: kept(path) ?? guess, now: ask(path) });
-    const { was, now } = asked.get(path);
-    return JSON.parse(was ?? await now);
+    const x = asked.get(path);
+    if (x.was != null) {
+      try { return JSON.parse(x.was); } catch { x.was = null; try { sessionStorage.removeItem(KEY + path); } catch { /* ignore */ } }
+    }
+    return parse(await x.now);
   };
   // Whether today's answers are other ones than the page was drawn with; from then on cbLive gives today's
   window.cbNews = async () => {
@@ -61,7 +67,7 @@
   window.cbDraw = async (path, draw) => {
     const was = await live(path), { now } = asked.get(path) || {};
     await draw(was);
-    const today = JSON.parse(await now ?? null);
+    const today = parse(await now);
     if (today && JSON.stringify(today) !== JSON.stringify(was)) await draw(today);
   };
   window.cbForget = () => {

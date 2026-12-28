@@ -7,7 +7,7 @@ import { WAR, readResult, settle } from './wars.js';
 export async function overview(c) {
   const [disputes, requests, joins, invites, claims, clans, users] = await Promise.all([
     c.db.all(`${WAR} WHERE w.state = 'disputed' ORDER BY w.at`),
-    c.db.all('SELECT r.player_id, r.user_id, r.note, u.discord_name AS discord, u.nick, u.ready FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 ORDER BY r.created'),
+    c.db.all('SELECT r.player_id, r.user_id, r.note, u.discord_name AS discord, u.nick, u.ready FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 AND u.banned = 0 ORDER BY r.created'),
     // Everyone who asked to join a clan and has no answer from its leaders yet
     c.db.all(`SELECT i.clan_id, k.name, k.country, i.user_id, i.created FROM invitations i JOIN clans k ON k.id = i.clan_id JOIN users u ON u.id = i.user_id
       WHERE i.asked = 1 AND k.removed = 0 AND u.banned = 0 ORDER BY i.created`),
@@ -103,8 +103,8 @@ export async function clan(c) {
   } else if (c.body.do === 'open') {
     // An old clan can be taken over again; a new one has nobody left, so it goes to the admin
     await c.db.batch([
-      ['UPDATE clans SET removed = 0 WHERE id = ?', id],
-      ['INSERT OR IGNORE INTO members (clan_id, user_id, leader, joined) SELECT id, ?, 1, ? FROM clans WHERE id = ? AND id >= ?', c.user.id, c.now, id, FIRST_CLAN],
+      ['UPDATE clans SET removed = 0 WHERE id = ? AND removed IN (1, 2)', id],
+      ['INSERT OR IGNORE INTO members (clan_id, user_id, leader, joined) SELECT id, ?, 1, ? FROM clans WHERE id = ? AND id >= ? AND removed = 0', c.user.id, c.now, id, FIRST_CLAN],
     ]);
   } else if (c.body.do === 'leader') {
     const who = int(c.body.user, 'The player', 1, 1e12);
@@ -145,10 +145,14 @@ export async function user(c) {
   }
   if (id === c.user.id) fail('You can’t block yourself.');
   if (c.body.banned) {
+    await c.db.batch([
+      ['UPDATE users SET banned = 1 WHERE id = ?', id],
+      ['DELETE FROM sessions WHERE user_id = ?', id],
+    ]);
     for (const m of await c.db.all('SELECT clan_id FROM members WHERE user_id = ?', id)) await drop(c, m.clan_id, id);
-    await c.db.run('DELETE FROM sessions WHERE user_id = ?', id);
+  } else {
+    await c.db.run('UPDATE users SET banned = 0 WHERE id = ?', id);
   }
-  await c.db.run('UPDATE users SET banned = ? WHERE id = ?', c.body.banned ? 1 : 0, id);
 }
 
 // Sets or corrects a result, or calls the war off

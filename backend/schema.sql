@@ -12,6 +12,7 @@ CREATE TABLE users (
   banned INTEGER NOT NULL DEFAULT 0,
   created INTEGER NOT NULL             -- or when they last had to choose again; see tidy() in wars.js
 );
+CREATE INDEX users_tidy ON users(ready, banned, created);
 
 -- When someone with a log in was last here, to about ten minutes; their page shows the day. Without a row: when they came.
 CREATE TABLE visits (
@@ -25,6 +26,8 @@ CREATE TABLE sessions (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   expires INTEGER NOT NULL
 );
+CREATE INDEX sessions_expires ON sessions(expires);
+CREATE INDEX sessions_user ON sessions(user_id);
 
 -- Who says they are which old player, waiting for the admin; a refused one can't be asked again.
 CREATE TABLE requests (
@@ -36,6 +39,7 @@ CREATE TABLE requests (
   PRIMARY KEY (player_id, user_id)
 );
 CREATE INDEX requests_user ON requests(user_id);
+CREATE INDEX requests_refused ON requests(refused);
 
 -- The admin's personal links: whoever opens one and logs in gets that old player page. Deleted when used.
 CREATE TABLE invites (
@@ -44,6 +48,7 @@ CREATE TABLE invites (
   nick TEXT NOT NULL,                  -- what they will be called
   expires INTEGER NOT NULL
 );
+CREATE INDEX invites_expires ON invites(expires);
 
 -- Old player pages given back.
 CREATE TABLE claims (
@@ -155,6 +160,7 @@ CREATE TABLE placed (
   section TEXT NOT NULL,
   PRIMARY KEY (clan_id, player)
 );
+CREATE INDEX placed_player ON placed(player);
 
 -- A clan inviting a player (asked = 0; not made any more, leaders add players directly) or a player asking to join (asked = 1), until the other side answers.
 CREATE TABLE invitations (
@@ -228,6 +234,7 @@ CREATE TABLE messages (
 );
 CREATE INDEX messages_sender ON messages(sender, receiver);
 CREATE INDEX messages_receiver ON messages(receiver, seen);
+CREATE INDEX messages_sender_sent ON messages(sender, sent);
 
 -- Threads of the forums (forum.js): those started here, and ClanBase's own once someone answered one here. The old
 -- posts of those stay in the archive.

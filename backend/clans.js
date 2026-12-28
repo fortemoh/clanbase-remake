@@ -87,7 +87,7 @@ export async function show(c, id) {
       FROM members m JOIN users u ON u.id = m.user_id WHERE m.clan_id = ? ORDER BY m.leader DESC, u.nick COLLATE NOCASE`, id),
     standings(c, 'clan_id', id),
     c.db.all(`${WAR} WHERE w.c1 = ? OR w.c2 = ? ORDER BY w.at DESC LIMIT 100`, id, id),
-    c.user ? c.db.all('SELECT i.asked, u.id, u.nick, u.country FROM invitations i JOIN users u ON u.id = i.user_id WHERE i.clan_id = ? ORDER BY i.created', id) : [],
+    c.user ? c.db.all('SELECT i.asked, u.id, u.nick, u.country FROM invitations i JOIN users u ON u.id = i.user_id WHERE i.clan_id = ? AND u.banned = 0 ORDER BY i.created', id) : [],
     c.db.all('SELECT player FROM former WHERE clan_id = ?', id),
     c.db.all('SELECT player FROM heirs WHERE clan_id = ?', id),
     c.db.all('SELECT player, nick FROM names WHERE clan_id = ?', id),
@@ -329,7 +329,7 @@ export async function renewLink(c, id) {
 // without anyone left, the clan leaves its ladders and its open wars are off.
 export const drop = (c, clan, user, deleted = false) => c.db.batch([
   // (a deleted account leaves the old player as the archive had them)
-  ['INSERT OR IGNORE INTO former (clan_id, player) SELECT ?, player_id FROM claims WHERE user_id = ? AND ? = 0', clan, user, deleted ? 1 : 0],
+  ['INSERT OR IGNORE INTO former (clan_id, player) SELECT ?, player_id FROM claims WHERE user_id = ? AND ? = 0 AND ? < ?', clan, user, deleted ? 1 : 0, clan, FIRST_CLAN],
   [`UPDATE members SET leader = 1 WHERE clan_id = ? AND user_id = (SELECT user_id FROM members WHERE clan_id = ? AND user_id <> ? ORDER BY joined, user_id LIMIT 1)
     AND EXISTS (SELECT 1 FROM members WHERE clan_id = ? AND user_id = ? AND leader = 1)
     AND NOT EXISTS (SELECT 1 FROM members WHERE clan_id = ? AND user_id <> ? AND leader = 1)`, clan, clan, user, clan, user, clan, user],
