@@ -520,10 +520,10 @@
   }
 
   // Moves a row of a member list to another section: drag it (by its dots on a phone, where the rest scrolls), or press the dots
-  // and pick one. to(row, section) does it.
-  function moving(to) {
+  // and pick one. to(row, section) does it. `canFormer(li)` tells whether a row can be dropped onto Former members.
+  function moving(to, canFormer = (li) => !li.dataset.key.startsWith('user:')) {
     const sectOf = (el) => el?.closest('.sect');
-    const fits = (li, section) => section !== FORMER || !li.dataset.key.startsWith('user:'); // with an account they are in it, or kicked
+    const fits = (li, section) => section !== FORMER || canFormer(li);
     const go = (li, section) => run($('.grip', li), () => to(li, section));
     $$('.sect li[data-key]').forEach((li) => {
       li.addEventListener('dragstart', (e) => e.preventDefault()); // the browser's own dragging of links
@@ -535,7 +535,9 @@
         $('select', li).addEventListener('change', (e) => go(li, e.target.value));
       });
       li.addEventListener('pointerdown', (e) => {
-        if (e.button || !(e.target.closest('.grip') || (e.pointerType === 'mouse' && !e.target.closest('button:not(.land), select')))) return;
+        const grip = e.target.closest('.grip');
+        if (e.button || !(grip || (e.pointerType !== 'touch' && !e.target.closest('button:not(.land), select')))) return;
+        if (grip) { try { grip.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
         let [x, y, ghost, over, frame] = [e.clientX, e.clientY];
         const from = [x, y], stop = new AbortController();
         const aim = () => {
@@ -546,7 +548,7 @@
         };
         let last = 0;
         const scroll = (t = 0) => { // near the top or bottom of the window the page moves along
-          const by = y < 80 ? y - 80 : Math.max(0, y - window.innerHeight + 80);
+          const by = y < 120 ? y - 120 : Math.max(0, y - window.innerHeight + 120);
           if (by && last) { window.scrollBy({ top: by * Math.min(t - last, 100) / 60, behavior: 'instant' }); aim(); }
           last = t;
           frame = requestAnimationFrame(scroll);
@@ -764,15 +766,27 @@
       if (body.do === 'remove' && $(`.sect[data-section="${CSS.escape(section)}"] li`) && !confirm(`Remove the section ${name}? Its members stay in the clan, under Members.`)) return;
       await arrange(body);
     });
+    const memberByKey = new Map(T.members.map((m) => [`user:${m.id}`, m]));
+    const canDropFormer = (li) => {
+      const m = memberByKey.get(li.dataset.key);
+      if (!m) return true; // archived/unclaimed player
+      return full && m.id !== T.me && (!m.leader || leaders > 1);
+    };
     if (move) moving(async (li, section) => { // seen at once, and put right if it could not be saved
       const { key: player } = li.dataset, find = () => $(`li[data-key="${CSS.escape(player)}"]`);
+      const active = memberByKey.get(player);
+      if (section === FORMER && active) {
+        if (!confirm(`Move ${nickOf(active)} to Former members? They have an account, so this removes them from the clan.`)) return;
+        await go('member', { user: active.id, do: 'remove' });
+        return;
+      }
       await clanHome(me, { ...page, T: { ...T, placed: { ...T.placed, [player]: section } }, editing, back });
       find()?.classList.add('moved');
       try { await api(`clans/${id}/section`, { do: 'place', player, section }); } catch (e) {
         await redraw();
         $('#members').insertAdjacentHTML('beforeend', `<p class="msg" role="alert">${esc(e.message)}</p>`);
       }
-    });
+    }, canDropFormer);
     click('.old-lead', async (b) => {
       if (b.dataset.do === 'leader' && !b.dataset.back && !confirm(`Make ${b.dataset.nick} a leader? They have no account yet, so they can run the clan once they log in and get their old one back.`)) return;
       await go('member', { player: b.dataset.player, do: b.dataset.do });
