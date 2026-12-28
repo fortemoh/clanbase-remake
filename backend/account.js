@@ -125,6 +125,7 @@ export async function remove(c) {
   await c.db.batch([
     ['DELETE FROM sessions WHERE user_id = ?', c.user.id],
     ['DELETE FROM unread WHERE user_id = ?', c.user.id],
+    ['DELETE FROM mix_ratings WHERE user_id = ?', c.user.id],
     ['DELETE FROM claims WHERE user_id = ?', c.user.id],
     ['DELETE FROM requests WHERE user_id = ?', c.user.id],
     ['DELETE FROM invitations WHERE user_id = ?', c.user.id],

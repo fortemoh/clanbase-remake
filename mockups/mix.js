@@ -1,6 +1,6 @@
 // Allied Assault Mix lobbies (/mix and /mix/<code>):
 // Frontspawn-style slots, captains picking maps, random shuffle, player-only server details,
-// mutual score confirmation, mutual cancel, room chat, cheap ?v= polling, and synthesized sounds.
+// mutual score confirmation, mutual cancel, room chat, Mix ELO, Clan-takes-a-Team, cheap ?v= polling, and synthesized sounds.
 (() => {
   if (window.cbMoved) return;
   const app = document.getElementById('app');
@@ -15,6 +15,12 @@
   const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const relDay = (ts) => new Date(ts * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const namesList = (list) => (list.length <= 2 ? list.join(' and ') : `${list.slice(0, 2).join(', ')} and ${list.length === 3 ? list[2] : `${list.length - 2} more`}`);
+  const ratingFmt = (n) => Number(n).toLocaleString('de-DE');
+  const fmtDelta = (d) => (d == null ? '' : `<span class="mx-delta ${d >= 0 ? 'up' : 'dn'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}</span>`);
+  const parseLids = (v) => (Array.isArray(v) ? v : v ? String(v).split(',').map(Number) : []);
+  const ladderFor = (mode, teamSize) => (teamSize < 2 || teamSize > 12 ? null : teamSize <= 3 ? (mode === 'realism' ? 898 : 588) : (mode === 'realism' ? 595 : 560));
+  const validLids = (mode, size) => (size === 2 ? [] : size ? [ladderFor(mode, size / 2)].filter(Boolean) : (mode === 'realism' ? [595, 898] : [560, 588]));
+  const teamName = (m, side) => (side === 'a' ? m.clan_a?.name || 'Team A' : m.clan_b?.name || 'Team B');
 
   const api = async (path, body) => {
     const r = await (body === undefined
@@ -118,6 +124,8 @@
   async function mixListPage(me) {
     document.title = 'ClanBase — Mix';
     const ready = !!me.user?.ready;
+    const ledClans = (me.clans || []).filter((k) => k.leader).map((k) => ({ ...k, lids: parseLids(k.lids) }));
+    const myClanIds = new Set((me.clans || []).map((k) => k.id));
     const createBtn = ready
       ? '<button type="button" class="btn" id="mix-new-toggle">+ Create mix</button>'
       : me.user ? '<a class="btn" href="/account">Choose your player</a>'
@@ -143,6 +151,10 @@
               `<label><input type="radio" name="size" value="${n}"${n === 8 ? ' checked' : ''}><span>${l}</span></label>`).join('')}
           </div>
         </fieldset>
+        ${ledClans.length ? `<fieldset id="mix-clan-field" hidden>
+          <legend>Play as</legend>
+          <div class="pills" id="mix-clan-pills"></div>
+        </fieldset>` : ''}
         <fieldset>
           <legend>Name <small>(optional)</small></legend>
           <input class="input" name="name" maxlength="60" placeholder="${esc(`${me.user.nick}’s mix`)}">
@@ -152,9 +164,37 @@
       <div id="mix-lists"><p class="dim loading">Loading mixes…</p></div>`;
 
     const createForm = $('#mix-create');
+    const syncClanOptions = () => {
+      const field = $('#mix-clan-field');
+      const box = $('#mix-clan-pills');
+      if (!createForm || !field || !box) return;
+      const mode = createForm.querySelector('input[name="mode"]:checked')?.value || 'default';
+      const size = Number(createForm.querySelector('input[name="size"]:checked')?.value ?? 8);
+      const need = validLids(mode, size);
+      const eligible = need.length ? ledClans.filter((k) => need.some((l) => k.lids.includes(l))) : [];
+      const prev = createForm.querySelector('input[name="clan"]:checked')?.value || '';
+      const keep = eligible.some((k) => String(k.id) === prev) ? prev : '';
+      field.hidden = !eligible.length;
+      box.innerHTML = `<label><input type="radio" name="clan" value=""${!keep ? ' checked' : ''}><span>Mix</span></label>`
+        + eligible.map((k) => `<label><input type="radio" name="clan" value="${k.id}"${String(k.id) === keep ? ' checked' : ''}><span>${flag(k.country)}${esc(k.name)}</span></label>`).join('');
+      const nameIn = createForm.querySelector('input[name="name"]');
+      const picked = eligible.find((k) => String(k.id) === keep);
+      if (nameIn) nameIn.placeholder = picked ? `${picked.name} mix` : `${me.user.nick}’s mix`;
+    };
+    syncClanOptions();
+
+    createForm?.addEventListener('change', (e) => {
+      if (e.target.name === 'mode' || e.target.name === 'size') syncClanOptions();
+      else if (e.target.name === 'clan') {
+        const picked = ledClans.find((k) => String(k.id) === e.target.value);
+        const nameIn = createForm.querySelector('input[name="name"]');
+        if (nameIn) nameIn.placeholder = picked ? `${picked.name} mix` : `${me.user.nick}’s mix`;
+      }
+    });
+
     $('#mix-new-toggle')?.addEventListener('click', () => {
       createForm.hidden = !createForm.hidden;
-      if (!createForm.hidden) createForm.querySelector('input[name="name"]')?.focus();
+      if (!createForm.hidden) { syncClanOptions(); createForm.querySelector('input[name="name"]')?.focus(); }
     });
     $('#mix-new-cancel')?.addEventListener('click', () => { createForm.hidden = true; });
     createForm?.addEventListener('submit', async (e) => {
@@ -166,7 +206,8 @@
       createForm.nextElementSibling?.matches?.('.msg') && createForm.nextElementSibling.remove();
       try {
         const fd = new FormData(createForm);
-        const created = await api('mixes', { mode: fd.get('mode'), size: Number(fd.get('size')), name: String(fd.get('name') || '').trim() || undefined });
+        const clan = fd.get('clan') ? Number(fd.get('clan')) : undefined;
+        const created = await api('mixes', { mode: fd.get('mode'), size: Number(fd.get('size')), name: String(fd.get('name') || '').trim() || undefined, clan });
         location.href = cbUrl.mix(created.code);
       } catch (err) {
         createForm.insertAdjacentHTML('afterend', `<p class="msg" role="alert">${esc(err.message)}</p>`);
@@ -183,18 +224,29 @@
         : kind === 'recent' ? `${r.score_a}–${r.score_b}`
         : r.size ? `${r.players}/${r.size}` : `${r.players} in`;
       const full = r.size && r.players >= r.size;
+      const limit = r.size ? r.size / 2 : 10;
+      const aLen = r.members.filter((m) => m.side === 'a').length;
+      const bLen = r.members.filter((m) => m.side === 'b').length;
+      const canQuickJoin = (aLen < limit && (!r.clan_a || myClanIds.has(r.clan_a.id)))
+        || (bLen < limit && (!r.clan_b || myClanIds.has(r.clan_b.id)));
+      const matchup = r.clan_a || r.clan_b
+        ? `<b class="mx-vs-tag">${esc(r.clan_a ? r.clan_a.name : 'Mix')} vs ${esc(r.clan_b ? r.clan_b.name : 'Mix')}</b> · `
+        : '';
+      const sideLabel = (side, clan) => (clan
+        ? `<span class="mx-host-txt">${flag(clan.country)}${esc(clan.name)}</span>`
+        : r.members.filter((m) => m.side === side).map((m) => esc(m.nick)).join(', '));
       const people = kind === 'recent'
-        ? `${r.members.filter((m) => m.side === 'a').map((m) => esc(m.nick)).join(', ')} <span class="dim">vs</span> ${r.members.filter((m) => m.side === 'b').map((m) => esc(m.nick)).join(', ')}`
+        ? `${sideLabel('a', r.clan_a)} <span class="dim">vs</span> ${sideLabel('b', r.clan_b)}`
         : r.members.map((m) => `<span${m.id === r.host_id ? ' class="mx-host-txt"' : ''}>${m.id === r.host_id ? CROWN : ''}${esc(m.nick)}</span>`).join(', ');
       const action = kind === 'recent'
         ? `<span class="dim mx-when">${relDay(r.updated)}</span>`
         : mine ? `<a class="btn btn-xs" href="${cbUrl.mix(r.code)}">Open</a>`
-        : kind === 'open' && !full && ready ? `<button type="button" class="btn btn-xs" data-qjoin="${esc(r.code)}">Join</button>`
+        : kind === 'open' && !full && ready && canQuickJoin ? `<button type="button" class="btn btn-xs" data-qjoin="${esc(r.code)}">Join</button>`
         : kind === 'open' && !full && !me.user ? `<a class="btn btn-xs" href="${esc(`/api/login?next=${encodeURIComponent(cbUrl.mix(r.code))}`)}">Log in</a>`
-        : `<a class="btn-ghost btn-xs" href="${cbUrl.mix(r.code)}">Watch</a>`;
+        : `<a class="btn-ghost btn-xs" href="${cbUrl.mix(r.code)}">${kind === 'open' ? 'Open' : 'Watch'}</a>`;
       return `<li class="mx-item${mine ? ' is-mine' : ''}">
         <a class="mx-item-main" href="${cbUrl.mix(r.code)}">
-          <span class="mx-item-title"><strong>${esc(r.name)}</strong><small>${esc(shortMode(r.mode))}${maps ? ` · ${esc(maps)}` : ''}</small></span>
+          <span class="mx-item-title"><strong>${esc(r.name)}</strong><small>${matchup}${esc(shortMode(r.mode))}${maps ? ` · ${esc(maps)}` : ''}</small></span>
           <span class="mx-item-people">${people || '<span class="dim">Empty</span>'}</span>
         </a>
         <span class="mx-item-count${kind === 'recent' ? ' is-score' : ''}">${esc(count)}</span>
@@ -202,7 +254,35 @@
       </li>`;
     };
 
+    let lastData = null;
+    let rankMode = null;
+
+    const rankingsHtml = (rankings) => {
+      if (!rankings) return '';
+      const def = rankings.default || [], real = rankings.realism || [];
+      if (!def.length && !real.length) return '';
+      if (!rankMode) rankMode = def.length ? 'default' : 'realism';
+      const rows = rankMode === 'realism' ? real : def;
+      return `<div class="mx-rank-head">
+          <h3 class="sec-h">Mix rankings</h3>
+          <span class="seg">
+            <button type="button" class="${rankMode === 'default' ? 'on' : ''}" data-rank-mode="default">Objective Default</button>
+            <button type="button" class="${rankMode === 'realism' ? 'on' : ''}" data-rank-mode="realism">Objective Realism</button>
+          </span>
+        </div>
+        ${rows.length ? `<div class="tbl-wrap"><table class="tbl compact mx-ranks">
+          <thead><tr><th class="c rk">Rank</th><th>Player</th><th class="num">Rating</th><th class="c">W–L–D</th></tr></thead>
+          <tbody>${rows.map((p, i) => `<tr${i < 3 ? ` class="r${i + 1}"` : ''}>
+            <td class="c rk"><span class="rank-n">${i + 1}</span></td>
+            <td><span class="clan-cell">${flag(p.country)}<a href="${cbUrl.player(p.player)}">${esc(p.nick)}</a></span></td>
+            <td class="num"><span class="rating">${ratingFmt(p.rating)}</span></td>
+            <td class="c"><span class="rec">${p.w}–${p.l}–${p.d}</span></td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : `<p class="arch-note">No ranked ${esc(shortMode(rankMode))} mixes finished yet.</p>`}`;
+    };
+
     const drawList = (data) => {
+      lastData = data;
       const box = $('#mix-lists');
       if (!box) return;
       const parts = [];
@@ -212,10 +292,18 @@
         parts.push(`<div class="mx-empty"><p>No open mixes right now.</p><p class="dim">${ready ? 'Click “Create mix” above to start a lobby and share the link.' : 'Log in with Discord to start a mix lobby.'}</p></div>`);
       }
       if (data.recent.length) parts.push(`<h3 class="sec-h">Recent mixes</h3><ul class="mx-list">${data.recent.map((r) => rowHtml(r, 'recent')).join('')}</ul>`);
+      const ranks = rankingsHtml(data.rankings);
+      if (ranks) parts.push(ranks);
       box.innerHTML = parts.join('');
     };
 
     app.addEventListener('click', async (e) => {
+      const rm = e.target.closest('[data-rank-mode]');
+      if (rm && lastData) {
+        rankMode = rm.dataset.rankMode;
+        drawList(lastData);
+        return;
+      }
       const b = e.target.closest('[data-qjoin]');
       if (!b) return;
       const code = b.dataset.qjoin;
@@ -304,6 +392,7 @@
       const b = m.members.filter((x) => x.side === 'b');
       const un = m.members.filter((x) => !x.side);
       if (m.members.length < 2) return 'You need at least one more player to start';
+      if ((m.clan_a || m.clan_b) && m.members.length < 4) return 'Clan matches need at least 2v2';
       if (m.members.length > m.max_players) return `${m.members.length} players are in for ${m.max_players} slots: remove someone or make the mix bigger`;
       if (un.length) return `${namesList(un.map((x) => x.nick))} still ${un.length > 1 ? 'need' : 'needs'} a team`;
       if (m.members.length % 2) return 'One more player makes the teams even';
@@ -376,7 +465,7 @@
         return;
       }
       if (wasIn && isIn && prevSide && nextSide && prevSide !== nextSide && !isOwn()) {
-        showNotice(`You were moved to Team ${nextSide.toUpperCase()}.`);
+        showNotice(`You were moved to ${teamName(next, nextSide)}.`);
       }
       if (next.state === 'open') {
         const prevIds = new Set(prev.members.map((x) => x.id));
@@ -393,15 +482,15 @@
 
     const mapSelectHtml = (side, current) => {
       const opts = (list) => list.map((m) => `<option value="${esc(m)}"${m === current ? ' selected' : ''}>${esc(m)}</option>`).join('');
-      return `<select class="mx-map-sel" data-mix-map="${side}" aria-label="Map of Team ${side.toUpperCase()}">
+      return `<select class="mx-map-sel" data-mix-map="${side}" aria-label="Map of ${esc(teamName(M, side))}">
         <option value=""${!current ? ' selected' : ''}>No map</option>
-        <optgroup label="Standard">${opts(M.maps.standard)}</optgroup>
-        <optgroup label="More maps">${opts(M.maps.more)}</optgroup>
+        ${M.maps.more?.length ? `<optgroup label="Standard">${opts(M.maps.standard)}</optgroup><optgroup label="More maps">${opts(M.maps.more)}</optgroup>` : opts(M.maps.standard)}
       </select>`;
     };
 
     const playerRowHtml = (p, side) => {
       const open = M.state === 'open';
+      const sideClan = side === 'a' ? M.clan_a : side === 'b' ? M.clan_b : null;
       const isHostRow = p.id === M.host_id;
       const isCap = side && M.captains[side] === p.id;
       const mine = p.id === M.me;
@@ -410,7 +499,7 @@
       const menuItems = [
         `<a href="${cbUrl.player(p.player)}">View profile</a>`,
         ...(canMakeCap ? [`<button type="button" data-act="captain" data-u="${p.id}">Make captain</button>`] : []),
-        ...(canManage ? ['a', 'b'].filter((s) => s !== side).map((s) => `<button type="button" data-act="move" data-u="${p.id}" data-side="${s}">Move to Team ${s.toUpperCase()}</button>`) : []),
+        ...(canManage ? ['a', 'b'].filter((s) => s !== side).map((s) => `<button type="button" data-act="move" data-u="${p.id}" data-side="${s}">Move to ${esc(teamName(M, s))}</button>`) : []),
         ...(canManage && !mine ? [
           `<button type="button" data-act="host" data-u="${p.id}">Make host</button>`,
           `<button type="button" class="is-danger" data-act="kick" data-u="${p.id}">Remove from mix</button>`,
@@ -421,6 +510,7 @@
         ? `<span class="mx-badge is-host" title="Host">${CROWN}</span>`
         : isCap ? `<span class="mx-badge is-cap" title="Team captain">${CROWN}</span>`
         : '<span class="mx-badge">•</span>';
+      const showElo = !sideClan && M.size !== 2 && p.rating != null;
       return `<li class="mx-row${mine ? ' is-mine' : ''}">
         ${badge}
         ${flag(p.country)}
@@ -428,16 +518,23 @@
           <summary><span class="mx-nick">${esc(p.nick)}</span> <span class="mx-caret" aria-hidden="true">▾</span></summary>
           <div class="mx-menu-list">${menuItems.join('')}</div>
         </details>
-        ${isCap ? `<small class="mx-cap-tag" title="Picks Team ${side.toUpperCase()}’s map">Cap</small>` : ''}
-        ${open ? `<span class="mx-ready${p.ready ? ' is-ready' : ''}" title="${p.ready ? 'Ready' : 'Not ready'}">${p.ready ? '✓' : '✕'}</span>` : ''}
+        ${isCap ? `<small class="mx-cap-tag" title="Picks ${esc(teamName(M, side))}’s map">Cap</small>` : ''}
+        <span class="mx-row-end">
+          ${showElo ? `<span class="mx-p-elo" title="Mix ELO (${esc(M.mode_label)})">${ratingFmt(p.rating)}</span>` : ''}
+          ${open ? `<span class="mx-ready${p.ready ? ' is-ready' : ''}" title="${p.ready ? 'Ready' : 'Not ready'}">${p.ready ? '✓' : '✕'}</span>` : ''}
+        </span>
       </li>`;
     };
 
-    const emptySlotHtml = (side) => {
+    const emptySlotHtml = (side, myClanIds) => {
+      const sideClan = side === 'a' ? M.clan_a : M.clan_b;
       if (!M.me) return `<li class="mx-row is-empty"><a href="${esc(loginUrl())}">+ Empty — Log in to join</a></li>`;
       if (!me.user?.ready) return '<li class="mx-row is-empty"><a href="/account">+ Empty — Choose your player to join</a></li>';
       if (M.banned) return '<li class="mx-row is-empty"><span>+ Empty</span></li>';
-      if (!M.is_member) return `<li class="mx-row is-empty"><button type="button" data-act="join" data-side="${side}">+ Empty — Join Team ${side.toUpperCase()}</button></li>`;
+      if (sideClan && !myClanIds.has(sideClan.id)) {
+        return `<li class="mx-row is-empty"><span>+ Empty (${esc(sideClan.name)} members only)</span></li>`;
+      }
+      if (!M.is_member) return `<li class="mx-row is-empty"><button type="button" data-act="join" data-side="${side}">+ Empty — Join ${esc(teamName(M, side))}</button></li>`;
       if (M.my_side !== side) return `<li class="mx-row is-empty"><button type="button" data-act="side" data-side="${side}">+ Empty — ${M.my_side ? 'Switch team' : 'Take this slot'}</button></li>`;
       return '<li class="mx-row is-empty"><span>+ Empty</span></li>';
     };
@@ -493,6 +590,14 @@
       const canDelete = (M.is_host && open) || M.is_owner;
       const countText = !open ? `${a.length}v${b.length}` : M.size ? `${M.members.length}/${M.size}` : `${M.members.length} players`;
       const statusLabel = { started: 'Live', done: 'Final', cancelled: 'Cancelled' }[M.state] || '';
+      const hasClan = !!(M.clan_a || M.clan_b);
+      const myClans = M.my_clans || [];
+      const myClanIds = new Set(myClans.map((k) => k.id));
+      const myLedClanIds = new Set(myClans.filter((k) => k.leader).map((k) => k.id));
+      const clanById = new Map(myClans.map((k) => [k.id, k]));
+      const sideLimitVal = M.size ? M.size / 2 : 10;
+      const canJoinAny = (a.length < sideLimitVal && (!M.clan_a || myClanIds.has(M.clan_a.id)))
+        || (b.length < sideLimitVal && (!M.clan_b || myClanIds.has(M.clan_b.id)));
 
       // Server block (only for players/admin when not open)
       let serverHtml = '';
@@ -519,9 +624,9 @@
       let cancelHtml = '';
       if (M.cancel && M.state === 'started') {
         const askingSide = M.my_side === M.cancel.side;
-        const otherLabel = M.cancel.side === 'a' ? 'B' : 'A';
+        const otherName = teamName(M, M.cancel.side === 'a' ? 'b' : 'a');
         cancelHtml = `<div class="mx-banner is-warn">
-          <span><strong>${esc(M.cancel.by_nick)} asked to cancel this mix.</strong> ${M.my_side && !askingSide ? 'Do you agree?' : `Team ${otherLabel} has to agree.`}</span>
+          <span><strong>${esc(M.cancel.by_nick)} asked to cancel this mix.</strong> ${M.my_side && !askingSide ? 'Do you agree?' : `${esc(otherName)} has to agree.`}</span>
           <span class="acts">
             ${M.my_side && !askingSide ? '<button type="button" class="btn-ghost btn-xs danger" data-act="cancel" data-ans="yes">Yes, cancel</button><button type="button" class="btn-ghost btn-xs" data-act="cancel" data-ans="no">Keep playing</button>'
               : (M.me === M.cancel.by || (askingSide && leads)) ? '<button type="button" class="btn-ghost btn-xs" data-act="cancel" data-ans="no">Take it back</button>' : ''}
@@ -534,21 +639,22 @@
       if (M.state === 'started' && M.my_side) {
         const sc = M.score;
         const otherAsk = sc && !sc.confirmed && sc.side !== M.my_side;
-        const other = M.my_side === 'a' ? 'B' : 'A';
+        const otherName = teamName(M, M.my_side === 'a' ? 'b' : 'a');
+        const nameA = teamName(M, 'a'), nameB = teamName(M, 'b');
         scoreHtml = `<div class="mx-banner">
           <span>${sc && !sc.confirmed
-            ? `<strong>${esc(sc.by_nick)} entered Team A ${sc.a} – ${sc.b} Team B.</strong> ${otherAsk ? 'Is that right?' : `One player on Team ${other} has to confirm.`}`
-            : `<strong>Match over?</strong> Enter the score — one player on Team ${other} confirms it.`}</span>
+            ? `<strong>${esc(sc.by_nick)} entered ${esc(nameA)} ${sc.a} – ${sc.b} ${esc(nameB)}.</strong> ${otherAsk ? 'Is that right?' : `One player on ${esc(otherName)} has to confirm.`}`
+            : `<strong>Match over?</strong> Enter the score — one player on ${esc(otherName)} confirms it.`}</span>
           <span class="acts">
             ${otherAsk ? `<button type="button" class="btn btn-xs" data-act="confirm-score" data-a="${sc.a}" data-b="${sc.b}">Confirm ${sc.a} – ${sc.b}</button>` : ''}
             <button type="button" class="btn-ghost btn-xs" data-toggle="score">${sc ? 'Change score' : 'Enter score'}</button>
           </span>
           ${scoreFormOpen ? `<form class="mx-score-form" id="mx-score-form">
-            <b>Team A</b>
-            <input class="input" type="number" inputmode="numeric" min="0" max="99" name="a" data-score-in value="${sc ? sc.a : ''}" required aria-label="Team A rounds">
+            <b>${esc(nameA)}</b>
+            <input class="input" type="number" inputmode="numeric" min="0" max="99" name="a" data-score-in value="${sc ? sc.a : ''}" required aria-label="${esc(nameA)} rounds">
             <span>–</span>
-            <input class="input" type="number" inputmode="numeric" min="0" max="99" name="b" data-score-in value="${sc ? sc.b : ''}" required aria-label="Team B rounds">
-            <b>Team B</b>
+            <input class="input" type="number" inputmode="numeric" min="0" max="99" name="b" data-score-in value="${sc ? sc.b : ''}" required aria-label="${esc(nameB)} rounds">
+            <b>${esc(nameB)}</b>
             <button class="btn btn-xs" type="submit">Submit</button>
           </form>` : ''}
         </div>`;
@@ -567,38 +673,62 @@
       const blocked = open ? waitsFor(M) : '';
       const unreadyOthers = open && M.members.some((x) => !x.ready && x.id !== M.me);
       const barHtml = open ? `<div class="mx-bar">
-        <div class="acts">${M.is_host ? '<button type="button" class="btn-ghost" data-act="shuffle">Shuffle teams</button>' : ''}</div>
+        <div class="acts">${M.is_host && !hasClan ? '<button type="button" class="btn-ghost" data-act="shuffle">Shuffle teams</button>' : ''}</div>
         <div class="acts">
           ${M.is_member ? `
             <button type="button" class="${myRow?.ready ? 'btn-ghost' : 'btn'}" data-act="ready" data-val="${myRow?.ready ? '0' : '1'}">${myRow?.ready ? 'Not ready' : 'Ready'}</button>
             ${M.is_host ? `<button type="button" class="btn mx-start${blocked || unreadyOthers ? ' is-wait' : ''}" data-act="start" data-blocked="${esc(blocked)}"${unreadyOthers && !blocked ? ' data-nudge="1"' : ''}>Start match</button>` : ''}
             <button type="button" class="btn-ghost danger" data-act="leave">Leave</button>`
-          : M.me && me.user?.ready && !M.banned ? '<button type="button" class="btn" data-act="join">Join mix</button>'
+          : M.me && me.user?.ready && !M.banned && canJoinAny ? '<button type="button" class="btn" data-act="join">Join mix</button>'
           : !M.me ? `<a class="btn" href="${esc(loginUrl())}">Log in to join</a>`
           : !me.user?.ready ? '<a class="btn" href="/account">Choose your player</a>' : ''}
         </div>
       </div>` : '';
 
       const teamCard = (side, list) => {
+        const clan = side === 'a' ? M.clan_a : M.clan_b;
+        const tRating = M.team_ratings?.[side];
+        const pts = side === 'a' ? M.points_a : M.points_b;
         const curMap = side === 'a' ? M.map_a : M.map_b;
         const canPickMap = open && M.me && (M.is_host || M.captains[side] === M.me);
+        const canClearClan = open && clan && (M.is_host || M.is_owner || myLedClanIds.has(clan.id));
+        const claimIds = open && !clan ? (M.claimable?.[side] || []) : [];
+        const claimClans = claimIds.map((id) => clanById.get(id)).filter(Boolean);
         const scVal = M.score ? (side === 'a' ? M.score.a : M.score.b) : null;
         const otherVal = M.score ? (side === 'a' ? M.score.b : M.score.a) : null;
         const outcome = M.state === 'done' && scVal != null ? (scVal > otherVal ? 'win' : scVal < otherVal ? 'loss' : 'draw') : '';
-        const empties = open ? Array.from({ length: Math.max(0, slots - list.length) }, () => emptySlotHtml(side)).join('') : '';
-        return `<section class="mx-team" aria-label="Team ${side.toUpperCase()}">
+        const empties = open ? Array.from({ length: Math.max(0, slots - list.length) }, () => emptySlotHtml(side, myClanIds)).join('') : '';
+        const claimControl = claimClans.length === 1
+          ? `<button type="button" class="btn-ghost btn-xs mx-claim-btn" data-act="claim-clan" data-side="${side}" data-clan="${claimClans[0].id}">Play as ${esc(claimClans[0].name)}</button>`
+          : claimClans.length > 1
+            ? `<select class="mx-clan-sel" data-claim-clan="${side}" aria-label="Claim Team ${side.toUpperCase()} as a clan">
+                <option value="">Play as clan…</option>
+                ${claimClans.map((k) => `<option value="${k.id}">${esc(k.name)}</option>`).join('')}
+              </select>`
+            : '';
+        return `<section class="mx-team${clan ? ' is-clan' : ''}" aria-label="${esc(teamName(M, side))}">
           <header>
-            <div>
-              <h2>Team ${side.toUpperCase()}</h2>
+            <div class="mx-team-info">
+              <h2>
+                ${clan ? `<span class="mx-team-clan">${flag(clan.country)}<a href="${cbUrl.clan(clan.id)}">${esc(clan.name)}</a></span>` : `<span>Team ${side.toUpperCase()}</span>`}
+                ${tRating != null && M.size !== 2 ? `<span class="mx-elo" title="${clan ? 'Clan ladder ELO' : 'Average Mix ELO'}">${ratingFmt(tRating)}</span>` : ''}
+                ${canClearClan ? `<button type="button" class="mx-clan-clear" data-act="clear-clan" data-side="${side}" title="Switch back to Mix team">✕</button>` : ''}
+              </h2>
               <div class="mx-map">Map: ${canPickMap ? mapSelectHtml(side, curMap) : `<span>${esc(curMap || 'No map')}</span>`}</div>
             </div>
-            ${!open ? `<div class="mx-team-score">${scVal != null ? `<b>${scVal}</b>${outcome ? ` <em class="is-${outcome}">${outcome === 'win' ? 'Win' : outcome === 'loss' ? 'Loss' : 'Draw'}</em>` : ' <small class="dim">pending</small>'}` : '<span class="dim">TBD</span>'}</div>` : ''}
+            ${!open
+              ? `<div class="mx-team-score">${scVal != null ? `<b>${scVal}</b>${outcome ? ` <em class="is-${outcome}">${outcome === 'win' ? 'Win' : outcome === 'loss' ? 'Loss' : 'Draw'}</em>` : ' <small class="dim">pending</small>'}${M.state === 'done' && pts != null ? ` ${fmtDelta(pts)}` : ''}` : '<span class="dim">TBD</span>'}</div>`
+              : claimControl ? `<div class="mx-team-claim">${claimControl}</div>` : ''}
           </header>
           <ul class="mx-rows">${list.map((p) => playerRowHtml(p, side)).join('')}${empties}</ul>
         </section>`;
       };
 
       const bansHtml = open && M.bans.length ? `<div class="mx-bans"><span class="dim">Banned:</span> ${M.bans.map((x) => `<button type="button" class="btn-ghost btn-xs" data-act="unban" data-u="${x.id}" title="Unban">${esc(x.nick)} ✕</button>`).join(' ')}</div>` : '';
+
+      const doneNote = M.state === 'done' && M.score
+        ? `<p class="mx-subnote">Final score confirmed by ${esc(M.score.by_nick)} &amp; ${esc(M.score.confirmed_nick)}.${M.war_id ? ` <a href="${cbUrl.war(M.war_id)}">View ladder war »</a>` : M.points_a == null ? ' Unranked (1v1).' : ''}</p>`
+        : M.state === 'cancelled' ? '<p class="mx-subnote">Both teams cancelled this mix.</p>' : '';
 
       board.innerHTML = `<section class="mx-head">
         <div class="mx-head-top">
@@ -621,14 +751,14 @@
                   <option value="realism"${M.mode === 'realism' ? ' selected' : ''}>Objective Realism</option>
                 </select></span>`
               : `<span>${esc(countText)}</span><span>${esc(M.mode_label)}</span>`}
+              ${hasClan && M.ladder ? `<span>Ladder: <a href="${cbUrl.ladder(M.ladder.id)}">${esc(M.ladder.name)}</a></span>` : ''}
               ${statusLabel ? `<span class="mx-status is-${M.state}">${statusLabel}</span>` : ''}
             </div>
           </div>
           ${headActs.length ? `<div class="acts">${headActs.join('')}</div>` : ''}
         </div>
         ${serverHtml}
-        ${M.state === 'done' && M.score ? `<p class="mx-subnote">Final score confirmed by ${esc(M.score.by_nick)} &amp; ${esc(M.score.confirmed_nick)}.</p>`
-          : M.state === 'cancelled' ? '<p class="mx-subnote">Both teams cancelled this mix.</p>' : ''}
+        ${doneNote}
       </section>
       ${M.banned && open ? '<div class="mx-banner is-warn"><span>The host banned you from this mix.</span></div>' : ''}
       ${cancelHtml}
@@ -654,7 +784,7 @@
       const prev = M;
       M = next;
       announceChanges(prev, next);
-      if (!force && document.activeElement?.matches?.('[data-setting], [data-mix-map], [data-score-in], #mx-server-form input')) {
+      if (!force && document.activeElement?.matches?.('[data-setting], [data-mix-map], [data-claim-clan], [data-score-in], #mx-server-form input')) {
         pollStale = true;
         drawChat();
         return;
@@ -679,7 +809,6 @@
 
     // Click handler for board actions, copy buttons, share link, toggles
     app.addEventListener('click', async (e) => {
-      // Close other open player menus
       document.querySelectorAll('.mx-menu[open]').forEach((m) => { if (!m.contains(e.target)) m.open = false; });
 
       const share = e.target.closest('#mx-share');
@@ -733,6 +862,8 @@
       if (act === 'ready') return runAction(btn, () => api(`mixes/${code}/ready`, { ready: btn.dataset.val === '1' }));
       if (act === 'shuffle') return runAction(btn, () => api(`mixes/${code}/shuffle`, {}));
       if (act === 'reopen') return runAction(btn, () => api(`mixes/${code}/reopen`, {}));
+      if (act === 'claim-clan') return runAction(btn, () => api(`mixes/${code}/clan`, { side: btn.dataset.side, clan: Number(btn.dataset.clan) }));
+      if (act === 'clear-clan') return runAction(btn, () => api(`mixes/${code}/clan`, { side: btn.dataset.side, clan: null }));
       if (act === 'move') return runAction(btn, () => api(`mixes/${code}/move`, { user: Number(btn.dataset.u), side: btn.dataset.side }));
       if (act === 'captain') return runAction(btn, () => api(`mixes/${code}/captain`, { user: Number(btn.dataset.u) }));
       if (act === 'host') return runAction(btn, () => api(`mixes/${code}/host`, { user: Number(btn.dataset.u) }));
@@ -744,7 +875,7 @@
       if (act === 'clear-server') return runAction(btn, async () => { serverFormOpen = false; return api(`mixes/${code}/server`, { addr: '', pass: '' }); });
     });
 
-    // Inline settings, map select, server form, score form
+    // Inline settings, map select, clan claim select, server form, score form
     app.addEventListener('change', async (e) => {
       const el = e.target;
       if (el.matches('[data-setting]')) {
@@ -758,6 +889,13 @@
         ownActionAt = Date.now();
         try { applyState(await api(`mixes/${code}/map`, { side: el.dataset.mixMap, map: el.value }), true); }
         catch (err) { showNotice(err.message, true); drawBoard(); }
+      } else if (el.matches('[data-claim-clan]')) {
+        const val = el.value;
+        el.blur();
+        if (!val) return;
+        ownActionAt = Date.now();
+        try { applyState(await api(`mixes/${code}/clan`, { side: el.dataset.claimClan, clan: Number(val) }), true); }
+        catch (err) { showNotice(err.message, true); drawBoard(); }
       }
     });
     app.addEventListener('keydown', (e) => {
@@ -769,7 +907,7 @@
       }
     });
     app.addEventListener('focusout', (e) => {
-      if (pollStale && e.target.matches?.('[data-setting], [data-mix-map], [data-score-in], #mx-server-form input')) {
+      if (pollStale && e.target.matches?.('[data-setting], [data-mix-map], [data-claim-clan], [data-score-in], #mx-server-form input')) {
         setTimeout(() => { if (pollStale) { pollStale = false; drawBoard(); } }, 0);
       }
     });

@@ -2438,10 +2438,11 @@ test('mix lobbies: create, slots, captains, maps, shuffle, kick/ban, nudge, star
   await c.ok(`mixes/${m.code}/join`, { side: 'a' });
   await d.ok(`mixes/${m.code}/join`, { side: 'b' });
   await b.ok(`mixes/${m.code}/map`, { side: 'b', map: 'The Hunt' });
-  await b.no(403, `mixes/${m.code}/map`, { side: 'a', map: 'St. Renan' });
-  await c.no(403, `mixes/${m.code}/map`, { side: 'a', map: 'St. Renan' });
+  await b.no(403, `mixes/${m.code}/map`, { side: 'a', map: 'The Bridge' });
+  await c.no(403, `mixes/${m.code}/map`, { side: 'a', map: 'The Bridge' });
   await a.ok(`mixes/${m.code}/captain`, { user: c.id });
-  await c.ok(`mixes/${m.code}/map`, { side: 'a', map: 'St. Renan' });
+  await c.ok(`mixes/${m.code}/map`, { side: 'a', map: 'The Bridge' });
+  await c.no(400, `mixes/${m.code}/map`, { side: 'a', map: 'St. Renan' });
 
   // Random shuffle keeps 2v2 and changes teams
   const beforeA = new Set((await a.ok(`mixes/${m.code}`)).members.filter((x) => x.side === 'a').map((x) => x.id));
@@ -2528,4 +2529,149 @@ test('mix lobbies: create, slots, captains, maps, shuffle, kick/ban, nudge, star
   const n0 = warmed.length;
   on.pointerdown({ target: { closest: () => ({ origin: SITE, pathname: `/mix/${m.code}` }) } });
   assert.deepEqual(warmed.slice(n0), [], 'hovering /mix/CODE does not prefetch room state');
+});
+
+test('mix ELO and clan teams: Mix vs Mix, Clan vs Mix, Clan vs Clan, roster enforcement, and invisible Mix sentinel clan', async () => {
+  const admin = await login('11111');
+  const [a1, a2, b1, b2, m1, m2] = await Promise.all([
+    login('91001'), login('91002'), login('91003'), login('91004'), login('91005'), login('91006'),
+  ]);
+
+  // Set up two clans active on Realism 2on2 & 3on3 (898)
+  const A = await clanOf(a1, 'AlphaClan', 898);
+  const B = await clanOf(b1, 'BetaClan', 898);
+  await a2.ok('clans/join', { token: (await a1.ok(`clans/${A}`)).clan.join });
+  await b2.ok('clans/join', { token: (await b1.ok(`clans/${B}`)).clan.join });
+
+  // 1) Mix vs Mix (2v2 Default) updates individual mix_ratings (K=40 -> +-20 equal); 1v1 stays unranked
+  const mm = await m1.ok('mixes', { mode: 'default', size: 4, name: 'Pub 2v2' });
+  await m2.ok(`mixes/${mm.code}/join`, { side: 'a' });
+  await b1.ok(`mixes/${mm.code}/join`, { side: 'b' });
+  await b2.ok(`mixes/${mm.code}/join`, { side: 'b' });
+  for (const u of [m2, b1, b2]) await u.ok(`mixes/${mm.code}/ready`, { ready: true });
+  await m1.ok(`mixes/${mm.code}/start`, {});
+  await m1.ok(`mixes/${mm.code}/score`, { a: 12, b: 8 });
+  const mmDone = await b1.ok(`mixes/${mm.code}/score`, { a: 12, b: 8 });
+  assert.equal(mmDone.state, 'done');
+  assert.equal(mmDone.war_id, null, 'Mix vs Mix does not write to clan wars');
+  assert.deepEqual([mmDone.points_a, mmDone.points_b], [20, -20]);
+  const list1 = await m1.ok('mixes');
+  assert.equal(list1.rankings.default.length, 4);
+  assert.equal(list1.rankings.default[0].rating, 1020);
+  assert.equal(list1.rankings.realism.length, 0);
+
+  // 1v1 stays unranked (no rating change, no clans allowed)
+  await a1.no(400, 'mixes', { mode: 'realism', size: 2, clan: A });
+  const solo = await m1.ok('mixes', { mode: 'default', size: 2 });
+  await m2.ok(`mixes/${solo.code}/join`, { side: 'b' });
+  await m2.ok(`mixes/${solo.code}/ready`, { ready: true });
+  await m1.ok(`mixes/${solo.code}/start`, {});
+  await m1.ok(`mixes/${solo.code}/score`, { a: 10, b: 2 });
+  const soloDone = await m2.ok(`mixes/${solo.code}/score`, { a: 10, b: 2 });
+  assert.deepEqual([soloDone.points_a, soloDone.points_b, soloDone.war_id], [null, null, null]);
+  assert.equal((await m1.ok('mixes')).rankings.default.find((r) => r.id === m1.id).rating, 1020, '1v1 does not affect mix ELO');
+
+  // 2) Clan vs Mix (2v2 Realism on ladder 898): clan ladder ELO (K=50 -> +25) + Mix players' Realism ELO (K=40 -> -20)
+  await a1.no(400, 'mixes', { mode: 'default', size: 4, clan: A }); // Alpha isn't on Default 2v2 (588)
+  const cm = await a1.ok('mixes', { mode: 'realism', size: 4, clan: A });
+  assert.equal(cm.clan_a.id, A);
+  assert.equal(cm.clan_b, null);
+  assert.equal(cm.ladder.id, 898);
+
+  // Roster enforcement & smart auto-join
+  await m1.no(403, `mixes/${cm.code}/join`, { side: 'a' });
+  const m1Joined = await m1.ok(`mixes/${cm.code}/join`, {});
+  assert.equal(m1Joined.my_side, 'b', 'non-member auto-joins open Mix side');
+  const a2Joined = await a2.ok(`mixes/${cm.code}/join`, {});
+  assert.equal(a2Joined.my_side, 'a', 'clan member auto-joins their clan side');
+  await m2.ok(`mixes/${cm.code}/join`, { side: 'b' });
+  await m1.no(403, `mixes/${cm.code}/side`, { side: 'a' });
+  await a1.no(400, `mixes/${cm.code}/shuffle`, {});
+  await a1.no(403, `mixes/${cm.code}/move`, { user: m1.id, side: 'a' });
+  // Beta leader cannot claim Team B while non-Beta players sit on Team B
+  await b1.no(409, `mixes/${cm.code}/clan`, { side: 'b', clan: B });
+
+  for (const u of [a2, m1, m2]) await u.ok(`mixes/${cm.code}/ready`, { ready: true });
+  await a1.ok(`mixes/${cm.code}/start`, {});
+  await a1.ok(`mixes/${cm.code}/score`, { a: 14, b: 6 });
+  // Concurrent double-confirm from both opposing Mix players settles atomically once
+  const [cmDone1, cmDone2] = await Promise.all([
+    m1.ok(`mixes/${cm.code}/score`, { a: 14, b: 6 }),
+    m2.ok(`mixes/${cm.code}/score`, { a: 14, b: 6 }),
+  ]);
+  const cmDone = cmDone1.state === 'done' ? cmDone1 : cmDone2;
+  assert.equal(cmDone.state, 'done');
+  assert.ok(cmDone.war_id >= 100000000, 'Clan vs Mix creates a ladder war');
+  assert.deepEqual([cmDone.points_a, cmDone.points_b], [25, -20]);
+  assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM wars WHERE c1 = ? AND c2 = 9999999').get(A).n, 1, 'concurrent confirm creates exactly one war');
+  assert.equal(cmDone.messages.filter((msg) => msg.text.includes('confirmed the score')).length, 1, 'concurrent confirm logs exactly one event');
+
+  // Verify real ladder standings, war page, invisible sentinel clan 9999999, and mix_ratings isolation
+  const war = (await a1.ok(`wars/${cmDone.war_id}`)).war;
+  assert.deepEqual([war.lid, war.c1, war.c2, war.n2, war.state, war.a1, war.b1, war.a2, war.b2, war.points],
+    [898, A, 9999999, 'Mix', 'final', 14, 6, 0, 0, 25]);
+  const lad898 = await a1.ok('ladders/898');
+  assert.equal(lad898.clans.find((k) => k.id === A).rating, 1025);
+  assert.equal(lad898.clans.find((k) => k.id === A).w, 1);
+  assert.ok(!lad898.clans.some((k) => k.id === 9999999), 'Mix sentinel never appears on ladder rankings');
+  assert.equal((await call('clans/9999999')).status, 404, '/api/clans/9999999 returns 404');
+  assert.ok(!(await admin.ok('admin')).clans.some((k) => k.id === 9999999), 'Mix sentinel hidden from admin overview');
+  assert.ok(!(await a1.ok('clans')).clans.some((k) => k.id === 9999999), 'Mix sentinel hidden from archive overlay');
+
+  const realRanks = (await a1.ok('mixes')).rankings.realism;
+  assert.deepEqual(realRanks.map((r) => [r.id, r.rating, r.l]), [[m1.id, 980, 1], [m2.id, 980, 1]], 'only Mix side gets Realism mix_ratings (K=40)');
+
+  // 2b) Mix (Team A) vs Clan (Team B): sign check when Clan is on Team B
+  const mc = await m1.ok('mixes', { mode: 'realism', size: 4 });
+  await m2.ok(`mixes/${mc.code}/join`, { side: 'a' });
+  await b1.ok(`mixes/${mc.code}/clan`, { side: 'b', clan: B });
+  await b2.ok(`mixes/${mc.code}/join`, {});
+  for (const u of [m2, b1, b2]) await u.ok(`mixes/${mc.code}/ready`, { ready: true });
+  await m1.ok(`mixes/${mc.code}/start`, {});
+  await m1.ok(`mixes/${mc.code}/score`, { a: 13, b: 7 }); // Mix (980) beats Beta (1000)
+  const mcDone = await b1.ok(`mixes/${mc.code}/score`, { a: 13, b: 7 });
+  assert.ok(mcDone.points_a > 20 && mcDone.points_b < -25, 'Mix (A) gains K=40, Clan (B) loses K=50');
+  const mcWar = (await b1.ok(`wars/${mcDone.war_id}`)).war;
+  assert.deepEqual([mcWar.c1, mcWar.c2, mcWar.points], [9999999, B, -mcDone.points_b]);
+  assert.equal((await b1.ok('ladders/898')).clans.find((k) => k.id === B).rating, 1000 + mcDone.points_b);
+
+  // 3) Clan vs Clan (K=100, exact ClanBase ladder weight): Beta leader claims empty Team B in 1 click
+  const cc = await a1.ok('mixes', { mode: 'realism', size: 4, clan: A });
+  await a2.ok(`mixes/${cc.code}/join`, {});
+  const betaView = await b1.ok(`mixes/${cc.code}`);
+  assert.deepEqual(betaView.claimable, { a: [], b: [B] });
+  await a1.no(400, `mixes/${cc.code}/clan`, { side: 'b', clan: A }); // cannot take both sides
+  const claimed = await b1.ok(`mixes/${cc.code}/clan`, { side: 'b', clan: B });
+  assert.deepEqual([claimed.clan_a.id, claimed.clan_b.id, claimed.my_side], [A, B, 'b']);
+  await m1.no(403, `mixes/${cc.code}/join`, {}); // both sides clan-locked
+  await b1.no(403, `mixes/${cc.code}/clan`, { side: 'a', clan: null }); // Beta leader cannot clear Alpha
+  await b2.ok(`mixes/${cc.code}/join`, {});
+  const ccPreview = await shared(`/mix/${cc.code}`);
+  assert.match(ccPreview.html, /AlphaClan vs BetaClan/);
+
+  const betaBefore = (await a1.ok('ladders/898')).clans.find((k) => k.id === B).rating;
+  for (const u of [a2, b1, b2]) await u.ok(`mixes/${cc.code}/ready`, { ready: true });
+  await a1.ok(`mixes/${cc.code}/start`, {});
+  await b1.ok(`mixes/${cc.code}/score`, { a: 7, b: 13 });
+  const ccDone = await a1.ok(`mixes/${cc.code}/score`, { a: 7, b: 13 });
+  assert.equal(ccDone.state, 'done');
+  assert.ok(ccDone.war_id >= 100000000);
+  // Alpha (1025) lost to Beta (~974) at K=100 -> Alpha loses ~57, Beta gains ~57
+  assert.ok(ccDone.points_a < -50 && ccDone.points_b === -ccDone.points_a);
+  const ladAfter = await a1.ok('ladders/898');
+  assert.equal(ladAfter.clans.find((k) => k.id === A).rating, 1025 + ccDone.points_a);
+  assert.equal(ladAfter.clans.find((k) => k.id === B).rating, betaBefore + ccDone.points_b);
+  assert.equal((await a1.ok('mixes')).rankings.realism.length, 2, 'Clan vs Clan does not touch individual mix_ratings');
+
+  // 4) Edge guards: changing mode/size clears invalid clan; leaving empty clan side clears clan
+  const edge = await a1.ok('mixes', { mode: 'realism', size: 4, clan: A });
+  await m1.ok(`mixes/${edge.code}/join`, { side: 'b' });
+  const switchedMode = await a1.ok(`mixes/${edge.code}/settings`, { mode: 'default' });
+  assert.equal(switchedMode.clan_a, null, 'switching to a mode without clan ladder clears clan claim');
+  await a1.ok(`mixes/${edge.code}/settings`, { mode: 'realism' });
+  await a1.ok(`mixes/${edge.code}/clan`, { side: 'a', clan: A });
+  await a1.ok(`mixes/${edge.code}/leave`, {}); // a1 was sole player on Team A; m1 stays on Team B
+  const afterLeave = await m1.ok(`mixes/${edge.code}`);
+  assert.equal(afterLeave.clan_a, null, 'leaving empty clan side auto-clears clan claim');
+  assert.equal(afterLeave.host_id, m1.id);
 });

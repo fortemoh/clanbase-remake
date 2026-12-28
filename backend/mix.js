@@ -1,17 +1,23 @@
-// Casual Allied Assault mix lobbies (Objective Default & Objective Realism):
+// Allied Assault mix lobbies (Objective Default & Objective Realism):
 // Frontspawn-style slots, captains picking maps, random shuffle, player-only server details,
-// mutual score confirmation, mutual cancel, and room chat.
-import { DAY, fail, int, lines, optional, text } from './lib.js';
+// mutual score confirmation, mutual cancel, room chat, Mix ELO, and optional Clan-takes-a-Team
+// (Clan vs Mix and Clan vs Clan feeding the real ladders).
+import { DAY, FIRST_WAR, LADDERS, fail, int, lines, optional, text } from './lib.js';
 
+export const MIX_CLAN = 9999999; // virtual opponent in `wars` for Clan vs Mix matches (clans.removed = 4)
+const K_MIX = 40;       // individual Mix ELO (+-20 equal, max +-40)
+const K_CLAN_MIX = 50;  // Clan vs Mix ladder weight (+-25 equal, half a formal clan war)
+const K_CLAN_WAR = 100; // Clan vs Clan ladder weight (+-50 equal, same as wars.js)
+export const eloDelta = (r1, r2, result, k) => {
+  const s = result === 1 ? 1 : result === 2 ? 0 : 0.5;
+  return Math.round(k * (s - 1 / (1 + 10 ** ((r2 - r1) / 400)))) || 0;
+};
 export const MODES = {
   default: 'Objective Default',
   realism: 'Objective Realism',
 };
-export const STANDARD_MAPS = ['V2 Rocket Facility', 'The Bridge', 'The Hunt', 'St. Renan'];
-export const MORE_MAPS = [
-  'V2Shelter', 'VSUK-Abbey', 'Omaha Beach', 'Destroyed Village',
-  'St. Lo', 'Brest', 'Harbor', 'Carentan', 'Crossroads', 'Remagen', 'Navarone',
-];
+export const STANDARD_MAPS = ['V2 Rocket Facility', 'The Bridge', 'The Hunt'];
+export const MORE_MAPS = [];
 const ALL_MAPS = new Set(['', ...STANDARD_MAPS, ...MORE_MAPS]);
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MAX_PLAYERS = 20;
@@ -25,6 +31,14 @@ const DONE_TTL = 30 * DAY;
 
 const sideLimit = (size) => (size ? size / 2 : MAX_PLAYERS / 2);
 const maxPlayers = (size) => (size || MAX_PLAYERS);
+export const ladderFor = (mode, teamSize) => {
+  if (teamSize < 2 || teamSize > 12) return null;
+  if (teamSize <= 3) return mode === 'realism' ? 898 : 588;
+  return mode === 'realism' ? 595 : 560;
+};
+const laddersForMode = (mode) => (mode === 'realism' ? [595, 898] : [560, 588]);
+const validLids = (mode, size) => (size === 2 ? [] : size ? [ladderFor(mode, size / 2)].filter(Boolean) : laddersForMode(mode));
+
 const readCode = (raw) => {
   const code = String(raw || '').trim().toUpperCase();
   return /^[A-Z0-9]{4,12}$/.test(code) ? code : fail('Mix not found.', 404);
@@ -68,48 +82,104 @@ const loadMembers = (c, code) => c.db.all(`SELECT m.user_id AS id, m.side, m.rea
 
 const captainOf = (members, side) => members.find((m) => m.side === side) || null;
 const leadersOf = (mix, members) => new Set([mix.host_id, captainOf(members, 'a')?.id, captainOf(members, 'b')?.id].filter(Boolean));
-const pickSide = (mix, members, wanted) => {
-  const limit = sideLimit(mix.size);
-  const a = members.filter((m) => m.side === 'a').length;
-  const b = members.filter((m) => m.side === 'b').length;
-  if (wanted) {
-    if ((wanted === 'a' ? a : b) >= limit) fail(`Team ${wanted.toUpperCase()} is full.`, 409);
-    return wanted;
-  }
-  if (a >= limit && b >= limit) fail('This mix is full.', 409);
-  return a <= b ? 'a' : 'b';
-};
-
 const eventStmt = (code, msg, now) => ['INSERT INTO mix_messages (mix_code, user_id, text, sent) VALUES (?, NULL, ?, ?)', code, msg, now];
 const bumpStmt = (code, now) => ['UPDATE mixes SET rev = rev + 1, updated = ? WHERE code = ?', now, code];
+const fmtDelta = (d) => `${d >= 0 ? '+' : '−'}${Math.abs(d)}`;
+
+// ---------- clan & rating helpers
+const isClanMember = async (c, clanId, userId) => !!(await c.db.one('SELECT 1 FROM members WHERE clan_id = ? AND user_id = ?', clanId, userId));
+const isClanLeader = async (c, clanId, userId) => !!(await c.db.one('SELECT 1 FROM members WHERE clan_id = ? AND user_id = ? AND leader = 1', clanId, userId));
+const clanNameOf = async (c, clanId) => (await c.db.one('SELECT name FROM clans WHERE id = ?', clanId))?.name || 'that clan';
+
+async function clanMembersSet(c, clanId, userIds) {
+  if (!clanId || !userIds.length) return new Set();
+  const rows = await c.db.all(`SELECT user_id FROM members WHERE clan_id = ? AND user_id IN (${userIds.map(() => '?')})`, clanId, ...userIds);
+  return new Set(rows.map((r) => r.user_id));
+}
+
+async function activeLidsForClan(c, clanId, lids) {
+  if (!clanId || !lids.length) return [];
+  const rows = await c.db.all(`SELECT lid FROM standings WHERE clan_id = ? AND active = 1 AND lid IN (${lids.map(() => '?')})`, clanId, ...lids);
+  return rows.map((r) => r.lid);
+}
+
+async function clanRating(c, clanId, lid) {
+  if (!clanId || !lid) return 1000;
+  const r = await c.db.one(`SELECT s.rating + coalesce((SELECT sum(points) FROM results WHERE clan = s.clan_id AND lid = s.lid), 0) AS rating
+    FROM standings s WHERE s.clan_id = ? AND s.lid = ?`, clanId, lid);
+  return r ? r.rating : 1000;
+}
+
+async function loadClanInfo(c, clanId, mode, size, teamSize) {
+  if (!clanId) return null;
+  const k = await c.db.one('SELECT id, name, country FROM clans WHERE id = ?', clanId);
+  if (!k) return null;
+  const exactLid = ladderFor(mode, teamSize || (size ? size / 2 : 0));
+  let lid = exactLid;
+  if (!lid) {
+    const modeLids = laddersForMode(mode);
+    const active = await activeLidsForClan(c, clanId, modeLids);
+    lid = modeLids.find((l) => active.includes(l)) || modeLids[0];
+  }
+  const rating = await clanRating(c, clanId, lid);
+  return { id: k.id, name: k.name, country: k.country, rating, lid };
+}
+
+async function loadRatings(c, userIds, mode) {
+  const map = new Map();
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (!ids.length) return map;
+  const rows = await c.db.all(`SELECT user_id, rating, w, l, d FROM mix_ratings WHERE mode = ? AND user_id IN (${ids.map(() => '?')})`, mode, ...ids);
+  for (const r of rows) map.set(r.user_id, r);
+  return map;
+}
+
+const avgMixRating = (list, ratings) => (list.length
+  ? Math.round(list.reduce((sum, m) => sum + (ratings.get(m.id)?.rating ?? 1000), 0) / list.length)
+  : null);
+
+async function clearEmptyClanStmts(c, mix, side, remaining) {
+  if (mix.status !== 'open' || (side !== 'a' && side !== 'b')) return [];
+  const cid = side === 'a' ? mix.clan_a : mix.clan_b;
+  if (!cid || remaining.some((m) => m.side === side)) return [];
+  const col = side === 'a' ? 'clan_a' : 'clan_b';
+  const name = await clanNameOf(c, cid);
+  return [
+    [`UPDATE mixes SET ${col} = NULL WHERE code = ?`, mix.code],
+    eventStmt(mix.code, `${name} left Team ${side.toUpperCase()} (now Mix).`, c.now),
+  ];
+}
 
 // Leaves every other open mix this user is currently in (passing host or deleting if empty).
 async function leaveOtherOpen(c, userId, keepCode = null) {
-  const others = await c.db.all(`SELECT x.code, x.host_id, x.status FROM mix_members m JOIN mixes x ON x.code = m.mix_code
+  const others = await c.db.all(`SELECT x.code, x.host_id, x.status, x.clan_a, x.clan_b FROM mix_members m JOIN mixes x ON x.code = m.mix_code
     WHERE m.user_id = ? AND x.status = 'open' AND (? IS NULL OR x.code <> ?)`, userId, keepCode, keepCode);
   for (const o of others) await dropFromMix(c, o, userId);
 }
 
 async function dropFromMix(c, mix, userId) {
+  const leaving = await c.db.one('SELECT side FROM mix_members WHERE mix_code = ? AND user_id = ?', mix.code, userId);
   await c.db.run('DELETE FROM mix_members WHERE mix_code = ? AND user_id = ?', mix.code, userId);
-  const rest = await c.db.all(`SELECT m.user_id AS id FROM mix_members m JOIN users u ON u.id = m.user_id
+  const rest = await c.db.all(`SELECT m.user_id AS id, m.side FROM mix_members m JOIN users u ON u.id = m.user_id
     WHERE m.mix_code = ? AND u.banned = 0 ORDER BY m.joined, m.user_id`, mix.code);
   if (!rest.length && mix.status === 'open') {
     await c.db.run('DELETE FROM mixes WHERE code = ?', mix.code);
     return true;
   }
+  const stmts = await clearEmptyClanStmts(c, mix, leaving?.side, rest);
   if (mix.host_id === userId) {
     const nextHost = rest[0]?.id || null;
-    await c.db.run('UPDATE mixes SET host_id = ?, rev = rev + 1, updated = ? WHERE code = ?', nextHost, c.now, mix.code);
+    stmts.push(['UPDATE mixes SET host_id = ?, rev = rev + 1, updated = ? WHERE code = ?', nextHost, c.now, mix.code]);
   } else {
-    await c.db.run('UPDATE mixes SET rev = rev + 1, updated = ? WHERE code = ?', c.now, mix.code);
+    stmts.push(['UPDATE mixes SET rev = rev + 1, updated = ? WHERE code = ?', c.now, mix.code]);
   }
+  await c.db.batch(stmts);
   return false;
 }
 
 // Called when an account is deleted or banned so open mixes never end up orphaned.
 export async function cleanupUser(c, userId, deleted = false) {
-  const open = await c.db.all(`SELECT x.code, x.host_id, x.status FROM mix_members m JOIN mixes x ON x.code = m.mix_code
+  const open = await c.db.all(`SELECT x.code, x.host_id, x.status, x.clan_a, x.clan_b FROM mix_members m JOIN mixes x ON x.code = m.mix_code
     WHERE m.user_id = ? AND x.status = 'open'`, userId);
   for (const o of open) await dropFromMix(c, o, userId);
   if (deleted) {
@@ -123,21 +193,72 @@ export async function cleanupUser(c, userId, deleted = false) {
 }
 
 async function serialize(c, mix) {
-  const [members, msgs, bans, extraNicks] = await Promise.all([
+  const meId = c.user?.id || null;
+  const [members, msgs, bans, extraNicks, rawClans] = await Promise.all([
     loadMembers(c, mix.code),
     c.db.all(`SELECT m.id, m.user_id AS user, u.nick, m.text, m.sent
       FROM mix_messages m LEFT JOIN users u ON u.id = m.user_id AND u.banned = 0
       WHERE m.mix_code = ? ORDER BY m.id DESC LIMIT ${MAX_MSGS}`, mix.code),
     c.db.all('SELECT b.user_id AS id, u.nick FROM mix_bans b JOIN users u ON u.id = b.user_id WHERE b.mix_code = ? ORDER BY u.nick COLLATE NOCASE', mix.code),
     c.db.all('SELECT id, nick FROM users WHERE id IN (?, ?, ?, ?)', mix.host_id || 0, mix.score_by || 0, mix.score_confirmed_by || 0, mix.cancel_by || 0),
+    meId ? c.db.all(`SELECT k.id, k.name, k.country, m.leader,
+        (SELECT group_concat(lid) FROM standings s WHERE s.clan_id = k.id AND s.active = 1) AS lids
+      FROM members m JOIN clans k ON k.id = m.clan_id
+      WHERE m.user_id = ? AND k.removed = 0 ORDER BY k.name COLLATE NOCASE`, meId) : [],
   ]);
-  const nickMap = new Map([...members.map((m) => [m.id, m.nick]), ...extraNicks.map((u) => [u.id, u.nick])]);
-  const meId = c.user?.id || null;
+
+  const aMembers = members.filter((m) => m.side === 'a');
+  const bMembers = members.filter((m) => m.side === 'b');
+  const teamSize = mix.status === 'open' ? (mix.size ? mix.size / 2 : 0) : aMembers.length;
+
+  const [ratings, clanA, clanB] = await Promise.all([
+    loadRatings(c, members.map((m) => m.id), mix.mode),
+    loadClanInfo(c, mix.clan_a, mix.mode, mix.size, teamSize),
+    loadClanInfo(c, mix.clan_b, mix.mode, mix.size, teamSize),
+  ]);
+
+  const myClans = rawClans.map((k) => ({
+    id: k.id, name: k.name, country: k.country, leader: !!k.leader,
+    lids: k.lids ? k.lids.split(',').map(Number) : [],
+  }));
+
+  // Which of the viewer's led clans can claim Team A or Team B right now (zero guesswork in the UI)
+  const claimable = { a: [], b: [] };
   const mine = members.find((m) => m.id === meId) || null;
+  const banned = !!meId && bans.some((b) => b.id === meId);
+  if (mix.status === 'open' && mix.size !== 2 && meId && !banned) {
+    const needLids = validLids(mix.mode, mix.size);
+    const led = myClans.filter((k) => k.leader && needLids.some((l) => k.lids.includes(l)));
+    if (led.length) {
+      const memberIds = members.map((m) => m.id);
+      const pairs = memberIds.length
+        ? await c.db.all(`SELECT clan_id, user_id FROM members WHERE clan_id IN (${led.map(() => '?')}) AND user_id IN (${memberIds.map(() => '?')})`, ...led.map((k) => k.id), ...memberIds)
+        : [];
+      const inClan = new Map();
+      for (const p of pairs) {
+        if (!inClan.has(p.clan_id)) inClan.set(p.clan_id, new Set());
+        inClan.get(p.clan_id).add(p.user_id);
+      }
+      const limit = sideLimit(mix.size);
+      for (const [side, sideList, curClan, otherClan] of [['a', aMembers, mix.clan_a, mix.clan_b], ['b', bMembers, mix.clan_b, mix.clan_a]]) {
+        if (curClan) continue;
+        const alreadyOn = mine?.side === side;
+        if (!alreadyOn && (sideList.length >= limit || (!mine && members.length >= maxPlayers(mix.size)))) continue;
+        for (const k of led) {
+          if (k.id === otherClan) continue;
+          const set = inClan.get(k.id);
+          if (sideList.every((m) => set?.has(m.id))) claimable[side].push(k.id);
+        }
+      }
+    }
+  }
+
+  const nickMap = new Map([...members.map((m) => [m.id, m.nick]), ...extraNicks.map((u) => [u.id, u.nick])]);
   const isHost = !!meId && mix.host_id === meId;
   const capA = captainOf(members, 'a'), capB = captainOf(members, 'b');
-  const banned = !!meId && bans.some((b) => b.id === meId);
   const canSeeServer = (!!mine || c.owner) && mix.status !== 'open';
+  const exactLid = ladderFor(mix.mode, teamSize);
+
   return {
     code: mix.code,
     name: mix.name,
@@ -150,6 +271,16 @@ async function serialize(c, mix) {
     host_nick: nickMap.get(mix.host_id) || 'Host',
     map_a: mix.map_a,
     map_b: mix.map_b,
+    clan_a: clanA,
+    clan_b: clanB,
+    war_id: mix.war_id || null,
+    points_a: mix.points_a ?? null,
+    points_b: mix.points_b ?? null,
+    ladder: exactLid ? { id: exactLid, name: LADDERS[exactLid].name } : null,
+    team_ratings: {
+      a: clanA ? clanA.rating : avgMixRating(aMembers, ratings),
+      b: clanB ? clanB.rating : avgMixRating(bMembers, ratings),
+    },
     started_at: mix.started_at,
     rev: mix.rev,
     created: mix.created,
@@ -159,7 +290,10 @@ async function serialize(c, mix) {
     members: members.map((m) => ({
       id: m.id, nick: m.nick, country: m.country, player: m.player || `user:${m.id}`,
       side: m.side, ready: !!m.ready, joined: m.joined,
+      rating: ratings.get(m.id)?.rating ?? 1000,
     })),
+    my_clans: myClans,
+    claimable,
     bans: isHost || c.owner ? bans : [],
     banned,
     me: meId,
@@ -186,13 +320,27 @@ async function serialize(c, mix) {
 
 // ---------- list & show
 export async function list(c) {
-  const [rows, recent] = await Promise.all([
-    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.status, x.host_id, x.map_a, x.map_b, x.started_at, x.updated, u.nick AS host_nick
+  const rankQuery = `SELECT r.user_id AS id, r.rating, r.w, r.l, r.d, u.nick, u.country,
+      (SELECT player_id FROM claims WHERE user_id = u.id ORDER BY created, player_id LIMIT 1) AS player
+    FROM mix_ratings r JOIN users u ON u.id = r.user_id
+    WHERE r.mode = ? AND u.banned = 0 AND (r.w + r.l + r.d) > 0
+    ORDER BY r.rating DESC, r.w DESC, u.nick COLLATE NOCASE LIMIT 50`;
+  const [rows, recent, rankDef, rankReal] = await Promise.all([
+    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.status, x.host_id, x.map_a, x.map_b, x.started_at, x.updated, u.nick AS host_nick,
+        x.clan_a, ca.name AS clan_a_name, ca.country AS clan_a_country,
+        x.clan_b, cb.name AS clan_b_name, cb.country AS clan_b_country
       FROM mixes x LEFT JOIN users u ON u.id = x.host_id
+        LEFT JOIN clans ca ON ca.id = x.clan_a LEFT JOIN clans cb ON cb.id = x.clan_b
       WHERE (x.status = 'open' AND x.updated >= ?) OR (x.status = 'started' AND x.updated >= ?)
       ORDER BY x.status = 'open' DESC, x.updated DESC LIMIT 50`, c.now - OPEN_TTL, c.now - STARTED_TTL),
-    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.map_a, x.map_b, x.score_a, x.score_b, x.started_at, x.updated
-      FROM mixes x WHERE x.status = 'done' AND x.updated >= ? ORDER BY x.updated DESC LIMIT 15`, c.now - DONE_TTL),
+    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.map_a, x.map_b, x.score_a, x.score_b, x.started_at, x.updated,
+        x.war_id, x.points_a, x.points_b,
+        x.clan_a, ca.name AS clan_a_name, ca.country AS clan_a_country,
+        x.clan_b, cb.name AS clan_b_name, cb.country AS clan_b_country
+      FROM mixes x LEFT JOIN clans ca ON ca.id = x.clan_a LEFT JOIN clans cb ON cb.id = x.clan_b
+      WHERE x.status = 'done' AND x.updated >= ? ORDER BY x.updated DESC LIMIT 15`, c.now - DONE_TTL),
+    c.db.all(rankQuery, 'default'),
+    c.db.all(rankQuery, 'realism'),
   ]);
   const codes = [...rows, ...recent].map((r) => r.code);
   const allMembers = codes.length ? await c.db.all(`SELECT m.mix_code, m.user_id AS id, m.side, u.nick, u.country
@@ -203,13 +351,28 @@ export async function list(c) {
     if (!byCode.has(m.mix_code)) byCode.set(m.mix_code, []);
     byCode.get(m.mix_code).push({ id: m.id, nick: m.nick, country: m.country, side: m.side });
   }
-  const pack = (r) => {
+  const pack = ({ clan_a_name, clan_a_country, clan_b_name, clan_b_country, ...r }) => {
     const members = byCode.get(r.code) || [];
-    return { ...r, mode_label: MODES[r.mode] || r.mode, max_players: maxPlayers(r.size), players: members.length, members };
+    return {
+      ...r,
+      clan_a: r.clan_a ? { id: r.clan_a, name: clan_a_name, country: clan_a_country } : null,
+      clan_b: r.clan_b ? { id: r.clan_b, name: clan_b_name, country: clan_b_country } : null,
+      mode_label: MODES[r.mode] || r.mode,
+      max_players: maxPlayers(r.size),
+      players: members.length,
+      members,
+    };
   };
+  const packRank = (list) => list.map((r) => ({ ...r, player: r.player || `user:${r.id}` }));
   const open = rows.filter((r) => r.status === 'open').map(pack).sort((a, b) => b.players - a.players || b.updated - a.updated);
   const live = rows.filter((r) => r.status === 'started').map(pack);
-  return { open, live, recent: recent.map(pack), modes: MODES };
+  return {
+    open,
+    live,
+    recent: recent.map(pack),
+    rankings: { default: packRank(rankDef), realism: packRank(rankReal) },
+    modes: MODES,
+  };
 }
 
 export async function show(c, rawCode) {
@@ -223,7 +386,22 @@ export async function show(c, rawCode) {
 export async function create(c) {
   const mode = readMode(c.body.mode || 'default');
   const size = readSize(c.body.size ?? 8);
-  const name = optional(c.body.name, 'The mix name', 60) || `${c.user.nick}’s mix`.slice(0, 60);
+  let clanId = null, clanName = null;
+  if (c.body.clan != null && c.body.clan !== '') {
+    clanId = int(c.body.clan, 'The clan', 1, 1e12);
+    if (size === 2) fail('1v1 mixes are not ranked for clans.');
+    const k = await c.db.one(`SELECT k.id, k.name FROM members m JOIN clans k ON k.id = m.clan_id
+      WHERE m.clan_id = ? AND m.user_id = ? AND m.leader = 1 AND k.removed = 0`, clanId, c.user.id);
+    if (!k) fail('Only a leader of this clan can create a clan mix.', 403);
+    const need = validLids(mode, size);
+    const active = await activeLidsForClan(c, clanId, need);
+    if (!active.length) {
+      const label = need.length === 1 ? LADDERS[need[0]].name : `an ${MODES[mode]} ladder`;
+      fail(`Join ${label} on ${k.name}’s page first.`);
+    }
+    clanName = k.name;
+  }
+  const name = optional(c.body.name, 'The mix name', 60) || (clanName ? `${clanName} mix` : `${c.user.nick}’s mix`).slice(0, 60);
   if (!c.owner) {
     const recent = await c.db.one('SELECT count(*) AS n FROM mixes WHERE host_id = ? AND created > ?', c.user.id, c.now - 3600);
     if (recent.n >= MAX_CREATE_HOUR) fail('You created too many mixes recently. Try again later.', 429);
@@ -232,14 +410,84 @@ export async function create(c) {
   let code;
   for (let i = 0; i < 5; i += 1) {
     const tryCode = newCode();
-    const ok = await c.db.run(`INSERT OR IGNORE INTO mixes (code, name, mode, size, status, host_id, map_a, map_b, rev, created, updated)
-      VALUES (?, ?, ?, ?, 'open', ?, 'V2 Rocket Facility', 'The Bridge', 1, ?, ?)`, tryCode, name, mode, size, c.user.id, c.now, c.now);
+    const ok = await c.db.run(`INSERT OR IGNORE INTO mixes (code, name, mode, size, status, host_id, clan_a, map_a, map_b, rev, created, updated)
+      VALUES (?, ?, ?, ?, 'open', ?, ?, 'V2 Rocket Facility', 'The Bridge', 1, ?, ?)`, tryCode, name, mode, size, c.user.id, clanId, c.now, c.now);
     if (ok) { code = tryCode; break; }
   }
   if (!code) fail('Could not create a mix. Try again.', 500);
   await c.db.run('INSERT INTO mix_members (mix_code, user_id, side, ready, joined, team_since) VALUES (?, ?, ?, 0, ?, ?)',
     code, c.user.id, 'a', c.now, c.now);
   return serialize(c, await find(c, code));
+}
+
+export async function setClan(c, rawCode) {
+  const mix = await find(c, rawCode);
+  mustOpen(mix);
+  const side = readSide(c.body.side);
+  const col = side === 'a' ? 'clan_a' : 'clan_b';
+  const curClan = side === 'a' ? mix.clan_a : mix.clan_b;
+  const otherClan = side === 'a' ? mix.clan_b : mix.clan_a;
+
+  // Clear clan claim (returns side to Mix)
+  if (c.body.clan == null || c.body.clan === '') {
+    if (!curClan) return serialize(c, mix);
+    if (mix.host_id !== c.user.id && !c.owner && !(await isClanLeader(c, curClan, c.user.id))) {
+      fail('Only the host or the clan’s leader can clear this clan.', 403);
+    }
+    const name = await clanNameOf(c, curClan);
+    await c.db.batch([
+      [`UPDATE mixes SET ${col} = NULL, rev = rev + 1, updated = ? WHERE code = ?`, c.now, mix.code],
+      eventStmt(mix.code, `${name} left Team ${side.toUpperCase()} (now Mix).`, c.now),
+    ]);
+    return serialize(c, await find(c, mix.code));
+  }
+
+  // Claim side for a clan
+  const clanId = int(c.body.clan, 'The clan', 1, 1e12);
+  if (mix.size === 2) fail('1v1 mixes are not ranked for clans.');
+  if (curClan === clanId) return serialize(c, mix);
+  if (curClan) fail('This side is already claimed by a clan.', 409);
+  if (otherClan === clanId) fail('A clan cannot take both sides.');
+
+  const k = await c.db.one(`SELECT k.id, k.name FROM members m JOIN clans k ON k.id = m.clan_id
+    WHERE m.clan_id = ? AND m.user_id = ? AND m.leader = 1 AND k.removed = 0`, clanId, c.user.id);
+  if (!k) fail('Only a leader of this clan can claim a team.', 403);
+
+  const need = validLids(mix.mode, mix.size);
+  const active = await activeLidsForClan(c, clanId, need);
+  if (!active.length) {
+    const label = need.length === 1 ? LADDERS[need[0]].name : `an ${MODES[mix.mode]} ladder`;
+    fail(`Join ${label} on ${k.name}’s page first.`);
+  }
+
+  const members = await loadMembers(c, mix.code);
+  const onSide = members.filter((m) => m.side === side);
+  if (onSide.length) {
+    const allowed = await clanMembersSet(c, clanId, onSide.map((m) => m.id));
+    if (allowed.size < onSide.length) fail(`Everyone on Team ${side.toUpperCase()} must be in ${k.name}.`, 409);
+  }
+
+  const mine = members.find((m) => m.id === c.user.id);
+  const limit = sideLimit(mix.size);
+  const stmts = [];
+  if (!mine) {
+    if (await c.db.one('SELECT 1 FROM mix_bans WHERE mix_code = ? AND user_id = ?', mix.code, c.user.id)) {
+      fail('The host banned you from this mix.', 403);
+    }
+    if (onSide.length >= limit || members.length >= maxPlayers(mix.size)) fail(`Team ${side.toUpperCase()} is full.`, 409);
+    await leaveOtherOpen(c, c.user.id, mix.code);
+    stmts.push(['INSERT OR IGNORE INTO mix_members (mix_code, user_id, side, ready, joined, team_since) VALUES (?, ?, ?, 0, ?, ?)', mix.code, c.user.id, side, c.now, c.now]);
+  } else if (mine.side !== side) {
+    if (onSide.length >= limit) fail(`Team ${side.toUpperCase()} is full.`, 409);
+    stmts.push(['UPDATE mix_members SET side = ?, team_since = ? WHERE mix_code = ? AND user_id = ?', side, c.now, mix.code, c.user.id]);
+    const rest = members.map((m) => (m.id === c.user.id ? { ...m, side } : m));
+    stmts.push(...(await clearEmptyClanStmts(c, mix, mine.side, rest)));
+  }
+
+  stmts.push([`UPDATE mixes SET ${col} = ?, rev = rev + 1, updated = ? WHERE code = ?`, clanId, c.now, mix.code]);
+  stmts.push(eventStmt(mix.code, `${k.name} took Team ${side.toUpperCase()}.`, c.now));
+  await c.db.batch(stmts);
+  return serialize(c, await find(c, mix.code));
 }
 
 export async function join(c, rawCode) {
@@ -252,8 +500,37 @@ export async function join(c, rawCode) {
     fail('The host banned you from this mix.', 403);
   }
   if (members.length >= maxPlayers(mix.size)) fail('This mix is full.', 409);
+  const limit = sideLimit(mix.size);
+  const aCount = members.filter((m) => m.side === 'a').length;
+  const bCount = members.filter((m) => m.side === 'b').length;
   const wanted = c.body.side ? readSide(c.body.side) : null;
-  const side = pickSide(mix, members, wanted);
+
+  let side;
+  if (wanted) {
+    const cid = wanted === 'a' ? mix.clan_a : mix.clan_b;
+    if (cid && !(await isClanMember(c, cid, c.user.id))) {
+      fail(`Only members of ${await clanNameOf(c, cid)} can join Team ${wanted.toUpperCase()}.`, 403);
+    }
+    if ((wanted === 'a' ? aCount : bCount) >= limit) fail(`Team ${wanted.toUpperCase()} is full.`, 409);
+    side = wanted;
+  } else {
+    const [inA, inB] = await Promise.all([
+      mix.clan_a ? isClanMember(c, mix.clan_a, c.user.id) : true,
+      mix.clan_b ? isClanMember(c, mix.clan_b, c.user.id) : true,
+    ]);
+    const canA = aCount < limit && inA;
+    const canB = bCount < limit && inB;
+    if (!canA && !canB) {
+      if (aCount >= limit && bCount >= limit) fail('This mix is full.', 409);
+      fail('Open slots are reserved for clan members.', 403);
+    }
+    if (canA && !canB) side = 'a';
+    else if (canB && !canA) side = 'b';
+    else if (mix.clan_a && !mix.clan_b) side = 'a'; // clan member auto-joins their clan's side
+    else if (mix.clan_b && !mix.clan_a) side = 'b';
+    else side = aCount <= bCount ? 'a' : 'b';
+  }
+
   await leaveOtherOpen(c, c.user.id, mix.code);
   await c.db.batch([
     ['INSERT OR IGNORE INTO mix_members (mix_code, user_id, side, ready, joined, team_since) VALUES (?, ?, ?, 0, ?, ?)', mix.code, c.user.id, side, c.now, c.now],
@@ -287,11 +564,35 @@ export async function settings(c, rawCode) {
   const name = c.body.name != null ? text(c.body.name, 'The mix name', 60) : mix.name;
   const mode = c.body.mode != null ? readMode(c.body.mode) : mix.mode;
   const size = c.body.size != null ? readSize(c.body.size) : mix.size;
+
+  let nextClanA = mix.clan_a;
+  let nextClanB = mix.clan_b;
+  const events = [];
+  if (mode !== mix.mode || size !== mix.size) {
+    const need = validLids(mode, size);
+    for (const [side, cid] of [['a', mix.clan_a], ['b', mix.clan_b]]) {
+      if (!cid) continue;
+      const ok = need.length > 0 && (await activeLidsForClan(c, cid, need)).length > 0;
+      if (!ok) {
+        if (side === 'a') nextClanA = null; else nextClanB = null;
+        const cname = await clanNameOf(c, cid);
+        events.push(eventStmt(mix.code, `${cname} cleared from Team ${side.toUpperCase()} (${size === 2 ? '1v1 is unranked' : 'not on this ladder'}).`, c.now));
+      }
+    }
+  }
+
   const stmts = [
-    ['UPDATE mixes SET name = ?, mode = ?, size = ?, rev = rev + 1, updated = ? WHERE code = ?', name, mode, size, c.now, mix.code],
+    ['UPDATE mixes SET name = ?, mode = ?, size = ?, clan_a = ?, clan_b = ?, rev = rev + 1, updated = ? WHERE code = ?', name, mode, size, nextClanA, nextClanB, c.now, mix.code],
+    ...events,
   ];
+
   if (size !== mix.size) {
     const members = await loadMembers(c, mix.code);
+    const ids = members.map((m) => m.id);
+    const [setA, setB] = await Promise.all([
+      nextClanA ? clanMembersSet(c, nextClanA, ids) : null,
+      nextClanB ? clanMembersSet(c, nextClanB, ids) : null,
+    ]);
     const limit = sideLimit(size);
     const byJoin = (a, b) => (a.id === mix.host_id ? -1 : b.id === mix.host_id ? 1 : a.joined - b.joined || a.id - b.id);
     const a = members.filter((m) => m.side === 'a').sort(byJoin);
@@ -299,9 +600,11 @@ export async function settings(c, rawCode) {
     const extra = [...members.filter((m) => !m.side), ...a.slice(limit), ...b.slice(limit)].sort(byJoin);
     const keepA = a.slice(0, limit), keepB = b.slice(0, limit);
     for (const m of extra) {
+      const okA = keepA.length < limit && (!setA || setA.has(m.id));
+      const okB = keepB.length < limit && (!setB || setB.has(m.id));
       let to = null;
-      if (keepA.length < limit && keepA.length <= keepB.length) { to = 'a'; keepA.push(m); }
-      else if (keepB.length < limit) { to = 'b'; keepB.push(m); }
+      if (okA && (!okB || keepA.length <= keepB.length)) { to = 'a'; keepA.push(m); }
+      else if (okB) { to = 'b'; keepB.push(m); }
       if (to !== m.side) stmts.push(['UPDATE mix_members SET side = ?, team_since = ? WHERE mix_code = ? AND user_id = ?', to, c.now, mix.code, m.id]);
     }
   }
@@ -317,9 +620,16 @@ export async function switchSide(c, rawCode) {
   if (!mine) fail('Join the mix first.', 403);
   const side = readSide(c.body.side);
   if (mine.side !== side) {
-    pickSide(mix, members, side);
+    const targetClan = side === 'a' ? mix.clan_a : mix.clan_b;
+    if (targetClan && !(await isClanMember(c, targetClan, c.user.id))) {
+      fail(`Only members of ${await clanNameOf(c, targetClan)} can join Team ${side.toUpperCase()}.`, 403);
+    }
+    const limit = sideLimit(mix.size);
+    if (members.filter((m) => m.side === side).length >= limit) fail(`Team ${side.toUpperCase()} is full.`, 409);
+    const rest = members.map((m) => (m.id === c.user.id ? { ...m, side } : m));
     await c.db.batch([
       ['UPDATE mix_members SET side = ?, team_since = ? WHERE mix_code = ? AND user_id = ?', side, c.now, mix.code, c.user.id],
+      ...(await clearEmptyClanStmts(c, mix, mine.side, rest)),
       bumpStmt(mix.code, c.now),
     ]);
   }
@@ -354,9 +664,21 @@ export async function movePlayer(c, rawCode) {
   mustOpen(mix);
   const who = int(c.body.user, 'The player', 1, 1e12);
   const side = readSide(c.body.side);
-  const done = await c.db.run('UPDATE mix_members SET side = ?, team_since = ? WHERE mix_code = ? AND user_id = ?', side, c.now, mix.code, who);
-  if (!done) fail('Player not in this mix.', 404);
-  await c.db.run('UPDATE mixes SET rev = rev + 1, updated = ? WHERE code = ?', c.now, mix.code);
+  const members = await loadMembers(c, mix.code);
+  const target = members.find((m) => m.id === who);
+  if (!target) fail('Player not in this mix.', 404);
+  if (target.side !== side) {
+    const targetClan = side === 'a' ? mix.clan_a : mix.clan_b;
+    if (targetClan && !(await isClanMember(c, targetClan, who))) {
+      fail(`Only members of ${await clanNameOf(c, targetClan)} can play on Team ${side.toUpperCase()}.`, 403);
+    }
+    const rest = members.map((m) => (m.id === who ? { ...m, side } : m));
+    await c.db.batch([
+      ['UPDATE mix_members SET side = ?, team_since = ? WHERE mix_code = ? AND user_id = ?', side, c.now, mix.code, who],
+      ...(await clearEmptyClanStmts(c, mix, target.side, rest)),
+      bumpStmt(mix.code, c.now),
+    ]);
+  }
   return serialize(c, await find(c, mix.code));
 }
 
@@ -364,6 +686,7 @@ export async function shuffle(c, rawCode) {
   const mix = await find(c, rawCode);
   mustHost(c, mix);
   mustOpen(mix);
+  if (mix.clan_a || mix.clan_b) fail('Clear clan teams before shuffling.');
   const members = await loadMembers(c, mix.code);
   if (members.length < 2) fail('Need at least two players to shuffle.');
   const limit = maxPlayers(mix.size);
@@ -438,11 +761,14 @@ async function kickOrBan(c, rawCode, ban) {
   mustOpen(mix);
   const who = int(c.body.user, 'The player', 1, 1e12);
   if (who === c.user.id) fail('Hand over the host role before leaving.');
-  const target = await c.db.one('SELECT u.nick FROM mix_members m JOIN users u ON u.id = m.user_id WHERE m.mix_code = ? AND m.user_id = ?', mix.code, who);
+  const members = await loadMembers(c, mix.code);
+  const target = members.find((m) => m.id === who);
   if (!target) fail('Player not in this mix.', 404);
+  const rest = members.filter((m) => m.id !== who);
   const stmts = [
     ['DELETE FROM mix_members WHERE mix_code = ? AND user_id = ?', mix.code, who],
     ...(ban ? [['INSERT OR IGNORE INTO mix_bans (mix_code, user_id) VALUES (?, ?)', mix.code, who]] : []),
+    ...(await clearEmptyClanStmts(c, mix, target.side, rest)),
     eventStmt(mix.code, `${target.nick} was ${ban ? 'banned' : 'removed'} by ${c.user.nick}.`, c.now),
     bumpStmt(mix.code, c.now),
   ];
@@ -495,14 +821,32 @@ export async function start(c, rawCode) {
   if (members.length > limit) fail(`${members.length} players are in for ${limit} slots. Remove someone or make the mix bigger.`);
   if (members.some((m) => !m.side)) fail('Everyone needs a team first.');
   if (members.length % 2) fail('You need an even number of players to start.');
-  const a = members.filter((m) => m.side === 'a').length;
-  const b = members.filter((m) => m.side === 'b').length;
-  if (a !== b) fail(`Teams are uneven (${a}v${b}). Move a player or shuffle first.`);
+  const aList = members.filter((m) => m.side === 'a');
+  const bList = members.filter((m) => m.side === 'b');
+  if (aList.length !== bList.length) fail(`Teams are uneven (${aList.length}v${bList.length}). Move a player or shuffle first.`);
   if (members.some((m) => !m.ready && m.id !== c.user.id)) fail('Everyone must be ready before the mix can start.');
+
+  let tag = '';
+  if (mix.clan_a || mix.clan_b) {
+    const lid = ladderFor(mix.mode, aList.length);
+    if (!lid) fail('Clan matches require 2v2 or larger.');
+    const names = { a: 'Mix', b: 'Mix' };
+    for (const [side, cid, list] of [['a', mix.clan_a, aList], ['b', mix.clan_b, bList]]) {
+      if (!cid) continue;
+      const k = await c.db.one(`SELECT k.name FROM clans k JOIN standings s ON s.clan_id = k.id
+        WHERE k.id = ? AND k.removed = 0 AND s.lid = ? AND s.active = 1`, cid, lid);
+      if (!k) fail(`${await clanNameOf(c, cid)} is not active on ${LADDERS[lid].name}.`);
+      const allowed = await clanMembersSet(c, cid, list.map((m) => m.id));
+      if (allowed.size < list.length) fail(`Everyone on Team ${side.toUpperCase()} must be in ${k.name}.`);
+      names[side] = k.name;
+    }
+    tag = ` · ${names.a} vs ${names.b}`;
+  }
+
   await c.db.batch([
     ['UPDATE mix_members SET ready = 1 WHERE mix_code = ?', mix.code],
     ["UPDATE mixes SET status = 'started', started_at = ?, cancel_by = NULL, cancel_side = NULL, nudge_at = NULL, rev = rev + 1, updated = ? WHERE code = ?", c.now, c.now, mix.code],
-    eventStmt(mix.code, `Match started (${a}v${b} · ${MODES[mix.mode]}).`, c.now),
+    eventStmt(mix.code, `Match started (${aList.length}v${bList.length} · ${MODES[mix.mode]}${tag}).`, c.now),
   ]);
   return serialize(c, await find(c, mix.code));
 }
@@ -534,28 +878,104 @@ export async function setServer(c, rawCode) {
 
 export async function score(c, rawCode) {
   const mix = await find(c, rawCode);
-  if (mix.status !== 'started') fail('Only a live mix takes a score.', 409);
   const members = await loadMembers(c, mix.code);
   const mine = members.find((m) => m.id === c.user.id);
   if (!mine || !mine.side) fail('Only players in this mix can enter the score.', 403);
   const a = int(c.body.a, 'Team A rounds', 0, 99);
   const b = int(c.body.b, 'Team B rounds', 0, 99);
+  if (mix.status === 'done' && mix.score_confirmed_by && mix.score_a === a && mix.score_b === b) {
+    return serialize(c, mix);
+  }
+  if (mix.status !== 'started') fail('Only a live mix takes a score.', 409);
   if (!(a + b)) fail('Enter the rounds both teams won.');
-  const label = `Team A ${a} – ${b} Team B`;
+
+  const [nameA, nameB] = await Promise.all([
+    mix.clan_a ? clanNameOf(c, mix.clan_a) : 'Team A',
+    mix.clan_b ? clanNameOf(c, mix.clan_b) : 'Team B',
+  ]);
+  const label = `${nameA} ${a} – ${b} ${nameB}`;
   const pending = mix.score_a != null && !mix.score_confirmed_by;
   if (pending && mix.score_a === a && mix.score_b === b) {
     if (mix.score_side !== mine.side) {
-      await c.db.batch([
-        ["UPDATE mixes SET status = 'done', score_confirmed_by = ?, cancel_by = NULL, cancel_side = NULL, rev = rev + 1, updated = ? WHERE code = ?", c.user.id, c.now, mix.code],
-        eventStmt(mix.code, `${c.user.nick} confirmed the score: ${label}.`, c.now),
-      ]);
+      const aList = members.filter((m) => m.side === 'a');
+      const bList = members.filter((m) => m.side === 'b');
+      const teamSize = aList.length;
+      const lid = ladderFor(mix.mode, teamSize);
+      const result = a > b ? 1 : b > a ? 2 : 0;
+      const ranked = teamSize >= 2 && aList.length === bList.length;
+      const isClanMatch = ranked && !!(mix.clan_a || mix.clan_b) && !!lid;
+      const guard = [mix.code, a, b];
+      const guardSql = "EXISTS (SELECT 1 FROM mixes WHERE code = ? AND status = 'started' AND score_confirmed_by IS NULL AND score_a = ? AND score_b = ?)";
+
+      const stmts = [];
+      let deltaA = null, deltaB = null;
+
+      if (ranked) {
+        const mixIds = [...(!mix.clan_a ? aList : []), ...(!mix.clan_b ? bList : [])].map((m) => m.id);
+        const ratings = await loadRatings(c, mixIds, mix.mode);
+        const [rA, rB] = await Promise.all([
+          mix.clan_a && lid ? clanRating(c, mix.clan_a, lid) : avgMixRating(aList, ratings) ?? 1000,
+          mix.clan_b && lid ? clanRating(c, mix.clan_b, lid) : avgMixRating(bList, ratings) ?? 1000,
+        ]);
+
+        if (mix.clan_a && mix.clan_b) {
+          deltaA = eloDelta(rA, rB, result, K_CLAN_WAR);
+          deltaB = -deltaA;
+        } else if (mix.clan_a) {
+          deltaA = eloDelta(rA, rB, result, K_CLAN_MIX);
+          deltaB = -eloDelta(rA, rB, result, K_MIX);
+        } else if (mix.clan_b) {
+          deltaA = eloDelta(rA, rB, result, K_MIX);
+          deltaB = -eloDelta(rA, rB, result, K_CLAN_MIX);
+        } else {
+          deltaA = eloDelta(rA, rB, result, K_MIX);
+          deltaB = -deltaA;
+        }
+
+        // All-or-nothing atomic settle: war insert, mix_ratings, chat event, and mixes status flip in ONE batch
+        if (isClanMatch) {
+          const warPoints = mix.clan_a && mix.clan_b ? deltaA : mix.clan_a ? deltaA : -deltaB;
+          const map1 = mix.map_a || mix.map_b || 'Mix';
+          const map2 = mix.map_a && mix.map_b ? mix.map_b : null;
+          stmts.push(["INSERT OR IGNORE INTO clans (id, name, join_token, removed, created) VALUES (?, 'Mix', '__mix_system__', 4, 0)", MIX_CLAN]);
+          stmts.push([`INSERT INTO wars (id, lid, c1, c2, at, size, map1, map2, state, a1, b1, a2, b2, result, noshow, points, settled, created)
+            SELECT (SELECT max(?, coalesce(max(id), 0) + 1) FROM wars), ?, ?, ?, ?, ?, ?, ?, 'final', ?, ?, 0, 0, ?, 0, ?, ?, ?
+            WHERE ${guardSql}`,
+            FIRST_WAR, lid, mix.clan_a || MIX_CLAN, mix.clan_b || MIX_CLAN, mix.started_at || c.now, teamSize,
+            map1, map2, a, b, result, warPoints, c.now, c.now, ...guard]);
+        }
+
+        // Update individual Mix ELO for every Mix side (never for a Clan side)
+        const applyMixSide = (list, delta, won, lost, drew) => {
+          for (const m of list) {
+            stmts.push([`INSERT INTO mix_ratings (user_id, mode, rating, w, l, d)
+              SELECT ?, ?, ?, ?, ?, ? WHERE ${guardSql}
+              ON CONFLICT (user_id, mode) DO UPDATE SET rating = max(0, rating + ?), w = w + ?, l = l + ?, d = d + ?`,
+              m.id, mix.mode, Math.max(0, 1000 + delta), won, lost, drew, ...guard, delta, won, lost, drew]);
+          }
+        };
+        if (!mix.clan_a) applyMixSide(aList, deltaA, result === 1 ? 1 : 0, result === 2 ? 1 : 0, result === 0 ? 1 : 0);
+        if (!mix.clan_b) applyMixSide(bList, deltaB, result === 2 ? 1 : 0, result === 1 ? 1 : 0, result === 0 ? 1 : 0);
+      }
+
+      const eloNote = deltaA != null ? ` (${nameA} ${fmtDelta(deltaA)}, ${nameB} ${fmtDelta(deltaB)} ELO)` : '';
+      stmts.push([`INSERT INTO mix_messages (mix_code, user_id, text, sent)
+        SELECT ?, NULL, ?, ? WHERE ${guardSql}`,
+        mix.code, `${c.user.nick} confirmed the score: ${label}.${eloNote}`, c.now, ...guard]);
+      stmts.push([`UPDATE mixes
+        SET status = 'done', score_confirmed_by = ?, war_id = ${isClanMatch ? '(SELECT max(id) FROM wars)' : 'NULL'},
+            points_a = ?, points_b = ?, cancel_by = NULL, cancel_side = NULL, rev = rev + 1, updated = ?
+        WHERE code = ? AND status = 'started' AND score_confirmed_by IS NULL AND score_a = ? AND score_b = ?`,
+        c.user.id, deltaA, deltaB, c.now, ...guard]);
+
+      await c.db.batch(stmts);
     }
     return serialize(c, await find(c, mix.code));
   }
-  const other = mine.side === 'a' ? 'B' : 'A';
+  const other = mine.side === 'a' ? nameB : nameA;
   await c.db.batch([
     ['UPDATE mixes SET score_by = ?, score_side = ?, score_a = ?, score_b = ?, score_confirmed_by = NULL, rev = rev + 1, updated = ? WHERE code = ?', c.user.id, mine.side, a, b, c.now, mix.code],
-    eventStmt(mix.code, `${c.user.nick} entered the score: ${label}. Team ${other} has to confirm.`, c.now),
+    eventStmt(mix.code, `${c.user.nick} entered the score: ${label}. ${other} has to confirm.`, c.now),
   ]);
   return serialize(c, await find(c, mix.code));
 }
@@ -572,10 +992,11 @@ export async function cancel(c, rawCode) {
   const leaders = leadersOf(mix, members);
   if (answer === 'ask' && !mix.cancel_by) {
     if (!leaders.has(c.user.id)) fail('Only the host or a team captain can ask to cancel.', 403);
-    const other = mine.side === 'a' ? 'B' : 'A';
+    const otherCid = mine.side === 'a' ? mix.clan_b : mix.clan_a;
+    const other = otherCid ? await clanNameOf(c, otherCid) : `Team ${mine.side === 'a' ? 'B' : 'A'}`;
     await c.db.batch([
       ['UPDATE mixes SET cancel_by = ?, cancel_side = ?, rev = rev + 1, updated = ? WHERE code = ?', c.user.id, mine.side, c.now, mix.code],
-      eventStmt(mix.code, `${c.user.nick} asked to cancel this mix. Team ${other} has to agree.`, c.now),
+      eventStmt(mix.code, `${c.user.nick} asked to cancel this mix. ${other} has to agree.`, c.now),
     ]);
   } else if (!mix.cancel_by) {
     fail('Nobody is asking to cancel this mix.', 409);

@@ -33,7 +33,7 @@
     const P = ((await archive(`p/${Number(id.slice(4)) % 200}.json`)) || {})[id];
     return P?.moved ? oldPlayer(P.moved) : P || { nick: id, clans: [] };
   };
-  const NEW_CLAN = 10000000; // ids of clans registered here start here; below are ClanBase's own
+  const NEW_CLAN = 10000000, MIX_CLAN = 9999999; // ids of clans registered here start here; below are ClanBase's own
   const rating = (n) => Number(n).toLocaleString('de-DE');
   const when = (t) => new Date(t * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -42,7 +42,7 @@
   const flag = (c) => (c && window.cbFlags[c] ? `<img class="f flag" src="/img/flags/${window.cbFlags[c]}.svg" alt="" title="${esc(c)}">` : '');
   const countrySelect = (cur) => `<select class="input" name="country"><option value="">Not shown</option>${[...new Set([...COUNTRIES, ...(cur ? [cur] : [])])].map((c) => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
 
-  const clanA = (id, name) => `<a href="${cbUrl.clan(id)}">${esc(name)}</a>${cup(id)}`;
+  const clanA = (id, name) => (id === MIX_CLAN ? `<a href="/mix">${esc(name)}</a>` : `<a href="${cbUrl.clan(id)}">${esc(name)}</a>${cup(id)}`);
   const table = (heads, rows, cls = '') => `<div class="tbl-wrap"><table class="tbl compact ${cls}"><thead><tr>${heads.map(([h, cls = '']) => `<th class="${cls}">${h}</th>`).join('')}</tr></thead>
     <tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${heads[i][1] || ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const field = (label, input, cls = '') => `<label class="${cls}"><span>${label}</span>${input}</label>`;
@@ -916,7 +916,7 @@
     const other = mine === w.c1 ? w.n2 : w.n1;
     const [text] = waiting(w, mine ? [mine] : []);
     const pts = (p) => (p == null || !done ? '' : `<span class="delta ${p >= 0 ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${Math.abs(p)}</span> pts`);
-    const side = (cid, name, c, p, away) => `<div class="sb-team${away ? ' away' : ''}"><div><div class="sb-name">${flag(c)}${clanA(cid, name)}</div><div class="sb-meta">${pts(p)}</div></div></div>`;
+    const side = (cid, name, c, p, away) => `<div class="sb-team${away ? ' away' : ''}"><div><div class="sb-name">${flag(c)}${clanA(cid, name)}</div><div class="sb-meta">${cid === MIX_CLAN ? '' : pts(p)}</div></div></div>`;
     const status = done ? (w.result ? `${w.result === 1 ? w.n1 : w.n2} won${w.noshow ? ' (no-show)' : ''}` : 'Draw') : text;
     const sc = has ? (w.noshow ? [w.result === 1 ? 1 : 0, w.result === 2 ? 1 : 0] : [w.a1 + w.a2, w.b1 + w.b2]) : ['', ''];
 
@@ -955,7 +955,7 @@
 
     const contacts = (cid) => (W.contacts || []).filter((x) => x.clan_id === cid).map((x) => esc(x.discord)).join(', ');
     const kv = [['Ladder', `<a href="${cbUrl.ladder(w.lid)}">${esc(L.name)}</a>`], ['Date', when(w.at)], ['Team size', `${w.size}on${w.size}`],
-      ['Maps', has && !w.noshow ? `${esc(w.map1)} ${w.a1}–${w.b1}, ${esc(w.map2)} ${w.a2}–${w.b2}` : esc([w.map1, w.map2].filter(Boolean).join(', '))],
+      ['Maps', has && !w.noshow ? (w.a2 === 0 && w.b2 === 0 ? esc([w.map1, w.map2].filter(Boolean).join(', ')) : `${esc(w.map1)} ${w.a1}–${w.b1}, ${esc(w.map2)} ${w.a2}–${w.b2}`) : esc([w.map1, w.map2].filter(Boolean).join(', '))],
       ['Note', w.note && esc(w.note)], ['Dispute', w.dispute && esc(w.dispute)],
       [`Discord`, W.contacts && `${esc(w.n1)}: ${contacts(w.c1)}<br>${esc(w.n2)}: ${contacts(w.c2)}`]];
     app.innerHTML = `${title(`${w.n1} – ${w.n2}`, `<span>${esc(w.n1)}${cup(w.c1)}</span> <span class="dim" style="font-size:16px">vs</span> <span>${esc(w.n2)}${cup(w.c2)}</span>`, [esc(L.name), when(w.at)])}

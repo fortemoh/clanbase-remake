@@ -84,6 +84,7 @@ const ROUTES = [
   ['POST', '/api/mixes/:code/side', 'user', mix.switchSide],
   ['POST', '/api/mixes/:code/ready', 'user', mix.ready],
   ['POST', '/api/mixes/:code/map', 'user', mix.pickMap],
+  ['POST', '/api/mixes/:code/clan', 'user', mix.setClan],
   ['POST', '/api/mixes/:code/move', 'user', mix.movePlayer],
   ['POST', '/api/mixes/:code/shuffle', 'user', mix.shuffle],
   ['POST', '/api/mixes/:code/captain', 'user', mix.setCaptain],

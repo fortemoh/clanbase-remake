@@ -41,7 +41,7 @@
   const pct = (w, l, d) => { const n = (w || 0) + (l || 0) + (d || 0); return n ? `${Math.round((100 * (w || 0)) / n)}%` : '—'; };
 
   const flag = (c) => (c && window.cbFlags[c] ? `<img class="f flag" src="/img/flags/${window.cbFlags[c]}.svg" alt="" title="${esc(c)}">` : '');
-  const NEW_CLAN = 10000000, NEW_WAR = 100000000; // ids of clans and wars made there start here
+  const NEW_CLAN = 10000000, NEW_WAR = 100000000, MIX_CLAN = 9999999; // ids of clans and wars made there start here
   const matchUrl = (wid) => (wid >= NEW_WAR ? cbUrl.war(wid) : cbUrl.match(wid));
   const stamp = (at) => { const t = new Date(at * 1000); return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' '); }; // as the archive's dates
   const warDate = (w) => stamp(w.at);
@@ -59,7 +59,7 @@
   const goneClan = (cid) => clansGone.has(Number(cid)); // off every list: rankings, standings, matches, players' pages, search
   const nameNow = (cid, name) => clansNow.get(Number(cid))?.name || name;
   const clanA = (cid, name, ...rest) => oldClanA(cid, nameNow(cid, name), ...rest);
-  const oldClanA = (cid, name, cls = '', gif = cup(cid)) => (cid ? `<a${cls ? ` class="${cls}"` : ''}${String(name || '').length > 28 ? ` title="${esc(name)}"` : ''} href="${cbUrl.clan(cid)}">${esc(name)}</a>${gif}` : esc(name));
+  const oldClanA = (cid, name, cls = '', gif = cup(cid)) => (cid === MIX_CLAN ? `<a${cls ? ` class="${cls}"` : ''} href="/mix">${esc(name)}</a>` : cid ? `<a${cls ? ` class="${cls}"` : ''}${String(name || '').length > 28 ? ` title="${esc(name)}"` : ''} href="${cbUrl.clan(cid)}">${esc(name)}</a>${gif}` : esc(name));
   const rankedA = (r) => clanA(r[1], r[2], '', cup(r[1]) || cupGif(r[14], r[15])); // a row of a ranking
   const ladderA = (lid, name) => `<a href="${cbUrl.ladder(lid)}">${esc(name || `Ladder #${lid}`)}</a>`;
   // The two games. The overview and the forum take theirs from the address (/spearhead, /forum/spearhead); a ladder, cup,
@@ -426,7 +426,7 @@
     L.live = R.wars.map((w) => {
       const done = w.state === 'final';
       const [s1, s2] = done ? warScore(w) : [null, null];
-      return [w.id, warDate(w), w.c1, w.n1, w.c2, w.n2, s1, s2, done ? `${['draw', 'clan1', 'clan2'][w.result]}${w.noshow ? ' (noshow)' : ''}` : '', `${w.map1} / ${w.map2}`, 1, L.snaps.some((s) => s.size) ? `${w.size}on${w.size}` : null];
+      return [w.id, warDate(w), w.c1, w.n1, w.c2, w.n2, s1, s2, done ? `${['draw', 'clan1', 'clan2'][w.result]}${w.noshow ? ' (noshow)' : ''}` : '', [w.map1, w.map2].filter(Boolean).join(' / '), 1, L.snaps.some((s) => s.size) ? `${w.size}on${w.size}` : null];
     });
     L.match_total += L.live.length;
   }

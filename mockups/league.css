@@ -305,6 +305,15 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .mx-item-title { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .mx-item-title strong { color: var(--gold); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-item-title small { color: var(--muted); font-size: 11px; }
+.mx-vs-tag { color: #ececf0; font-weight: bold; }
+.mx-rank-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 0 8px; }
+.mx-rank-head .sec-h { margin: 0; }
+.mx-rank-head .seg button { padding: 4px 10px; border: 0; background: #18181b; color: var(--muted); font: 11px/1.3 var(--font); cursor: pointer; }
+.mx-rank-head .seg button + button { border-left: 1px solid #3a3a40; }
+.mx-rank-head .seg button:hover { color: #fff; }
+.mx-rank-head .seg button.on { background: var(--gold); color: #1d1400; font-weight: bold; }
+.mx-ranks { margin-bottom: 16px; }
+.mx-create-clans[hidden], #mix-clan-field[hidden] { display: none; }
 .mx-item-people { font-size: 11.5px; color: #cfcfd4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-host-txt { color: #fff; font-weight: bold; }
 .mx-item-count { flex: none; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; background: #19191c; font-size: 11px; font-weight: bold; color: #e2e2e6; white-space: nowrap; }
@@ -352,8 +361,22 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 
 .mx-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .mx-team { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-.mx-team header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #1a1a1d; border-radius: var(--radius) var(--radius) 0 0; }
-.mx-team h2 { margin: 0; font: 700 13.5px/1.2 var(--font); color: var(--orange); }
+.mx-team header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #1a1a1d; border-radius: var(--radius) var(--radius) 0 0; }
+.mx-team.is-clan header { border-bottom-color: rgba(255, 204, 0, .3); }
+.mx-team-info { min-width: 0; flex: 1 1 170px; }
+.mx-team h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font: 700 13.5px/1.2 var(--font); color: var(--orange); }
+.mx-team-clan { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.mx-team-clan a { color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-team-clan a:hover { color: var(--gold-hi); }
+.mx-elo { padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; background: #141417; font-size: 10.5px; font-weight: normal; color: #d6d6db; }
+.mx-clan-clear { padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; background: #161619; color: var(--muted); font: 10px/1.2 var(--font); cursor: pointer; }
+.mx-clan-clear:hover { border-color: var(--loss); color: var(--loss); }
+.mx-team-claim { flex: none; }
+.mx-clan-sel { padding: 3px 7px; border: 1px solid var(--line); border-radius: 6px; background: #161619; color: #ececf0; font: 11px/1.3 var(--font); color-scheme: dark; max-width: 155px; }
+.mx-clan-sel:focus { outline: none; border-color: var(--gold); }
+.mx-delta { font-size: 11px; font-weight: bold; }
+.mx-delta.up { color: var(--win); }
+.mx-delta.dn { color: var(--loss); }
 .mx-map { margin-top: 4px; font-size: 11px; color: var(--muted); }
 .mx-map span { color: #d6d6db; }
 .mx-map-sel { margin-left: 3px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: #161619; color: #ececf0; font: 11px/1.3 var(--font); color-scheme: dark; max-width: 170px; }
@@ -381,7 +404,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .mx-menu-list a:hover, .mx-menu-list button:hover { background: #2c2c32; color: var(--gold-hi); }
 .mx-menu-list button.is-danger { color: var(--loss); }
 .mx-cap-tag { padding: 0 5px; border: 1px solid rgba(255, 160, 50, .4); border-radius: 999px; font-size: 9.5px; color: var(--orange); }
-.mx-ready { margin-left: auto; font-size: 12px; font-weight: bold; color: var(--dim); }
+.mx-row-end { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.mx-p-elo { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mx-ready { font-size: 12px; font-weight: bold; color: var(--dim); }
 .mx-ready.is-ready { color: var(--win); }
 .mx-row.is-empty { padding: 0; color: var(--dim); }
 .mx-row.is-empty > * { display: block; width: 100%; padding: 8px 12px; border: 0; background: none; color: var(--muted); font: 11.5px/1.3 var(--font); text-align: left; cursor: pointer; }
@@ -426,7 +451,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   .mx-chat-log { height: 200px; font-size: 13px; }
   /* Restore phone input anti-zoom (16px) and button/form typography overridden earlier in league.css */
   .form .input, .challenge .input, .people .pick, h1 .land + select.input,
-  .mx-name-in, .mx-chip-sel, .mx-map-sel, .mx-inline-form .input, .mx-score-form .input, .mx-chat-form .input { font-size: 16px; }
+  .mx-name-in, .mx-chip-sel, .mx-map-sel, .mx-clan-sel, .mx-inline-form .input, .mx-score-form .input, .mx-chat-form .input { font-size: 16px; }
   button.btn, button.btn-ghost, .form label, .form p { font-size: 13px; }
   button.btn-xs, .rounds, .rounds .h, .msg { font-size: 12px; }
 }

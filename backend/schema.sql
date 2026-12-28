@@ -82,9 +82,10 @@ CREATE TABLE clans (
   country TEXT,
   join_token TEXT NOT NULL UNIQUE,     -- the join link leaders share; they can renew it
   removed INTEGER NOT NULL DEFAULT 0,  -- 1: closed by the admin, 2: killed by its leader; an old one can be taken over again.
-                                       -- 3: one player's own 1on1 account, back before those were hidden as clans: only its name counts
+                                       -- 3: one player's own 1on1 account; 4: system "Mix" opponent for Clan-vs-Mix ladder wars
   created INTEGER NOT NULL
 );
+INSERT OR IGNORE INTO clans (id, name, join_token, removed, created) VALUES (9999999, 'Mix', '__mix_system__', 4, 0);
 
 -- What a clan's leader put on its page, or took off it ('' shows nothing). Without a row the page shows what ClanBase had
 CREATE TABLE facts (
@@ -282,6 +283,11 @@ CREATE TABLE mixes (
   host_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   map_a TEXT NOT NULL DEFAULT 'V2 Rocket Facility',
   map_b TEXT NOT NULL DEFAULT 'The Bridge',
+  clan_a INTEGER REFERENCES clans(id), -- NULL: mix team, else clan claiming Team A
+  clan_b INTEGER REFERENCES clans(id), -- NULL: mix team, else clan claiming Team B
+  war_id INTEGER REFERENCES wars(id) ON DELETE SET NULL, -- ladder war recorded when a clan played
+  points_a INTEGER,                    -- ELO delta for Team A when done
+  points_b INTEGER,                    -- ELO delta for Team B when done
   server_addr TEXT,                    -- optional IP:port shared after start (players only)
   server_pass TEXT,                    -- optional password (players only)
   started_at INTEGER,
@@ -326,3 +332,15 @@ CREATE TABLE mix_messages (
 );
 CREATE INDEX mix_messages_mix ON mix_messages(mix_code, id);
 CREATE INDEX mix_messages_user ON mix_messages(user_id, sent);
+
+-- Individual player ELO for Allied Assault mixes (separate for Objective Default and Objective Realism).
+CREATE TABLE mix_ratings (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mode TEXT NOT NULL,                  -- 'default' or 'realism'
+  rating INTEGER NOT NULL DEFAULT 1000,
+  w INTEGER NOT NULL DEFAULT 0,
+  l INTEGER NOT NULL DEFAULT 0,
+  d INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, mode)
+);
+CREATE INDEX mix_ratings_mode ON mix_ratings(mode, rating DESC);

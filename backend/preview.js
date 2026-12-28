@@ -109,11 +109,13 @@ const PAGES = {
       ? (M.size ? `${M.members.length}/${M.size} players` : `${M.members.length} players`)
       : M.state === 'done' && M.score ? `${M.score.a}–${M.score.b}`
       : M.state === 'started' ? `${a.length}v${b.length} · live` : 'cancelled';
+    const sideA = M.clan_a ? M.clan_a.name : some(a, 5) || 'Team A';
+    const sideB = M.clan_b ? M.clan_b.name : some(b, 5) || 'Team B';
     return [`${M.name} · ${state}`, [
       dots('Allied Assault', M.mode_label, maps),
       M.state === 'open'
-        ? `Hosted by ${M.host_nick}`
-        : `${some(a, 5)} vs ${some(b, 5)}`,
+        ? (M.clan_a || M.clan_b ? `${M.clan_a ? M.clan_a.name : 'Mix'} vs ${M.clan_b ? M.clan_b.name : 'Mix'} · Hosted by ${M.host_nick}` : `Hosted by ${M.host_nick}`)
+        : `${sideA} vs ${sideB}`,
     ]];
   },
   async thread(c, id) {
