@@ -18,7 +18,7 @@
   };
   const needs = ({ pathname }) => {
     const [, kind, id = ''] = pathname.split('/');
-    if (!Object.hasOwn(PAGES, kind)) return { files: [], league: kind === 'war' ? [`wars/${id}`] : kind === 'messages' ? [`messages${id && `/${id}`}`] : kind ? [] : ['back'] };
+    if (!Object.hasOwn(PAGES, kind)) return { files: [], league: kind === 'war' ? [`wars/${id}`] : kind === 'messages' ? [`messages${id && `/${id}`}`] : kind === 'mix' ? [`mixes${id && `/${id}`}`] : kind ? [] : ['back'] };
     const [files, league] = PAGES[kind](id, Number(id.replace(/^[pu]/, '')));
     return { files: [...files.map((f) => dataUrl(f)), ...(kind === 'search' ? [dataUrl('old-nicks.json', '/')] : kind === 'player' ? [dataUrl('clan-facts.json', '/')] : [])], league: ['clans', ...league] };
   };
@@ -85,7 +85,7 @@
     warmed.add(a.pathname);
     const { files, league } = needs(a);
     files.forEach((url) => fetch(url, { priority: 'low' }).catch(() => {}));
-    league.filter((path) => !/^(wars|messages)\b/.test(path) && kept(path) == null).forEach(ask);
+    league.filter((path) => !/^(wars|messages|mixes\/)/.test(path) && kept(path) == null).forEach(ask);
   };
   let pointing;
   const linkAt = (e) => e.target.closest?.('a[href]');

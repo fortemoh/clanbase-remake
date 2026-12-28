@@ -11,6 +11,7 @@ const PAGES = [
   [/^\/thread\/[\w-]{1,40}$/, 'archive-thread'],
   [/^\/war\/\d{1,12}$/, 'war'],
   [/^\/challenge$/, 'challenge'],
+  [/^\/mix(\/[A-Za-z0-9]{4,12})?$/, 'mix'],
   [/^\/messages(\/\d{1,12})?$/, 'messages'],
   [/^\/account$/, 'account'],
   [/^\/admin$/, 'admin'],

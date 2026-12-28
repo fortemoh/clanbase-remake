@@ -8,6 +8,7 @@ import * as clans from './clans.js';
 import * as wars from './wars.js';
 import * as messages from './messages.js';
 import * as forum from './forum.js';
+import * as mix from './mix.js';
 import * as admin from './admin.js';
 import { Fail, db, fail, hash, now } from './lib.js';
 
@@ -73,6 +74,31 @@ const ROUTES = [
   ['POST', '/api/posts/:id', 'user', forum.edit],
   ['POST', '/api/posts/:id/delete', 'user', forum.remove],
 
+  ['GET', '/api/mixes', 'kept', mix.list],
+  ['POST', '/api/mixes', 'user', mix.create],
+  ['GET', '/api/mixes/:code', 'any', mix.show],
+  ['POST', '/api/mixes/:code/join', 'user', mix.join],
+  ['POST', '/api/mixes/:code/leave', 'user', mix.leave],
+  ['POST', '/api/mixes/:code/delete', 'user', mix.remove],
+  ['POST', '/api/mixes/:code/settings', 'user', mix.settings],
+  ['POST', '/api/mixes/:code/side', 'user', mix.switchSide],
+  ['POST', '/api/mixes/:code/ready', 'user', mix.ready],
+  ['POST', '/api/mixes/:code/map', 'user', mix.pickMap],
+  ['POST', '/api/mixes/:code/move', 'user', mix.movePlayer],
+  ['POST', '/api/mixes/:code/shuffle', 'user', mix.shuffle],
+  ['POST', '/api/mixes/:code/captain', 'user', mix.setCaptain],
+  ['POST', '/api/mixes/:code/host', 'user', mix.setHost],
+  ['POST', '/api/mixes/:code/kick', 'user', mix.kick],
+  ['POST', '/api/mixes/:code/ban', 'user', mix.ban],
+  ['POST', '/api/mixes/:code/unban', 'user', mix.unban],
+  ['POST', '/api/mixes/:code/nudge', 'user', mix.nudge],
+  ['POST', '/api/mixes/:code/start', 'user', mix.start],
+  ['POST', '/api/mixes/:code/reopen', 'user', mix.reopen],
+  ['POST', '/api/mixes/:code/server', 'user', mix.setServer],
+  ['POST', '/api/mixes/:code/score', 'user', mix.score],
+  ['POST', '/api/mixes/:code/cancel', 'user', mix.cancel],
+  ['POST', '/api/mixes/:code/chat', 'user', mix.chat],
+
   ['GET', '/api/admin', 'owner', admin.overview],
   ['POST', '/api/admin/request', 'owner', admin.request],
   ['POST', '/api/admin/invite', 'owner', admin.invite],
@@ -83,7 +109,11 @@ const ROUTES = [
   ['POST', '/api/admin/rename', 'owner', admin.rename],
   ['POST', '/api/admin/country', 'owner', admin.land],
   ['POST', '/api/admin/war', 'owner', admin.war],
-].map(([method, path, who, run]) => ({ method, who, run, path: new RegExp(`^${path.replace(':id', '(\\d{1,12})')}$`) }));
+].map(([method, path, who, run]) => ({
+  method, who, run,
+  num: [...path.matchAll(/:(id|code)/g)].map((m) => m[1] === 'id'),
+  path: new RegExp(`^${path.replace(':id', '(\\d{1,12})').replace(':code', '([A-Za-z0-9]{4,12})')}$`),
+}));
 
 export const isOwner = (env, user) => !!user && !!env.OWNER_DISCORD_ID && user.discord_id === env.OWNER_DISCORD_ID;
 
@@ -107,7 +137,7 @@ async function kept(c, ctx, answer) {
   return json(out);
 }
 const changed = (c) => c.db.run('UPDATE stamp SET n = n + 1').catch(() => {});
-const QUIET = /^\/api\/(messages|answers|logout|clans\/peek|invite\/peek)\b/; // changes nothing in those lists
+const QUIET = /^\/api\/(messages|answers|logout|clans\/peek|invite\/peek|mixes\/[A-Za-z0-9]+\/(chat|ready|side|move|shuffle|captain|nudge|server|unban))\b/; // changes nothing in those lists
 
 // A page with the menu around it for people, a few words for a missing file
 async function notFound(env, url) {
@@ -167,7 +197,7 @@ export default {
       if (route.who === 'owner' && !c.owner) fail('Only the admin can do this.', 403);
       c.body = req.method === 'POST' ? await readBody(req, url) : {};
 
-      const run = () => route.run(c, ...route.path.exec(url.pathname).slice(1).map(Number));
+      const run = () => route.run(c, ...route.path.exec(url.pathname).slice(1).map((x, i) => (route.num[i] ? Number(x) : x)));
       if (route.who === 'kept') return await kept(c, ctx, run);
       const out = await run();
       if (req.method === 'POST' && !QUIET.test(url.pathname)) await changed(c);
@@ -183,6 +213,7 @@ export default {
   async scheduled(event, env) {
     const c = { env, db: db(env), now: now() };
     await wars.tidy(c);
+    await mix.tidy(c);
     await changed(c);
   },
 };

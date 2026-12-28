@@ -5,6 +5,7 @@
 import * as account from './account.js';
 import * as clans from './clans.js';
 import * as forum from './forum.js';
+import * as mix from './mix.js';
 import * as wars from './wars.js';
 import { LADDERS, archiveClan, archivePlayer, landOf, archiveData, db, now } from './lib.js';
 
@@ -29,6 +30,7 @@ const FIXED = {
   '/search': ['Clans and players', 'Find a clan or a player from Allied Assault or Spearhead.'],
   '/forum': ['Allied Assault forum', 'The old ClanBase forum, open again.'],
   '/forum/spearhead': ['Spearhead forum', 'The old ClanBase forum, open again.'],
+  '/mix': ['Mix — Allied Assault', 'Join or start an Allied Assault Objective Default or Realism mix.'],
 };
 
 // A clan that is back, or new here
@@ -96,6 +98,23 @@ const PAGES = {
     const { war: w, ladder } = await wars.show(c, Number(id));
     const score = w.state !== 'final' ? 'vs' : w.noshow ? (w.result === 1 ? '1–0' : '0–1') : `${w.a1 + w.a2}–${w.b1 + w.b2}`;
     return [`${w.n1} ${score} ${w.n2}`, [dots(ladder.name, day(new Date(w.at * 1000).toISOString())), [w.map1, w.map2].filter(Boolean).join(', ')]];
+  },
+  async mix(c, id) {
+    if (!id) return null;
+    const M = await mix.show(c, id);
+    const a = M.members.filter((m) => m.side === 'a').map((m) => m.nick);
+    const b = M.members.filter((m) => m.side === 'b').map((m) => m.nick);
+    const maps = [M.map_a, M.map_b].filter(Boolean).join(' / ');
+    const state = M.state === 'open'
+      ? (M.size ? `${M.members.length}/${M.size} players` : `${M.members.length} players`)
+      : M.state === 'done' && M.score ? `${M.score.a}–${M.score.b}`
+      : M.state === 'started' ? `${a.length}v${b.length} · live` : 'cancelled';
+    return [`${M.name} · ${state}`, [
+      dots('Allied Assault', M.mode_label, maps),
+      M.state === 'open'
+        ? `Hosted by ${M.host_nick}`
+        : `${some(a, 5)} vs ${some(b, 5)}`,
+    ]];
   },
   async thread(c, id) {
     if (/^[1-9]/.test(id)) { // started here

@@ -2409,3 +2409,123 @@ test('hardening pass: security headers, safe cookies/seal, banned filtering, clo
   assert.equal(await w.cbLive('clans'), null);
   assert.equal(store['cb clans'], undefined, 'corrupt cache cleared and non-JSON response not stored');
 });
+
+test('mix lobbies: create, slots, captains, maps, shuffle, kick/ban, nudge, start, server privacy, mutual score & cancel, ?v= polling, preview, and cleanup', async () => {
+  const [admin, a, b, c, d] = [await login('11111'), await login('88801'), await login('88802'), await login('88803'), await login('88804')];
+
+  // Create rejects invalid mode/size
+  await a.no(400, 'mixes', { mode: 'tdm', size: 8 });
+  await a.no(400, 'mixes', { mode: 'default', size: 5 });
+
+  // Create a 2v2 Objective Realism mix
+  const m = await a.ok('mixes', { mode: 'realism', size: 4, name: 'Evening Mix' });
+  assert.equal(m.state, 'open');
+  assert.equal(m.mode_label, 'Objective Realism');
+  assert.equal(m.members.length, 1);
+  assert.equal(m.members[0].side, 'a');
+  assert.equal(m.captains.a, a.id);
+
+  // Open mix appears in list and in /api/me open mixes count
+  assert.equal((await a.ok('mixes')).open.length, 1);
+  assert.equal((await b.ok('me')).user.mixes, 1);
+
+  // Cheap ?v= polling returns unchanged when rev matches
+  const same = await a.ok(`mixes/${m.code}?v=${m.rev}`);
+  assert.deepEqual([same.unchanged, same.rev], [true, m.rev]);
+
+  // Players join & pick sides; Team B captain picks Team B's map (not Team A's)
+  await b.ok(`mixes/${m.code}/join`, { side: 'b' });
+  await c.ok(`mixes/${m.code}/join`, { side: 'a' });
+  await d.ok(`mixes/${m.code}/join`, { side: 'b' });
+  await b.ok(`mixes/${m.code}/map`, { side: 'b', map: 'The Hunt' });
+  await b.no(403, `mixes/${m.code}/map`, { side: 'a', map: 'St. Renan' });
+  await c.no(403, `mixes/${m.code}/map`, { side: 'a', map: 'St. Renan' });
+  await a.ok(`mixes/${m.code}/captain`, { user: c.id });
+  await c.ok(`mixes/${m.code}/map`, { side: 'a', map: 'St. Renan' });
+
+  // Random shuffle keeps 2v2 and changes teams
+  const beforeA = new Set((await a.ok(`mixes/${m.code}`)).members.filter((x) => x.side === 'a').map((x) => x.id));
+  const shuf = await a.ok(`mixes/${m.code}/shuffle`, {});
+  const afterA = new Set(shuf.members.filter((x) => x.side === 'a').map((x) => x.id));
+  assert.equal(afterA.size, 2);
+  assert.ok(!([...afterA].every((id) => beforeA.has(id)) || [...afterA].every((id) => !beforeA.has(id))), 'shuffle avoids repeating same split');
+
+  // Kick, ban, unban
+  await a.ok(`mixes/${m.code}/ban`, { user: d.id });
+  await d.no(403, `mixes/${m.code}/join`, {});
+  await a.ok(`mixes/${m.code}/unban`, { user: d.id });
+  await d.ok(`mixes/${m.code}/join`, {});
+
+  // Put clean teams for deterministic assertions: a+c on A, b+d on B
+  await a.ok(`mixes/${m.code}/move`, { user: a.id, side: 'a' });
+  await a.ok(`mixes/${m.code}/move`, { user: c.id, side: 'a' });
+  await a.ok(`mixes/${m.code}/move`, { user: b.id, side: 'b' });
+  await a.ok(`mixes/${m.code}/move`, { user: d.id, side: 'b' });
+
+  // Start blocked until everyone else is ready; nudge works with 10s cooldown & auto-readies host
+  await a.no(400, `mixes/${m.code}/start`, {});
+  const nudged = await a.ok(`mixes/${m.code}/nudge`, {});
+  assert.match(nudged.message, /Asked/);
+  await a.no(400, `mixes/${m.code}/nudge`, {}); // cooldown
+  await b.ok(`mixes/${m.code}/ready`, { ready: true });
+  await c.ok(`mixes/${m.code}/ready`, { ready: true });
+  await d.ok(`mixes/${m.code}/ready`, { ready: true });
+
+  // Start locks teams; host cannot delete a started mix; undo start works
+  const live = await a.ok(`mixes/${m.code}/start`, {});
+  assert.equal(live.state, 'started');
+  await a.no(409, `mixes/${m.code}/delete`, {});
+  assert.equal((await a.ok(`mixes/${m.code}/reopen`, {})).state, 'open');
+  await a.ok(`mixes/${m.code}/start`, {});
+
+  // Server IP/password is strictly for players in the mix (and never in OG preview!)
+  await a.ok(`mixes/${m.code}/server`, { addr: '1.2.3.4:12203', pass: 'secret99' });
+  assert.deepEqual((await b.ok(`mixes/${m.code}`)).server, { addr: '1.2.3.4:12203', pass: 'secret99' });
+  const outsider = await login('88805');
+  assert.equal((await outsider.ok(`mixes/${m.code}`)).server, null, 'non-member never receives server credentials');
+  assert.equal((await (await call(`mixes/${m.code}`)).json()).server, null, 'guest never receives server credentials');
+  const prev = await shared(`/mix/${m.code}`);
+  assert.match(prev.title, /Evening Mix/);
+  assert.ok(!prev.html.includes('1.2.3.4') && !prev.html.includes('secret99'), 'OG preview never leaks server IP/pass');
+
+  // Chat: members can post, outsider cannot
+  await b.ok(`mixes/${m.code}/chat`, { text: 'glhf' });
+  await outsider.no(403, `mixes/${m.code}/chat`, { text: 'spam' });
+
+  // Mutual score confirmation
+  await a.ok(`mixes/${m.code}/score`, { a: 14, b: 6 });
+  assert.equal((await c.ok(`mixes/${m.code}/score`, { a: 14, b: 6 })).state, 'started', 'same team cannot self-confirm');
+  const done = await b.ok(`mixes/${m.code}/score`, { a: 14, b: 6 });
+  assert.equal(done.state, 'done');
+  assert.equal(done.score.confirmed, true);
+  assert.equal((await a.ok('mixes')).recent.length, 1);
+
+  // Mutual cancel permissions on a second mix
+  const m2 = await a.ok('mixes', { mode: 'default', size: 2 });
+  await b.ok(`mixes/${m2.code}/join`, { side: 'b' });
+  await b.ok(`mixes/${m2.code}/ready`, { ready: true });
+  await a.ok(`mixes/${m2.code}/start`, {});
+  await a.ok(`mixes/${m2.code}/cancel`, { answer: 'ask' });
+  await a.no(403, `mixes/${m2.code}/cancel`, { answer: 'yes' });
+  assert.equal((await b.ok(`mixes/${m2.code}/cancel`, { answer: 'yes' })).state, 'cancelled');
+
+  // Leaving empty open mix deletes it; joining another open mix leaves the first
+  const m3 = await a.ok('mixes', { mode: 'default', size: 4 });
+  const m4 = await b.ok('mixes', { mode: 'default', size: 4 });
+  await a.ok(`mixes/${m4.code}/join`, {});
+  assert.equal((await call(`mixes/${m3.code}`)).status, 404, 'abandoned empty mix auto-deleted');
+  assert.equal((await b.ok(`mixes/${m4.code}/leave`, {})).host_id, a.id, 'host passed to remaining member');
+
+  // Admin can delete any mix; hourly cron tidies expired open mixes
+  await admin.ok(`mixes/${m2.code}/delete`, {});
+  assert.equal((await call(`mixes/${m2.code}`)).status, 404);
+  clock += 5 * HOUR;
+  await worker.scheduled({}, env);
+  assert.equal((await call(`mixes/${m4.code}`)).status, 404, 'idle open mix expired by hourly cron');
+
+  // early.js skips hovering /mix/CODE to save D1 reads
+  const { asked: warmed, on } = early('/');
+  const n0 = warmed.length;
+  on.pointerdown({ target: { closest: () => ({ origin: SITE, pathname: `/mix/${m.code}` }) } });
+  assert.deepEqual(warmed.slice(n0), [], 'hovering /mix/CODE does not prefetch room state');
+});

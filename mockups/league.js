@@ -132,7 +132,8 @@
     const wasDeskOpen = document.getElementById('my-clans-more')?.getAttribute('aria-expanded') === 'true';
     const wasMobOpen = document.getElementById('my-clans-toggle')?.getAttribute('aria-expanded') === 'true';
     document.getElementById('my-menu')?.remove();
-    document.getElementById('side-dare')?.remove();
+    document.getElementById('side-dare-link')?.remove();
+    document.querySelector('#side-mix .me-dot')?.remove();
     document.querySelector(`#site-menu a[href="${cbUrl.forum()}"] .me-dot`)?.remove();
     if (!me.user || me.user.ready || me.requests.some((q) => !q.refused)) document.getElementById('step')?.remove();
     const here = document.body.dataset.archive === 'clan' ? Number(params.get('id')) : null;
@@ -197,10 +198,13 @@
       });
     }
 
-    // Challenge a clan: at the top of Competitions for leaders of a clan on a ladder
+    // Mix badge + Challenge a clan at the top of Competitions
+    if (me.user.mixes) {
+      document.getElementById('side-mix')?.insertAdjacentHTML('beforeend', ` <span class="me-dot always" title="Open mixes">${me.user.mixes}</span>`);
+    }
     if (me.clans.some((k) => k.leader && k.lids.length)) {
-      document.querySelector('#site-menu .comp')?.insertAdjacentHTML('afterbegin',
-        `<div class="side-dare" id="side-dare"><a href="/challenge"${document.body.dataset.page === 'challenge' ? ' class="active"' : ''}>${SWORDS}<span>Challenge a clan</span></a></div>`);
+      document.getElementById('side-comp')?.insertAdjacentHTML('afterbegin',
+        `<a id="side-dare-link" href="/challenge"${document.body.dataset.page === 'challenge' ? ' class="active"' : ''}>${SWORDS}<span>Challenge a clan</span></a>`);
     }
   }
 
@@ -1102,7 +1106,7 @@
   // ---------- start
   // A link pasted into a tab that already shows this page only changes the part after the #
   if (document.body.dataset.page === 'account') addEventListener('hashchange', () => location.reload());
-  const pages = { account: accountPage, challenge: challengePage, war: warPage, messages: messagesPage, admin: adminPage };
+  const pages = { account: accountPage, challenge: challengePage, war: warPage, messages: messagesPage, admin: adminPage, ...(window.cbMixPage ? { mix: window.cbMixPage } : {}) };
   const page = pages[document.body.dataset.page];
   const open = () => document.querySelector('.mast-actions')?.classList.add('on'); // the league can't be reached: the log in button as it is
   if (!page) { // the archive (archive.js) and the front page

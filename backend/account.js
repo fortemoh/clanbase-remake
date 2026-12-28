@@ -3,6 +3,7 @@ import { DAY, FIRST_CLAN, PLAYER_ID, archivePlayer, landOf, country, fail, hash,
 import { drop, inherit } from './clans.js';
 import { OPEN, WAR, forViewer } from './wars.js';
 import { UNREAD, wipe } from './forum.js';
+import { cleanupUser as cleanupMixes } from './mix.js';
 
 export const SESSION = '__Host-cb';
 const STATE = '__Host-cb-login';
@@ -80,7 +81,7 @@ export async function logout(c) {
 export async function me(c) {
   if (!c.user) return { user: null, ladders: LADDERS };
   const u = c.user;
-  const [requests, players, clans, wars, invitations, mail, answers, todo] = await Promise.all([
+  const [requests, players, clans, wars, invitations, mail, answers, todo, mixes] = await Promise.all([
     c.db.all('SELECT player_id, refused FROM requests WHERE user_id = ? ORDER BY created', u.id),
     c.db.all('SELECT player_id FROM claims WHERE user_id = ? ORDER BY created', u.id),
     c.db.all(`SELECT k.id, k.name, k.tag, k.country, m.leader,
@@ -94,10 +95,11 @@ export async function me(c) {
     c.db.one('SELECT count(*) AS n FROM messages m JOIN users u ON u.id = m.sender WHERE m.receiver = ? AND m.seen = 0 AND u.ready = 1 AND u.banned = 0', u.id),
     c.db.one(`SELECT count(*) AS n ${UNREAD} WHERE x.user_id = ?`, u.id),
     c.owner ? c.db.one("SELECT (SELECT count(*) FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 AND u.banned = 0) + (SELECT count(*) FROM wars WHERE state = 'disputed') AS n") : null,
+    c.db.one("SELECT count(*) AS n FROM mixes WHERE status = 'open' AND updated >= ?", c.now - 4 * 3600),
     c.db.run('INSERT INTO visits (user_id, at) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET at = excluded.at WHERE at < excluded.at - 600', u.id, c.now), // every page asks for this one
   ]);
   return {
-    user: { id: u.id, ready: !!u.ready, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner, todo: todo?.n, mail: mail.n, answers: answers.n },
+    user: { id: u.id, ready: !!u.ready, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner, todo: todo?.n, mail: mail.n, answers: answers.n, mixes: mixes.n },
     requests, invitations, players: players.map((p) => p.player_id), clans: clans.map((k) => ({ ...k, lids: (k.lids || '').split(',').filter(Boolean).map(Number) })), wars: wars.map((w) => forViewer(w, true)), ladders: LADDERS,
   };
 }
@@ -118,6 +120,7 @@ export async function update(c) {
 export async function remove(c) {
   await c.db.run('DELETE FROM sessions WHERE user_id = ?', c.user.id);
   for (const m of await c.db.all('SELECT clan_id FROM members WHERE user_id = ?', c.user.id)) await drop(c, m.clan_id, c.user.id, true);
+  await cleanupMixes(c, c.user.id, true);
   await wipe(c, 'user_id = ?', c.user.id); // their posts
   await c.db.batch([
     ['DELETE FROM sessions WHERE user_id = ?', c.user.id],

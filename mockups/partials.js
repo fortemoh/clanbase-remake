@@ -26,6 +26,7 @@
     player: (id) => `${at}player/${String(id).replace(/^hid:/, '').replace(/^pid:/, 'p').replace(/^user:/, 'u')}`,
     search: (q) => `${at}search${q ? `?q=${encodeURIComponent(q)}` : ''}`,
     messages: (id) => `${at}messages${id ? `/${id}` : ''}`, // with the player who has account `id`
+    mix: (code) => `${at}mix${code ? `/${code}` : ''}`,
     ...Object.fromEntries(['ladder', 'match', 'thread', 'war'].map((k) => [k, (id) => `${at}${k}/${id}`])),
   };
   window.cbMail = '<svg viewBox="0 0 20 16" width="20" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="1.2" y="1.2" width="17.6" height="13.6" rx="2"/><path d="M1.8 2.6 10 9l8.2-6.4" stroke-linecap="round"/></svg>'; // the envelope
@@ -192,6 +193,9 @@
       <section class="panel">
         <h3 class="panel-h">Competitions</h3>
         <div class="panel-b comp">
+          <div class="side-dare" id="side-comp">
+            <a href="${cbUrl.mix()}" id="side-mix"${on(page === 'mix')}><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h3.5l7 8H16M13.5 10.5L16 13l-2.5 2.5M2 13h3.5l2-2.3M10.5 7.3L12.5 5H16M13.5 2.5L16 5l-2.5 2.5"/></svg><span>Mix</span></a>
+          </div>
           <div class="games">
             ${games.map((g) => `
               <a href="${g.href}" data-game="${g.key}"${on(gameActive && g.key === asked)}>

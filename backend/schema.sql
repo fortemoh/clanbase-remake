@@ -271,3 +271,58 @@ CREATE TABLE stamp (
   n INTEGER NOT NULL
 );
 INSERT OR IGNORE INTO stamp (id, n) VALUES (1, 1);
+
+-- Casual mix lobbies for Allied Assault (Objective Default and Objective Realism).
+CREATE TABLE mixes (
+  code TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  mode TEXT NOT NULL,                  -- 'default' or 'realism'
+  size INTEGER NOT NULL,               -- 0: any size (up to 20), else even 2..20
+  status TEXT NOT NULL DEFAULT 'open', -- open, started, done, cancelled
+  host_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  map_a TEXT NOT NULL DEFAULT 'V2 Rocket Facility',
+  map_b TEXT NOT NULL DEFAULT 'The Bridge',
+  server_addr TEXT,                    -- optional IP:port shared after start (players only)
+  server_pass TEXT,                    -- optional password (players only)
+  started_at INTEGER,
+  score_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  score_side TEXT,                     -- 'a' or 'b'
+  score_a INTEGER,
+  score_b INTEGER,
+  score_confirmed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cancel_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cancel_side TEXT,                    -- 'a' or 'b'
+  nudge_at INTEGER,
+  nudge_by TEXT,
+  rev INTEGER NOT NULL DEFAULT 1,      -- bumped on every change for cheap ?v= polling
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+);
+CREATE INDEX mixes_status ON mixes(status, updated);
+
+CREATE TABLE mix_members (
+  mix_code TEXT NOT NULL REFERENCES mixes(code) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  side TEXT,                           -- 'a', 'b', or NULL (unassigned)
+  ready INTEGER NOT NULL DEFAULT 0,
+  joined INTEGER NOT NULL,
+  team_since INTEGER NOT NULL,         -- earliest on a team is its captain
+  PRIMARY KEY (mix_code, user_id)
+);
+CREATE INDEX mix_members_user ON mix_members(user_id);
+
+CREATE TABLE mix_bans (
+  mix_code TEXT NOT NULL REFERENCES mixes(code) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (mix_code, user_id)
+);
+
+CREATE TABLE mix_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  mix_code TEXT NOT NULL REFERENCES mixes(code) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, -- NULL: system event line
+  text TEXT NOT NULL,
+  sent INTEGER NOT NULL
+);
+CREATE INDEX mix_messages_mix ON mix_messages(mix_code, id);
+CREATE INDEX mix_messages_user ON mix_messages(user_id, sent);
