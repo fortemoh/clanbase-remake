@@ -659,30 +659,30 @@
         </div>`;
       }
 
-      // Header post-start actions
+      // Header actions (open lobby + post-start)
       const headActs = [];
+      if (open) {
+        const blocked = waitsFor(M);
+        const unreadyOthers = M.members.some((x) => !x.ready && x.id !== M.me);
+        if (M.is_host && !hasClan) headActs.push('<button type="button" class="btn-ghost" data-act="shuffle">Shuffle teams</button>');
+        if (M.is_member) {
+          headActs.push(`<button type="button" class="${myRow?.ready ? 'btn-ghost' : 'btn'}" data-act="ready" data-val="${myRow?.ready ? '0' : '1'}">${myRow?.ready ? 'Not ready' : 'Ready'}</button>`);
+          if (M.is_host) headActs.push(`<button type="button" class="btn mx-start${blocked || unreadyOthers ? ' is-wait' : ''}" data-act="start" data-blocked="${esc(blocked)}"${unreadyOthers && !blocked ? ' data-nudge="1"' : ''}>Start match</button>`);
+          headActs.push('<button type="button" class="btn-ghost danger" data-act="leave">Leave</button>');
+        } else if (M.me && me.user?.ready && !M.banned && canJoinAny) {
+          headActs.push('<button type="button" class="btn" data-act="join">Join mix</button>');
+        } else if (!M.me) {
+          headActs.push(`<a class="btn" href="${esc(loginUrl())}">Log in to join</a>`);
+        } else if (!me.user?.ready) {
+          headActs.push('<a class="btn" href="/account">Choose your player</a>');
+        }
+      }
       if (M.is_host && M.state === 'started' && !M.score?.confirmed) {
         headActs.push('<button type="button" class="btn-ghost btn-xs" data-act="reopen" title="Back to lobby keeping teams and maps">Undo start</button>');
       }
       if (M.state === 'started' && leads && !M.cancel) {
         headActs.push('<button type="button" class="btn-ghost btn-xs danger" data-act="cancel" data-ans="ask">Cancel mix</button>');
       }
-
-      // Action bar in open lobby
-      const blocked = open ? waitsFor(M) : '';
-      const unreadyOthers = open && M.members.some((x) => !x.ready && x.id !== M.me);
-      const barHtml = open ? `<div class="mx-bar">
-        <div class="acts">${M.is_host && !hasClan ? '<button type="button" class="btn-ghost" data-act="shuffle">Shuffle teams</button>' : ''}</div>
-        <div class="acts">
-          ${M.is_member ? `
-            <button type="button" class="${myRow?.ready ? 'btn-ghost' : 'btn'}" data-act="ready" data-val="${myRow?.ready ? '0' : '1'}">${myRow?.ready ? 'Not ready' : 'Ready'}</button>
-            ${M.is_host ? `<button type="button" class="btn mx-start${blocked || unreadyOthers ? ' is-wait' : ''}" data-act="start" data-blocked="${esc(blocked)}"${unreadyOthers && !blocked ? ' data-nudge="1"' : ''}>Start match</button>` : ''}
-            <button type="button" class="btn-ghost danger" data-act="leave">Leave</button>`
-          : M.me && me.user?.ready && !M.banned && canJoinAny ? '<button type="button" class="btn" data-act="join">Join mix</button>'
-          : !M.me ? `<a class="btn" href="${esc(loginUrl())}">Log in to join</a>`
-          : !me.user?.ready ? '<a class="btn" href="/account">Choose your player</a>' : ''}
-        </div>
-      </div>` : '';
 
       const teamCard = (side, list) => {
         const clan = side === 'a' ? M.clan_a : M.clan_b;
@@ -764,7 +764,6 @@
       ${scoreHtml}
       <div class="mx-teams">${teamCard('a', a)}${teamCard('b', b)}</div>
       ${open && un.length ? `<section class="mx-unassigned"><h3>No team yet</h3><ul class="mx-rows">${un.map((p) => playerRowHtml(p, null)).join('')}</ul></section>` : ''}
-      ${barHtml}
       ${bansHtml}`;
 
       board.querySelectorAll('details[data-keep]').forEach((d) => { if (openMenus.has(d.dataset.keep)) d.open = true; });
