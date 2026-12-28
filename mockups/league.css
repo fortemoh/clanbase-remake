@@ -458,3 +458,6 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 @media (max-width: 560px) {
   .people li:not(.made) .acts .btn-xs { font-size: 10px; }
 }
+@media (max-width: 700px), (hover: none) and (pointer: coarse) {
+  .answer[data-ok=""] { display: none; }
+}
