@@ -10,7 +10,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const flag = (c) => (c && window.cbFlags[c] ? `<img class="f flag" src="/img/flags/${window.cbFlags[c]}.svg" alt="" title="${esc(c)}">` : '');
   const loginUrl = () => `/api/login?next=${encodeURIComponent(location.pathname + location.search)}`;
-  const shortMap = (m) => ({ 'V2 Rocket Facility': 'V2', 'The Bridge': 'Bridge', 'The Hunt': 'Hunt', 'St. Renan': 'Renan', 'Destroyed Village': 'Village', 'Omaha Beach': 'Omaha' }[m] || m);
+  const shortMap = (m) => ({ 'V2 Rocket Facility': 'V2', 'The Bridge': 'Bridge', 'The Hunt': 'Hunt', 'VSUK Abbey': 'Abbey', 'St. Renan': 'Renan', 'Destroyed Village': 'Village', 'Omaha Beach': 'Omaha' }[m] || m);
   const shortMode = (m) => (m === 'realism' ? 'Realism' : 'Default');
   const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const relDay = (ts) => new Date(ts * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
