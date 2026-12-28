@@ -368,6 +368,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .mx-team-clan { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .mx-team-clan a { color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-team-clan a:hover { color: var(--gold-hi); }
+.mx-team-clan .cup { margin-left: 0; flex: none; }
 .mx-elo { padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; background: #141417; font-size: 10.5px; font-weight: normal; color: #d6d6db; }
 .mx-clan-clear { padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; background: #161619; color: var(--muted); font: 10px/1.2 var(--font); cursor: pointer; }
 .mx-clan-clear:hover { border-color: var(--loss); color: var(--loss); }

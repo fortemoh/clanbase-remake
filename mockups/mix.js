@@ -5,7 +5,7 @@
   if (window.cbMoved) return;
   const app = document.getElementById('app');
   if (!app || document.body.dataset.page !== 'mix') return;
-  const { cbUrl } = window;
+  const { cbUrl, cbCup: cup = () => '' } = window;
   const $ = (sel, el = app) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const flag = (c) => (c && window.cbFlags[c] ? `<img class="f flag" src="/img/flags/${window.cbFlags[c]}.svg" alt="" title="${esc(c)}">` : '');
@@ -176,7 +176,7 @@
       const keep = eligible.some((k) => String(k.id) === prev) ? prev : '';
       field.hidden = !eligible.length;
       box.innerHTML = `<label><input type="radio" name="clan" value=""${!keep ? ' checked' : ''}><span>Mix</span></label>`
-        + eligible.map((k) => `<label><input type="radio" name="clan" value="${k.id}"${String(k.id) === keep ? ' checked' : ''}><span>${flag(k.country)}${esc(k.name)}</span></label>`).join('');
+        + eligible.map((k) => `<label><input type="radio" name="clan" value="${k.id}"${String(k.id) === keep ? ' checked' : ''}><span>${flag(k.country)}${esc(k.name)}${cup(k.id)}</span></label>`).join('');
       const nameIn = createForm.querySelector('input[name="name"]');
       const picked = eligible.find((k) => String(k.id) === keep);
       if (nameIn) nameIn.placeholder = picked ? `${picked.name} mix` : `${me.user.nick}’s mix`;
@@ -230,10 +230,10 @@
       const canQuickJoin = (aLen < limit && (!r.clan_a || myClanIds.has(r.clan_a.id)))
         || (bLen < limit && (!r.clan_b || myClanIds.has(r.clan_b.id)));
       const matchup = r.clan_a || r.clan_b
-        ? `<b class="mx-vs-tag">${esc(r.clan_a ? r.clan_a.name : 'Mix')} vs ${esc(r.clan_b ? r.clan_b.name : 'Mix')}</b> · `
+        ? `<b class="mx-vs-tag">${r.clan_a ? `${esc(r.clan_a.name)}${cup(r.clan_a.id)}` : 'Mix'} vs ${r.clan_b ? `${esc(r.clan_b.name)}${cup(r.clan_b.id)}` : 'Mix'}</b> · `
         : '';
       const sideLabel = (side, clan) => (clan
-        ? `<span class="mx-host-txt">${flag(clan.country)}${esc(clan.name)}</span>`
+        ? `<span class="mx-host-txt">${flag(clan.country)}${esc(clan.name)}${cup(clan.id)}</span>`
         : r.members.filter((m) => m.side === side).map((m) => esc(m.nick)).join(', '));
       const people = kind === 'recent'
         ? `${sideLabel('a', r.clan_a)} <span class="dim">vs</span> ${sideLabel('b', r.clan_b)}`
@@ -734,7 +734,7 @@
         const outcome = M.state === 'done' && scVal != null ? (scVal > otherVal ? 'win' : scVal < otherVal ? 'loss' : 'draw') : '';
         const empties = open ? Array.from({ length: Math.max(0, slots - list.length) }, () => emptySlotHtml(side, myClanIds)).join('') : '';
         const claimControl = claimClans.length === 1
-          ? `<button type="button" class="btn-ghost btn-xs mx-claim-btn" data-act="claim-clan" data-side="${side}" data-clan="${claimClans[0].id}">Play as ${esc(claimClans[0].name)}</button>`
+          ? `<button type="button" class="btn-ghost btn-xs mx-claim-btn" data-act="claim-clan" data-side="${side}" data-clan="${claimClans[0].id}">Play as ${esc(claimClans[0].name)}${cup(claimClans[0].id)}</button>`
           : claimClans.length > 1
             ? `<select class="mx-clan-sel" data-claim-clan="${side}" aria-label="Claim Team ${side.toUpperCase()} as a clan">
                 <option value="">Play as clan…</option>
@@ -745,7 +745,7 @@
           <header>
             <div class="mx-team-info">
               <h2>
-                ${clan ? `<span class="mx-team-clan">${flag(clan.country)}<a href="${cbUrl.clan(clan.id)}">${esc(clan.name)}</a></span>` : `<span>Team ${side.toUpperCase()}</span>`}
+                ${clan ? `<span class="mx-team-clan">${flag(clan.country)}<a href="${cbUrl.clan(clan.id)}">${esc(clan.name)}</a>${cup(clan.id)}</span>` : `<span>Team ${side.toUpperCase()}</span>`}
                 ${tRating != null && M.size !== 2 ? `<span class="mx-elo" title="${clan ? 'Clan ladder ELO' : 'Average Mix ELO'}">${ratingFmt(tRating)}</span>` : ''}
                 ${canClearClan ? `<button type="button" class="mx-clan-clear" data-act="clear-clan" data-side="${side}" title="Switch back to Mix team">✕</button>` : ''}
               </h2>
