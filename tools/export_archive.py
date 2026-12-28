@@ -270,7 +270,8 @@ SAME_PERSON = {428502: {'karma (wa)', "Syn'gy"}}  # Synergy's earlier membership
 # ... and clan leaders set by request: the only member shown in bold
 # (by player id, or by nick for a member without a player page)
 LEADERS = {1236971: 'hid:2103378',  # MyGspot Gaming: bassie
-           428502: 'Ma$ta J'}  # Team KnockOut | Area51
+           428502: 'Ma$ta J',  # Team KnockOut | Area51
+           385834: 'pid:3604629'}  # Internat!onal Sheep^Shaggers!: $toney^, by request
 # ... and members brought back from an account's older saved pages (scraper/extra_members.py), shown in one list
 ADDED_PLAYERS = ROOT / 'tools' / 'added_players.json'
 EXTRA_MEMBERS = ROOT / 'data' / 'extra' / 'extra-members.json'
