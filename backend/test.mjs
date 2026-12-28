@@ -1619,7 +1619,7 @@ test('challenge, second map, accept', async () => {
   await a.no(409, `wars/${id}/answer`, { map: 'The Bridge' }); // not theirs to accept
   await b.no(400, `wars/${id}/answer`, {}); // needs a map
   await b.no(400, `wars/${id}/answer`, { map: 'The Hunt' }); // the challenger's map
-  await b.no(400, `wars/${id}/answer`, { map: 'St. Renan' }); // not on this ladder
+  await b.no(400, `wars/${id}/answer`, { map: 'Omaha Beach' }); // not on this ladder
   await b.ok(`wars/${id}/answer`, { map: 'The Bridge' });
   const w = (await a.ok(`wars/${id}`)).war;
   assert.deepEqual([w.state, w.map1, w.map2, w.turn], ['accepted', 'The Hunt', 'The Bridge', null]);
@@ -2442,7 +2442,10 @@ test('mix lobbies: create, slots, captains, maps, shuffle, kick/ban, nudge, star
   await c.no(403, `mixes/${m.code}/map`, { side: 'a', map: 'The Bridge' });
   await a.ok(`mixes/${m.code}/captain`, { user: c.id });
   await c.ok(`mixes/${m.code}/map`, { side: 'a', map: 'VSUK Abbey' });
-  await c.no(400, `mixes/${m.code}/map`, { side: 'a', map: 'St. Renan' });
+  await c.ok(`mixes/${m.code}/map`, { side: 'a', map: 'Harbor' });
+  await c.ok(`mixes/${m.code}/map`, { side: 'a', map: 'St. Renan' });
+  await c.no(400, `mixes/${m.code}/map`, { side: 'a', map: '' });
+  await c.no(400, `mixes/${m.code}/map`, { side: 'a', map: 'Omaha Beach' });
 
   // Random shuffle keeps 2v2 and changes teams
   const beforeA = new Set((await a.ok(`mixes/${m.code}`)).members.filter((x) => x.side === 'a').map((x) => x.id));

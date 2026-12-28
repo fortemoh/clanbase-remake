@@ -483,7 +483,6 @@
     const mapSelectHtml = (side, current) => {
       const opts = (list) => list.map((m) => `<option value="${esc(m)}"${m === current ? ' selected' : ''}>${esc(m)}</option>`).join('');
       return `<select class="mx-map-sel" data-mix-map="${side}" aria-label="Map of ${esc(teamName(M, side))}">
-        <option value=""${!current ? ' selected' : ''}>No map</option>
         ${M.maps.more?.length ? `<optgroup label="Standard">${opts(M.maps.standard)}</optgroup><optgroup label="More maps">${opts(M.maps.more)}</optgroup>` : opts(M.maps.standard)}
       </select>`;
     };

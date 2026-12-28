@@ -128,7 +128,7 @@ export const archiveStanding = async (c, C, lid) => {
 export const FIRST_CLAN = 10000000; // new clans' ids start here, above every archive id
 export const FIRST_WAR = 100000000;
 
-const MAPS = ['The Bridge', 'The Hunt', 'V2 Rocket Facility', 'VSUK Abbey']; // open AA ladder map pool
+const MAPS = ['The Bridge', 'The Hunt', 'V2 Rocket Facility', 'VSUK Abbey', 'Harbor', 'St. Renan']; // open AA ladder map pool
 // Open ladders, with the team sizes of their last saved ClanBase rules
 export const LADDERS = {
   595: { name: 'Objective Realism', min: 4, max: 12, maps: MAPS },

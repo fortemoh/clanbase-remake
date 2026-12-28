@@ -16,9 +16,9 @@ export const MODES = {
   default: 'Objective Default',
   realism: 'Objective Realism',
 };
-export const STANDARD_MAPS = ['V2 Rocket Facility', 'The Bridge', 'The Hunt', 'VSUK Abbey'];
+export const STANDARD_MAPS = ['V2 Rocket Facility', 'The Bridge', 'The Hunt', 'VSUK Abbey', 'Harbor', 'St. Renan'];
 export const MORE_MAPS = [];
-const ALL_MAPS = new Set(['', ...STANDARD_MAPS, ...MORE_MAPS]);
+const ALL_MAPS = new Set([...STANDARD_MAPS, ...MORE_MAPS]);
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MAX_PLAYERS = 20;
 const MAX_MSGS = 100;
@@ -52,7 +52,7 @@ const readSize = (v) => {
 const readSide = (v) => (v === 'a' || v === 'b' ? v : fail('Pick Team A or Team B.'));
 const readMap = (v) => {
   const s = v == null ? '' : String(v).trim();
-  if (!ALL_MAPS.has(s)) fail('Unknown map.');
+  if (!ALL_MAPS.has(s)) fail('Pick a map.');
   return s;
 };
 const readServerAddr = (v) => {
