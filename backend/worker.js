@@ -99,6 +99,7 @@ const ROUTES = [
   ['POST', '/api/mixes/:code/score', 'user', mix.score],
   ['POST', '/api/mixes/:code/cancel', 'user', mix.cancel],
   ['POST', '/api/mixes/:code/chat', 'user', mix.chat],
+  ['POST', '/api/mixes/:code/away', 'user', mix.away],
 
   ['GET', '/api/admin', 'owner', admin.overview],
   ['POST', '/api/admin/request', 'owner', admin.request],
@@ -138,7 +139,7 @@ async function kept(c, ctx, answer) {
   return json(out);
 }
 const changed = (c) => c.db.run('UPDATE stamp SET n = n + 1').catch(() => {});
-const QUIET = /^\/api\/(messages|answers|logout|clans\/peek|invite\/peek|mixes\/[A-Za-z0-9]+\/(chat|ready|side|move|shuffle|captain|nudge|server|unban))\b/; // changes nothing in those lists
+const QUIET = /^\/api\/(messages|answers|logout|clans\/peek|invite\/peek|mixes\/[A-Za-z0-9]+\/(chat|ready|side|move|shuffle|captain|nudge|server|unban|away))\b/; // changes nothing in those lists
 
 // A page with the menu around it for people, a few words for a missing file
 async function notFound(env, url) {

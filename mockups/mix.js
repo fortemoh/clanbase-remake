@@ -365,17 +365,26 @@
       titleAlert = msg;
       updateTitle();
     };
+    const signalAway = () => {
+      if (!M.is_member || (M.state !== 'open' && M.state !== 'started')) return;
+      fetch(`/api/mixes/${code}/away`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', keepalive: true }).catch(() => {});
+    };
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && titleAlert) { titleAlert = ''; updateTitle(); }
-      if (!document.hidden) poll();
+      if (document.hidden) { signalAway(); return; }
+      if (titleAlert) { titleAlert = ''; updateTitle(); }
+      poll();
     });
+    window.addEventListener('pagehide', signalAway);
 
     app.innerHTML = `<nav class="crumbs"><a href="/">Home</a> › <a href="/mix">Mix</a> › <span id="mx-crumb">${esc(M.name)}</span></nav>
       <p class="mx-notice" id="mx-notice" role="status" hidden></p>
       <div id="mx-board"></div>
-      <section class="mx-chat-wrap">
-        <div class="mx-chat-log" id="mx-chat" aria-label="Mix chat"></div>
-        <div id="mx-chat-foot"></div>
+      <section class="mx-chat-wrap" id="mx-chat-wrap">
+        <aside class="mx-people-col" id="mx-people" aria-label="Players on this page"></aside>
+        <div class="mx-chat-main">
+          <div class="mx-chat-log" id="mx-chat" aria-label="Mix chat"></div>
+          <div id="mx-chat-foot"></div>
+        </div>
       </section>`;
 
     const noticeEl = $('#mx-notice');
@@ -510,7 +519,8 @@
         : isCap ? `<span class="mx-badge is-cap" title="Team captain">${CROWN}</span>`
         : '<span class="mx-badge">•</span>';
       const showElo = !sideClan && M.size !== 2 && p.rating != null;
-      return `<li class="mx-row${mine ? ' is-mine' : ''}">
+      const isAway = open && p.here === false;
+      return `<li class="mx-row${mine ? ' is-mine' : ''}${isAway ? ' is-away' : ''}">
         ${badge}
         ${flag(p.country)}
         <details class="mx-menu" data-keep="p-${p.id}">
@@ -518,6 +528,7 @@
           <div class="mx-menu-list">${menuItems.join('')}</div>
         </details>
         ${isCap ? `<small class="mx-cap-tag" title="Picks ${esc(teamName(M, side))}’s map">Cap</small>` : ''}
+        ${isAway ? '<small class="mx-away" title="Not on this page">away</small>' : ''}
         <span class="mx-row-end">
           ${showElo ? `<span class="mx-p-elo" title="Mix ELO (${esc(M.mode_label)})">${ratingFmt(p.rating)}</span>` : ''}
           ${open ? `<span class="mx-ready${p.ready ? ' is-ready' : ''}" title="${p.ready ? 'Ready' : 'Not ready'}">${p.ready ? '✓' : '✕'}</span>` : ''}
@@ -538,7 +549,32 @@
       return '<li class="mx-row is-empty"><span>+ Empty</span></li>';
     };
 
+    const drawPeople = () => {
+      const wrap = $('#mx-chat-wrap');
+      const box = $('#mx-people');
+      if (!box || !wrap) return;
+      const active = M.state === 'open' || M.state === 'started';
+      box.hidden = !active;
+      wrap.classList.toggle('is-full', !active);
+      if (!active) return;
+      const here = M.members.filter((m) => m.here);
+      const rows = here.length
+        ? here.map((m) => {
+          const isHost = m.id === M.host_id;
+          const isCap = m.id === M.captains.a || m.id === M.captains.b;
+          const cls = isHost ? ' class="is-host"' : isCap ? ' class="is-cap"' : '';
+          const icon = isHost || isCap ? CROWN : '<span class="mx-dot" aria-hidden="true"></span>';
+          return `<li${cls}>${icon}<span class="mx-p-nick">${esc(m.nick)}</span></li>`;
+        }).join('')
+        : '<li class="mx-nobody">Nobody here</li>';
+      const bans = M.state === 'open' && M.bans.length
+        ? `<div class="mx-people-bans"><span class="dim">Banned:</span> ${M.bans.map((x) => `<button type="button" class="btn-ghost btn-xs" data-act="unban" data-u="${x.id}" title="Unban">${esc(x.nick)} ✕</button>`).join('')}</div>`
+        : '';
+      box.innerHTML = `<div class="mx-people-hd">On page <small>${here.length}</small></div><ul class="mx-people">${rows}</ul>${bans}`;
+    };
+
     const drawChat = () => {
+      drawPeople();
       const log = $('#mx-chat');
       const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
       log.innerHTML = M.messages.length
@@ -723,8 +759,6 @@
         </section>`;
       };
 
-      const bansHtml = open && M.bans.length ? `<div class="mx-bans"><span class="dim">Banned:</span> ${M.bans.map((x) => `<button type="button" class="btn-ghost btn-xs" data-act="unban" data-u="${x.id}" title="Unban">${esc(x.nick)} ✕</button>`).join(' ')}</div>` : '';
-
       const doneNote = M.state === 'done' && M.score
         ? `<p class="mx-subnote">Final score confirmed by ${esc(M.score.by_nick)} &amp; ${esc(M.score.confirmed_nick)}.${M.war_id ? ` <a href="${cbUrl.war(M.war_id)}">View ladder war »</a>` : M.points_a == null ? ' Unranked (1v1).' : ''}</p>`
         : M.state === 'cancelled' ? '<p class="mx-subnote">Both teams cancelled this mix.</p>' : '';
@@ -763,8 +797,7 @@
       ${cancelHtml}
       ${scoreHtml}
       <div class="mx-teams">${teamCard('a', a)}${teamCard('b', b)}</div>
-      ${open && un.length ? `<section class="mx-unassigned"><h3>No team yet</h3><ul class="mx-rows">${un.map((p) => playerRowHtml(p, null)).join('')}</ul></section>` : ''}
-      ${bansHtml}`;
+      ${open && un.length ? `<section class="mx-unassigned"><h3>No team yet</h3><ul class="mx-rows">${un.map((p) => playerRowHtml(p, null)).join('')}</ul></section>` : ''}`;
 
       board.querySelectorAll('details[data-keep]').forEach((d) => { if (openMenus.has(d.dataset.keep)) d.open = true; });
       board.querySelectorAll('[data-score-in]').forEach((i, idx) => { if (typedScore[idx] != null) i.value = typedScore[idx]; });
@@ -947,7 +980,7 @@
       if (polling || document.hidden || M.state === 'done' || M.state === 'cancelled') { schedule(); return; }
       polling = true;
       try {
-        const res = await api(`mixes/${code}?v=${M.rev}`);
+        const res = await api(`mixes/${code}?v=${M.rev}&p=${encodeURIComponent(M.present || '')}`);
         applyState(res);
       } catch (err) {
         if (err.status === 404) applyState({ deleted: true });

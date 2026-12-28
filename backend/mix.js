@@ -28,6 +28,9 @@ const NUDGE_COOLDOWN = 10;
 const OPEN_TTL = 4 * 3600;
 const STARTED_TTL = DAY;
 const DONE_TTL = 30 * DAY;
+const AWAY_AFTER = 35;  // seconds without a heartbeat before marked away
+const SEEN_STEP = 15;   // throttle presence writes to at most once every 15s per player
+const isHere = (seen, now) => !!(seen && now - seen <= AWAY_AFTER);
 
 const sideLimit = (size) => (size ? size / 2 : MAX_PLAYERS / 2);
 const maxPlayers = (size) => (size || MAX_PLAYERS);
@@ -75,7 +78,7 @@ const mustHost = (c, m) => {
   if (m.host_id !== c.user.id) fail('Only the host can do this.', 403);
 };
 
-const loadMembers = (c, code) => c.db.all(`SELECT m.user_id AS id, m.side, m.ready, m.joined, m.team_since,
+const loadMembers = (c, code) => c.db.all(`SELECT m.user_id AS id, m.side, m.ready, m.joined, m.team_since, m.seen,
     u.nick, u.country, (SELECT player_id FROM claims WHERE user_id = u.id ORDER BY created, player_id LIMIT 1) AS player
   FROM mix_members m JOIN users u ON u.id = m.user_id
   WHERE m.mix_code = ? AND u.banned = 0 ORDER BY m.team_since, m.user_id`, code);
@@ -290,8 +293,10 @@ async function serialize(c, mix) {
     members: members.map((m) => ({
       id: m.id, nick: m.nick, country: m.country, player: m.player || `user:${m.id}`,
       side: m.side, ready: !!m.ready, joined: m.joined,
+      here: isHere(m.seen, c.now),
       rating: ratings.get(m.id)?.rating ?? 1000,
     })),
+    present: members.filter((m) => isHere(m.seen, c.now)).map((m) => m.id).sort((a, b) => a - b).join(','),
     my_clans: myClans,
     claimable,
     bans: isHost || c.owner ? bans : [],
@@ -378,8 +383,28 @@ export async function list(c) {
 export async function show(c, rawCode) {
   const mix = await find(c, rawCode);
   const v = c.url.searchParams.get('v');
-  if (v && Number(v) === mix.rev) return { unchanged: true, rev: mix.rev };
+  const p = c.url.searchParams.get('p');
+  if (mix.status === 'open' || mix.status === 'started') {
+    const seenRows = await c.db.all('SELECT m.user_id, m.seen FROM mix_members m JOIN users u ON u.id = m.user_id WHERE m.mix_code = ? AND u.banned = 0', mix.code);
+    if (c.user) {
+      const mine = seenRows.find((r) => r.user_id === c.user.id);
+      if (mine && (!mine.seen || c.now - mine.seen >= SEEN_STEP)) {
+        await c.db.run('UPDATE mix_members SET seen = ? WHERE mix_code = ? AND user_id = ?', c.now, mix.code, c.user.id);
+        mine.seen = c.now;
+      }
+    }
+    const nowHere = seenRows.filter((r) => isHere(r.seen, c.now)).map((r) => r.user_id).sort((a, b) => a - b).join(',');
+    if (v && Number(v) === mix.rev && (p == null || p === nowHere)) return { unchanged: true, rev: mix.rev };
+  } else if (v && Number(v) === mix.rev) {
+    return { unchanged: true, rev: mix.rev };
+  }
   return serialize(c, mix);
+}
+
+export async function away(c, rawCode) {
+  const code = readCode(rawCode);
+  await c.db.run('UPDATE mix_members SET seen = 0 WHERE mix_code = ? AND user_id = ? AND coalesce(seen, 0) > 0', code, c.user.id);
+  return { ok: true };
 }
 
 // ---------- create & lobby actions
@@ -415,8 +440,8 @@ export async function create(c) {
     if (ok) { code = tryCode; break; }
   }
   if (!code) fail('Could not create a mix. Try again.', 500);
-  await c.db.run('INSERT INTO mix_members (mix_code, user_id, side, ready, joined, team_since) VALUES (?, ?, ?, 0, ?, ?)',
-    code, c.user.id, 'a', c.now, c.now);
+  await c.db.run('INSERT INTO mix_members (mix_code, user_id, side, ready, joined, team_since, seen) VALUES (?, ?, ?, 0, ?, ?, ?)',
+    code, c.user.id, 'a', c.now, c.now, c.now);
   return serialize(c, await find(c, code));
 }
 
@@ -476,7 +501,7 @@ export async function setClan(c, rawCode) {
     }
     if (onSide.length >= limit || members.length >= maxPlayers(mix.size)) fail(`Team ${side.toUpperCase()} is full.`, 409);
     await leaveOtherOpen(c, c.user.id, mix.code);
-    stmts.push(['INSERT OR IGNORE INTO mix_members (mix_code, user_id, side, ready, joined, team_since) VALUES (?, ?, ?, 0, ?, ?)', mix.code, c.user.id, side, c.now, c.now]);
+    stmts.push(['INSERT OR IGNORE INTO mix_members (mix_code, user_id, side, ready, joined, team_since, seen) VALUES (?, ?, ?, 0, ?, ?, ?)', mix.code, c.user.id, side, c.now, c.now, c.now]);
   } else if (mine.side !== side) {
     if (onSide.length >= limit) fail(`Team ${side.toUpperCase()} is full.`, 409);
     stmts.push(['UPDATE mix_members SET side = ?, team_since = ? WHERE mix_code = ? AND user_id = ?', side, c.now, mix.code, c.user.id]);
@@ -533,7 +558,7 @@ export async function join(c, rawCode) {
 
   await leaveOtherOpen(c, c.user.id, mix.code);
   await c.db.batch([
-    ['INSERT OR IGNORE INTO mix_members (mix_code, user_id, side, ready, joined, team_since) VALUES (?, ?, ?, 0, ?, ?)', mix.code, c.user.id, side, c.now, c.now],
+    ['INSERT OR IGNORE INTO mix_members (mix_code, user_id, side, ready, joined, team_since, seen) VALUES (?, ?, ?, 0, ?, ?, ?)', mix.code, c.user.id, side, c.now, c.now, c.now],
     bumpStmt(mix.code, c.now),
   ]);
   return serialize(c, await find(c, mix.code));
@@ -639,7 +664,7 @@ export async function switchSide(c, rawCode) {
 export async function ready(c, rawCode) {
   const mix = await find(c, rawCode);
   mustOpen(mix);
-  const done = await c.db.run('UPDATE mix_members SET ready = ? WHERE mix_code = ? AND user_id = ?', c.body.ready ? 1 : 0, mix.code, c.user.id);
+  const done = await c.db.run('UPDATE mix_members SET ready = ?, seen = ? WHERE mix_code = ? AND user_id = ?', c.body.ready ? 1 : 0, c.now, mix.code, c.user.id);
   if (!done) fail('Join the mix first.', 403);
   await c.db.run('UPDATE mixes SET rev = rev + 1, updated = ? WHERE code = ?', c.now, mix.code);
   return serialize(c, await find(c, mix.code));
@@ -1032,6 +1057,7 @@ export async function chat(c, rawCode) {
   }
   await c.db.batch([
     ['INSERT INTO mix_messages (mix_code, user_id, text, sent) VALUES (?, ?, ?, ?)', mix.code, c.user.id, body, c.now],
+    ['UPDATE mix_members SET seen = ? WHERE mix_code = ? AND user_id = ?', c.now, mix.code, c.user.id],
     bumpStmt(mix.code, c.now),
   ]);
   return serialize(c, await find(c, mix.code));

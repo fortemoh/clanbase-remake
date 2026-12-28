@@ -313,6 +313,7 @@ CREATE TABLE mix_members (
   ready INTEGER NOT NULL DEFAULT 0,
   joined INTEGER NOT NULL,
   team_since INTEGER NOT NULL,         -- earliest on a team is its captain
+  seen INTEGER,                        -- last active presence timestamp (0/NULL = away)
   PRIMARY KEY (mix_code, user_id)
 );
 CREATE INDEX mix_members_user ON mix_members(user_id);

@@ -2429,9 +2429,22 @@ test('mix lobbies: create, slots, captains, maps, shuffle, kick/ban, nudge, star
   assert.equal((await a.ok('mixes')).open.length, 1);
   assert.equal((await b.ok('me')).user.mixes, 1);
 
-  // Cheap ?v= polling returns unchanged when rev matches
-  const same = await a.ok(`mixes/${m.code}?v=${m.rev}`);
+  // Cheap ?v= polling returns unchanged when rev & presence match; /away and timeout flip presence without busting stamp
+  assert.equal(m.members[0].here, true);
+  const same = await a.ok(`mixes/${m.code}?v=${m.rev}&p=${encodeURIComponent(m.present)}`);
   assert.deepEqual([same.unchanged, same.rev], [true, m.rev]);
+  const stampBeforeAway = env.DB.sql.prepare('SELECT n FROM stamp').get().n;
+  await a.ok(`mixes/${m.code}/away`, {});
+  assert.equal(env.DB.sql.prepare('SELECT n FROM stamp').get().n, stampBeforeAway, '/away does not bust global edge cache');
+  const seenAway = await b.ok(`mixes/${m.code}?v=${m.rev}&p=${encodeURIComponent(m.present)}`);
+  assert.equal(seenAway.unchanged, undefined, 'presence change triggers fresh state on poll');
+  assert.equal(seenAway.members.find((x) => x.id === a.id).here, false, 'player marked away after /away');
+  const backHere = await a.ok(`mixes/${m.code}?v=${m.rev}&p=${encodeURIComponent(seenAway.present)}`);
+  assert.equal(backHere.members.find((x) => x.id === a.id).here, true, 'returning to page clears away');
+  clock += 40;
+  const timedOut = await b.ok(`mixes/${m.code}?v=${m.rev}&p=${encodeURIComponent(backHere.present)}`);
+  assert.equal(timedOut.members.find((x) => x.id === a.id).here, false, 'player times out to away after 35s without poll');
+  await a.ok(`mixes/${m.code}`); // a returns before joining flow continues
 
   // Players join & pick sides; Team B captain picks Team B's map (not Team A's)
   await b.ok(`mixes/${m.code}/join`, { side: 'b' });

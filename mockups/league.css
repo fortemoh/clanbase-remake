@@ -390,6 +390,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .mx-row { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 12px; border-top: 1px solid var(--line-soft); font-size: 12px; }
 .mx-row:first-child { border-top: 0; }
 .mx-row.is-mine { background: rgba(255, 204, 0, .06); }
+.mx-row.is-away > .mx-badge, .mx-row.is-away > .flag, .mx-row.is-away .mx-nick { opacity: .45; }
+.mx-away { padding: 0 5px; border: 1px solid var(--line); border-radius: 999px; font-size: 9.5px; color: var(--muted); }
 .mx-badge { flex: none; width: 16px; text-align: center; color: var(--dim); }
 .mx-badge.is-host { color: var(--gold); }
 .mx-badge.is-cap { color: var(--orange); }
@@ -416,9 +418,22 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .mx-unassigned { margin-bottom: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .mx-unassigned h3 { margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .mx-start.is-wait { opacity: .82; }
-.mx-bans { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; font-size: 11.5px; }
-
-.mx-chat-wrap { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.mx-chat-wrap { display: grid; grid-template-columns: 175px minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.mx-chat-wrap.is-full { grid-template-columns: minmax(0, 1fr); }
+.mx-people-col { display: flex; flex-direction: column; padding: 10px 12px; border-right: 1px solid var(--line-soft); background: #19191c; min-width: 0; }
+.mx-people-col[hidden] { display: none; }
+.mx-people-hd { margin-bottom: 7px; font-size: 10.5px; font-weight: bold; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.mx-people-hd small { margin-left: 4px; font-weight: normal; color: var(--dim); }
+.mx-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 210px; overflow-y: auto; font-size: 12px; }
+.mx-people li { display: flex; align-items: center; gap: 6px; min-width: 0; color: #dcdce2; }
+.mx-people .mx-p-nick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-people .is-host { color: #fff; font-weight: bold; }
+.mx-people .is-host .mx-i { color: var(--gold); flex: none; }
+.mx-people .is-cap .mx-i { color: var(--orange); flex: none; }
+.mx-dot { flex: none; width: 7px; height: 7px; margin: 0 3px; border-radius: 50%; background: var(--win); }
+.mx-nobody { color: var(--dim); font-size: 11.5px; font-style: italic; }
+.mx-people-bans { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line-soft); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; }
+.mx-chat-main { display: flex; flex-direction: column; min-width: 0; }
 .mx-chat-log { height: 220px; padding: 10px 14px; overflow-y: auto; font-size: 12px; line-height: 1.5; }
 .mx-msg { margin: 2px 0; overflow-wrap: anywhere; }
 .mx-msg time { color: var(--dim); font-size: 10.5px; }
@@ -447,6 +462,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   .mx-teams { grid-template-columns: minmax(0, 1fr); }
   .mx-item-main { grid-template-columns: minmax(0, 1fr); }
   .mx-map-sel { max-width: 240px; }
+  .mx-chat-wrap { grid-template-columns: minmax(0, 1fr); }
+  .mx-people-col { border-right: 0; border-bottom: 1px solid var(--line-soft); padding: 8px 12px; }
+  .mx-people { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: none; }
   .mx-chat-log { height: 200px; font-size: 13px; }
   /* Restore phone input anti-zoom (16px) and button/form typography overridden earlier in league.css */
   .form .input, .challenge .input, .people .pick, h1 .land + select.input,
