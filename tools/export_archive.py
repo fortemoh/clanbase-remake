@@ -1391,7 +1391,9 @@ def main():
         rec = shards[cid % CLAN_SHARDS][cid]
         rec['names'] = tidy_names(rec['names'], rec['name'], rec['tag'])
         aka = ' | '.join(shards[cid % CLAN_SHARDS][cid]['names'])
-        search_clans.append([cid, clan_label(cid), r['tag'], r['country'], len(ms)] + ([aka] if aka else []))
+        saved_by_lad = Counter(str(m[2] if m[2] is not None else m[10]) for m in rec['matches'])
+        played_total = sum(max(saved_by_lad.pop(str(l[0]), 0), (l[5] or 0) + (l[6] or 0) + (l[7] or 0) if l[5] is not None else 0) for l in rec['ladders']) + sum(saved_by_lad.values())
+        search_clans.append([cid, clan_label(cid), r['tag'], r['country'], played_total] + ([aka] if aka else []))
     for acc, target in MERGES.items():  # the old ids open the merged clan
         if target in kept_cids:
             shards[acc % CLAN_SHARDS][acc] = {'merged_into': target, 'name': clan_rows[acc]['name']}

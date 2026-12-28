@@ -682,6 +682,18 @@
       return [w.id, warDate(w), w.lid, [w.c1, w.c2][them], [w.n1, w.n2][them], sc[us], sc[them], !w.result ? 'd' : w.result === us + 1 ? 'w' : 'l',
         w.noshow ? 'no-show' : `${w.map1} / ${w.map2}`, w.points == null ? null : us ? -w.points : w.points, null, T.open[w.lid]?.max <= 3 ? `${w.size}on${w.size}` : null];
     }).concat(C.matches).filter((m) => !goneClan(m[3]));
+    const ladderKey = (m) => String(m[2] ?? m[10]);
+    const stTotal = (st) => (st && st[5] != null ? (st[5] || 0) + (st[6] || 0) + (st[7] || 0) : null);
+    const standing = new Map(C.ladders.map((l) => [String(l[0]), l]));
+    (T?.ladders || []).forEach((l) => { const o = standing.get(String(l.lid)); standing.set(String(l.lid), [l.lid, o?.[1] || lname.get(l.lid), o?.[2], o?.[3], l.rating, l.w, l.l, l.d]); }); // where it stands now
+    const groups = new Map();
+    ms.forEach((m) => {
+      const k = ladderKey(m);
+      if (!groups.has(k)) groups.set(k, { key: k, lid: m[2], name: m[2] ? lname.get(m[2]) || `Ladder #${m[2]}` : m[10], list: [] });
+      groups.get(k).list.push(m);
+    });
+    standing.forEach((l) => { if (!groups.has(String(l[0]))) groups.set(String(l[0]), { key: String(l[0]), lid: l[0], name: l[1], list: [] }); });
+    const totalPlayed = [...groups.values()].reduce((n, g) => n + Math.max(g.list.length, stTotal(standing.get(g.key)) || 0), 0);
     const F = T?.clan.facts || {}; // what its leader put on the page, or took off it
     const homepage = C.home && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(C.home) && C.home.replace(/^https?:\/\//i, '').replace(/\/$/, '');
     // Its places elsewhere, as buttons. ClanBase's old homepages are long gone, or someone else's by now: theirs opens the copy
@@ -696,7 +708,7 @@
       crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › ${view === 'home' ? `<span>${esc(name)}</span>` : `<a href="${cbUrl.clan(id)}">${esc(name)}</a> › <span>${{ awards: 'Awards', matches: 'Matches', log: 'Log' }[view]}</span>`}`,
       title: `<h1 class="name">${flag(C.country)}<span>${esc(name)}${view === 'home' ? '' : ` ${view}`}${cup(id)}</span>${C.tag?.trim() && C.tag.trim().toLowerCase() !== name.trim().toLowerCase() ? `<small class="clan-tag" title="Tag">${esc(C.tag.trim())}</small>` : ''}${[[T?.clan.killed, 'No longer active'], [C.solo, '1on1 account', 'One player’s own account']].filter((x) => x[0]).map(([, what, why = '']) => `<small class="clan-tag" title="${esc(why)}">${esc(what)}</small>`).join('')}${gameIcons(C.games)}</h1>`,
       actions: ((at) => at && `<span class="logos">${at}</span>`)(places()) + actions,
-      tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', ms.length)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
+      tabs: `<nav class="tabs">${tab('home', 'Home')}${tab('matches', 'Matches', totalPlayed)}${fresh ? '' : tab('awards', 'Awards', C.awards.length)}${C.log ? tab('log', 'Log', C.log) : ''}</nav>`,
     });
     const head = top(C.name);
     // [icon, league, competition, lid, first seen]; by the name its cup or ladder has here, unless the saved one says which league it was
@@ -749,24 +761,13 @@
         m[0] ? `<a class="score" href="${matchUrl(m[0])}">${esc(m[5])}–${esc(m[6])}</a>` : `<span class="score">${esc(m[5])}–${esc(m[6])}</span>`, resLabel[m[7]],
         pts(m[9]),
       ];
-      const ladderKey = (m) => String(m[2] ?? m[10]);
       const mCols = [{ h: 'Date' }, { h: 'Opponent' }, { h: 'Maps', hide: 'sm' }, { h: 'Score', cls: 'c' }, { h: 'Result', cls: 'c' }, { h: 'Points', cls: 'num', hide: 'xs' }];
       // Like ClanBase's own Matches tab: first the ladders and cups the clan played in, then a
       // ladder's matches. One entry per ladder or cup, from its matches and its saved standings.
       const kind = new Map(Object.entries(all).map(([lid, l]) => [lid, l[1]]));
-      const standing = new Map(C.ladders.map((l) => [String(l[0]), l]));
-      (T?.ladders || []).forEach((l) => { const o = standing.get(String(l.lid)); standing.set(String(l.lid), [l.lid, o?.[1] || lname.get(l.lid), o?.[2], o?.[3], l.rating, l.w, l.l, l.d]); }); // where it stands now
-      const groups = new Map();
-      ms.forEach((m) => {
-        const k = ladderKey(m);
-        if (!groups.has(k)) groups.set(k, { key: k, lid: m[2], name: m[2] ? lname.get(m[2]) || `Ladder #${m[2]}` : m[10], list: [] });
-        groups.get(k).list.push(m);
-      });
-      standing.forEach((l) => { if (!groups.has(String(l[0]))) groups.set(String(l[0]), { key: String(l[0]), lid: l[0], name: l[1], list: [] }); });
       const pageUrl = (k) => `${cbUrl.clan(id, 'matches')}${k ? `?ladder=${encodeURIComponent(k)}` : ''}`;
       const tally = (list) => wld(...['w', 'l', 'd'].map((r) => list.filter((m) => m[7] === r).length));
       const picked = groups.get(params.get('ladder') || '');
-      const stTotal = (st) => (st && st[5] != null ? (st[5] || 0) + (st[6] || 0) + (st[7] || 0) : null);
       if (picked) {
         const st = standing.get(picked.key);
         const total = stTotal(st);
@@ -814,7 +815,7 @@
       app.innerHTML = `${head}
         ${list('Ladders', order.filter((g) => !isCup(g)))}
         ${list('Cups', order.filter(isCup))}
-        ${groups.size ? '' : note(fresh ? 'No matches yet.' : 'No matches of this clan were saved.')}`;
+        ${groups.size ? (totalPlayed > ms.length ? `<p class="dim small">${num(ms.length)} individual ${ms.length === 1 ? 'match' : 'matches'} saved out of ${num(totalPlayed)} played.</p>` : '') : note(fresh ? 'No matches yet.' : 'No matches of this clan were saved.')}`;
       wayBack();
       return;
     }

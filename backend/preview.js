@@ -17,6 +17,18 @@ const day = (d) => { const [y, m, dd] = (d || '').slice(0, 10).split('-').map(Nu
 const count = (n, one, many = `${one}s`) => (n ? `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}` : '');
 const dots = (...parts) => parts.filter(Boolean).join(' · ');
 const some = (names, max) => names.slice(0, max).join(', ') + (names.length > max ? ` and ${names.length - max} more` : '');
+const clanMatches = (C) => {
+  const saved = new Map();
+  (C.matches || []).forEach((m) => { const k = String(m[2] ?? m[10]); saved.set(k, (saved.get(k) || 0) + 1); });
+  let total = 0;
+  (C.ladders || []).forEach((l) => {
+    const k = String(l[0]), st = l[5] != null ? (l[5] || 0) + (l[6] || 0) + (l[7] || 0) : 0;
+    total += Math.max(saved.get(k) || 0, st);
+    saved.delete(k);
+  });
+  saved.forEach((n) => { total += n; });
+  return total;
+};
 
 const HOME = ['ClanBase is back for Medal of Honor', 'Reclaim your old account and clans, and play ladder wars again. With the old ladders, cups, clans and forums of Allied Assault and Spearhead, 2002–2013.'];
 const PICTURES = 4; // raised when a picture changes: apps keep one by its address
@@ -74,7 +86,7 @@ const PAGES = {
     if (row?.removed === 1) return null;
     const { name, country } = row && [0, 3].includes(row.removed) ? row : C; // renamed here, as on its page
     return [view ? `${name}: ${view}` : name, [
-      dots(country, C.games?.map((g) => GAMES[g]).filter(Boolean).join(' and '), count(C.matches?.length, 'match', 'matches')),
+      dots(country, C.games?.map((g) => GAMES[g]).filter(Boolean).join(' and '), count(clanMatches(C), 'match', 'matches')),
       ...(C.cup?.title || '').split('\n').slice(0, 4),
     ]];
   },

@@ -1958,6 +1958,8 @@ test('a shared link shows what the page is about', async () => {
   assert.match((await shared('/clan/9000001')).about, /🥇 MoHAA Cup 2021/);
   assert.match((await shared('/clan/9000001')).html, /<meta name="description" content="[^"]*Winner MoHAA Cup 2021/, 'in words for search engines');
   assert.match((await shared('/clan/1001236')).about, /Winner second league/, "a lower league's says so");
+  assert.match((await shared('/clan/283902')).about, /1,720 matches/, 'clan preview counts full archived ladder matches played');
+  assert.match((await shared('/clan/283902/matches')).about, /1,720 matches/, 'clan matches subview preview counts full archived matches played');
   assert.match((await shared('/ladder/595')).about, /open now.*\n🥇 .+ \(1\.000\)/);
   assert.match((await shared(`/clan/${p.A}`)).about, /Belgium · 1 member\nObjective Realism: 1\.000/);
   assert.equal((await shared('/match/1291005')).title, 'FF 10–30 The Dalay Lamas Clan');

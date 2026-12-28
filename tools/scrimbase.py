@@ -193,7 +193,9 @@ def add(out=DATA, source=SOURCE):
                 P['clans'].append({'cid': cid, 'clan': C['name'], 'nick': nick, 'squad': None, 'cup': C['cup'], 'first': start, 'last': end, **({'leader': 1} if on[pl][4] else {})})
             P['games'] = [g for g in ('aa', 'sh') if g in P['games'] or g in C['games']]
             search[pl] = [pl, P['nick'], P['country'], len(P['clans'])] + (search.get(pl) or [])[4:]
-        more_clans[cid] = [cid, C['name'], C['tag'], C['country'], len(C['matches'])] + ([' | '.join(C['names'])] if C['names'] else [])
+        saved_by_lad = Counter(str(m[2] if m[2] is not None else m[10]) for m in C['matches'])
+        played_total = sum(max(saved_by_lad.pop(str(l[0]), 0), (l[5] or 0) + (l[6] or 0) + (l[7] or 0) if l[5] is not None else 0) for l in C['ladders']) + sum(saved_by_lad.values())
+        more_clans[cid] = [cid, C['name'], C['tag'], C['country'], played_total] + ([' | '.join(C['names'])] if C['names'] else [])
     for pl, q in S['players'].items():  # nicks they only had there, to find them by
         pl, P = players.get(pl, 'moved')
         if P and not q.get('new'):
