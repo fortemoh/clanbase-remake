@@ -544,7 +544,7 @@
         body = `<div class="qq-veto">
           <div class="qq-veto-top">
             <div>
-              <div class="qq-ready-kicker">Map Veto · ${m.team_size}v${m.team_size} ${esc(m.mode_label)} · A 2 bans → B 3 bans → A 1 ban → B side</div>
+              <div class="qq-ready-kicker">Map Veto · ${m.team_size}v${m.team_size} ${esc(m.mode_label)} · A 1 ban → B 2 bans → A 1 ban → B side</div>
               <h3 class="${m.my_turn ? 'is-turn' : ''}">${esc(turnText)}</h3>
             </div>
             <div class="qq-timer" data-cd-until="${m.deadline}">${rem}s</div>

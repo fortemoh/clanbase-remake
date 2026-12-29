@@ -2701,7 +2701,7 @@ test('mix ELO and clan teams: Mix vs Mix, Clan vs Mix, Clan vs Clan, roster enfo
   assert.equal(afterLeave.host_id, m1.id);
 });
 
-test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready check, 7-map 2-3-1 veto + side pick, BO1 mix handoff, and Mix ELO settle', async () => {
+test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready check, 5-map 1-2-1 veto + side pick, BO1 mix handoff, and Mix ELO settle', async () => {
   const [p1, p2, p3, p4, outsider] = await Promise.all([
     login('92001'), login('92002'), login('92003'), login('92004'), login('92005'),
   ]);
@@ -2781,26 +2781,20 @@ test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready ch
   await capB.no(403, 'queue/veto', { match: mCode, map: 'Harbor' });
   await nonCap.no(403, 'queue/veto', { match: mCode, map: 'Harbor' });
 
-  // 7-map 2-3-1 veto: A bans 2, B bans 3, A bans 1 (leaves final map 'The Bridge'), B picks starting side
-  assert.equal(guestQ.maps.length, 7);
-  assert.ok(!guestQ.maps.includes('Pipeline'), 'Pipeline is not in the map pool');
-  assert.equal((await capA.ok('queue')).match.turn_bans_left, 2);
+  // 5-map 1-2-1 veto: A bans 1, B bans 2, A bans 1 (leaves final map 'The Bridge'), B picks starting side
+  assert.deepEqual(guestQ.maps, ['V2 Rocket Facility', 'The Bridge', 'The Hunt', 'VSUK Abbey', 'Harbor']);
+  assert.equal((await capA.ok('queue')).match.turn_bans_left, 1);
   await capA.no(400, 'queue/veto', { match: mCode, map: 'Pipeline' });
+  await capA.no(400, 'queue/veto', { match: mCode, map: 'Church Final' });
+  await capA.no(400, 'queue/veto', { match: mCode, map: 'St. Renan' });
 
-  // Team A bans 2 in a row
-  let vetoState = await capA.ok('queue/veto', { match: mCode, map: 'Church Final' });
-  assert.equal(vetoState.match.turn_side, 'a');
-  assert.equal(vetoState.match.turn_bans_left, 1);
-  await capB.no(403, 'queue/veto', { match: mCode, map: 'St. Renan' });
-  vetoState = await capA.ok('queue/veto', { match: mCode, map: 'St. Renan' });
-  assert.equal(vetoState.match.turn_side, 'b');
-  assert.equal(vetoState.match.turn_bans_left, 3);
-  await capA.no(403, 'queue/veto', { match: mCode, map: 'Harbor' });
-
-  // Team B bans 3 in a row
-  vetoState = await capB.ok('queue/veto', { match: mCode, map: 'Harbor' });
+  // Team A bans 1 -> switches to Team B (2 bans in a row)
+  let vetoState = await capA.ok('queue/veto', { match: mCode, map: 'Harbor' });
   assert.equal(vetoState.match.turn_side, 'b');
   assert.equal(vetoState.match.turn_bans_left, 2);
+  await capA.no(403, 'queue/veto', { match: mCode, map: 'VSUK Abbey' });
+
+  // Team B bans 2 in a row -> switches to Team A (final ban)
   vetoState = await capB.ok('queue/veto', { match: mCode, map: 'VSUK Abbey' });
   assert.equal(vetoState.match.turn_side, 'b');
   assert.equal(vetoState.match.turn_bans_left, 1);
@@ -2968,9 +2962,9 @@ test('quick queue: party queuing, grace countdown vs bigger match, pop_now vote,
   assert.equal(straightToVeto.match.status, 'veto', 'unanimous Start-now skips Ready Check and goes straight to Map Veto');
   assert.equal(straightToVeto.match.phase, 'ban');
   assert.equal(straightToVeto.match.turn_side, 'a');
-  assert.equal(straightToVeto.match.turn_bans_left, 2);
+  assert.equal(straightToVeto.match.turn_bans_left, 1);
 
-  // Jump clock 10 minutes -> veto auto-advances all 6 bans + side pick into live Mix!
+  // Jump clock 10 minutes -> veto auto-advances all 4 bans + side pick into live Mix!
   clock += 600;
   const afterAuto = await brian.ok('queue');
   assert.equal(afterAuto.match, null);

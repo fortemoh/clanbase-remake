@@ -2,13 +2,14 @@
 // Multi-select modes (Default/Realism) & team sizes (2v2..5v5), solo or party queuing,
 // anonymous live queue counts, low-pop grace countdown (prevents 2v2 from starving 3v3/4v4),
 // ELO-balanced team partitioning, Ready Check with dodge cooldown + honest-player requeue,
-// blind 7-map captain veto (A bans 2, B bans 3, A bans 1 decider, B picks starting side),
+// blind 5-map captain veto (A bans 1, B bans 2, A bans 1 decider, B picks starting side),
 // and atomic handoff into a live BO1 Mix room (/mix/<code>).
 import { DAY, fail, int } from './lib.js';
-import { MODES, PARTY_ELO_STEP, STANDARD_MAPS, leaveOtherOpen } from './mix.js';
+import { MODES, PARTY_ELO_STEP, leaveOtherOpen } from './mix.js';
 
 export const QUEUE_SIZES = [2, 3, 4, 5]; // team sizes: 2v2, 3v3, 4v4, 5v5
-export const VETO_BAN_ORDER = ['a', 'a', 'b', 'b', 'b', 'a']; // 7-map BO1: A bans 2, B bans 3, A bans 1 (decider), B picks side
+export const QUEUE_MAPS = ['V2 Rocket Facility', 'The Bridge', 'The Hunt', 'VSUK Abbey', 'Harbor'];
+export const VETO_BAN_ORDER = ['a', 'b', 'b', 'a']; // 5-map BO1: A bans 1, B bans 2, A bans 1 (decider), B picks side
 const vetoTurnAt = (banCount) => VETO_BAN_ORDER[banCount] ?? (banCount % 2 === 0 ? 'a' : 'b');
 export const MAX_PARTY = 5;
 export const QUEUE_STALE = 120;      // seconds without poll before queued player times out
@@ -359,15 +360,15 @@ async function advanceExpiredMatches(c) {
   const expiredVeto = await c.db.all("SELECT * FROM queue_matches WHERE status = 'veto' AND deadline <= ?", c.now);
   for (const initial of expiredVeto) {
     let m = initial;
-    for (let guardStep = 0; guardStep < STANDARD_MAPS.length + 2; guardStep += 1) {
+    for (let guardStep = 0; guardStep < QUEUE_MAPS.length + 2; guardStep += 1) {
       if (!m || m.status !== 'veto' || c.now < m.deadline) break;
       const bans = JSON.parse(m.bans || '[]');
       if (m.phase === 'ban') {
         const bannedSet = new Set(bans.map((b) => b.map));
-        const left = STANDARD_MAPS.filter((mp) => !bannedSet.has(mp));
+        const left = QUEUE_MAPS.filter((mp) => !bannedSet.has(mp));
         if (left.length <= 1) {
           await c.db.run(`UPDATE queue_matches SET phase = 'side', turn_side = ?, final_map = ?, deadline = ?, rev = rev + 1, updated = ?
-            WHERE code = ? AND status = 'veto' AND rev = ?`, m.turn_side, left[0] || STANDARD_MAPS[0], m.deadline + SIDE_SEC, c.now, m.code, m.rev);
+            WHERE code = ? AND status = 'veto' AND rev = ?`, m.turn_side, left[0] || QUEUE_MAPS[0], m.deadline + SIDE_SEC, c.now, m.code, m.rev);
         } else {
           const picked = left[randInt(left.length)];
           const nextBans = [...bans, { map: picked, side: m.turn_side, auto: true }];
@@ -386,7 +387,7 @@ async function advanceExpiredMatches(c) {
       } else {
         const autoSide = randInt(2) ? 'allies' : 'axis';
         const sideA = m.turn_side === 'a' ? autoSide : (autoSide === 'allies' ? 'axis' : 'allies');
-        await finalizeVetoToMix(c, m, m.final_map || STANDARD_MAPS[0], sideA, m.bans || '[]');
+        await finalizeVetoToMix(c, m, m.final_map || QUEUE_MAPS[0], sideA, m.bans || '[]');
         break;
       }
     }
@@ -476,7 +477,7 @@ async function tryMatch(c, allowPing = false, triggerUserId = null) {
       }
     }
 
-    // Pop match atomically! Coin-flip which half is Team A (2 bans, then final map pick) vs Team B (3 bans + side pick).
+    // Pop match atomically! Coin-flip which half is Team A (1 ban, then final map pick) vs Team B (2 bans + side pick).
     const flip = randInt(2) === 1;
     const groupsA = flip ? cand.groupsB : cand.groupsA;
     const groupsB = flip ? cand.groupsA : cand.groupsB;
@@ -630,7 +631,7 @@ async function buildState(c, graceInfo = null) {
         turn_bans_left: turnBansLeft,
         ban_order: VETO_BAN_ORDER,
         bans,
-        maps_left: STANDARD_MAPS.filter((m) => !bannedSet.has(m)),
+        maps_left: QUEUE_MAPS.filter((m) => !bannedSet.has(m)),
         final_map: activeMatchRow.final_map,
         teammates: mp.filter((x) => x.side === mySide).map((x) => ({
           id: x.id, nick: x.nick, country: x.country, rating: x.rating, captain: x.id === myCap,
@@ -675,7 +676,7 @@ async function buildState(c, graceInfo = null) {
     } : null,
     modes: MODES,
     sizes: QUEUE_SIZES,
-    maps: STANDARD_MAPS,
+    maps: QUEUE_MAPS,
   };
 }
 
@@ -1001,9 +1002,9 @@ export async function veto(c) {
   if (match.phase === 'ban') {
     const map = String(c.body.map || '').trim();
     const bannedSet = new Set(bans.map((b) => b.map));
-    if (!STANDARD_MAPS.includes(map) || bannedSet.has(map)) fail('Pick an available map to ban.');
+    if (!QUEUE_MAPS.includes(map) || bannedSet.has(map)) fail('Pick an available map to ban.');
     const nextBans = [...bans, { map, side: match.turn_side, auto: false }];
-    const remain = STANDARD_MAPS.filter((m) => !bannedSet.has(m) && m !== map);
+    const remain = QUEUE_MAPS.filter((m) => !bannedSet.has(m) && m !== map);
     if (remain.length === 1) {
       const sideTurn = match.turn_side === 'a' ? 'b' : 'a';
       await c.db.run(`UPDATE queue_matches SET bans = ?, final_map = ?, phase = 'side', turn_side = ?, deadline = ?, rev = rev + 1, updated = ?
@@ -1022,6 +1023,6 @@ export async function veto(c) {
   const pickedSide = String(c.body.side || '').toLowerCase();
   if (pickedSide !== 'allies' && pickedSide !== 'axis') fail('Pick Allies or Axis.');
   const sideA = match.turn_side === 'a' ? pickedSide : (pickedSide === 'allies' ? 'axis' : 'allies');
-  await finalizeVetoToMix(c, match, match.final_map || STANDARD_MAPS[0], sideA, match.bans || '[]');
+  await finalizeVetoToMix(c, match, match.final_map || QUEUE_MAPS[0], sideA, match.bans || '[]');
   return buildState(c, null);
 }
