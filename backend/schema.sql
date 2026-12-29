@@ -288,6 +288,9 @@ CREATE TABLE mixes (
   war_id INTEGER REFERENCES wars(id) ON DELETE SET NULL, -- ladder war recorded when a clan played
   points_a INTEGER,                    -- ELO delta for Team A when done
   points_b INTEGER,                    -- ELO delta for Team B when done
+  source TEXT,                         -- NULL: custom lobby, 'queue': Quick Queue BO1 match
+  side_a TEXT,                         -- 'allies' or 'axis' starting side for Team A (Quick Queue)
+  voice_room INTEGER,                  -- assigned Discord voice room pair 1..6 (Quick Queue)
   server_addr TEXT,                    -- optional IP:port shared after start (players only)
   server_pass TEXT,                    -- optional password (players only)
   started_at INTEGER,
@@ -345,3 +348,73 @@ CREATE TABLE mix_ratings (
   PRIMARY KEY (user_id, mode)
 );
 CREATE INDEX mix_ratings_mode ON mix_ratings(mode, rating DESC);
+
+-- Quick Queue: CS-style blind matchmaking with party support, Ready Check, and blind map veto.
+CREATE TABLE queue_parties (
+  code TEXT PRIMARY KEY,
+  leader_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  shared INTEGER NOT NULL DEFAULT 0,   -- 0: solo auto-entry, 1: shareable party lobby
+  modes TEXT NOT NULL DEFAULT 'default', -- sorted csv: 'default', 'realism', 'default,realism'
+  sizes TEXT NOT NULL DEFAULT '2,3,4', -- sorted csv of team sizes from 2,3,4,5
+  queued INTEGER NOT NULL DEFAULT 0,   -- 0: forming party, 1: actively searching in queue
+  queued_at INTEGER,                   -- unix timestamp when search started (preserved on requeue)
+  pop_now INTEGER NOT NULL DEFAULT 0,  -- 1: voted to start smaller size immediately during grace window
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+);
+CREATE INDEX queue_parties_queued ON queue_parties(queued, queued_at);
+
+CREATE TABLE queue_members (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  party_code TEXT NOT NULL REFERENCES queue_parties(code) ON DELETE CASCADE,
+  joined INTEGER NOT NULL,
+  seen INTEGER NOT NULL
+);
+CREATE INDEX queue_members_party ON queue_members(party_code);
+
+CREATE TABLE queue_matches (
+  code TEXT PRIMARY KEY,
+  mode TEXT NOT NULL,                  -- 'default' or 'realism'
+  team_size INTEGER NOT NULL,          -- 2, 3, 4, or 5
+  status TEXT NOT NULL,                -- 'ready', 'veto', 'live', 'aborted'
+  cap_a INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cap_b INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  turn_side TEXT NOT NULL DEFAULT 'a', -- 'a' or 'b' during veto/side pick
+  phase TEXT NOT NULL DEFAULT 'ban',   -- 'ban' or 'side'
+  bans TEXT NOT NULL DEFAULT '[]',     -- JSON array of { map, side, auto }
+  final_map TEXT,
+  side_a TEXT,                         -- 'allies' or 'axis'
+  mix_code TEXT REFERENCES mixes(code) ON DELETE SET NULL,
+  deadline INTEGER NOT NULL,           -- ready check or current veto turn deadline
+  rev INTEGER NOT NULL DEFAULT 1,
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+);
+CREATE INDEX queue_matches_status ON queue_matches(status, updated);
+
+CREATE TABLE queue_match_players (
+  match_code TEXT NOT NULL REFERENCES queue_matches(code) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  party_code TEXT NOT NULL,
+  side TEXT NOT NULL,                  -- 'a' or 'b'
+  rating INTEGER NOT NULL DEFAULT 1000,
+  accepted INTEGER NOT NULL DEFAULT 0, -- 0: pending, 1: accepted, -1: declined
+  orig_queued_at INTEGER NOT NULL,
+  PRIMARY KEY (match_code, user_id)
+);
+CREATE INDEX queue_match_players_user ON queue_match_players(user_id);
+
+CREATE TABLE queue_cooldowns (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  until INTEGER NOT NULL,
+  reason TEXT
+);
+
+CREATE TABLE queue_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  grace_key TEXT,                      -- e.g. 'default:2'
+  grace_until INTEGER,
+  last_ping INTEGER NOT NULL DEFAULT 0,
+  rev INTEGER NOT NULL DEFAULT 1
+);
+INSERT OR IGNORE INTO queue_state (id, last_ping, rev) VALUES (1, 0, 1);

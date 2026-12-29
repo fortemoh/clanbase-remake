@@ -2697,3 +2697,254 @@ test('mix ELO and clan teams: Mix vs Mix, Clan vs Mix, Clan vs Clan, roster enfo
   assert.equal(afterLeave.clan_a, null, 'leaving empty clan side auto-clears clan claim');
   assert.equal(afterLeave.host_id, m1.id);
 });
+
+test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready check, 8-map veto + side pick, BO1 mix handoff, and Mix ELO settle', async () => {
+  const [p1, p2, p3, p4, outsider] = await Promise.all([
+    login('92001'), login('92002'), login('92003'), login('92004'), login('92005'),
+  ]);
+
+  // Seed distinct Default Mix ELOs: p1=1400, p2=1300, p3=1000, p4=900
+  // Balanced split MUST pair (p1 1400 + p4 900 = 2300) vs (p2 1300 + p3 1000 = 2300)
+  for (const [u, r] of [[p1, 1400], [p2, 1300], [p3, 1000], [p4, 900]]) {
+    env.DB.sql.prepare("INSERT INTO mix_ratings (user_id, mode, rating, w, l, d) VALUES (?, 'default', ?, 1, 0, 0)").run(u.id, r);
+  }
+  env.MIX_VOICE_URLS = JSON.stringify([['https://discord.com/channels/1/101', 'https://discord.com/channels/1/102']]);
+
+  // Invalid preferences rejected
+  await p1.no(400, 'queue/join', { modes: [], sizes: [2] });
+  await p1.no(400, 'queue/join', { modes: ['default'], sizes: [9] });
+
+  // p1..p3 queue for 2v2 Default only (no larger sizes -> 0s grace once 4th joins)
+  const stamp0 = env.DB.sql.prepare('SELECT n FROM stamp').get().n;
+  await p1.ok('queue/join', { modes: ['default'], sizes: [2] });
+  await p2.ok('queue/join', { modes: ['default', 'realism'], sizes: [2] });
+  const q3 = await p3.ok('queue/join', { modes: ['default'], sizes: [2] });
+  assert.equal(q3.counts.total, 3);
+  assert.equal(q3.counts.by_mode.default, 3);
+  assert.equal(q3.counts.by_mode.realism, 1);
+  assert.equal(q3.match, null);
+  assert.equal((await outsider.ok('me')).user.queue, 3, '/api/me exposes anonymous queue count');
+  assert.equal(env.DB.sql.prepare('SELECT n FROM stamp').get().n, stamp0, 'queue joins do not bust global edge cache');
+
+  // Strict blind anonymity while queuing: guest and queued player see NO other player names/IDs
+  const guestQ = await (await call('queue')).json();
+  assert.equal(guestQ.counts.total, 3);
+  assert.equal(guestQ.party, null);
+  assert.ok(!JSON.stringify(guestQ).includes('user9200'), 'guest never sees queued player identities');
+  assert.ok(!JSON.stringify(q3).includes('user92001') && !JSON.stringify(q3).includes('user92002'), 'queued player never sees other queued players');
+
+  // 4th player joins -> 2v2 pops immediately into Ready Check!
+  const popped = await p4.ok('queue/join', { modes: ['default'], sizes: [2] });
+  assert.equal(popped.match.status, 'ready');
+  assert.equal(popped.match.team_size, 2);
+  assert.equal(popped.match.total, 4);
+  assert.equal(popped.match.accepted_count, 0);
+  const mCode = popped.match.code;
+  assert.ok(!JSON.stringify(popped.match).includes('user9200'), 'Ready Check reveals zero player names');
+
+  // Outsider cannot accept someone else's Ready Check
+  await outsider.no(403, 'queue/accept', { match: mCode, accept: true });
+
+  // All 4 players accept concurrently -> atomically enters blind Map Veto!
+  await Promise.all([p1, p2, p3, p4].map((u) => u.ok('queue/accept', { match: mCode, accept: true })));
+  const views = await Promise.all([p1, p2, p3, p4].map((u) => u.ok('queue')));
+  for (const v of views) {
+    assert.equal(v.match.status, 'veto');
+    assert.equal(v.match.phase, 'ban');
+    assert.equal(v.match.opponent_count, 2);
+    assert.equal(v.match.teammates.length, 2);
+  }
+
+  // Verify ELO-balanced teams: p1 (1400) paired with p4 (900); p2 (1300) paired with p3 (1000)
+  const p1TeamIds = new Set(views[0].match.teammates.map((t) => t.id));
+  const p2TeamIds = new Set(views[1].match.teammates.map((t) => t.id));
+  assert.deepEqual(p1TeamIds, new Set([p1.id, p4.id]), 'ELO balancer splits 1400+900 onto one team');
+  assert.deepEqual(p2TeamIds, new Set([p2.id, p3.id]), 'ELO balancer splits 1300+1000 onto the other team');
+
+  // Strict opponent privacy during veto: p1's response never contains p2 or p3's nicks!
+  assert.ok(!JSON.stringify(views[0]).includes('user92002') && !JSON.stringify(views[0]).includes('user92003'), 'opponents stay hidden during map veto');
+  assert.equal((await p1.ok('mixes')).live.length, 0, 'mix room does not exist yet during veto');
+
+  // Captains are p1 (1400) and p2 (1300); find which is Team A and Team B
+  const capA = views[0].match.my_side === 'a' ? p1 : p2;
+  const capB = views[0].match.my_side === 'a' ? p2 : p1;
+  const nonCap = p3;
+  assert.equal((await capA.ok('queue')).match.is_captain, true);
+  assert.equal((await capB.ok('queue')).match.is_captain, true);
+  assert.equal((await nonCap.ok('queue')).match.is_captain, false);
+
+  // Wrong captain / non-captain cannot ban
+  await capB.no(403, 'queue/veto', { match: mCode, map: 'Harbor' });
+  await nonCap.no(403, 'queue/veto', { match: mCode, map: 'Harbor' });
+
+  // 7 alternating bans (A, B, A, B, A, B, A) leave 1 final map ('The Bridge')
+  const banSeq = [
+    [capA, 'Pipeline'], [capB, 'Church Final'], [capA, 'St. Renan'],
+    [capB, 'Harbor'], [capA, 'VSUK Abbey'], [capB, 'The Hunt'], [capA, 'V2 Rocket Facility'],
+  ];
+  let vetoState;
+  for (const [cap, mp] of banSeq) {
+    vetoState = await cap.ok('queue/veto', { match: mCode, map: mp });
+  }
+  assert.equal(vetoState.match.phase, 'side');
+  assert.equal(vetoState.match.final_map, 'The Bridge');
+  assert.equal(vetoState.match.turn_side, 'b');
+
+  // Team A cannot pick starting side; Team B picks Axis (so Team A starts Allies)
+  await capA.no(403, 'queue/veto', { match: mCode, side: 'allies' });
+  const liveState = await capB.ok('queue/veto', { match: mCode, side: 'axis' });
+  assert.equal(liveState.match, null);
+  assert.ok(liveState.live_mix?.mix_code, 'veto completion creates live Mix room');
+  const mixCode = liveState.live_mix.mix_code;
+  assert.ok(env.DB.sql.prepare('SELECT n FROM stamp').get().n > stamp0, 'creating live mix bumps global stamp');
+
+  // Inspect resulting BO1 Quick Mix room
+  const room = await p4.ok(`mixes/${mixCode}`);
+  assert.equal(room.state, 'started');
+  assert.equal(room.source, 'queue');
+  assert.equal(room.map_a, 'The Bridge');
+  assert.equal(room.map_b, '');
+  assert.equal(room.side_a, 'allies');
+  assert.equal(room.voice_room, 1);
+  assert.equal(room.voice.a.url, 'https://discord.com/channels/1/101');
+  assert.equal(room.can_set_server, true, 'any player in Quick Mix can set server');
+
+  // Quick Mix cannot be reopened as a lobby; any player (even non-captain p4) can set server; voice/server stay private
+  await capA.no(409, `mixes/${mixCode}/reopen`, {});
+  await p4.ok(`mixes/${mixCode}/server`, { addr: '9.8.7.6:12203', pass: 'qqpass' });
+  const outRoom = await outsider.ok(`mixes/${mixCode}`);
+  assert.deepEqual([outRoom.server, outRoom.voice], [null, null], 'outsider never sees server or voice channels');
+  const prev = await shared(`/mix/${mixCode}`);
+  assert.ok(!prev.html.includes('9.8.7.6') && !prev.html.includes('discord.com/channels'), 'OG preview never leaks server or voice URLs');
+
+  // Settle Quick Mix via mutual score confirmation -> updates Default Mix ELO (K=40)
+  await capA.ok(`mixes/${mixCode}/score`, { a: 13, b: 9 });
+  const done = await capB.ok(`mixes/${mixCode}/score`, { a: 13, b: 9 });
+  assert.equal(done.state, 'done');
+  assert.deepEqual([done.points_a, done.points_b], [20, -20], 'equal-ELO Quick Mix awards +-20 Mix ELO');
+});
+
+test('quick queue: party queuing, grace countdown vs bigger match, pop_now vote, dodge cooldown + honest requeue, veto auto-timeout, webhook ping, and cleanup', async () => {
+  const [admin, brian, johnie, s1, s2, s3, s4] = await Promise.all([
+    login('11111'), login('93001'), login('93002'), login('93003'), login('93004'), login('93005'), login('93006'),
+  ]);
+
+  // 1) Party flow: Brian creates party, Johnie joins via code, non-leader cannot start queue or change prefs
+  const pCreated = await brian.ok('queue/party', { action: 'create', modes: ['default', 'realism'], sizes: [2, 3, 4] });
+  assert.equal(pCreated.party.shared, true);
+  assert.equal(pCreated.party.members.length, 1);
+  const pCode = pCreated.party.code;
+
+  const pJoined = await johnie.ok('queue/party', { action: 'join', code: pCode });
+  assert.equal(pJoined.party.members.length, 2);
+  assert.equal(pJoined.party.is_leader, false);
+  await johnie.no(403, 'queue/join', { modes: ['default'], sizes: [2, 3] });
+  await johnie.no(403, 'queue/party', { action: 'prefs', modes: ['default'], sizes: [2, 3] });
+
+  // Brian starts queue for party (2v2, 3v3, 4v4); s1 + s2 join for (2v2, 3v3) -> triggers 45s grace countdown!
+  await brian.ok('queue/join', { modes: ['default', 'realism'], sizes: [2, 3, 4] });
+  await s1.ok('queue/join', { modes: ['default'], sizes: [2, 3] });
+  const qGrace = await s2.ok('queue/join', { modes: ['default'], sizes: [2, 3] });
+  assert.equal(qGrace.match, null, '2v2 waits in grace countdown when >50% also want 3v3/4v4');
+  assert.equal(qGrace.grace.team_size, 2);
+  assert.equal(qGrace.grace.needed, 4);
+
+  // s3 + s4 join for 3v3 only -> 3v3 pops IMMEDIATELY (no waiting for 4v4 since only 2/6 want 4v4)!
+  await s3.ok('queue/join', { modes: ['default'], sizes: [3] });
+  const q3v3 = await s4.ok('queue/join', { modes: ['default'], sizes: [3] });
+  assert.equal(q3v3.match.status, 'ready');
+  assert.equal(q3v3.match.team_size, 3);
+  assert.equal(q3v3.match.total, 6);
+
+  // Verify Brian & Johnie landed on the SAME team in the 3v3 match
+  const bRow = env.DB.sql.prepare('SELECT side FROM queue_match_players WHERE match_code = ? AND user_id = ?').get(q3v3.match.code, brian.id);
+  const jRow = env.DB.sql.prepare('SELECT side FROM queue_match_players WHERE match_code = ? AND user_id = ?').get(q3v3.match.code, johnie.id);
+  assert.equal(bRow.side, jRow.side, 'party members always stay on the same team');
+
+  // 2) Ready Check explicit decline: s4 declines -> ONLY s4 gets 120s cooldown; Brian+Johnie and s1..s3 requeue at front!
+  await brian.ok('queue/accept', { match: q3v3.match.code, accept: true });
+  const afterDecline = await s4.ok('queue/accept', { match: q3v3.match.code, accept: false });
+  assert.equal(afterDecline.match, null);
+  assert.ok(afterDecline.cooldown.remaining > 100, 'decliner receives dodge cooldown');
+  await s4.no(429, 'queue/join', { modes: ['default'], sizes: [2] });
+
+  // Honest players (Brian+Johnie, s1, s2, s3 = 5 players) are back in queue; Brian's party is still intact and queued!
+  const bAfter = await brian.ok('queue');
+  assert.equal(bAfter.party.queued, true, 'honest party auto-requeued at front of queue');
+  assert.equal(bAfter.recent_abort.requeued, true);
+  assert.equal(bAfter.grace.team_size, 2, '4 of the 5 honest players immediately form a 2v2 grace candidate');
+
+  // Voting pop_now by all chosen groups pops 2v2 immediately without waiting 45s!
+  await brian.ok('queue/pop', { vote: true });
+  await s1.ok('queue/pop', { vote: true });
+  const poppedEarly = await s2.ok('queue/pop', { vote: true });
+  assert.equal(poppedEarly.match.status, 'ready');
+  assert.equal(poppedEarly.match.team_size, 2);
+
+  // 3) Ready Check timeout: only non-accepters get cooldown
+  await brian.ok('queue/accept', { match: poppedEarly.match.code, accept: true });
+  await johnie.ok('queue/accept', { match: poppedEarly.match.code, accept: true });
+  await s1.ok('queue/accept', { match: poppedEarly.match.code, accept: true });
+  // s2 AFKs past 45s deadline -> s2 gets cooldown, Brian+Johnie+s1+s3 immediately re-match!
+  clock += 46;
+  const s2State = await s2.ok('queue');
+  assert.ok(s2State.cooldown.remaining > 100, 'AFK player gets cooldown on Ready Check timeout');
+  const bRematch = await brian.ok('queue');
+  assert.equal(bRematch.cooldown, null, 'accepting players receive no cooldown');
+  // Since s3 only had size 3, Brian+Johnie (2) + s1 (1) stay in queue (total 3, 2v2 not full yet)
+  assert.equal(bRematch.counts.total, 4); // Brian, Johnie, s1, s3
+
+  // 4) Mutual exclusion with custom open lobby & stale pruning & veto auto-timeout
+  // Joining an open custom lobby cleanly stops queue search for s3
+  const custom = await s3.ok('mixes', { mode: 'default', size: 4 });
+  assert.equal((await s3.ok('queue')).party, null, 'creating custom mix leaves active solo queue');
+  assert.ok(custom.code);
+
+  // Advance cooldown so s4 & s2 can play; run full veto auto-timeout (no captain clicks -> auto-bans + auto-side -> live mix!)
+  clock += 130;
+  // Refresh heartbeats for Brian+Johnie & s1 (stale >120s were pruned/unqueued!)
+  assert.equal((await s1.ok('queue')).counts.total, 0, 'stale queued entries >120s automatically pruned');
+  // Optional Discord webhook fires anonymously when 3/4 (1 player short for 2v2)
+  const pings = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith('https://discord.com/api/webhooks/')) {
+      pings.push(JSON.parse(init.body));
+      return new Response(null, { status: 204 });
+    }
+    return origFetch(url, init);
+  };
+  env.MIX_QUEUE_WEBHOOK = 'https://discord.com/api/webhooks/123/abc';
+  try {
+    await brian.ok('queue/join', { modes: ['realism'], sizes: [2] });
+    await s1.ok('queue/join', { modes: ['realism'], sizes: [2] });
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+  assert.equal(pings.length, 1, 'anonymous webhook ping fired when 1 player short');
+  assert.match(pings[0].content, /1 more player.*2v2 Objective Realism/);
+  assert.ok(!pings[0].content.includes('user9300'), 'webhook ping contains zero player names');
+
+  // 4th player joins -> accept all -> jump clock 10 minutes -> veto auto-advances all 7 bans + side pick into live Mix!
+  const qAuto = await s2.ok('queue/join', { modes: ['realism'], sizes: [2] });
+  const autoCode = qAuto.match.code;
+  await Promise.all([brian, johnie, s1, s2].map((u) => u.ok('queue/accept', { match: autoCode, accept: true })));
+  clock += 600;
+  const afterAuto = await brian.ok('queue');
+  assert.equal(afterAuto.match, null);
+  assert.ok(afterAuto.live_mix?.mix_code, 'veto auto-timeout finishes bans + side pick and creates live mix');
+
+  // Banning a queued user removes them from queue cleanly; hourly cron tidies expired rows
+  await s4.ok('queue/join', { modes: ['default'], sizes: [2] });
+  assert.equal((await admin.ok('queue')).counts.total, 1);
+  await admin.ok('admin/user', { id: s4.id, banned: true });
+  assert.equal((await admin.ok('queue')).counts.total, 0, 'banning user removes them from queue');
+  clock += 2 * DAY;
+  await worker.scheduled({}, env);
+
+  // early.js prefetches /api/queue on /mix load, but does NOT prefetch /api/queue on link hover
+  const { asked: warmed, on } = early('/');
+  const n0 = warmed.length;
+  on.pointerdown({ target: { closest: () => ({ origin: SITE, pathname: '/mix' }) } });
+  assert.ok(!warmed.slice(n0).some((u) => u.includes('/api/queue')), 'hovering /mix does not prefetch /api/queue');
+});

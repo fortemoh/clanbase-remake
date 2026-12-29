@@ -3,6 +3,7 @@
 // mutual score confirmation, mutual cancel, room chat, Mix ELO, and optional Clan-takes-a-Team
 // (Clan vs Mix and Clan vs Clan feeding the real ladders).
 import { DAY, FIRST_WAR, LADDERS, fail, int, lines, optional, text } from './lib.js';
+import { leaveSearch as leaveQueueSearch, voiceInfo } from './queue.js';
 
 export const MIX_CLAN = 9999999; // virtual opponent in `wars` for Clan vs Mix matches (clans.removed = 4)
 const K_MIX = 40;       // individual Mix ELO (+-20 equal, max +-40)
@@ -154,7 +155,7 @@ async function clearEmptyClanStmts(c, mix, side, remaining) {
 }
 
 // Leaves every other open mix this user is currently in (passing host or deleting if empty).
-async function leaveOtherOpen(c, userId, keepCode = null) {
+export async function leaveOtherOpen(c, userId, keepCode = null) {
   const others = await c.db.all(`SELECT x.code, x.host_id, x.status, x.clan_a, x.clan_b FROM mix_members m JOIN mixes x ON x.code = m.mix_code
     WHERE m.user_id = ? AND x.status = 'open' AND (? IS NULL OR x.code <> ?)`, userId, keepCode, keepCode);
   for (const o of others) await dropFromMix(c, o, userId);
@@ -279,6 +280,11 @@ async function serialize(c, mix) {
     war_id: mix.war_id || null,
     points_a: mix.points_a ?? null,
     points_b: mix.points_b ?? null,
+    source: mix.source || null,
+    side_a: mix.side_a || null,
+    voice_room: mix.voice_room || null,
+    voice: canSeeServer && mix.voice_room ? voiceInfo(c.env, mix.voice_room, mix.side_a) : null,
+    can_set_server: mix.status === 'started' && (isHost || (mix.source === 'queue' && !!mine)),
     ladder: exactLid ? { id: exactLid, name: LADDERS[exactLid].name } : null,
     team_ratings: {
       a: clanA ? clanA.rating : avgMixRating(aMembers, ratings),
@@ -331,14 +337,14 @@ export async function list(c) {
     WHERE r.mode = ? AND u.banned = 0 AND (r.w + r.l + r.d) > 0
     ORDER BY r.rating DESC, r.w DESC, u.nick COLLATE NOCASE LIMIT 50`;
   const [rows, recent, rankDef, rankReal] = await Promise.all([
-    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.status, x.host_id, x.map_a, x.map_b, x.started_at, x.updated, u.nick AS host_nick,
+    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.status, x.host_id, x.map_a, x.map_b, x.source, x.side_a, x.started_at, x.updated, u.nick AS host_nick,
         x.clan_a, ca.name AS clan_a_name, ca.country AS clan_a_country,
         x.clan_b, cb.name AS clan_b_name, cb.country AS clan_b_country
       FROM mixes x LEFT JOIN users u ON u.id = x.host_id
         LEFT JOIN clans ca ON ca.id = x.clan_a LEFT JOIN clans cb ON cb.id = x.clan_b
       WHERE (x.status = 'open' AND x.updated >= ?) OR (x.status = 'started' AND x.updated >= ?)
       ORDER BY x.status = 'open' DESC, x.updated DESC LIMIT 50`, c.now - OPEN_TTL, c.now - STARTED_TTL),
-    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.map_a, x.map_b, x.score_a, x.score_b, x.started_at, x.updated,
+    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.map_a, x.map_b, x.source, x.side_a, x.score_a, x.score_b, x.started_at, x.updated,
         x.war_id, x.points_a, x.points_b,
         x.clan_a, ca.name AS clan_a_name, ca.country AS clan_a_country,
         x.clan_b, cb.name AS clan_b_name, cb.country AS clan_b_country
@@ -432,6 +438,7 @@ export async function create(c) {
     if (recent.n >= MAX_CREATE_HOUR) fail('You created too many mixes recently. Try again later.', 429);
   }
   await leaveOtherOpen(c, c.user.id);
+  await leaveQueueSearch(c, c.user.id);
   let code;
   for (let i = 0; i < 5; i += 1) {
     const tryCode = newCode();
@@ -503,6 +510,7 @@ export async function setClan(c, rawCode) {
     }
     if (onSide.length >= limit || members.length >= maxPlayers(mix.size)) fail(`Team ${side.toUpperCase()} is full.`, 409);
     await leaveOtherOpen(c, c.user.id, mix.code);
+    await leaveQueueSearch(c, c.user.id);
     stmts.push(['INSERT OR IGNORE INTO mix_members (mix_code, user_id, side, ready, joined, team_since, seen) VALUES (?, ?, ?, 0, ?, ?, ?)', mix.code, c.user.id, side, c.now, c.now, c.now]);
   }
 
@@ -554,6 +562,7 @@ export async function join(c, rawCode) {
   }
 
   await leaveOtherOpen(c, c.user.id, mix.code);
+  await leaveQueueSearch(c, c.user.id);
   await c.db.batch([
     ['INSERT OR IGNORE INTO mix_members (mix_code, user_id, side, ready, joined, team_since, seen) VALUES (?, ?, ?, 0, ?, ?, ?)', mix.code, c.user.id, side, c.now, c.now, c.now],
     bumpStmt(mix.code, c.now),
@@ -876,6 +885,7 @@ export async function start(c, rawCode) {
 export async function reopen(c, rawCode) {
   const mix = await find(c, rawCode);
   mustHost(c, mix);
+  if (mix.source === 'queue') fail('Quick Queue matches cannot be reopened as a lobby.', 409);
   if (mix.status !== 'started' || mix.score_confirmed_by) fail('Only a live mix without a final score can go back to the lobby.', 409);
   await c.db.batch([
     ["UPDATE mixes SET status = 'open', started_at = NULL, score_by = NULL, score_side = NULL, score_a = NULL, score_b = NULL, cancel_by = NULL, cancel_side = NULL, rev = rev + 1, updated = ? WHERE code = ?", c.now, mix.code],
@@ -887,7 +897,13 @@ export async function reopen(c, rawCode) {
 // ---------- post-start: player-only server, mutual score, mutual cancel
 export async function setServer(c, rawCode) {
   const mix = await find(c, rawCode);
-  mustHost(c, mix);
+  if (mix.source === 'queue') {
+    if (!c.owner && !(await c.db.one('SELECT 1 FROM mix_members WHERE mix_code = ? AND user_id = ?', mix.code, c.user.id))) {
+      fail('Only players in this match can set the server.', 403);
+    }
+  } else {
+    mustHost(c, mix);
+  }
   if (mix.status !== 'started') fail('Start the mix before setting a server.', 409);
   const addr = readServerAddr(c.body.addr);
   const pass = addr ? optional(c.body.pass, 'The server password', 64) : null;

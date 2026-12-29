@@ -9,6 +9,7 @@ import * as wars from './wars.js';
 import * as messages from './messages.js';
 import * as forum from './forum.js';
 import * as mix from './mix.js';
+import * as queue from './queue.js';
 import * as admin from './admin.js';
 import { Fail, db, fail, hash, now } from './lib.js';
 
@@ -101,6 +102,14 @@ const ROUTES = [
   ['POST', '/api/mixes/:code/chat', 'user', mix.chat],
   ['POST', '/api/mixes/:code/away', 'user', mix.away],
 
+  ['GET', '/api/queue', 'any', queue.status],
+  ['POST', '/api/queue/join', 'user', queue.join],
+  ['POST', '/api/queue/leave', 'user', queue.leave],
+  ['POST', '/api/queue/pop', 'user', queue.popNow],
+  ['POST', '/api/queue/party', 'user', queue.party],
+  ['POST', '/api/queue/accept', 'user', queue.accept],
+  ['POST', '/api/queue/veto', 'user', queue.veto],
+
   ['GET', '/api/admin', 'owner', admin.overview],
   ['POST', '/api/admin/request', 'owner', admin.request],
   ['POST', '/api/admin/invite', 'owner', admin.invite],
@@ -139,7 +148,7 @@ async function kept(c, ctx, answer) {
   return json(out);
 }
 const changed = (c) => c.db.run('UPDATE stamp SET n = n + 1').catch(() => {});
-const QUIET = /^\/api\/(messages|answers|logout|clans\/peek|invite\/peek|mixes\/[A-Za-z0-9]+\/(chat|ready|side|move|shuffle|captain|nudge|server|unban|away))\b/; // changes nothing in those lists
+const QUIET = /^\/api\/(messages|answers|logout|queue\b|clans\/peek|invite\/peek|mixes\/[A-Za-z0-9]+\/(chat|ready|side|move|shuffle|captain|nudge|server|unban|away))\b/; // changes nothing in those lists
 
 // A page with the menu around it for people, a few words for a missing file
 async function notFound(env, url) {
@@ -183,7 +192,7 @@ export default {
       const route = here.find((r) => r.method === req.method);
       if (!route) fail(here.length ? 'Not allowed.' : 'Not found.', here.length ? 405 : 404);
 
-      const c = { env, req, url, db: db(env), now: now(), user: null, session: null };
+      const c = { env, ctx, req, url, db: db(env), now: now(), user: null, session: null };
       c.login = async () => {
         const cookie = account.readCookie(req, account.SESSION);
         if (cookie) {
@@ -216,6 +225,7 @@ export default {
     const c = { env, db: db(env), now: now() };
     await wars.tidy(c);
     await mix.tidy(c);
+    await queue.tidy(c);
     await changed(c);
   },
 };

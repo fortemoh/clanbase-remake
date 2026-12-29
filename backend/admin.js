@@ -3,6 +3,7 @@ import { DAY, FIRST_CLAN, PLAYER_ID, archiveClan, archivePlayer, country, fail, 
 import { freeNick, give } from './account.js';
 import { drop, enrol, role } from './clans.js';
 import { cleanupUser as cleanupMixes } from './mix.js';
+import { cleanupUser as cleanupQueue } from './queue.js';
 import { WAR, readResult, settle } from './wars.js';
 
 export async function overview(c) {
@@ -152,6 +153,7 @@ export async function user(c) {
     ]);
     for (const m of await c.db.all('SELECT clan_id FROM members WHERE user_id = ?', id)) await drop(c, m.clan_id, id);
     await cleanupMixes(c, id, false);
+    await cleanupQueue(c, id, false);
   } else {
     await c.db.run('UPDATE users SET banned = 0 WHERE id = ?', id);
   }

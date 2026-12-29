@@ -119,6 +119,9 @@
   const SHARE = '<svg class="mx-i" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11.2" cy="3.5" r="2"/><circle cx="3.6" cy="8" r="2"/><circle cx="11.2" cy="12.5" r="2"/><path d="M5.4 7l4-2.5M5.4 9l4 2.5"/></svg>';
   const TRASH = '<svg class="mx-i" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M4 4.5l.7 8.5a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9l.7-8.5"/></svg>';
   const COPY = '<svg class="mx-i" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>';
+  const VOICE = '<svg class="mx-i" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9.5v-1a5.5 5.5 0 0 1 11 0v1"/><rect x="1.5" y="9" width="2.8" height="4.5" rx="1"/><rect x="11.7" y="9" width="2.8" height="4.5" rx="1"/></svg>';
+  const LOCK = '<svg class="mx-i" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2"/></svg>';
+  const fmtClock = (sec) => { const s = Math.max(0, Math.floor(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
   // ---------- /mix list page
   async function mixListPage(me) {
@@ -161,6 +164,7 @@
         </fieldset>
         <div class="acts"><button class="btn" type="submit">Create mix</button><button type="button" class="btn-ghost" id="mix-new-cancel">Cancel</button></div>
       </form>` : ''}
+      <section class="qq-card" id="qq-box" aria-label="Quick Queue"><p class="dim loading">Loading queue…</p></section>
       <div id="mix-lists"><p class="dim loading">Loading mixes…</p></div>`;
 
     const createForm = $('#mix-create');
@@ -231,7 +235,7 @@
         || (bLen < limit && (!r.clan_b || myClanIds.has(r.clan_b.id)));
       const matchup = r.clan_a || r.clan_b
         ? `<b class="mx-vs-tag">${r.clan_a ? `${esc(r.clan_a.name)}${cup(r.clan_a.id)}` : 'Mix'} vs ${r.clan_b ? `${esc(r.clan_b.name)}${cup(r.clan_b.id)}` : 'Mix'}</b> · `
-        : '';
+        : r.source === 'queue' ? '<b class="mx-vs-tag">Quick BO1</b> · ' : '';
       const sideLabel = (side, clan) => (clan
         ? `<span class="mx-host-txt">${flag(clan.country)}${esc(clan.name)}${cup(clan.id)}</span>`
         : r.members.filter((m) => m.side === side).map((m) => esc(m.nick)).join(', '));
@@ -297,11 +301,440 @@
       box.innerHTML = parts.join('');
     };
 
+    // ---------- Quick Queue (CS-style blind matchmaking + party + Ready Check + blind Map Veto)
+    const QQ_KEY = 'cb-qq-prefs';
+    const loadPrefs = () => {
+      try {
+        const p = JSON.parse(localStorage.getItem(QQ_KEY) || '{}');
+        const modes = Array.isArray(p.modes) && p.modes.length ? p.modes.filter((x) => x === 'default' || x === 'realism') : ['default'];
+        const sizes = Array.isArray(p.sizes) && p.sizes.length ? p.sizes.map(Number).filter((n) => [2, 3, 4, 5].includes(n)) : [2, 3, 4];
+        return { modes: modes.length ? modes : ['default'], sizes: sizes.length ? sizes : [2, 3, 4] };
+      } catch { return { modes: ['default'], sizes: [2, 3, 4] }; }
+    };
+    const savePrefs = (p) => { try { localStorage.setItem(QQ_KEY, JSON.stringify(p)); } catch { /* ignore */ } };
+
+    let Q = null;
+    let prefs = loadPrefs();
+    let clockOffset = 0;
+    let qqMsg = '';
+    let qqErr = false;
+    let qqMsgTimer = 0;
+    let partyCopiedUntil = 0;
+    let lastAbortSeen = '';
+    let redirecting = false;
+    let inviteParty = (() => {
+      const raw = (new URLSearchParams(location.search).get('party') || '').trim().toUpperCase();
+      return /^[A-Z0-9]{4,12}$/.test(raw) ? raw : '';
+    })();
+    const srvNow = () => Math.floor(Date.now() / 1000) + clockOffset;
+
+    const showQqNotice = (msg, isErr = false, sec = 8) => {
+      qqMsg = msg || '';
+      qqErr = !!isErr;
+      clearTimeout(qqMsgTimer);
+      if (msg && !isErr && sec) qqMsgTimer = setTimeout(() => { qqMsg = ''; drawQueue(); }, sec * 1000);
+      drawQueue();
+    };
+
+    const syncTabTitle = () => {
+      if (Q?.match?.status === 'ready') document.title = `MATCH FOUND! (${Q.match.accepted_count}/${Q.match.total}) · ClanBase`;
+      else if (Q?.match?.status === 'veto') document.title = `${Q.match.my_turn ? 'YOUR TURN · ' : ''}Map Veto · ClanBase`;
+      else if (Q?.party?.queued) document.title = `(${Q.counts.total} in queue) Mix · ClanBase`;
+      else document.title = 'ClanBase — Mix';
+    };
+
+    const notifyDesktop = (title, body) => {
+      if (!document.hidden || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      try { new Notification(title, { body }); } catch { /* ignore */ }
+    };
+
+    const handleQueueTransitions = (prev, next) => {
+      if (!next) return;
+      // Seamless redirect into the live Mix room the moment veto finishes
+      if (!redirecting && prev?.match?.status === 'veto' && !next.match && next.live_mix && next.live_mix.code === prev.match.code) {
+        redirecting = true;
+        sounds.play('started');
+        location.href = cbUrl.mix(next.live_mix.mix_code);
+        return;
+      }
+      // Ready Check popped!
+      if (prev?.match?.status !== 'ready' && next.match?.status === 'ready') {
+        sounds.play('allReady');
+        notifyDesktop('ClanBase Quick Mix — Match found!', `${next.match.team_size}v${next.match.team_size} ${next.match.mode_label} — Click Accept!`);
+      }
+      // Entered Map Veto!
+      if (prev?.match?.status !== 'veto' && next.match?.status === 'veto') {
+        sounds.play('switched');
+        if (next.match.my_turn) notifyDesktop('ClanBase Map Veto', 'Your turn to ban a map.');
+      } else if (prev?.match?.status === 'veto' && next.match?.status === 'veto') {
+        if ((!prev.match.my_turn && next.match.my_turn) || (prev.match.phase !== next.match.phase && next.match.my_turn)) {
+          sounds.play('nudge');
+        }
+      }
+      // Someone missed/declined Ready Check
+      if (!next.match && next.recent_abort && next.recent_abort.code !== lastAbortSeen && prev) {
+        lastAbortSeen = next.recent_abort.code;
+        sounds.play('removed');
+        qqMsg = next.recent_abort.you_missed
+          ? 'Ready Check cancelled — you did not accept in time.'
+          : next.recent_abort.requeued
+            ? 'Someone didn’t accept — you’re back at the front of the queue.'
+            : 'Match cancelled during Ready Check.';
+        qqErr = !!next.recent_abort.you_missed;
+        clearTimeout(qqMsgTimer);
+        if (!qqErr) qqMsgTimer = setTimeout(() => { qqMsg = ''; drawQueue(); }, 10000);
+      }
+      // If inviteParty matched our current party, clear ?party= from URL
+      if (inviteParty && next.party?.code === inviteParty) {
+        inviteParty = '';
+        try { history.replaceState(null, '', '/mix'); } catch { /* ignore */ }
+      }
+    };
+
+    const drawQueue = () => {
+      const box = $('#qq-box');
+      if (!box || !Q) return;
+      const now = srvNow();
+      const c = Q.counts || { total: 0, by_mode: {}, by_size: {}, active_matches: 0 };
+      const p = Q.party;
+      const m = Q.match;
+      const activeModes = p ? p.modes : prefs.modes;
+      const activeSizes = p ? p.sizes : prefs.sizes;
+      const partyLen = p ? p.members.length : 1;
+      const canEdit = ready && (!p || p.is_leader);
+      const canNotify = ready && typeof Notification !== 'undefined' && Notification.permission === 'default';
+
+      const breakdown = [];
+      if (c.by_mode?.default) breakdown.push(`${c.by_mode.default} Default`);
+      if (c.by_mode?.realism) breakdown.push(`${c.by_mode.realism} Realism`);
+      if (c.active_matches) breakdown.push(`${c.active_matches} matching`);
+
+      const header = `<div class="qq-head">
+        <div>
+          <h2>Quick Queue <span class="qq-tag">BO1 · First to 13</span></h2>
+          <p class="qq-sub">Blind matchmaking — names hidden until map veto finishes. Auto-balanced by Mix ELO.</p>
+        </div>
+        <div class="qq-live">
+          <span class="qq-count${c.total ? ' is-active' : ''}"><span class="qq-dot" aria-hidden="true"></span><strong>${c.total}</strong> in queue</span>
+          ${breakdown.length ? `<small class="dim">${esc(breakdown.join(' · '))}</small>` : ''}
+        </div>
+      </div>`;
+
+      const banners = [];
+      if (Q.live_mix && !m) {
+        banners.push(`<div class="mx-banner qq-live-banner">
+          <span><strong>Your Quick Mix is live!</strong> ${Q.live_mix.team_size}v${Q.live_mix.team_size} · ${esc(Q.live_mix.mode_label)} · ${esc(Q.live_mix.map || '')}</span>
+          <a class="btn btn-xs" href="${cbUrl.mix(Q.live_mix.mix_code)}">Open match room »</a>
+        </div>`);
+      }
+      if (inviteParty && p?.code !== inviteParty && !m) {
+        banners.push(`<div class="mx-banner">
+          <span><strong>Party invite:</strong> join party <code>${esc(inviteParty)}</code> to queue together.</span>
+          <span class="acts">
+            ${ready ? `<button type="button" class="btn btn-xs" data-qq="join-party" data-code="${esc(inviteParty)}">Join party</button>`
+              : me.user ? '<a class="btn btn-xs" href="/account">Choose your player</a>'
+              : `<a class="btn btn-xs" href="${esc(loginUrl())}">Log in to join</a>`}
+            <button type="button" class="btn-ghost btn-xs" data-qq="dismiss-invite">Dismiss</button>
+          </span>
+        </div>`);
+      }
+      if (qqMsg) {
+        banners.push(`<p class="mx-notice${qqErr ? ' is-err' : ''}" role="status">${esc(qqMsg)}</p>`);
+      }
+      if (Q.cooldown && Q.cooldown.until > now) {
+        banners.push(`<div class="mx-banner is-warn">
+          <span><strong>Queue cooldown</strong> (${esc(Q.cooldown.reason || 'Recent dodge')}): <strong data-cd-until="${Q.cooldown.until}" data-cd-fmt="clock">${fmtClock(Q.cooldown.until - now)}</strong> remaining.</span>
+        </div>`);
+      }
+
+      let body = '';
+      if (m && m.status === 'ready') {
+        const rem = Math.max(0, m.deadline - now);
+        const pct = Math.min(100, Math.max(0, (rem / 45) * 100));
+        const dots = Array.from({ length: m.total }, (_, i) =>
+          `<span class="qq-slot${i < m.accepted_count ? ' is-ok' : ''}" aria-hidden="true">${i < m.accepted_count ? '✓' : '•'}</span>`).join('');
+        body = `<div class="qq-ready">
+          <div class="qq-ready-top">
+            <div>
+              <div class="qq-ready-kicker">Match found</div>
+              <h3>${m.team_size}v${m.team_size} · ${esc(m.mode_label)}</h3>
+            </div>
+            <div class="qq-timer" data-cd-until="${m.deadline}">${rem}s</div>
+          </div>
+          <div class="qq-bar"><div class="qq-bar-fill" data-cd-bar="${m.deadline}" data-cd-max="45" style="width:${pct}%"></div></div>
+          <div class="qq-slots">${dots}<span class="qq-slots-lbl"><strong>${m.accepted_count}/${m.total}</strong> accepted (players hidden)</span></div>
+          <div class="acts qq-ready-acts">
+            ${m.me_accepted
+              ? '<span class="qq-accepted">✓ Accepted — waiting for remaining players…</span>'
+              : `<button type="button" class="btn qq-accept-btn" data-qq="accept" data-match="${esc(m.code)}">Accept match</button>
+                 <button type="button" class="btn-ghost danger" data-qq="decline" data-match="${esc(m.code)}">Decline</button>`}
+          </div>
+        </div>`;
+      } else if (m && m.status === 'veto') {
+        const rem = Math.max(0, m.deadline - now);
+        const maxSec = m.phase === 'side' ? 20 : 25;
+        const pct = Math.min(100, Math.max(0, (rem / maxSec) * 100));
+        const banByMap = new Map((m.bans || []).map((b, i) => [b.map, { ...b, step: i + 1 }]));
+        const turnText = m.phase === 'side'
+          ? (m.my_turn ? 'Map decided — pick your team’s starting side!' : `Map decided (${m.final_map}) — Team B captain is picking starting side…`)
+          : m.my_turn ? 'Your turn — click a map to ban'
+          : m.turn_side === m.my_side ? 'Your captain is banning a map…'
+          : 'Opponent captain is banning a map…';
+        const mapsGrid = (Q.maps || []).map((mp) => {
+          const banned = banByMap.get(mp);
+          const isFinal = m.phase === 'side' && m.final_map === mp;
+          if (banned) {
+            return `<div class="qq-map is-banned"><span class="qq-map-name">${esc(mp)}</span><small>Banned · Team ${banned.side.toUpperCase()}${banned.auto ? ' (auto)' : ''}</small></div>`;
+          }
+          if (isFinal) {
+            return `<div class="qq-map is-final"><span class="qq-map-name">${esc(mp)}</span><small>Selected map</small></div>`;
+          }
+          if (m.phase === 'ban' && m.my_turn) {
+            return `<button type="button" class="qq-map is-pick" data-qq="ban-map" data-match="${esc(m.code)}" data-map="${esc(mp)}"><span class="qq-map-name">${esc(mp)}</span><small>Click to ban</small></button>`;
+          }
+          return `<div class="qq-map"><span class="qq-map-name">${esc(mp)}</span><small>Available</small></div>`;
+        }).join('');
+        const oppSlots = Array.from({ length: m.opponent_count }, (_, i) =>
+          `<li class="qq-opp-row">${LOCK}<span>Opponent ${i + 1}</span></li>`).join('');
+        body = `<div class="qq-veto">
+          <div class="qq-veto-top">
+            <div>
+              <div class="qq-ready-kicker">Map Veto · ${m.team_size}v${m.team_size} ${esc(m.mode_label)}</div>
+              <h3 class="${m.my_turn ? 'is-turn' : ''}">${esc(turnText)}</h3>
+            </div>
+            <div class="qq-timer" data-cd-until="${m.deadline}">${rem}s</div>
+          </div>
+          <div class="qq-bar"><div class="qq-bar-fill" data-cd-bar="${m.deadline}" data-cd-max="${maxSec}" style="width:${pct}%"></div></div>
+          ${m.phase === 'side' && m.my_turn ? `<div class="qq-side-pick">
+            <span><strong>${esc(m.final_map)}</strong> — choose Team ${m.my_side.toUpperCase()}’s starting side:</span>
+            <span class="acts">
+              <button type="button" class="btn" data-qq="pick-side" data-match="${esc(m.code)}" data-side="allies">Start Allies</button>
+              <button type="button" class="btn" data-qq="pick-side" data-match="${esc(m.code)}" data-side="axis">Start Axis</button>
+            </span>
+          </div>` : ''}
+          <div class="qq-maps">${mapsGrid}</div>
+          <div class="qq-rosters">
+            <div class="qq-roster">
+              <h4>Your team (Team ${m.my_side.toUpperCase()})</h4>
+              <ul>${(m.teammates || []).map((t) => `<li>${t.captain ? `<span class="mx-badge is-cap" title="Veto captain">${CROWN}</span>` : '<span class="mx-badge">•</span>'}${flag(t.country)}<strong>${esc(t.nick)}</strong>${t.captain ? '<small class="mx-cap-tag">Cap</small>' : ''}<span class="mx-p-elo">${ratingFmt(t.rating)}</span></li>`).join('')}</ul>
+            </div>
+            <div class="qq-roster is-hidden">
+              <h4>Opponents (Team ${m.my_side === 'a' ? 'B' : 'A'}) <small class="dim">revealed after veto</small></h4>
+              <ul>${oppSlots}</ul>
+            </div>
+          </div>
+        </div>`;
+      } else {
+        // Party strip (when in a shared party)
+        const partyBar = p && p.shared ? `<div class="qq-party">
+          <div class="qq-party-hd">
+            <strong>Party</strong> <small class="dim">${p.members.length}/5</small>
+            <button type="button" class="btn-ghost btn-xs" data-qq="copy-party" data-code="${esc(p.code)}">${SHARE} Copy invite link</button>
+            <span class="mx-copied" id="qq-copied"${partyCopiedUntil > Date.now() ? '' : ' hidden'}>Link copied!</span>
+            <button type="button" class="btn-ghost btn-xs danger" data-qq="leave-party">Leave party</button>
+          </div>
+          <ul class="qq-party-list">${p.members.map((pm) => `<li>
+            ${pm.id === p.leader ? `<span class="mx-badge is-host" title="Party leader">${CROWN}</span>` : ''}
+            ${flag(pm.country)}<span>${esc(pm.nick)}</span>
+            ${p.is_leader && pm.id !== me.user?.id ? `<button type="button" class="qq-kick" data-qq="kick-party" data-u="${pm.id}" title="Remove from party">✕</button>` : ''}
+          </li>`).join('')}</ul>
+        </div>` : '';
+
+        // Searching + grace countdown panel
+        let searchBar = '';
+        if (p?.queued) {
+          const elapsed = Math.max(0, now - (p.queued_at || now));
+          const g = Q.grace;
+          searchBar = `<div class="qq-searching">
+            <div class="qq-search-row">
+              <span class="qq-pulse" aria-hidden="true"></span>
+              <span><strong>Searching for match…</strong> <span class="qq-elapsed" data-elapsed-since="${p.queued_at || now}">${fmtClock(elapsed)}</span></span>
+              <span class="dim">${esc(activeModes.map(shortMode).join(' / '))} · ${esc(activeSizes.map((s) => `${s}v${s}`).join(', '))}</span>
+              <button type="button" class="btn-ghost btn-xs danger" data-qq="leave">Leave queue</button>
+            </div>
+            ${g ? `<div class="qq-grace">
+              <span><strong>${g.team_size}v${g.team_size} ${esc(shortMode(g.mode))}</strong> ready — waiting <strong data-cd-until="${g.until}">${Math.max(0, g.until - now)}s</strong> for more players…</span>
+              <button type="button" class="${g.my_vote ? 'btn btn-xs' : 'btn-ghost btn-xs'}" data-qq="pop" data-vote="${g.my_vote ? '0' : '1'}">${g.my_vote ? `✓ Start ${g.team_size}v${g.team_size} now` : `Start ${g.team_size}v${g.team_size} now`} (${g.votes}/${g.needed})</button>
+            </div>` : ''}
+          </div>`;
+        }
+
+        const cooled = !!(Q.cooldown && Q.cooldown.until > now);
+        const actions = p?.queued
+          ? ''
+          : ready
+            ? `<div class="acts qq-acts">
+                ${canEdit
+                  ? `<button type="button" class="btn" data-qq="join"${cooled ? ' disabled' : ''}>Join queue${partyLen > 1 ? ` (${partyLen} players)` : ''}</button>`
+                  : '<span class="dim">Waiting for party leader to start the queue…</span>'}
+                ${!p?.shared ? '<button type="button" class="btn-ghost" data-qq="create-party">Party up</button>' : ''}
+                ${canNotify ? '<button type="button" class="btn-ghost btn-xs qq-notif" data-qq="notify">Enable desktop alerts</button>' : ''}
+              </div>`
+            : `<div class="acts qq-acts">${me.user
+                ? '<a class="btn" href="/account">Choose your player to queue</a>'
+                : `<a class="btn" href="${esc(loginUrl())}">Log in with Discord to queue</a>`}</div>`;
+
+        body = `${partyBar}
+          <div class="qq-prefs">
+            <fieldset>
+              <legend>Modes</legend>
+              <div class="pills">
+                ${[['default', 'Objective Default'], ['realism', 'Objective Realism']].map(([val, lbl]) =>
+                  `<label><input type="checkbox" data-qq-mode="${val}"${activeModes.includes(val) ? ' checked' : ''}${!canEdit ? ' disabled' : ''}><span>${lbl}</span></label>`).join('')}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Match sizes</legend>
+              <div class="pills">
+                ${[2, 3, 4, 5].map((s) => {
+                  const tooSmall = s < partyLen;
+                  return `<label${tooSmall ? ' title="Smaller than your current party"' : ''}><input type="checkbox" data-qq-size="${s}"${activeSizes.includes(s) && !tooSmall ? ' checked' : ''}${!canEdit || tooSmall ? ' disabled' : ''}><span>${s}v${s}</span></label>`;
+                }).join('')}
+              </div>
+            </fieldset>
+          </div>
+          ${searchBar}
+          ${actions}`;
+      }
+
+      box.innerHTML = `${header}${banners.join('')}${body}`;
+      syncTabTitle();
+    };
+
+    const applyQueue = (next) => {
+      const prev = Q;
+      Q = next;
+      if (next?.now) clockOffset = next.now - Math.floor(Date.now() / 1000);
+      handleQueueTransitions(prev, next);
+      drawQueue();
+      scheduleQueuePoll();
+    };
+
+    let qTimer = 0;
+    let qPolling = false;
+    const pollQueue = async () => {
+      if (qPolling || redirecting) return;
+      qPolling = true;
+      try { applyQueue(await api('queue')); } catch { /* retry next tick */ }
+      finally { qPolling = false; scheduleQueuePoll(); }
+    };
+    const scheduleQueuePoll = () => {
+      clearTimeout(qTimer);
+      if (redirecting) return;
+      const inMatch = Q?.match && (Q.match.status === 'ready' || Q.match.status === 'veto');
+      const active = inMatch || Q?.party?.queued || Q?.party?.shared;
+      if (document.hidden && !active) return;
+      const ms = inMatch ? 2000 : active ? 4000 : 15000;
+      qTimer = setTimeout(pollQueue, ms);
+    };
+
+    // Lightweight 500ms clock updater for countdown bars & search elapsed time (no DOM rebuild)
+    let expiredKick = 0;
+    setInterval(() => {
+      if (!Q || redirecting) return;
+      const now = srvNow();
+      let needPoll = false;
+      app.querySelectorAll('[data-cd-until]').forEach((el) => {
+        const rem = Math.max(0, Number(el.dataset.cdUntil) - now);
+        el.textContent = el.dataset.cdFmt === 'clock' ? fmtClock(rem) : `${rem}s`;
+        if (rem === 0) needPoll = true;
+      });
+      app.querySelectorAll('[data-cd-bar]').forEach((el) => {
+        const rem = Math.max(0, Number(el.dataset.cdBar) - now);
+        const max = Number(el.dataset.cdMax) || 45;
+        el.style.width = `${Math.min(100, Math.max(0, (rem / max) * 100))}%`;
+      });
+      app.querySelectorAll('[data-elapsed-since]').forEach((el) => {
+        el.textContent = fmtClock(now - Number(el.dataset.elapsedSince));
+      });
+      if (needPoll && Date.now() - expiredKick > 1500) {
+        expiredKick = Date.now();
+        pollQueue();
+      }
+    }, 500);
+
+    app.addEventListener('change', async (e) => {
+      const el = e.target;
+      if (!el.matches('[data-qq-mode], [data-qq-size]')) return;
+      const modes = [...app.querySelectorAll('[data-qq-mode]:checked')].map((i) => i.dataset.qqMode);
+      const sizes = [...app.querySelectorAll('[data-qq-size]:checked')].map((i) => Number(i.dataset.qqSize));
+      if (!modes.length || !sizes.length) {
+        el.checked = true;
+        return;
+      }
+      prefs = { modes, sizes };
+      savePrefs(prefs);
+      if (Q?.party) {
+        try { applyQueue(await api('queue/party', { action: 'prefs', modes, sizes })); }
+        catch (err) { showQqNotice(err.message, true); }
+      }
+    });
+
     app.addEventListener('click', async (e) => {
       const rm = e.target.closest('[data-rank-mode]');
       if (rm && lastData) {
         rankMode = rm.dataset.rankMode;
         drawList(lastData);
+        return;
+      }
+      const qb = e.target.closest('[data-qq]');
+      if (qb) {
+        const act = qb.dataset.qq;
+        if (act === 'dismiss-invite') {
+          inviteParty = '';
+          try { history.replaceState(null, '', '/mix'); } catch { /* ignore */ }
+          drawQueue();
+          return;
+        }
+        if (act === 'copy-party') {
+          const url = `${location.origin}/mix?party=${qb.dataset.code}`;
+          if (await copyText(url)) {
+            partyCopiedUntil = Date.now() + 3000;
+            const cEl = $('#qq-copied');
+            if (cEl) cEl.hidden = false;
+            setTimeout(() => { partyCopiedUntil = 0; const x = $('#qq-copied'); if (x) x.hidden = true; }, 3000);
+          } else showQqNotice(`Share this party link: ${url}`);
+          return;
+        }
+        if (act === 'notify') {
+          if (typeof Notification !== 'undefined') Notification.requestPermission().then(() => drawQueue()).catch(() => {});
+          return;
+        }
+        if (qb.disabled) return;
+        qb.disabled = true;
+        qqMsg = '';
+        try {
+          if (act === 'join') {
+            const modes = [...app.querySelectorAll('[data-qq-mode]:checked')].map((i) => i.dataset.qqMode);
+            const sizes = [...app.querySelectorAll('[data-qq-size]:checked')].map((i) => Number(i.dataset.qqSize));
+            if (modes.length && sizes.length) { prefs = { modes, sizes }; savePrefs(prefs); }
+            applyQueue(await api('queue/join', { modes: prefs.modes, sizes: prefs.sizes }));
+          } else if (act === 'leave') {
+            applyQueue(await api('queue/leave', {}));
+          } else if (act === 'pop') {
+            applyQueue(await api('queue/pop', { vote: qb.dataset.vote === '1' }));
+          } else if (act === 'create-party') {
+            applyQueue(await api('queue/party', { action: 'create', modes: prefs.modes, sizes: prefs.sizes }));
+          } else if (act === 'join-party') {
+            applyQueue(await api('queue/party', { action: 'join', code: qb.dataset.code }));
+          } else if (act === 'leave-party') {
+            applyQueue(await api('queue/party', { action: 'leave' }));
+          } else if (act === 'kick-party') {
+            applyQueue(await api('queue/party', { action: 'kick', user: Number(qb.dataset.u) }));
+          } else if (act === 'accept') {
+            applyQueue(await api('queue/accept', { match: qb.dataset.match, accept: true }));
+          } else if (act === 'decline') {
+            applyQueue(await api('queue/accept', { match: qb.dataset.match, accept: false }));
+          } else if (act === 'ban-map') {
+            applyQueue(await api('queue/veto', { match: qb.dataset.match, map: qb.dataset.map }));
+          } else if (act === 'pick-side') {
+            applyQueue(await api('queue/veto', { match: qb.dataset.match, side: qb.dataset.side }));
+          }
+        } catch (err) {
+          showQqNotice(err.message, true);
+        } finally {
+          if (qb.isConnected) qb.disabled = false;
+        }
         return;
       }
       const b = e.target.closest('[data-qjoin]');
@@ -319,9 +752,11 @@
       try { drawList(await api('mixes')); } catch { /* next tick */ }
       finally { loading = false; }
     };
-    await refresh();
+    await Promise.all([refresh(), pollQueue()]);
     setInterval(() => { if (!document.hidden) refresh(); }, 20000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { refresh(); pollQueue(); }
+    });
   }
 
   // ---------- /mix/<code> room page
@@ -636,9 +1071,27 @@
       const canJoinAny = (a.length < sideLimitVal && (!M.clan_a || myClanIds.has(M.clan_a.id)))
         || (b.length < sideLimitVal && (!M.clan_b || myClanIds.has(M.clan_b.id)));
 
+      const isQueue = M.source === 'queue';
+      const canSetServer = M.can_set_server ?? (M.is_host && M.state === 'started');
+
+      // Voice channels (Quick Queue matches, players/admin only)
+      let voiceHtml = '';
+      if (M.voice && M.state === 'started') {
+        const linkOf = (ch, side) => {
+          const href = ch.url || 'https://mohaa.org';
+          const mineCls = M.my_side === side ? ' is-my-voice' : '';
+          return `<a class="btn-ghost btn-xs${mineCls}" href="${esc(href)}" target="_blank" rel="noopener" title="${ch.url ? 'Open Discord voice channel' : 'Open MOHAA Discord'}">${VOICE} ${esc(ch.label)}</a>`;
+        };
+        voiceHtml = `<div class="mx-server-bar mx-voice-bar">
+          <span class="mx-srv-lbl">Voice:</span>
+          ${linkOf(M.voice.a, 'a')}
+          ${linkOf(M.voice.b, 'b')}
+        </div>`;
+      }
+
       // Server block (only for players/admin when not open)
       let serverHtml = '';
-      if (M.server && (M.server.addr || M.is_host)) {
+      if (M.server && (M.server.addr || canSetServer)) {
         const srv = M.server;
         const connectCmd = srv.addr ? `connect ${srv.addr}${srv.pass ? `; password ${srv.pass}` : ''}` : '';
         serverHtml = `<div class="mx-server-bar">
@@ -646,9 +1099,9 @@
             <button type="button" class="btn-ghost btn-xs" data-copy="${esc(srv.addr)}" title="Copy server address">${COPY} ${esc(srv.addr)}</button>
             ${srv.pass ? `<button type="button" class="btn-ghost btn-xs" data-copy="${esc(srv.pass)}" title="Copy password">${COPY} pass: ${esc(srv.pass)}</button>` : ''}
             <button type="button" class="btn-ghost btn-xs" data-copy="${esc(connectCmd)}" title="Copy console connect command">${COPY} /connect</button>` : '<span class="dim">No server set yet.</span>'}
-          ${M.is_host && M.state === 'started' ? `<button type="button" class="btn-ghost btn-xs" data-toggle="server">${srv.addr ? 'Edit server' : 'Set server'}</button>` : ''}
+          ${canSetServer ? `<button type="button" class="btn-ghost btn-xs" data-toggle="server">${srv.addr ? 'Edit server' : 'Set server'}</button>` : ''}
         </div>
-        ${M.is_host && M.state === 'started' && serverFormOpen ? `<form class="mx-inline-form" id="mx-server-form">
+        ${canSetServer && serverFormOpen ? `<form class="mx-inline-form" id="mx-server-form">
           <input class="input" name="addr" value="${esc(srv.addr)}" maxlength="80" placeholder="IP:port (e.g. 1.2.3.4:12203)" aria-label="Server address">
           <input class="input" name="pass" value="${esc(srv.pass)}" maxlength="64" placeholder="Password (optional)" aria-label="Server password">
           <button class="btn btn-xs" type="submit">Save</button>
@@ -715,7 +1168,7 @@
           headActs.push('<a class="btn" href="/account">Choose your player</a>');
         }
       }
-      if (M.is_host && M.state === 'started' && !M.score?.confirmed) {
+      if (M.is_host && !isQueue && M.state === 'started' && !M.score?.confirmed) {
         headActs.push('<button type="button" class="btn-ghost btn-xs" data-act="reopen" title="Back to lobby keeping teams and maps">Undo start</button>');
       }
       if (M.state === 'started' && leads && !M.cancel) {
@@ -751,7 +1204,9 @@
                 ${tRating != null && M.size !== 2 ? `<span class="mx-elo" title="${clan ? 'Clan ladder ELO' : 'Average Mix ELO'}">${ratingFmt(tRating)}</span>` : ''}
                 ${canClearClan ? `<button type="button" class="mx-clan-clear" data-act="clear-clan" data-side="${side}" title="Switch back to Mix team">✕</button>` : ''}
               </h2>
-              <div class="mx-map">Map: ${canPickMap ? mapSelectHtml(side, curMap) : `<span>${esc(curMap || 'No map')}</span>`}</div>
+              <div class="mx-map">${isQueue
+                ? `Starts: <span class="mx-side-tag is-${(side === 'a' ? (M.side_a === 'axis' ? 'axis' : 'allies') : (M.side_a === 'axis' ? 'allies' : 'axis'))}">${side === 'a' ? (M.side_a === 'axis' ? 'Axis' : 'Allies') : (M.side_a === 'axis' ? 'Allies' : 'Axis')}</span>`
+                : `Map: ${canPickMap ? mapSelectHtml(side, curMap) : `<span>${esc(curMap || 'No map')}</span>`}`}</div>
             </div>
             ${!open
               ? `<div class="mx-team-score">${scVal != null ? `<b>${scVal}</b>${outcome ? ` <em class="is-${outcome}">${outcome === 'win' ? 'Win' : outcome === 'loss' ? 'Loss' : 'Draw'}</em>` : ' <small class="dim">pending</small>'}${M.state === 'done' && pts != null ? ` ${fmtDelta(pts)}` : ''}` : '<span class="dim">TBD</span>'}</div>`
@@ -787,12 +1242,14 @@
                   <option value="realism"${M.mode === 'realism' ? ' selected' : ''}>Objective Realism</option>
                 </select></span>`
               : `<span>${esc(countText)}</span><span>${esc(M.mode_label)}</span>`}
+              ${isQueue ? `<span>BO1 · First to 13</span><span>Map: <strong>${esc(M.map_a)}</strong></span>` : ''}
               ${hasClan && M.ladder ? `<span>Ladder: <a href="${cbUrl.ladder(M.ladder.id)}">${esc(M.ladder.name)}</a></span>` : ''}
               ${statusLabel ? `<span class="mx-status is-${M.state}">${statusLabel}</span>` : ''}
             </div>
           </div>
           ${headActs.length ? `<div class="acts">${headActs.join('')}</div>` : ''}
         </div>
+        ${voiceHtml}
         ${serverHtml}
         ${doneNote}
       </section>

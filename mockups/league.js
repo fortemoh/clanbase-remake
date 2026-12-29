@@ -199,8 +199,10 @@
     }
 
     // Mix badge + Challenge a clan at the top of Competitions
-    if (me.user.mixes) {
-      document.getElementById('side-mix')?.insertAdjacentHTML('beforeend', ` <span class="me-dot always" title="Open mixes">${me.user.mixes}</span>`);
+    const mixCount = (me.user.mixes || 0) + (me.user.queue || 0);
+    if (mixCount) {
+      const tip = [me.user.queue ? `${me.user.queue} in queue` : '', me.user.mixes ? `${me.user.mixes} open` : ''].filter(Boolean).join(', ');
+      document.getElementById('side-mix')?.insertAdjacentHTML('beforeend', ` <span class="me-dot always" title="${tip}">${mixCount}</span>`);
     }
     if (me.clans.some((k) => k.leader && k.lids.length)) {
       document.getElementById('side-comp')?.insertAdjacentHTML('afterbegin',
