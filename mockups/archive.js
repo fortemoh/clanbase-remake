@@ -322,15 +322,126 @@
       l.matches ? num(l.matches) : '<span class="dim">0</span>', l.snaps ? num(l.snaps) : '<span class="dim">0</span>',
     ]), 'compact ladder-list');
     // Everything in one list, by region; in a region the ones first left out (more) after the others
-    app.querySelector('[data-pane="ladders"] .list').innerHTML = ladderTable(idx.ladders.filter((l) => l.kind === 'ladder')
+    const mixLaddersHtml = game === 'aa' ? `<h3 class="sec-h" style="margin-top:0">Mix player ladders</h3>${table(
+      [{ h: 'Ladder' }, { h: 'Type', hide: 'xs' }, { h: 'Match size', hide: 'sm' }, { h: 'Status', cls: 'c' }],
+      [
+        [`${gi('aa')}${ladderA('mix-default', 'Objective Default Mix')}`, 'Players (Mix ELO)', '2on2 – 6on6', '<span class="now">Open</span>'],
+        [`${gi('aa')}${ladderA('mix-realism', 'Objective Realism Mix')}`, 'Players (Mix ELO)', '2on2 – 6on6', '<span class="now">Open</span>'],
+      ], 'compact ladder-list')}<h3 class="sec-h">Clan ladders</h3>` : '';
+    app.querySelector('[data-pane="ladders"] .list').innerHTML = mixLaddersHtml + ladderTable(idx.ladders.filter((l) => l.kind === 'ladder')
       .sort((a, b) => regionKey(a).localeCompare(regionKey(b)) || (a.more || 0) - (b.more || 0) || byMatches(a, b)));
     cupsPane();
     wireTabs(tabs, (cur) => window.cbMarkList?.(game, cur));
   }
 
+  // ---------- player mix ladder (Objective Default Mix & Objective Realism Mix)
+  async function mixLadderPage(mode) {
+    setGame('aa');
+    const R = await live(`mix-ladders/${mode}`);
+    if (!R) return fail('Ladder');
+    const L = R.ladder;
+    const otherMode = mode === 'realism' ? 'default' : 'realism';
+    const otherLabel = otherMode === 'realism' ? 'Realism Mix' : 'Default Mix';
+    document.title = `ClanBase — ${L.name}`;
+    const defs = [['ranking', 'Ranking', R.totals.players], ['matches', 'Matches', R.totals.matches], ['rules', 'Info & rules']];
+
+    app.innerHTML = `${frame({
+      actions: `<a class="btn-ghost" href="${cbUrl.ladder(`mix-${otherMode}`)}">${otherLabel}</a><a class="btn" href="/mix">Play Mix</a>`,
+      crumbs: `${crumbsBase} › <a href="${homeUrl('aa')}#ladders">Ladders</a> › <span>${esc(L.name)}</span>`,
+      title: `<h1>${icon}${esc(L.name)}</h1>`,
+      sub: ['Player ladder', L.mode_label, '2on2–6on6', plural(R.totals.players, 'player')],
+      tabs: tabsNav(defs),
+    })}
+      <section data-pane="ranking"><div id="ranking"></div></section>
+      <section data-pane="matches"><div id="matches"></div></section>
+      <section data-pane="rules">${kv([
+        ['Type', `Individual player ladder (${esc(L.mode_label)})`],
+        ['Eligible matches', 'Finished 2v2–6v6 Mix vs Mix and Mix vs Clan matches (1v1 is unranked; Clan vs Clan counts on clan ladders only).'],
+        ['Rating', 'Starts at 1.000 · ELO K = 40 (±20 for equal teams, up to ±40). Team strength is the average Mix ELO of its players.'],
+        ['Quick Queue', 'Blind matchmaking (2v2–5v5), BO1 First to 13, 7-map veto (Team A bans 2, Team B bans 3, Team A makes the final ban, Team B picks starting side).'],
+        ['Map pool', L.maps?.length && esc(L.maps.join(', '))],
+      ])}<p style="margin-top:14px"><a class="btn" href="/mix">Join Quick Queue or create a mix »</a></p></section>`;
+
+    // Ranking tab
+    const rEl = app.querySelector('#ranking');
+    const ranked = (R.players || []).map((p, i) => [p, i + 1]);
+    if (!ranked.length) {
+      rEl.innerHTML = `${note(`No players are ranked on the ${esc(L.name)} ladder yet. Finish a ranked 2v2+ mix to appear here.`)}<p style="margin-top:12px"><a class="btn" href="/mix">Go to Mix »</a></p>`;
+    } else {
+      rEl.innerHTML = '<div class="toolbar"><input class="input" type="search" placeholder="Find a player…" aria-label="Find a player"><span class="r dim count"></span></div><div class="list"></div>';
+      const input = rEl.querySelector('.input');
+      const cols = [
+        { h: 'Rank', cls: 'c rk' }, { h: 'Player' }, { h: 'Rating', cls: 'num' },
+        { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' }, { h: 'Streak', cls: 'num', hide: 'xs' },
+      ];
+      const drawRank = () => {
+        const shown = filterRows(ranked, input.value, ([p]) => [p.nick, p.country]);
+        rEl.querySelector('.count').textContent = plural(shown.length, 'player');
+        paged(rEl.querySelector('.list'), cols, shown, { per: 50, cls: 'compact', empty: 'No player matches that.', render: ([p, pos]) => ({
+          cls: pos <= 3 ? `r${pos}` : '',
+          cells: [
+            `<span class="rank-cell">${place(pos, false)}</span>`,
+            `<span class="clan-cell">${flag(p.country)}<a href="${cbUrl.player(p.player)}">${esc(p.nick)}</a></span>`,
+            `<span class="rating">${rating(p.rating)}</span>`,
+            `<span class="rec">${wld(p.w, p.l, p.d)}</span>`,
+            pct(p.w, p.l, p.d),
+            streak(p.streak),
+          ],
+        }) });
+      };
+      input.addEventListener('input', debounce(drawRank));
+      drawRank();
+    }
+
+    // Matches tab
+    const drawMatches = () => {
+      const mEl = app.querySelector('#matches');
+      const list = R.matches || [];
+      if (!list.length) {
+        mEl.innerHTML = note(`No ranked ${esc(L.mode_label)} mixes finished yet.`);
+        return;
+      }
+      mEl.innerHTML = '<div class="toolbar"><input class="input" type="search" placeholder="Find a player, clan or map…" aria-label="Find a match"><span class="r dim count"></span></div><div class="list"></div>';
+      const input = mEl.querySelector('.input');
+      const sideHtml = (clan, team) => (clan
+        ? `<span class="clan-cell">${clanFlag(clan.id, clan.country)}${clanA(clan.id, clan.name)}</span>`
+        : team.map((p) => `<a href="${cbUrl.player(p.player)}">${esc(p.nick)}</a>`).join(', ') || '<span class="dim">Mix</span>');
+      const fmtPts = (d) => (d == null ? '' : `<span class="mx-delta ${d >= 0 ? 'up' : 'dn'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}</span>`);
+      const mCols = [{ h: 'Date' }, { h: 'Teams', cls: 'name' }, { h: 'Score', cls: 'c' }, { h: 'Maps', hide: 'sm' }];
+      const draw = () => {
+        const shown = filterRows(list, input.value, (m) => [
+          m.name, m.map_a, m.map_b, m.clan_a?.name, m.clan_b?.name,
+          ...m.team_a.map((p) => p.nick), ...m.team_b.map((p) => p.nick),
+        ]);
+        mEl.querySelector('.count').textContent = plural(shown.length, 'match', 'matches');
+        paged(mEl.querySelector('.list'), mCols, shown, { per: 30, cls: 'compact', empty: 'No match matches that.', render: (m) => {
+          const maps = [m.map_a, m.map_b].filter(Boolean).join(' / ');
+          const sz = m.team_a.length && m.team_b.length ? `${m.team_a.length}v${m.team_b.length}` : m.size ? `${m.size / 2}v${m.size / 2}` : '';
+          const tag = m.source === 'queue' ? `Quick ${sz}` : sz;
+          const wonA = m.score_a > m.score_b, wonB = m.score_b > m.score_a;
+          return [
+            `${day(stamp(m.updated))}${tag ? `<br><span class="dim">${esc(tag)}</span>` : ''}`,
+            `<span${wonA ? ' class="won"' : ''}>${sideHtml(m.clan_a, m.team_a)}</span> <span class="dim">vs</span> <span${wonB ? ' class="won"' : ''}>${sideHtml(m.clan_b, m.team_b)}</span>`,
+            `<a class="score" href="${cbUrl.mix(m.code)}">${m.score_a}–${m.score_b}</a>${m.points_a != null ? `<br>${fmtPts(m.points_a)} <span class="dim">/</span> ${fmtPts(m.points_b)}` : ''}`,
+            esc(maps || '—'),
+          ];
+        } });
+      };
+      input.addEventListener('input', debounce(draw));
+      draw();
+    };
+
+    let matchesDrawn = false;
+    wireTabs(defs, (cur) => {
+      if (cur === 'matches' && !matchesDrawn) { matchesDrawn = true; drawMatches(); }
+    });
+  }
+
   // ---------- ladder or cup
   async function ladderPage() {
-    const id = Number(params.get('id'));
+    const rawId = params.get('id') || '';
+    if (rawId === 'mix-default' || rawId === 'mix-realism') return mixLadderPage(rawId.slice(4));
+    const id = Number(rawId);
     let L;
     try { L = await get(`l/${id}.json`); } catch { return fail('Ladder'); }
     if (L.merged_into) { location.replace(`${cbUrl.ladder(L.merged_into)}${location.hash}`); return; } // tools/merge_ladders.py
@@ -1004,9 +1115,16 @@
   // clans: [{cid, clan, nick, first, last, leads}], without dates for one they are only in here.
   // The clans they put away (hidden) are in a section of their own at the end, folded in.
   // edit: (clan) => [a pen to go after the name, buttons], while the page is edited
-  async function playerBoxes({ nick, clans, edit }) {
+  async function playerBoxes({ nick, clans, edit, mixLadders }) {
     const { countries = [], clans: facts = {} } = await window.cbFetch(window.cbDataUrl('clan-facts.json', '/')).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); // backend/extract.mjs
     const year = (d) => (d || '').slice(0, 4), till = (y) => (y > '2025' ? 'now' : y), span = (a, b) => (till(a) === till(b) ? till(a) : `${a}–${till(b)}`); // (Forte's own list is of today; the last cup was in 2025)
+
+    const mixBox = mixLadders?.length ? `<div class="player-mix">${table(
+      [{ h: 'Mix ladders', cls: 'clans-h' }, { h: 'Rank', cls: 'c rk' }, { h: 'Rating', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Win %', cls: 'num', hide: 'sm' }, { h: 'Streak', cls: 'num', hide: 'xs' }],
+      mixLadders.map((l) => ({
+        cls: l.rank <= 3 ? `r${l.rank}` : '',
+        cells: [`${gi('aa')}${ladderA(l.id, l.name)}`, `<span class="rank-cell">${place(l.rank, false)}</span>`, `<span class="rating">${rating(l.rating)}</span>`, `<span class="rec">${wld(l.w, l.l, l.d)}</span>`, pct(l.w, l.l, l.d), streak(l.streak)],
+      })), 'compact')}</div>` : '';
 
     // The ones of today first, then the latest
     const rows = (list) => [...list].sort((a, b) => (year(b.last) || '9999').localeCompare(year(a.last) || '9999') || (year(b.first) || '9999').localeCompare(year(a.first) || '9999') || String(a.clan).localeCompare(b.clan))
@@ -1016,7 +1134,7 @@
         [...played].map((g) => gi(g === 's' ? 'sh' : 'aa')).join(''), c.first ? span(year(c.first), year(c.last)) : 'now', ...(edit ? [out] : [])]; });
     const clanList = (list, head) => table([{ h: head ? `Clans <small>${list.length}</small>` : 'Clan', cls: head ? 'clans-h' : '' }, { h: 'Name', cls: 'name' }, { h: 'Game', cls: 'game', hide: 'xs' }, { h: 'Years', cls: 'years', hide: edit && 'xs' }, ...(edit ? [{ h: '', cls: 'num' }] : [])], rows(list), 'compact theirs');
     const shown = clans.filter((c) => !c.hidden), away = clans.filter((c) => c.hidden);
-    return `${shown.length ? `<div class="player-clans">${clanList(shown, true)}</div>` : ''}
+    return `${mixBox}${shown.length ? `<div class="player-clans">${clanList(shown, true)}</div>` : ''}
       ${away.length ? `<details class="were"${edit ? ' open' : ''}><summary class="sec-h">Hidden clans <small>${away.length}</small></summary>${clanList(away)}</details>` : ''}`;
   }
   // Your own page, or with `player` any, for the admin: `old` when nobody has it
@@ -1079,7 +1197,7 @@
     const admin = !!me?.user?.owner, mine = me?.user?.id === R.user.id, editor = (admin || (mine && clans.length)) && clanEditor(id, nick, clans, R, admin);
     const draw = async (editing = false) => {
       const land = landNow(id, country);
-      const boxes = await playerBoxes({ nick, edit: editing ? editor.edit : null, clans: clans.map((c) => ({ ...c, nick: R.names?.[c.cid], hidden: R.hidden?.includes(Number(c.cid)) })) });
+      const boxes = await playerBoxes({ nick, edit: editing ? editor.edit : null, mixLadders: R.mix_ladders, clans: clans.map((c) => ({ ...c, nick: R.names?.[c.cid], hidden: R.hidden?.includes(Number(c.cid)) })) });
       app.innerHTML = `${frame({
         actions: (editor ? editButton(editing) : '') + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : `${admin ? renameAny : ''}${writeTo(me, R.user)}`),
         crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,
@@ -1130,7 +1248,7 @@
     const draw = async (editing = false, showingLog = false) => {
       const land = landNow(id, P.country);
       const boxes = showingLog ? `<h3 class="sec-h">Joined and left, ${log[log.length - 1][0].slice(0, 4)}–${log[0][0].slice(0, 4)}</h3>${logBox('Find a clan…')}`
-        : await playerBoxes({ nick, edit: editing ? editor.edit : null, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c), hidden: back?.hidden?.includes(Number(c.cid)) })) });
+        : await playerBoxes({ nick, edit: editing ? editor.edit : null, mixLadders: back?.mix_ladders, clans: clans.map((c) => ({ ...c, nick: back?.names?.[c.cid] || c.nick, leads: leads(c), hidden: back?.hidden?.includes(Number(c.cid)) })) });
       app.innerHTML = `${frame({
         actions: youtube(id) + (log.length ? `<button class="${showingLog ? 'btn' : 'btn-ghost'}" id="toggle-log" aria-pressed="${showingLog}">Log</button>` : '') + (editor ? editButton(editing) : '') + (mine ? '<button class="btn-ghost" id="rename">Change nick</button>' : (viewer?.user?.owner ? renameAny : '') + (invite ? '<button class="btn" id="invite">Invite</button>' : claim) + writeTo(viewer, back?.user)),
         crumbs: `<a href="/">Home</a> › <a href="/search">Clans &amp; players</a> › <span>${esc(nick)}</span>`,

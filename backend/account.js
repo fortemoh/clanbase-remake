@@ -204,7 +204,7 @@ export async function player(c) {
   if (!fresh && !PLAYER_ID.test(id)) fail('Unknown player.', 404);
   // Who has it, as part of the other questions, so they all go to the database at once: it can be far away
   const who = fresh ? '?' : '(SELECT x.user_id FROM claims x JOIN users u ON u.id = x.user_id WHERE x.player_id = ? AND u.banned = 0)', key = fresh ? Number(fresh[1]) : id;
-  const [u, former, renamed, plays, added, called, heirs, pages, hidden] = await Promise.all([
+  const [u, former, renamed, plays, added, called, heirs, pages, hidden, mixRanks] = await Promise.all([
     c.db.one(`SELECT id, nick, country, coalesce((SELECT at FROM visits WHERE user_id = users.id), created) AS seen, ${fresh ? '(SELECT player_id FROM claims WHERE user_id = users.id ORDER BY created, player_id LIMIT 1)' : 'NULL'} AS old FROM users WHERE id = ${who} AND banned = 0${fresh ? ' AND ready = 1' : ''}`, key),
     // The old clans they are no longer in: their page leaves those out
     fresh ? [] : c.db.all('SELECT clan_id FROM former WHERE player = ?', id),
@@ -216,6 +216,16 @@ export async function player(c) {
     fresh ? [] : c.db.all('SELECT clan_id FROM heirs WHERE player = ?', id),
     fresh ? [] : c.db.all(`SELECT player_id FROM claims WHERE user_id = ${who} ORDER BY created, player_id`, id),
     c.db.all(`SELECT DISTINCT clan_id FROM hidden WHERE player IN (?, 'user:' || ${who}) OR player IN (SELECT player_id FROM claims WHERE user_id = ${who})`, id, key, key),
+    c.db.all(`SELECT r.mode, r.rating, r.w, r.l, r.d, r.streak,
+        1 + (SELECT count(*) FROM mix_ratings r2 JOIN users u2 ON u2.id = r2.user_id
+          WHERE r2.mode = r.mode AND u2.banned = 0 AND (r2.w + r2.l + r2.d) > 0
+            AND (r2.rating > r.rating
+              OR (r2.rating = r.rating AND r2.w > r.w)
+              OR (r2.rating = r.rating AND r2.w = r.w AND r2.l < r.l)
+              OR (r2.rating = r.rating AND r2.w = r.w AND r2.l = r.l AND lower(u2.nick) < lower(u.nick)))) AS rank
+      FROM mix_ratings r JOIN users u ON u.id = r.user_id
+      WHERE r.user_id = ${who} AND u.banned = 0 AND (r.w + r.l + r.d) > 0
+      ORDER BY r.mode ASC`, key),
   ]);
   if (pages.length && pages[0].player_id !== id) return { moved: pages[0].player_id };
   const others = pages.slice(1).map((p) => p.player_id), marks = others.map(() => '?');
@@ -230,6 +240,11 @@ export async function player(c) {
     leads: heirs.map((h) => h.clan_id), // made leader there, without an account yet
     hidden: hidden.map((h) => h.clan_id), // put away on their page
     nick: (!u && called?.nick) || undefined, // what the admin calls them, until the page is someone's
+    mix_ladders: mixRanks.length ? mixRanks.map((r) => ({
+      mode: r.mode, id: `mix-${r.mode}`,
+      name: r.mode === 'realism' ? 'Objective Realism Mix' : 'Objective Default Mix',
+      rank: r.rank, rating: r.rating, w: r.w, l: r.l, d: r.d, streak: r.streak,
+    })) : undefined,
   };
 }
 

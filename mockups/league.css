@@ -387,6 +387,8 @@ button.qq-map.is-pick:hover small { color: var(--loss); }
 .mx-vs-tag { color: #ececf0; font-weight: bold; }
 .mx-rank-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 0 8px; }
 .mx-rank-head .sec-h { margin: 0; }
+.mx-ladder-link { font-size: 11.5px; white-space: nowrap; }
+.player-mix { margin-bottom: 18px; }
 .mx-rank-head .seg button { padding: 4px 10px; border: 0; background: #18181b; color: var(--muted); font: 11px/1.3 var(--font); cursor: pointer; }
 .mx-rank-head .seg button + button { border-left: 1px solid #3a3a40; }
 .mx-rank-head .seg button:hover { color: #fff; }

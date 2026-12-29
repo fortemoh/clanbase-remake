@@ -345,6 +345,7 @@ CREATE TABLE mix_ratings (
   w INTEGER NOT NULL DEFAULT 0,
   l INTEGER NOT NULL DEFAULT 0,
   d INTEGER NOT NULL DEFAULT 0,
+  streak INTEGER NOT NULL DEFAULT 0,   -- positive: win streak, negative: loss streak
   PRIMARY KEY (user_id, mode)
 );
 CREATE INDEX mix_ratings_mode ON mix_ratings(mode, rating DESC);

@@ -91,6 +91,13 @@ const PAGES = {
     ]];
   },
   async ladder(c, id) {
+    if (id === 'mix-default' || id === 'mix-realism') {
+      const L = await mix.ladder(c, id.slice(4));
+      return [L.ladder.name, [
+        dots('Allied Assault', 'Player ladder', 'open now', count(L.totals.matches, 'match', 'matches')),
+        ...L.players.slice(0, 5).map((p, i) => `${i + 1}. ${p.nick} (${p.rating.toLocaleString('de-DE')})`),
+      ]];
+    }
     let L = await archiveData(c, `l/${Number(id)}.json`);
     if (L?.merged_into) L = await archiveData(c, `l/${L.merged_into}.json`);
     if (!L) return null;

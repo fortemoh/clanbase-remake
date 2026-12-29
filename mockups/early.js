@@ -8,7 +8,7 @@
   const PAGES = {
     clan: (id, n) => [[...(n < 1e7 ? [`c/${n % 500}.json`] : []), 'ladders.json'], [`clans/${n}`]], // from 10,000,000 up: new here
     player: (id, n) => [id[0] === 'u' ? [] : [`p/${n % 200}.json`], [`player?id=${{ p: 'pid', u: 'user' }[id[0]] || 'hid'}:${n}`]],
-    ladder: (id, n) => [[`l/${n}.json`], open.includes(n) ? [`ladders/${n}`] : []],
+    ladder: (id, n) => (/^mix-(default|realism)$/.test(id) ? [[], [`mix-ladders/${id.slice(4)}`]] : [[`l/${n}.json`], open.includes(n) ? [`ladders/${n}`] : []]),
     match: (id, n) => [[`m/${n % 1000}.json`], []],
     thread: (id) => [/^[1-9]/.test(id) ? [] : [`forum/${id}.json`], [`thread?id=${id}`]], // started here, or ClanBase's own
     forum: (id) => [[id ? 'forum-index-sh.json' : 'forum-index.json'], [`forum?game=${id ? 'sh' : 'aa'}`]],

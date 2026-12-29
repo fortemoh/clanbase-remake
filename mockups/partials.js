@@ -77,7 +77,7 @@
   const on = (yes) => (yes ? ' class="active"' : '');
   const find = ['clan', 'player'].includes(page) || ['clan', 'player', 'search'].includes(arch);
   const gameActive = ['ladder', 'match', 'archive'].includes(page) && !find && !['forum', 'thread'].includes(arch);
-  const curLadder = arch === 'ladder' ? Number(qs.get('id')) : null;
+  const curLadder = arch === 'ladder' ? (qs.get('id') || '') : '';
   const asked = qs.get('game') === 'sh' ? 'sh' : 'aa'; // archive.js calls cbSetGame once it knows better
 
   // The CB emblem, redrawn after the original: a bevelled gold ring with three curved spikes, a small ring inside, open on
@@ -159,9 +159,9 @@
   // Each links to its page, with its main (Objective) ladders, all of them and its cups.
   const games = [
     { key: 'aa', icon: `${img}mohaa.svg`, name: 'Allied Assault', href: cbUrl.game('aa'),
-      ladders: [[560, 'Default'], [595, 'Realism']] },
+      ladders: [[560, 'Default', 'Objective '], [595, 'Realism', 'Objective '], ['mix-default', 'Mix Default'], ['mix-realism', 'Mix Realism']] },
     { key: 'sh', icon: `${img}mohaa-spearhead.svg`, name: 'Spearhead', href: cbUrl.game('sh'),
-      ladders: [[766, 'Default'], [902, 'Realism']] },
+      ladders: [[766, 'Default', 'Objective '], [902, 'Realism', 'Objective ']] },
   ];
   const goSearch = `onsubmit="location.href=cbUrl.search(this.q.value);return false"`;
 
@@ -201,8 +201,8 @@
               <a href="${g.href}" data-game="${g.key}"${on(gameActive && g.key === asked)}>
                 <img class="gicon" src="${g.icon}" alt="">${g.name}
               </a>
-              <div class="sub">${g.ladders.map(([id, l]) =>
-                `<a href="${cbUrl.ladder(id)}"${id === curLadder ? ' class="on"' : ''}><span class="lg">Objective </span>${l}</a>`).join('')}<a class="lg" data-list="${g.key} ladders" href="${g.href}#ladders">All ladders</a><a data-list="${g.key} cups" href="${g.href}#cups">Cups</a></div>`).join('')}
+              <div class="sub">${g.ladders.map(([id, l, pre = '']) =>
+                `<a href="${cbUrl.ladder(id)}"${String(id) === curLadder ? ' class="on"' : ''}>${pre ? `<span class="lg">${pre}</span>` : ''}${l}</a>`).join('')}<a class="lg" data-list="${g.key} ladders" href="${g.href}#ladders">All ladders</a><a data-list="${g.key} cups" href="${g.href}#cups">Cups</a></div>`).join('')}
           </div>
         </div>
       </section>

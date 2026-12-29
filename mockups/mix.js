@@ -262,27 +262,30 @@
     let rankMode = null;
 
     const rankingsHtml = (rankings) => {
-      if (!rankings) return '';
-      const def = rankings.default || [], real = rankings.realism || [];
-      if (!def.length && !real.length) return '';
-      if (!rankMode) rankMode = def.length ? 'default' : 'realism';
+      const def = rankings?.default || [], real = rankings?.realism || [];
+      if (!rankMode) rankMode = def.length || !real.length ? 'default' : 'realism';
       const rows = rankMode === 'realism' ? real : def;
+      const pctOf = (p) => { const n = (p.w || 0) + (p.l || 0) + (p.d || 0); return n ? `${Math.round((100 * (p.w || 0)) / n)}%` : '—'; };
+      const streakOf = (s) => (s > 0 ? `<span class="streak w">${s}W</span>` : s < 0 ? `<span class="streak l">${-s}L</span>` : '<span class="dim">–</span>');
       return `<div class="mx-rank-head">
-          <h3 class="sec-h">Mix rankings</h3>
+          <h3 class="sec-h">Mix player ladders</h3>
           <span class="seg">
             <button type="button" class="${rankMode === 'default' ? 'on' : ''}" data-rank-mode="default">Objective Default</button>
             <button type="button" class="${rankMode === 'realism' ? 'on' : ''}" data-rank-mode="realism">Objective Realism</button>
           </span>
+          <a class="mx-ladder-link" href="${cbUrl.ladder(`mix-${rankMode}`)}">Full ${esc(shortMode(rankMode))} ladder »</a>
         </div>
         ${rows.length ? `<div class="tbl-wrap"><table class="tbl compact mx-ranks">
-          <thead><tr><th class="c rk">Rank</th><th>Player</th><th class="num">Rating</th><th class="c">W–L–D</th></tr></thead>
+          <thead><tr><th class="c rk">Rank</th><th>Player</th><th class="num">Rating</th><th class="c">W–L–D</th><th class="num hide-sm">Win %</th><th class="num hide-xs">Streak</th></tr></thead>
           <tbody>${rows.map((p, i) => `<tr${i < 3 ? ` class="r${i + 1}"` : ''}>
             <td class="c rk"><span class="rank-n">${i + 1}</span></td>
             <td><span class="clan-cell">${flag(p.country)}<a href="${cbUrl.player(p.player)}">${esc(p.nick)}</a></span></td>
             <td class="num"><span class="rating">${ratingFmt(p.rating)}</span></td>
             <td class="c"><span class="rec">${p.w}–${p.l}–${p.d}</span></td>
+            <td class="num hide-sm">${pctOf(p)}</td>
+            <td class="num hide-xs">${streakOf(p.streak)}</td>
           </tr>`).join('')}</tbody>
-        </table></div>` : `<p class="arch-note">No ranked ${esc(shortMode(rankMode))} mixes finished yet.</p>`}`;
+        </table></div>` : `<p class="arch-note">No ranked ${esc(shortMode(rankMode))} mixes finished yet. <a href="${cbUrl.ladder(`mix-${rankMode}`)}">Open ${esc(shortMode(rankMode))} Mix ladder »</a></p>`}`;
     };
 
     const drawList = (data) => {
@@ -1230,8 +1233,9 @@
         </section>`;
       };
 
+      const hasMixSide = !(M.clan_a && M.clan_b);
       const doneNote = M.state === 'done' && M.score
-        ? `<p class="mx-subnote">Final score confirmed by ${esc(M.score.by_nick)} &amp; ${esc(M.score.confirmed_nick)}.${M.war_id ? ` <a href="${cbUrl.war(M.war_id)}">View ladder war »</a>` : M.points_a == null ? ' Unranked (1v1).' : ''}</p>`
+        ? `<p class="mx-subnote">Final score confirmed by ${esc(M.score.by_nick)} &amp; ${esc(M.score.confirmed_nick)}.${M.war_id ? ` <a href="${cbUrl.war(M.war_id)}">View ladder war »</a>` : ''}${hasMixSide && M.points_a != null ? ` <a href="${cbUrl.ladder(`mix-${M.mode}`)}">View ${esc(shortMode(M.mode))} Mix ladder »</a>` : ''}${!M.war_id && M.points_a == null ? ' Unranked (1v1).' : ''}</p>`
         : M.state === 'cancelled' ? '<p class="mx-subnote">Both teams cancelled this mix.</p>' : '';
 
       board.innerHTML = `<section class="mx-head">
@@ -1258,6 +1262,7 @@
               : `<span>${esc(countText)}</span><span>${esc(M.mode_label)}</span>`}
               ${isQueue ? `<span>BO1 · First to 13</span><span>Map: <strong>${esc(M.map_a)}</strong></span>` : ''}
               ${hasClan && M.ladder ? `<span>Ladder: <a href="${cbUrl.ladder(M.ladder.id)}">${esc(M.ladder.name)}</a></span>` : ''}
+              ${hasMixSide && M.size !== 2 ? `<span>Mix ladder: <a href="${cbUrl.ladder(`mix-${M.mode}`)}">${esc(shortMode(M.mode))} Mix</a></span>` : ''}
               ${statusLabel ? `<span class="mx-status is-${M.state}">${statusLabel}</span>` : ''}
             </div>
           </div>

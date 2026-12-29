@@ -17,6 +17,10 @@ export const MODES = {
   default: 'Objective Default',
   realism: 'Objective Realism',
 };
+export const MIX_LADDERS = {
+  default: { id: 'mix-default', mode: 'default', name: 'Objective Default Mix' },
+  realism: { id: 'mix-realism', mode: 'realism', name: 'Objective Realism Mix' },
+};
 export const STANDARD_MAPS = ['V2 Rocket Facility', 'The Bridge', 'The Hunt', 'VSUK Abbey', 'Harbor', 'St. Renan', 'Church Final'];
 export const MORE_MAPS = [];
 const ALL_MAPS = new Set([...STANDARD_MAPS, ...MORE_MAPS]);
@@ -329,13 +333,13 @@ async function serialize(c, mix) {
   };
 }
 
-// ---------- list & show
+// ---------- list, ladder & show
 export async function list(c) {
-  const rankQuery = `SELECT r.user_id AS id, r.rating, r.w, r.l, r.d, u.nick, u.country,
+  const rankQuery = `SELECT r.user_id AS id, r.rating, r.w, r.l, r.d, r.streak, u.nick, u.country,
       (SELECT player_id FROM claims WHERE user_id = u.id ORDER BY created, player_id LIMIT 1) AS player
     FROM mix_ratings r JOIN users u ON u.id = r.user_id
     WHERE r.mode = ? AND u.banned = 0 AND (r.w + r.l + r.d) > 0
-    ORDER BY r.rating DESC, r.w DESC, u.nick COLLATE NOCASE LIMIT 50`;
+    ORDER BY r.rating DESC, r.w DESC, r.l ASC, u.nick COLLATE NOCASE LIMIT 50`;
   const [rows, recent, rankDef, rankReal] = await Promise.all([
     c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.status, x.host_id, x.map_a, x.map_b, x.source, x.side_a, x.started_at, x.updated, u.nick AS host_nick,
         x.clan_a, ca.name AS clan_a_name, ca.country AS clan_a_country,
@@ -383,6 +387,54 @@ export async function list(c) {
     recent: recent.map(pack),
     rankings: { default: packRank(rankDef), realism: packRank(rankReal) },
     modes: MODES,
+  };
+}
+
+export async function ladder(c, rawMode) {
+  const mode = String(rawMode || '').toLowerCase();
+  if (!Object.hasOwn(MIX_LADDERS, mode)) fail('Ladder not found.', 404);
+  const [players, matches, totalRow] = await Promise.all([
+    c.db.all(`SELECT r.user_id AS id, r.rating, r.w, r.l, r.d, r.streak, u.nick, u.country,
+        (SELECT player_id FROM claims WHERE user_id = u.id ORDER BY created, player_id LIMIT 1) AS player
+      FROM mix_ratings r JOIN users u ON u.id = r.user_id
+      WHERE r.mode = ? AND u.banned = 0 AND (r.w + r.l + r.d) > 0
+      ORDER BY r.rating DESC, r.w DESC, r.l ASC, u.nick COLLATE NOCASE LIMIT 1000`, mode),
+    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.source, x.map_a, x.map_b, x.side_a, x.score_a, x.score_b,
+        x.points_a, x.points_b, x.war_id, x.started_at, x.updated,
+        x.clan_a, ca.name AS clan_a_name, ca.country AS clan_a_country,
+        x.clan_b, cb.name AS clan_b_name, cb.country AS clan_b_country
+      FROM mixes x LEFT JOIN clans ca ON ca.id = x.clan_a LEFT JOIN clans cb ON cb.id = x.clan_b
+      WHERE x.status = 'done' AND x.mode = ? AND x.points_a IS NOT NULL AND NOT (x.clan_a IS NOT NULL AND x.clan_b IS NOT NULL)
+      ORDER BY x.updated DESC LIMIT 200`, mode),
+    c.db.one(`SELECT count(*) AS n FROM mixes
+      WHERE status = 'done' AND mode = ? AND points_a IS NOT NULL AND NOT (clan_a IS NOT NULL AND clan_b IS NOT NULL)`, mode),
+  ]);
+  const codes = matches.map((m) => m.code);
+  const mems = codes.length ? await c.db.all(`SELECT m.mix_code, m.user_id AS id, m.side, u.nick, u.country,
+      (SELECT player_id FROM claims WHERE user_id = u.id ORDER BY created, player_id LIMIT 1) AS player
+    FROM mix_members m JOIN users u ON u.id = m.user_id
+    WHERE m.mix_code IN (${codes.map(() => '?')}) AND u.banned = 0
+    ORDER BY m.team_since, m.user_id`, ...codes) : [];
+  const byCode = new Map();
+  for (const m of mems) {
+    if (!byCode.has(m.mix_code)) byCode.set(m.mix_code, []);
+    byCode.get(m.mix_code).push({ id: m.id, nick: m.nick, country: m.country, side: m.side, player: m.player || `user:${m.id}` });
+  }
+  return {
+    mode,
+    ladder: { ...MIX_LADDERS[mode], mode_label: MODES[mode], maps: STANDARD_MAPS },
+    players: players.map((p) => ({ ...p, player: p.player || `user:${p.id}`, played: p.w + p.l + p.d })),
+    matches: matches.map(({ clan_a_name, clan_a_country, clan_b_name, clan_b_country, ...m }) => {
+      const roster = byCode.get(m.code) || [];
+      return {
+        ...m,
+        clan_a: m.clan_a ? { id: m.clan_a, name: clan_a_name, country: clan_a_country } : null,
+        clan_b: m.clan_b ? { id: m.clan_b, name: clan_b_name, country: clan_b_country } : null,
+        team_a: roster.filter((r) => r.side === 'a'),
+        team_b: roster.filter((r) => r.side === 'b'),
+      };
+    }),
+    totals: { players: players.length, matches: totalRow?.n || 0 },
   };
 }
 
@@ -983,13 +1035,16 @@ export async function score(c, rawCode) {
             map1, map2, a, b, result, warPoints, c.now, c.now, ...guard]);
         }
 
-        // Update individual Mix ELO for every Mix side (never for a Clan side)
+        // Update individual Mix ELO & streak for every Mix side (never for a Clan side)
         const applyMixSide = (list, delta, won, lost, drew) => {
+          const initStreak = won ? 1 : lost ? -1 : 0;
+          const nextStreak = won ? 'CASE WHEN streak > 0 THEN streak + 1 ELSE 1 END'
+            : lost ? 'CASE WHEN streak < 0 THEN streak - 1 ELSE -1 END' : '0';
           for (const m of list) {
-            stmts.push([`INSERT INTO mix_ratings (user_id, mode, rating, w, l, d)
-              SELECT ?, ?, ?, ?, ?, ? WHERE ${guardSql}
-              ON CONFLICT (user_id, mode) DO UPDATE SET rating = max(0, rating + ?), w = w + ?, l = l + ?, d = d + ?`,
-              m.id, mix.mode, Math.max(0, 1000 + delta), won, lost, drew, ...guard, delta, won, lost, drew]);
+            stmts.push([`INSERT INTO mix_ratings (user_id, mode, rating, w, l, d, streak)
+              SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${guardSql}
+              ON CONFLICT (user_id, mode) DO UPDATE SET rating = max(0, rating + ?), w = w + ?, l = l + ?, d = d + ?, streak = ${nextStreak}`,
+              m.id, mix.mode, Math.max(0, 1000 + delta), won, lost, drew, initStreak, ...guard, delta, won, lost, drew]);
           }
         };
         if (!mix.clan_a) applyMixSide(aList, deltaA, result === 1 ? 1 : 0, result === 2 ? 1 : 0, result === 0 ? 1 : 0);
@@ -1081,6 +1136,6 @@ export async function tidy(c) {
   await c.db.batch([
     ["DELETE FROM mixes WHERE status = 'open' AND updated < ?", c.now - OPEN_TTL],
     ["DELETE FROM mixes WHERE status = 'started' AND updated < ?", c.now - STARTED_TTL],
-    ["DELETE FROM mixes WHERE status IN ('done', 'cancelled') AND updated < ?", c.now - DONE_TTL],
+    ["DELETE FROM mixes WHERE status = 'cancelled' AND updated < ?", c.now - DONE_TTL],
   ]);
 }

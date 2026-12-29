@@ -2987,3 +2987,89 @@ test('quick queue: party queuing, grace countdown vs bigger match, pop_now vote,
   on.pointerdown({ target: { closest: () => ({ origin: SITE, pathname: '/mix' }) } });
   assert.ok(!warmed.slice(n0).some((u) => u.includes('/api/queue')), 'hovering /mix does not prefetch /api/queue');
 });
+
+test('mix player ladders: Default & Realism pages, rankings, streaks, match log, player profile ranks, previews, and prefetch', async () => {
+  const [admin, p1, p2, p3, p4] = await Promise.all([
+    login('11111'), login('94001'), login('94002'), login('94003'), login('94004'),
+  ]);
+
+  // Unknown mix ladder returns 404; valid routes serve archive-ladder HTML and short-address redirect works
+  assert.equal((await call('mix-ladders/tdm')).status, 404);
+  for (const slug of ['mix-default', 'mix-realism']) {
+    const r = await worker.fetch(new Request(`${SITE}/ladder/${slug}`), env);
+    assert.equal(r.status, 200);
+    assert.match(await r.text(), /data-archive="ladder"/);
+  }
+  const redir = await worker.fetch(new Request(`${SITE}/archive-ladder.html?id=mix-realism`), env);
+  assert.equal(redir.status, 302);
+  assert.equal(new URL(redir.headers.get('location')).pathname, '/ladder/mix-realism');
+
+  // early.js prefetches /api/mix-ladders/{default,realism} without hitting /data/l/NaN.json
+  const eDef = early('/ladder/mix-default');
+  assert.ok(eDef.asked.includes('/api/mix-ladders/default'));
+  assert.ok(!eDef.asked.some((u) => u.includes('/data/l/')));
+  const eReal = early('/ladder/mix-realism');
+  assert.ok(eReal.asked.includes('/api/mix-ladders/realism'));
+
+  const playMix = async (mode, a, b, sa, sb, name) => {
+    const m = await a[0].ok('mixes', { mode, size: a.length + b.length, name });
+    for (const u of a.slice(1)) await u.ok(`mixes/${m.code}/join`, { side: 'a' });
+    for (const u of b) await u.ok(`mixes/${m.code}/join`, { side: 'b' });
+    for (const u of [...a.slice(1), ...b]) await u.ok(`mixes/${m.code}/ready`, { ready: true });
+    await a[0].ok(`mixes/${m.code}/start`, {});
+    await a[0].ok(`mixes/${m.code}/score`, { a: sa, b: sb });
+    return b[0].ok(`mixes/${m.code}/score`, { a: sa, b: sb });
+  };
+
+  // Play 2 Default mixes (p1+p2 win twice -> streak +2, p3+p4 lose twice -> streak -2) + 1 Realism mix (p3+p4 win -> streak +1) + 1v1 unranked
+  await playMix('default', [p1, p2], [p3, p4], 13, 7, 'Def #1');
+  await playMix('default', [p1, p2], [p3, p4], 13, 10, 'Def #2');
+  await playMix('realism', [p3, p4], [p1, p2], 13, 5, 'Real #1');
+  await playMix('default', [p1], [p3], 10, 2, '1v1 unranked');
+
+  // Verify Default Mix Ladder API
+  const defLad = await p1.ok('mix-ladders/default');
+  assert.equal(defLad.ladder.id, 'mix-default');
+  assert.equal(defLad.ladder.name, 'Objective Default Mix');
+  assert.equal(defLad.totals.players, 4);
+  assert.equal(defLad.totals.matches, 2, 'unranked 1v1 excluded from ladder matches');
+  assert.equal(defLad.players[0].streak, 2);
+  assert.equal(defLad.players[3].streak, -2);
+  assert.ok(defLad.players[0].rating > 1030 && defLad.players[3].rating < 970);
+  assert.equal(defLad.matches[0].name, 'Def #2');
+  assert.equal(defLad.matches[0].team_a.length, 2);
+
+  // Verify Realism Mix Ladder API is completely separate
+  const realLad = await p1.ok('mix-ladders/realism');
+  assert.equal(realLad.ladder.id, 'mix-realism');
+  assert.equal(realLad.totals.players, 4);
+  assert.equal(realLad.totals.matches, 1);
+  assert.equal(realLad.players[0].rating, 1020);
+  assert.equal(realLad.players[0].streak, 1);
+  assert.ok([p3.id, p4.id].includes(realLad.players[0].id));
+
+  // Draw resets win/loss streak to 0
+  await playMix('realism', [p3, p4], [p1, p2], 10, 10, 'Real Draw');
+  const realAfterDraw = await p1.ok('mix-ladders/realism');
+  assert.equal(realAfterDraw.players.find((x) => x.id === p3.id).streak, 0, 'draw resets streak to 0');
+
+  // Player profile API returns both Mix ladder ranks
+  const prof1 = await p1.ok(`player?id=user:${p1.id}`);
+  assert.equal(prof1.mix_ladders.length, 2);
+  const p1Def = prof1.mix_ladders.find((l) => l.mode === 'default');
+  const p1Real = prof1.mix_ladders.find((l) => l.mode === 'realism');
+  assert.equal(p1Def.id, 'mix-default');
+  assert.ok(p1Def.rank <= 2 && p1Def.streak === 2);
+  assert.equal(p1Real.id, 'mix-realism');
+  assert.ok(p1Real.rank >= 3);
+
+  // Shared OG link preview renders Mix ladder title and top players
+  const prevDef = await shared('/ladder/mix-default');
+  assert.match(prevDef.html, /Objective Default Mix/);
+  assert.match(prevDef.html, /user94001/);
+
+  // Banning a player hides them from the Mix ladder
+  await admin.ok('admin/user', { id: p1.id, banned: true });
+  const defAfterBan = await p2.ok('mix-ladders/default');
+  assert.ok(!defAfterBan.players.some((x) => x.id === p1.id), 'banned player hidden from Mix ladder');
+});
