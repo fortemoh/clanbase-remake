@@ -368,7 +368,8 @@ CREATE TABLE queue_members (
   user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   party_code TEXT NOT NULL REFERENCES queue_parties(code) ON DELETE CASCADE,
   joined INTEGER NOT NULL,
-  seen INTEGER NOT NULL
+  seen INTEGER NOT NULL,
+  pop_now INTEGER NOT NULL DEFAULT 0   -- 1: voted to start smaller size immediately during grace window
 );
 CREATE INDEX queue_members_party ON queue_members(party_code);
 

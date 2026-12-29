@@ -360,15 +360,21 @@
       // Ready Check popped!
       if (prev?.match?.status !== 'ready' && next.match?.status === 'ready') {
         sounds.play('allReady');
-        notifyDesktop('ClanBase Quick Mix — Match found!', `${next.match.team_size}v${next.match.team_size} ${next.match.mode_label} — Click Accept!`);
+        if (!next.match.me_accepted) {
+          notifyDesktop('ClanBase Quick Mix — Match found!', `${next.match.team_size}v${next.match.team_size} ${next.match.mode_label} — Click Accept!`);
+        }
       }
       // Entered Map Veto!
       if (prev?.match?.status !== 'veto' && next.match?.status === 'veto') {
-        sounds.play('switched');
-        if (next.match.my_turn) notifyDesktop('ClanBase Map Veto', 'Your turn to ban a map.');
+        sounds.play(prev?.match?.status === 'ready' ? 'switched' : 'allReady');
+        const n = next.match.turn_bans_left || 1;
+        if (next.match.my_turn) notifyDesktop('ClanBase Map Veto', `Your turn — ban ${n} map${n > 1 ? 's' : ''}.`);
+        else if (prev?.match?.status !== 'ready') notifyDesktop('ClanBase Quick Mix — Match found!', `${next.match.team_size}v${next.match.team_size} ${next.match.mode_label} — Map veto started!`);
       } else if (prev?.match?.status === 'veto' && next.match?.status === 'veto') {
         if ((!prev.match.my_turn && next.match.my_turn) || (prev.match.phase !== next.match.phase && next.match.my_turn)) {
           sounds.play('nudge');
+          const n = next.match.turn_bans_left || 1;
+          notifyDesktop('ClanBase Map Veto', next.match.phase === 'side' ? `Pick starting side for ${next.match.final_map}.` : `Your turn — ban ${n} map${n > 1 ? 's' : ''}.`);
         }
       }
       // Someone missed/declined Ready Check
@@ -475,13 +481,19 @@
         const maxSec = m.phase === 'side' ? 20 : 25;
         const pct = Math.min(100, Math.max(0, (rem / maxSec) * 100));
         const banByMap = new Map((m.bans || []).map((b, i) => [b.map, { ...b, step: i + 1 }]));
+        const leftN = m.turn_bans_left || 1;
+        const isFinalBan = m.phase === 'ban' && (m.maps_left || []).length === 2;
         const turnText = m.phase === 'side'
-          ? (m.my_turn ? 'Map decided — pick your team’s starting side!'
+          ? (m.my_turn ? `Map decided (${m.final_map}) — pick your team’s starting side!`
             : m.turn_side === m.my_side ? `Map decided (${m.final_map}) — your captain is picking starting side…`
             : `Map decided (${m.final_map}) — opponent captain is picking starting side…`)
-          : m.my_turn ? 'Your turn — click a map to ban'
-          : m.turn_side === m.my_side ? 'Your captain is banning a map…'
-          : 'Opponent captain is banning a map…';
+          : isFinalBan
+            ? (m.my_turn ? 'Final ban — ban 1 map (the other will be played)'
+              : m.turn_side === m.my_side ? 'Your captain is making the final ban…'
+              : 'Opponent captain is making the final ban…')
+            : m.my_turn ? `Your turn — ban ${leftN} map${leftN > 1 ? 's' : ''}`
+            : m.turn_side === m.my_side ? `Your captain is banning (${leftN} left)…`
+            : `Opponent captain is banning (${leftN} left)…`;
         const mapsGrid = (Q.maps || []).map((mp) => {
           const banned = banByMap.get(mp);
           const isFinal = m.phase === 'side' && m.final_map === mp;
@@ -501,7 +513,7 @@
         body = `<div class="qq-veto">
           <div class="qq-veto-top">
             <div>
-              <div class="qq-ready-kicker">Map Veto · ${m.team_size}v${m.team_size} ${esc(m.mode_label)}</div>
+              <div class="qq-ready-kicker">Map Veto · ${m.team_size}v${m.team_size} ${esc(m.mode_label)} · A 2 bans → B 3 bans → A 1 ban → B side</div>
               <h3 class="${m.my_turn ? 'is-turn' : ''}">${esc(turnText)}</h3>
             </div>
             <div class="qq-timer" data-cd-until="${m.deadline}">${rem}s</div>

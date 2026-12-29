@@ -2,12 +2,14 @@
 // Multi-select modes (Default/Realism) & team sizes (2v2..5v5), solo or party queuing,
 // anonymous live queue counts, low-pop grace countdown (prevents 2v2 from starving 3v3/4v4),
 // ELO-balanced team partitioning, Ready Check with dodge cooldown + honest-player requeue,
-// blind 7-map captain veto (3 bans each; Team B makes the final ban, Team A picks starting side),
+// blind 7-map captain veto (A bans 2, B bans 3, A bans 1 decider, B picks starting side),
 // and atomic handoff into a live BO1 Mix room (/mix/<code>).
 import { DAY, fail, int } from './lib.js';
 import { MODES, STANDARD_MAPS, leaveOtherOpen } from './mix.js';
 
 export const QUEUE_SIZES = [2, 3, 4, 5]; // team sizes: 2v2, 3v3, 4v4, 5v5
+export const VETO_BAN_ORDER = ['a', 'a', 'b', 'b', 'b', 'a']; // 7-map BO1: A bans 2, B bans 3, A bans 1 (decider), B picks side
+const vetoTurnAt = (banCount) => VETO_BAN_ORDER[banCount] ?? (banCount % 2 === 0 ? 'a' : 'b');
 export const MAX_PARTY = 5;
 export const QUEUE_STALE = 120;      // seconds without poll before queued player times out
 export const PARTY_TTL = 2 * 3600;   // idle unqueued party cleanup
@@ -128,7 +130,7 @@ const pickCaptain = (players) => [...players].sort((a, b) => b.rating - a.rating
 async function loadActiveQueuedGroups(c) {
   const [parties, members, ratings, busy, cooled] = await Promise.all([
     c.db.all('SELECT code, leader_id, shared, modes, sizes, queued_at, pop_now FROM queue_parties WHERE queued = 1 ORDER BY queued_at ASC, code ASC'),
-    c.db.all(`SELECT m.user_id AS id, m.party_code, m.joined, m.seen, u.nick, u.country
+    c.db.all(`SELECT m.user_id AS id, m.party_code, m.joined, m.seen, m.pop_now, u.nick, u.country
       FROM queue_members m JOIN queue_parties p ON p.code = m.party_code JOIN users u ON u.id = m.user_id
       WHERE p.queued = 1 AND u.banned = 0 ORDER BY m.joined ASC, m.user_id ASC`),
     c.db.all(`SELECT r.user_id, r.mode, r.rating FROM mix_ratings r
@@ -147,7 +149,7 @@ async function loadActiveQueuedGroups(c) {
   for (const m of members) {
     if (!byParty.has(m.party_code)) byParty.set(m.party_code, []);
     byParty.get(m.party_code).push({
-      id: m.id, nick: m.nick, country: m.country, joined: m.joined, seen: m.seen,
+      id: m.id, nick: m.nick, country: m.country, joined: m.joined, seen: m.seen, pop_now: !!m.pop_now,
       rating_default: eloMap.get(`${m.id}:default`) ?? 1000,
       rating_realism: eloMap.get(`${m.id}:realism`) ?? 1000,
     });
@@ -163,7 +165,8 @@ async function loadActiveQueuedGroups(c) {
     if (!modes.length || !sizes.length) continue;
     groups.push({
       code: p.code, leader_id: p.leader_id, shared: !!p.shared,
-      modes, sizes, queued_at: p.queued_at || c.now, pop_now: !!p.pop_now,
+      modes, sizes, queued_at: p.queued_at || c.now,
+      pop_votes: mems.filter((m) => m.pop_now).length,
       size: mems.length, members: mems,
     });
   }
@@ -203,7 +206,10 @@ async function pruneStale(c) {
   const stmts = [];
   for (const p of staleParties) {
     if (!p.shared) stmts.push(['DELETE FROM queue_parties WHERE code = ?', p.code]);
-    else stmts.push(['UPDATE queue_parties SET queued = 0, pop_now = 0, updated = ? WHERE code = ?', c.now, p.code]);
+    else {
+      stmts.push(['UPDATE queue_parties SET queued = 0, pop_now = 0, updated = ? WHERE code = ?', c.now, p.code]);
+      stmts.push(['UPDATE queue_members SET pop_now = 0 WHERE party_code = ?', p.code]);
+    }
   }
   if (stmts.length) {
     stmts.push(['UPDATE queue_state SET rev = rev + 1 WHERE id = 1']);
@@ -247,7 +253,7 @@ async function abortReadyMatch(c, match, declinerId = null) {
   for (const [pcode, origAt] of honestByParty) {
     stmts.push([`UPDATE queue_parties SET queued = 1, queued_at = ?, pop_now = 0, updated = ?
       WHERE code = ? AND ${guardSql}`, origAt, c.now, pcode, ...guard]);
-    stmts.push([`UPDATE queue_members SET seen = ? WHERE party_code = ? AND ${guardSql}`, c.now, pcode, ...guard]);
+    stmts.push([`UPDATE queue_members SET seen = ?, pop_now = 0 WHERE party_code = ? AND ${guardSql}`, c.now, pcode, ...guard]);
   }
   // Remove unshared solo entries for offenders so they aren't left dangling
   for (const pcode of offenderParties) {
@@ -359,11 +365,12 @@ async function advanceExpiredMatches(c) {
           const picked = left[randInt(left.length)];
           const nextBans = [...bans, { map: picked, side: m.turn_side, auto: true }];
           const remain = left.filter((mp) => mp !== picked);
-          const nextTurn = m.turn_side === 'a' ? 'b' : 'a';
           if (remain.length === 1) {
+            const sideTurn = m.turn_side === 'a' ? 'b' : 'a';
             await c.db.run(`UPDATE queue_matches SET bans = ?, final_map = ?, phase = 'side', turn_side = ?, deadline = ?, rev = rev + 1, updated = ?
-              WHERE code = ? AND status = 'veto' AND rev = ?`, JSON.stringify(nextBans), remain[0], nextTurn, m.deadline + SIDE_SEC, c.now, m.code, m.rev);
+              WHERE code = ? AND status = 'veto' AND rev = ?`, JSON.stringify(nextBans), remain[0], sideTurn, m.deadline + SIDE_SEC, c.now, m.code, m.rev);
           } else {
+            const nextTurn = vetoTurnAt(nextBans.length);
             await c.db.run(`UPDATE queue_matches SET bans = ?, turn_side = ?, deadline = ?, rev = rev + 1, updated = ?
               WHERE code = ? AND status = 'veto' AND rev = ?`, JSON.stringify(nextBans), nextTurn, m.deadline + BAN_SEC, c.now, m.code, m.rev);
           }
@@ -406,7 +413,9 @@ async function maybePingDiscord(c, groups, qs) {
 }
 
 // Runs matching loop: pops any ready matches (respecting grace window) and returns active grace info if holding.
-async function tryMatch(c, allowPing = false) {
+// Players who actively clicked "Start XvX now" for this grace match or triggered the match pop are pre-accepted;
+// if all matched players are already accepted, the match skips Ready Check and starts straight in Map Veto.
+async function tryMatch(c, allowPing = false, triggerUserId = null) {
   for (let round = 0; round < 5; round += 1) {
     const [qs, groups] = await Promise.all([
       c.db.one('SELECT * FROM queue_state WHERE id = 1'),
@@ -415,7 +424,10 @@ async function tryMatch(c, allowPing = false) {
     const cand = pickBestCandidate(groups);
     if (!cand) {
       if (qs?.grace_key) {
-        await c.db.run('UPDATE queue_state SET grace_key = NULL, grace_until = NULL, rev = rev + 1 WHERE id = 1 AND rev = ?', qs.rev);
+        await c.db.batch([
+          ['UPDATE queue_members SET pop_now = 0 WHERE pop_now = 1 AND EXISTS (SELECT 1 FROM queue_state WHERE id = 1 AND rev = ?)', qs.rev],
+          ['UPDATE queue_state SET grace_key = NULL, grace_until = NULL, rev = rev + 1 WHERE id = 1 AND rev = ?', qs.rev],
+        ]);
       }
       if (allowPing) await maybePingDiscord(c, groups, qs);
       return null;
@@ -425,47 +437,54 @@ async function tryMatch(c, allowPing = false) {
     const wantBiggerPlayers = cand.chosen
       .filter((g) => g.sizes.some((s) => s > cand.teamSize))
       .reduce((s, g) => s + g.size, 0);
-    const allPopNow = cand.chosen.every((g) => g.pop_now);
     const graceKey = `${cand.mode}:${cand.teamSize}`;
+    const sameGrace = qs?.grace_key === graceKey;
+    const popVotes = sameGrace ? cand.chosen.reduce((s, g) => s + g.pop_votes, 0) : 0;
+    const allPopNow = popVotes === totalPlayers;
     const needsGrace = cand.teamSize < Math.max(...QUEUE_SIZES) && wantBiggerPlayers > totalPlayers / 2 && !allPopNow;
 
     if (needsGrace) {
-      if (qs?.grace_key === graceKey && qs.grace_until) {
+      if (sameGrace && qs.grace_until) {
         if (c.now < qs.grace_until) {
           return {
             key: graceKey, mode: cand.mode, team_size: cand.teamSize, until: qs.grace_until,
             chosenCodes: new Set(cand.chosen.map((g) => g.code)),
-            votes: cand.chosen.filter((g) => g.pop_now).reduce((s, g) => s + g.size, 0),
+            votes: popVotes,
             needed: totalPlayers,
           };
         }
         // Grace timer elapsed -> fall through and pop!
       } else {
         const until = c.now + GRACE_SEC;
-        await c.db.run('UPDATE queue_state SET grace_key = ?, grace_until = ?, rev = rev + 1 WHERE id = 1 AND rev = ?', graceKey, until, qs.rev);
+        await c.db.batch([
+          ['UPDATE queue_members SET pop_now = 0 WHERE pop_now = 1 AND EXISTS (SELECT 1 FROM queue_state WHERE id = 1 AND rev = ?)', qs.rev],
+          ['UPDATE queue_state SET grace_key = ?, grace_until = ?, rev = rev + 1 WHERE id = 1 AND rev = ?', graceKey, until, qs.rev],
+        ]);
         return {
           key: graceKey, mode: cand.mode, team_size: cand.teamSize, until,
           chosenCodes: new Set(cand.chosen.map((g) => g.code)),
-          votes: cand.chosen.filter((g) => g.pop_now).reduce((s, g) => s + g.size, 0),
+          votes: 0,
           needed: totalPlayers,
         };
       }
     }
 
-    // Pop match atomically! Coin-flip which half is Team A (first ban + side pick) vs Team B (final ban).
+    // Pop match atomically! Coin-flip which half is Team A (2 bans, then final map pick) vs Team B (3 bans + side pick).
     const flip = randInt(2) === 1;
     const groupsA = flip ? cand.groupsB : cand.groupsA;
     const groupsB = flip ? cand.groupsA : cand.groupsB;
-    const teamA = groupsA.flatMap((g) => g.members.map((m) => ({
+    const mapPlayer = (g) => g.members.map((m) => ({
       ...m, party_code: g.code, orig_queued_at: g.queued_at,
       rating: cand.mode === 'realism' ? m.rating_realism : m.rating_default,
-    })));
-    const teamB = groupsB.flatMap((g) => g.members.map((m) => ({
-      ...m, party_code: g.code, orig_queued_at: g.queued_at,
-      rating: cand.mode === 'realism' ? m.rating_realism : m.rating_default,
-    })));
+      preAccepted: Boolean((m.pop_now && sameGrace) || (triggerUserId && m.id === triggerUserId)),
+    }));
+    const teamA = groupsA.flatMap(mapPlayer);
+    const teamB = groupsB.flatMap(mapPlayer);
     const capA = pickCaptain(teamA);
     const capB = pickCaptain(teamB);
+    const allAccepted = teamA.every((p) => p.preAccepted) && teamB.every((p) => p.preAccepted);
+    const initStatus = allAccepted ? 'veto' : 'ready';
+    const initDeadline = c.now + (allAccepted ? BAN_SEC : READY_SEC);
 
     const matchCode = newCode(8);
     const partyCodes = cand.chosen.map((g) => g.code);
@@ -476,18 +495,20 @@ async function tryMatch(c, allowPing = false) {
 
     const stmts = [
       [`INSERT INTO queue_matches (code, mode, team_size, status, cap_a, cap_b, turn_side, phase, bans, deadline, rev, created, updated)
-        SELECT ?, ?, ?, 'ready', ?, ?, 'a', 'ban', '[]', ?, 1, ?, ? WHERE ${guardSql}`,
-        matchCode, cand.mode, cand.teamSize, capA.id, capB.id, c.now + READY_SEC, c.now, c.now, ...guard],
+        SELECT ?, ?, ?, ?, ?, ?, 'a', 'ban', '[]', ?, 1, ?, ? WHERE ${guardSql}`,
+        matchCode, cand.mode, cand.teamSize, initStatus, capA.id, capB.id, initDeadline, c.now, c.now, ...guard],
     ];
     for (const [side, list] of [['a', teamA], ['b', teamB]]) {
       for (const p of list) {
         stmts.push([`INSERT INTO queue_match_players (match_code, user_id, party_code, side, rating, accepted, orig_queued_at)
-          SELECT ?, ?, ?, ?, ?, 0, ? WHERE ${guardSql}`,
-          matchCode, p.id, p.party_code, side, p.rating, p.orig_queued_at, ...guard]);
+          SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${guardSql}`,
+          matchCode, p.id, p.party_code, side, p.rating, p.preAccepted ? 1 : 0, p.orig_queued_at, ...guard]);
       }
     }
     stmts.push([`UPDATE queue_parties SET queued = 0, pop_now = 0, updated = ?
       WHERE code IN (${qMarks}) AND ${guardSql}`, c.now, ...partyCodes, ...guard]);
+    stmts.push([`UPDATE queue_members SET pop_now = 0
+      WHERE party_code IN (${qMarks}) AND ${guardSql}`, ...partyCodes, ...guard]);
     stmts.push(['UPDATE queue_state SET grace_key = NULL, grace_until = NULL, rev = rev + 1 WHERE id = 1 AND rev = ?', qs.rev]);
 
     const res = await c.db.batch(stmts);
@@ -503,7 +524,7 @@ async function buildState(c, graceInfo = null) {
     loadActiveQueuedGroups(c),
     c.db.one("SELECT count(*) AS n FROM queue_matches WHERE status IN ('ready', 'veto')"),
     meId ? c.db.one('SELECT until, reason FROM queue_cooldowns WHERE user_id = ? AND until > ?', meId, c.now) : null,
-    meId ? c.db.one('SELECT party_code FROM queue_members WHERE user_id = ?', meId) : null,
+    meId ? c.db.one('SELECT party_code, pop_now FROM queue_members WHERE user_id = ?', meId) : null,
     meId ? c.db.one(`SELECT m.*, p.side AS my_side, p.accepted AS my_accepted
       FROM queue_match_players p JOIN queue_matches m ON m.code = p.match_code
       WHERE p.user_id = ? AND m.status IN ('ready', 'veto') ORDER BY m.created DESC LIMIT 1`, meId) : null,
@@ -545,7 +566,7 @@ async function buildState(c, graceInfo = null) {
           is_leader: p.leader_id === meId,
           queued: !!p.queued,
           queued_at: p.queued_at,
-          pop_now: !!p.pop_now,
+          pop_now: !!myMember.pop_now,
           modes: p.modes.split(',').filter((x) => Object.hasOwn(MODES, x)),
           sizes: p.sizes.split(',').map(Number).filter((n) => QUEUE_SIZES.includes(n)),
           members: mems.map((m) => ({ id: m.id, nick: m.nick, country: m.country, player: m.player || `user:${m.id}` })),
@@ -581,6 +602,13 @@ async function buildState(c, graceInfo = null) {
       const bannedSet = new Set(bans.map((b) => b.map));
       const mySide = activeMatchRow.my_side;
       const myCap = mySide === 'a' ? activeMatchRow.cap_a : activeMatchRow.cap_b;
+      let turnBansLeft = 0;
+      if (activeMatchRow.phase === 'ban') {
+        for (let i = bans.length; i < VETO_BAN_ORDER.length && VETO_BAN_ORDER[i] === activeMatchRow.turn_side; i += 1) {
+          turnBansLeft += 1;
+        }
+        if (!turnBansLeft) turnBansLeft = 1;
+      }
       match = {
         code: activeMatchRow.code,
         status: 'veto',
@@ -592,6 +620,8 @@ async function buildState(c, graceInfo = null) {
         is_captain: myCap === meId,
         turn_side: activeMatchRow.turn_side,
         my_turn: myCap === meId && activeMatchRow.turn_side === mySide,
+        turn_bans_left: turnBansLeft,
+        ban_order: VETO_BAN_ORDER,
         bans,
         maps_left: STANDARD_MAPS.filter((m) => !bannedSet.has(m)),
         final_map: activeMatchRow.final_map,
@@ -617,7 +647,7 @@ async function buildState(c, graceInfo = null) {
       remaining: Math.max(0, graceInfo.until - c.now),
       votes: graceInfo.votes,
       needed: graceInfo.needed,
-      my_vote: party.pop_now,
+      my_vote: !!myMember?.pop_now,
     };
   }
 
@@ -675,6 +705,7 @@ async function dropFromParty(c, userId, onlyUnqueueIfShared = false) {
     if (party.queued) {
       await c.db.batch([
         ['UPDATE queue_parties SET queued = 0, pop_now = 0, updated = ? WHERE code = ?', c.now, party.code],
+        ['UPDATE queue_members SET pop_now = 0 WHERE party_code = ?', party.code],
         ['UPDATE queue_state SET rev = rev + 1 WHERE id = 1'],
       ]);
     }
@@ -692,6 +723,7 @@ async function dropFromParty(c, userId, onlyUnqueueIfShared = false) {
   const nextLeader = party.leader_id === userId ? rest[0].user_id : party.leader_id;
   await c.db.batch([
     ['UPDATE queue_parties SET leader_id = ?, queued = 0, pop_now = 0, updated = ? WHERE code = ?', nextLeader, c.now, party.code],
+    ['UPDATE queue_members SET pop_now = 0 WHERE party_code = ?', party.code],
     ['UPDATE queue_state SET rev = rev + 1 WHERE id = 1'],
   ]);
 }
@@ -717,7 +749,7 @@ export async function cleanupUser(c, userId, deleted = false) {
         if (p.user_id === userId || requeued.has(p.party_code)) continue;
         requeued.add(p.party_code);
         stmts.push(['UPDATE queue_parties SET queued = 1, queued_at = ?, pop_now = 0, updated = ? WHERE code = ?', p.orig_queued_at, c.now, p.party_code]);
-        stmts.push(['UPDATE queue_members SET seen = ? WHERE party_code = ?', c.now, p.party_code]);
+        stmts.push(['UPDATE queue_members SET seen = ?, pop_now = 0 WHERE party_code = ?', c.now, p.party_code]);
       }
       stmts.push(["UPDATE queue_matches SET status = 'aborted', rev = rev + 1, updated = ? WHERE code = ? AND status = 'veto'", c.now, m.code]);
       stmts.push(['UPDATE queue_state SET rev = rev + 1 WHERE id = 1']);
@@ -792,7 +824,7 @@ export async function join(c) {
     await c.db.batch([
       ['UPDATE queue_parties SET modes = ?, sizes = ?, queued = 1, queued_at = coalesce(CASE WHEN queued = 1 THEN queued_at END, ?), pop_now = 0, updated = ? WHERE code = ?',
         modes.join(','), sizes.join(','), c.now, c.now, existing.code],
-      ['UPDATE queue_members SET seen = ? WHERE party_code = ?', c.now, existing.code],
+      ['UPDATE queue_members SET seen = ?, pop_now = 0 WHERE party_code = ?', c.now, existing.code],
       ['UPDATE queue_state SET rev = rev + 1 WHERE id = 1'],
     ]);
   } else {
@@ -805,7 +837,7 @@ export async function join(c) {
     await c.db.run('UPDATE queue_state SET rev = rev + 1 WHERE id = 1');
   }
 
-  const grace = await tryMatch(c, true);
+  const grace = await tryMatch(c, true, c.user.id);
   return buildState(c, grace);
 }
 
@@ -819,17 +851,17 @@ export async function leave(c) {
 export async function popNow(c) {
   await pruneStale(c);
   await advanceExpiredMatches(c);
-  const mem = await c.db.one('SELECT party_code FROM queue_members WHERE user_id = ?', c.user.id);
+  const mem = await c.db.one('SELECT party_code, pop_now FROM queue_members WHERE user_id = ?', c.user.id);
   if (!mem) fail('Join the queue first.', 400);
   const p = await c.db.one('SELECT * FROM queue_parties WHERE code = ? AND queued = 1', mem.party_code);
   if (!p) fail('You are not currently searching in the queue.', 400);
-  const next = c.body.vote === undefined ? (p.pop_now ? 0 : 1) : (c.body.vote ? 1 : 0);
+  const next = c.body.vote === undefined ? (mem.pop_now ? 0 : 1) : (c.body.vote ? 1 : 0);
   await c.db.batch([
-    ['UPDATE queue_parties SET pop_now = ?, updated = ? WHERE code = ?', next, c.now, p.code],
-    ['UPDATE queue_members SET seen = ? WHERE user_id = ?', c.now, c.user.id],
+    ['UPDATE queue_members SET pop_now = ?, seen = ? WHERE user_id = ?', next, c.now, c.user.id],
+    ['UPDATE queue_parties SET updated = ? WHERE code = ?', c.now, p.code],
     ['UPDATE queue_state SET rev = rev + 1 WHERE id = 1'],
   ]);
-  const grace = await tryMatch(c, false);
+  const grace = await tryMatch(c, false, next ? c.user.id : null);
   return buildState(c, grace);
 }
 
@@ -867,7 +899,8 @@ export async function party(c) {
     const keptSizes = target.sizes.split(',').map(Number).filter((n) => QUEUE_SIZES.includes(n) && n >= newCount);
     const nextSizes = keptSizes.length ? keptSizes : QUEUE_SIZES.filter((n) => n >= newCount);
     await c.db.batch([
-      ['INSERT OR REPLACE INTO queue_members (user_id, party_code, joined, seen) VALUES (?, ?, ?, ?)', c.user.id, code, c.now, c.now],
+      ['INSERT OR REPLACE INTO queue_members (user_id, party_code, joined, seen, pop_now) VALUES (?, ?, ?, ?, 0)', c.user.id, code, c.now, c.now],
+      ['UPDATE queue_members SET pop_now = 0 WHERE party_code = ?', code],
       ['UPDATE queue_parties SET sizes = ?, queued = 0, pop_now = 0, updated = ? WHERE code = ?', nextSizes.join(','), c.now, code],
       ['UPDATE queue_state SET rev = rev + 1 WHERE id = 1'],
     ]);
@@ -890,6 +923,7 @@ export async function party(c) {
     if (!done) fail('That player is not in your party.', 404);
     await c.db.batch([
       ['UPDATE queue_parties SET queued = 0, pop_now = 0, updated = ? WHERE code = ?', c.now, p.code],
+      ['UPDATE queue_members SET pop_now = 0 WHERE party_code = ?', p.code],
       ['UPDATE queue_state SET rev = rev + 1 WHERE id = 1'],
     ]);
     return buildState(c, null);
@@ -904,10 +938,11 @@ export async function party(c) {
     const sizes = c.body.sizes !== undefined ? parseSizes(c.body.sizes, count) : parseSizes(p.sizes, count);
     await c.db.batch([
       ['UPDATE queue_parties SET modes = ?, sizes = ?, pop_now = 0, updated = ? WHERE code = ?', modes.join(','), sizes.join(','), c.now, p.code],
+      ['UPDATE queue_members SET pop_now = 0 WHERE party_code = ?', p.code],
       ['UPDATE queue_members SET seen = ? WHERE user_id = ?', c.now, c.user.id],
       ['UPDATE queue_state SET rev = rev + 1 WHERE id = 1'],
     ]);
-    const grace = p.queued ? await tryMatch(c, false) : null;
+    const grace = p.queued ? await tryMatch(c, false, c.user.id) : null;
     return buildState(c, grace);
   }
   fail('Unknown party action.');
@@ -962,12 +997,13 @@ export async function veto(c) {
     if (!STANDARD_MAPS.includes(map) || bannedSet.has(map)) fail('Pick an available map to ban.');
     const nextBans = [...bans, { map, side: match.turn_side, auto: false }];
     const remain = STANDARD_MAPS.filter((m) => !bannedSet.has(m) && m !== map);
-    const nextTurn = match.turn_side === 'a' ? 'b' : 'a';
     if (remain.length === 1) {
+      const sideTurn = match.turn_side === 'a' ? 'b' : 'a';
       await c.db.run(`UPDATE queue_matches SET bans = ?, final_map = ?, phase = 'side', turn_side = ?, deadline = ?, rev = rev + 1, updated = ?
         WHERE code = ? AND status = 'veto' AND rev = ?`,
-        JSON.stringify(nextBans), remain[0], nextTurn, c.now + SIDE_SEC, c.now, code, match.rev);
+        JSON.stringify(nextBans), remain[0], sideTurn, c.now + SIDE_SEC, c.now, code, match.rev);
     } else {
+      const nextTurn = vetoTurnAt(nextBans.length);
       await c.db.run(`UPDATE queue_matches SET bans = ?, turn_side = ?, deadline = ?, rev = rev + 1, updated = ?
         WHERE code = ? AND status = 'veto' AND rev = ?`,
         JSON.stringify(nextBans), nextTurn, c.now + BAN_SEC, c.now, code, match.rev);
