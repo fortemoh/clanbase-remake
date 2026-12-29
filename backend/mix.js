@@ -17,7 +17,7 @@ export const MODES = {
   default: 'Objective Default',
   realism: 'Objective Realism',
 };
-export const STANDARD_MAPS = ['V2 Rocket Facility', 'The Bridge', 'The Hunt', 'VSUK Abbey', 'Harbor', 'St. Renan', 'Church Final', 'Pipeline'];
+export const STANDARD_MAPS = ['V2 Rocket Facility', 'The Bridge', 'The Hunt', 'VSUK Abbey', 'Harbor', 'St. Renan', 'Church Final'];
 export const MORE_MAPS = [];
 const ALL_MAPS = new Set([...STANDARD_MAPS, ...MORE_MAPS]);
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

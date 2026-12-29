@@ -2698,7 +2698,7 @@ test('mix ELO and clan teams: Mix vs Mix, Clan vs Mix, Clan vs Clan, roster enfo
   assert.equal(afterLeave.host_id, m1.id);
 });
 
-test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready check, 8-map veto + side pick, BO1 mix handoff, and Mix ELO settle', async () => {
+test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready check, 7-map veto + side pick, BO1 mix handoff, and Mix ELO settle', async () => {
   const [p1, p2, p3, p4, outsider] = await Promise.all([
     login('92001'), login('92002'), login('92003'), login('92004'), login('92005'),
   ]);
@@ -2777,10 +2777,13 @@ test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready ch
   await capB.no(403, 'queue/veto', { match: mCode, map: 'Harbor' });
   await nonCap.no(403, 'queue/veto', { match: mCode, map: 'Harbor' });
 
-  // 7 alternating bans (A, B, A, B, A, B, A) leave 1 final map ('The Bridge')
+  // 6 alternating bans (A, B, A, B, A, B) leave 1 final map ('The Bridge'); Team A picks starting side
+  assert.equal(guestQ.maps.length, 7);
+  assert.ok(!guestQ.maps.includes('Pipeline'), 'Pipeline is not in the map pool');
+  await capA.no(400, 'queue/veto', { match: mCode, map: 'Pipeline' });
   const banSeq = [
-    [capA, 'Pipeline'], [capB, 'Church Final'], [capA, 'St. Renan'],
-    [capB, 'Harbor'], [capA, 'VSUK Abbey'], [capB, 'The Hunt'], [capA, 'V2 Rocket Facility'],
+    [capA, 'Church Final'], [capB, 'St. Renan'], [capA, 'Harbor'],
+    [capB, 'VSUK Abbey'], [capA, 'The Hunt'], [capB, 'V2 Rocket Facility'],
   ];
   let vetoState;
   for (const [cap, mp] of banSeq) {
@@ -2788,11 +2791,11 @@ test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready ch
   }
   assert.equal(vetoState.match.phase, 'side');
   assert.equal(vetoState.match.final_map, 'The Bridge');
-  assert.equal(vetoState.match.turn_side, 'b');
+  assert.equal(vetoState.match.turn_side, 'a');
 
-  // Team A cannot pick starting side; Team B picks Axis (so Team A starts Allies)
-  await capA.no(403, 'queue/veto', { match: mCode, side: 'allies' });
-  const liveState = await capB.ok('queue/veto', { match: mCode, side: 'axis' });
+  // Team B cannot pick starting side; Team A picks Allies (so Team A starts Allies, Team B Axis)
+  await capB.no(403, 'queue/veto', { match: mCode, side: 'axis' });
+  const liveState = await capA.ok('queue/veto', { match: mCode, side: 'allies' });
   assert.equal(liveState.match, null);
   assert.ok(liveState.live_mix?.mix_code, 'veto completion creates live Mix room');
   const mixCode = liveState.live_mix.mix_code;
@@ -2925,7 +2928,7 @@ test('quick queue: party queuing, grace countdown vs bigger match, pop_now vote,
   assert.match(pings[0].content, /1 more player.*2v2 Objective Realism/);
   assert.ok(!pings[0].content.includes('user9300'), 'webhook ping contains zero player names');
 
-  // 4th player joins -> accept all -> jump clock 10 minutes -> veto auto-advances all 7 bans + side pick into live Mix!
+  // 4th player joins -> accept all -> jump clock 10 minutes -> veto auto-advances all 6 bans + side pick into live Mix!
   const qAuto = await s2.ok('queue/join', { modes: ['realism'], sizes: [2] });
   const autoCode = qAuto.match.code;
   await Promise.all([brian, johnie, s1, s2].map((u) => u.ok('queue/accept', { match: autoCode, accept: true })));

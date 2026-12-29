@@ -476,7 +476,9 @@
         const pct = Math.min(100, Math.max(0, (rem / maxSec) * 100));
         const banByMap = new Map((m.bans || []).map((b, i) => [b.map, { ...b, step: i + 1 }]));
         const turnText = m.phase === 'side'
-          ? (m.my_turn ? 'Map decided — pick your team’s starting side!' : `Map decided (${m.final_map}) — Team B captain is picking starting side…`)
+          ? (m.my_turn ? 'Map decided — pick your team’s starting side!'
+            : m.turn_side === m.my_side ? `Map decided (${m.final_map}) — your captain is picking starting side…`
+            : `Map decided (${m.final_map}) — opponent captain is picking starting side…`)
           : m.my_turn ? 'Your turn — click a map to ban'
           : m.turn_side === m.my_side ? 'Your captain is banning a map…'
           : 'Opponent captain is banning a map…';
