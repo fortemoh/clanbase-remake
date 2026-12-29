@@ -59,10 +59,10 @@ const changed = (n) => must(n, 'This war has just changed. Look again.');
 export async function show(c, id) {
   const w = await find(c, id);
   const [m1, m2] = [await role(c, w.c1), await role(c, w.c2)];
-  const inside = !!m1 || !!m2 || c.owner;
+  const inside = !!m1 || !!m2 || c.warAdmin;
   if (!inside && ['challenge', 'declined', 'cancelled'].includes(w.state)) fail('War not found.', 404);
-  const out = { war: forViewer(w, inside), ladder: ladder(w.lid), lead: await leads(c, w), owner: c.owner };
-  if (['accepted', 'reported', 'disputed'].includes(w.state) && (out.lead || c.owner)) { // so the leaders can reach each other
+  const out = { war: forViewer(w, inside), ladder: ladder(w.lid), lead: await leads(c, w), owner: c.owner, war_admin: c.warAdmin };
+  if (['accepted', 'reported', 'disputed'].includes(w.state) && (out.lead || c.warAdmin)) { // so the leaders can reach each other
     out.contacts = await c.db.all('SELECT m.clan_id, u.nick, u.discord_name AS discord FROM members m JOIN users u ON u.id = m.user_id WHERE m.leader = 1 AND m.clan_id IN (?, ?) ORDER BY u.nick', w.c1, w.c2);
   }
   return out;

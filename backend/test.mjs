@@ -3207,3 +3207,114 @@ test('admin void & delete finished mix: recalculates Mix ELO/streaks and cancels
   assert.equal((await admin.ok(`wars/${cmDone.war_id}`)).war.state, 'cancelled', 'linked war cancelled');
   assert.equal((await m1.ok('mix-ladders/realism')).totals.players, 0, 'mix player rating reverted');
 });
+
+test('war admin: can settle/cancel wars and void mixes, cannot approve accounts or manage clans/users', async () => {
+  const [admin, wa, u1, u2, u3, u4, fresh] = await Promise.all([
+    login('11111'), login('97001'), login('97002'), login('97003'), login('97004'), login('97005'),
+    login('97006', { fresh: true }),
+  ]);
+  const A = await clanOf(u1, 'AlphaWar'), B = await clanOf(u2, 'BravoWar');
+
+  // Before promotion: wa has no admin access
+  const meBefore = (await wa.ok('me')).user;
+  assert.equal(meBefore.owner, false);
+  assert.equal(meBefore.war_admin, false);
+  assert.equal(meBefore.todo, undefined);
+  await wa.no(403, 'admin');
+  await wa.no(403, 'admin/war', { id: 1, cancel: true });
+
+  // Owner cannot toggle war_admin on self or on an unready user
+  await admin.no(400, 'admin/user', { id: admin.id, war_admin: false });
+  await admin.no(404, 'admin/user', { id: fresh.id, war_admin: true });
+
+  // Owner grants war_admin to wa
+  await admin.ok('admin/user', { id: wa.id, war_admin: true });
+  assert.equal((await admin.ok('admin')).users.find((u) => u.id === wa.id).war_admin, 1);
+
+  // Pending account claim request: owner sees todo=1, war_admin sees todo=0 and cannot see or approve it
+  await fresh.ok('request', { player: PSTN, note: 'Claiming my old account' });
+  assert.equal((await admin.ok('me')).user.todo, 1);
+  const meWa = (await wa.ok('me')).user;
+  assert.equal(meWa.owner, false);
+  assert.equal(meWa.war_admin, true);
+  assert.equal(meWa.todo, 0, 'war admin todo excludes account requests');
+
+  const waOverview = await wa.ok('admin');
+  assert.equal(waOverview.war_admin, true);
+  assert.deepEqual(waOverview.disputes, []);
+  assert.deepEqual(waOverview.mixes, []);
+  for (const hidden of ['requests', 'joins', 'invites', 'claims', 'clans', 'users']) {
+    assert.equal(waOverview[hidden], undefined, `war admin /api/admin omits ${hidden}`);
+  }
+
+  // Owner-only endpoints remain 403 for war_admin
+  await wa.no(403, 'admin/request', { player: PSTN, user: fresh.id, approve: true });
+  await wa.no(403, 'admin/invite', { player: BOOMER });
+  await wa.no(403, 'admin/uninvite', { player: BOOMER });
+  await wa.no(403, 'admin/unclaim', { player: PSTN });
+  await wa.no(403, 'admin/clan', { id: A, do: 'close' });
+  await wa.no(403, 'admin/user', { id: u1.id, banned: true });
+  await wa.no(403, 'admin/user', { id: u1.id, war_admin: true });
+  await wa.no(403, 'admin/rename', { player: PSTN, nick: 'Nope' });
+  await wa.no(403, 'admin/country', { player: PSTN, country: 'France' });
+
+  // War admin cannot delete another user's forum post
+  const { id: threadId } = await u1.ok('forum', { game: 'aa', title: 'Test topic', text: 'Hello world' });
+  const postId = (await u1.ok(`thread?id=${threadId}`)).posts[0].id;
+  await wa.no(403, `posts/${postId}/delete`, {});
+
+  // Clan war dispute: war admin sees dispute + contacts, settles score, and can cancel war
+  const warId = await agreed({ a: u1, b: u2, A, B });
+  await u1.ok(`wars/${warId}/report`, { rounds: [13, 5, 13, 7] });
+  const reportedAt = (await u2.ok(`wars/${warId}`)).war.reported_at;
+  await u2.ok(`wars/${warId}/dispute`, { text: 'Wrong score reported', reported_at: reportedAt });
+
+  assert.equal((await wa.ok('me')).user.todo, 1, 'war admin todo counts disputed wars');
+  assert.equal((await admin.ok('me')).user.todo, 2, 'owner todo counts both requests and disputes');
+  assert.ok((await wa.ok('admin')).disputes.some((d) => d.id === warId));
+
+  const warView = await wa.ok(`wars/${warId}`);
+  assert.equal(warView.owner, false);
+  assert.equal(warView.war_admin, true);
+  assert.equal(warView.war.dispute, 'Wrong score reported');
+  assert.equal(warView.contacts.length, 2, 'war admin sees clan leader Discord contacts');
+
+  await wa.ok('admin/war', { id: warId, rounds: [13, 8, 13, 10] });
+  const settled = (await wa.ok(`wars/${warId}`)).war;
+  assert.equal(settled.state, 'final');
+  assert.equal(settled.result, 1);
+  assert.equal((await wa.ok('me')).user.todo, 0);
+
+  await wa.ok('admin/war', { id: warId, cancel: true });
+  assert.equal((await wa.ok(`wars/${warId}`)).war.state, 'cancelled');
+
+  // Mix moderation: war admin can void & delete a finished mix and revert Mix ELO
+  const mx = await u1.ok('mixes', { mode: 'default', size: 4, name: 'War Admin Void Test' });
+  await u3.ok(`mixes/${mx.code}/join`, { side: 'a' });
+  await u2.ok(`mixes/${mx.code}/join`, { side: 'b' });
+  await u4.ok(`mixes/${mx.code}/join`, { side: 'b' });
+  for (const u of [u3, u2, u4]) await u.ok(`mixes/${mx.code}/ready`, { ready: true });
+  await u1.ok(`mixes/${mx.code}/start`, {});
+  await u1.ok(`mixes/${mx.code}/score`, { a: 13, b: 6 });
+  await u2.ok(`mixes/${mx.code}/score`, { a: 13, b: 6 });
+
+  const mixView = await wa.ok(`mixes/${mx.code}`);
+  assert.equal(mixView.is_owner, false);
+  assert.equal(mixView.is_war_admin, true);
+  assert.ok((await wa.ok('admin')).mixes.some((x) => x.code === mx.code));
+
+  const del = await wa.ok(`mixes/${mx.code}/delete`, {});
+  assert.deepEqual([del.code, del.deleted, del.voided], [mx.code, true, true]);
+  assert.equal((await u1.ok('mix-ladders/default')).totals.players, 0, 'mix ELO reverted after war admin void');
+
+  // Owner revoking war_admin immediately removes access; banning clears war_admin too
+  await admin.ok('admin/user', { id: wa.id, war_admin: false });
+  assert.equal((await wa.ok('me')).user.war_admin, false);
+  await wa.no(403, 'admin');
+  await wa.no(403, 'admin/war', { id: warId, cancel: true });
+
+  await admin.ok('admin/user', { id: wa.id, war_admin: true });
+  await admin.ok('admin/user', { id: wa.id, banned: true });
+  await admin.ok('admin/user', { id: wa.id, banned: false });
+  assert.equal((await admin.ok('admin')).users.find((u) => u.id === wa.id).war_admin, 0, 'banning clears war_admin');
+});

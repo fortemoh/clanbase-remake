@@ -152,7 +152,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&l
 
 export async function preview(env, url, html) {
   const [, kind, id, view] = url.pathname.split('/');
-  const c = { env, url, db: db(env), now: now(), user: null, owner: false }; // looks as someone who isn't logged in
+  const c = { env, url, db: db(env), now: now(), user: null, owner: false, warAdmin: false }; // looks as someone who isn't logged in
   let found = FIXED[url.pathname];
   try { found ||= await PAGES[kind]?.(c, id, view); } catch { /* no such page, or not for everyone */ }
   const [title, about] = found || HOME, lines = [about].flat().filter(Boolean).join('\n').split('\n');

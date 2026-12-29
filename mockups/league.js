@@ -141,7 +141,7 @@
     if (searchLink && here) searchLink.classList.add('active');
     if (!me.user) { box.innerHTML = `<a class="btn" href="${esc(loginUrl())}">Log in</a>`; return; }
     const dot = (n, title, cls = '') => (n ? ` <span class="me-dot${cls ? ` ${cls}` : ''}" title="${title}">${n}</span>` : '');
-    const admin = me.user.owner ? `<a class="btn-ghost" href="/admin">Admin${dot(me.user.todo, 'Waiting for you')}</a>` : '';
+    const admin = me.user.owner || me.user.war_admin ? `<a class="btn-ghost" href="/admin">${me.user.owner ? 'Admin' : 'War admin'}${dot(me.user.todo, 'Waiting for you')}</a>` : '';
     if (!me.user.ready) {
       const asked = me.requests.some((q) => !q.refused);
       // Whoever hasn't said who they are gets that question first, wherever they go; only the pages to find yourself on stay open
@@ -964,7 +964,7 @@
       box.push(`<div class="form"><h4>${esc(other)} entered this result. Is it right?</h4><div class="acts"><button class="btn" id="confirm">Confirm</button><button class="btn-ghost danger" id="wrong">Dispute</button></div></div>
         <form class="form" id="dispute" hidden>${field('What went wrong', '<textarea class="input" name="text" maxlength="500" required></textarea>', 'top')}<div class="acts"><button class="btn">Send to the admin</button></div></form>`);
     }
-    if (W.owner && has) {
+    if ((W.owner || W.war_admin) && (has || w.state === 'accepted')) {
       box.push(`<form class="form" id="settle"><h4>Admin: set the result</h4>${rounds()}
         <div class="acts"><button class="btn">Make it final</button><button type="button" class="btn-ghost ns" data-n="2">${esc(w.n1)} didn’t show up</button><button type="button" class="btn-ghost ns" data-n="1">${esc(w.n2)} didn’t show up</button><button type="button" class="btn-ghost danger" id="void">Cancel the war</button></div></form>`);
     }
@@ -1007,16 +1007,39 @@
     header(me);
   }
 
-  // ---------- admin
+  // ---------- admin (full admin for owner; disputes + mixes only for war admins)
   async function adminPage(me) {
-    if (!me.user?.owner) { app.innerHTML = `${title('Admin', 'Admin')}${note('Only the admin can open this page.')}`; return; }
+    if (!me.user?.owner && !me.user?.war_admin) { app.innerHTML = `${title('Admin', 'Admin')}${note('Only the admin can open this page.')}`; return; }
     const A = await api('admin');
+    const redraw = async () => { const m = await api('me'); header(m); await adminPage(m); };
+    const mixesTable = (list) => table([['Mix'], ['Status'], ['Updated', 'hide-sm'], ['', 'num']], list.map((x) => [
+      `<a href="${cbUrl.mix(x.code)}">${esc(x.name)}</a> <span class="dim">(${x.mode === 'realism' ? 'Realism' : 'Default'})</span>`,
+      x.status === 'done' && x.score_a != null ? `<b>${x.score_a}–${x.score_b}</b>` : `<span class="dim">${esc(x.status)}</span>`,
+      `<span class="dim">${day(x.updated)}</span>`,
+      `<button class="btn-ghost btn-xs danger mix-del" data-code="${esc(x.code)}" data-name="${esc(x.name)}" data-done="${x.status === 'done' ? '1' : ''}" data-war="${x.war_id ? '1' : ''}">${x.status === 'done' ? 'Void &amp; delete' : 'Delete'}</button>`,
+    ]));
+    const wireMixDelete = () => click('.mix-del', async (b) => {
+      const msg = b.dataset.done
+        ? `Void & delete “${b.dataset.name}”? This removes the mix and recalculates Mix ELO${b.dataset.war ? ' (and cancels the linked clan war)' : ''}.`
+        : `Delete “${b.dataset.name}”?`;
+      if (confirm(msg)) { await api(`mixes/${b.dataset.code}/delete`, {}); await redraw(); }
+    });
+
+    if (!me.user.owner) {
+      app.innerHTML = `${title('War admin', 'War admin')}
+        ${h3('Disputes')}
+        ${A.disputes.length ? warList(A.disputes, me.ladders, []) : note('No disputed wars right now.')}
+        ${h3('Mixes')}
+        ${A.mixes?.length ? mixesTable(A.mixes) : note('No mixes yet.')}`;
+      wireMixDelete();
+      return;
+    }
+
     const ids = [...new Set([...A.requests, ...A.invites, ...A.claims].map((x) => x.player_id))];
     const old = new Map(await Promise.all(ids.map(async (id) => [id, await oldPlayer(id)])));
     const user = new Map(A.users.map((u) => [u.id, u]));
     const page = new Map(A.claims.map((x) => [x.user_id, x.player_id])); // whose old page is theirs; with several, the first they got (last in the list)
     const userA = (u) => `<a href="${cbUrl.player(page.get(u.id) || `user:${u.id}`)}">${esc(u.nick)}</a>`;
-    const redraw = async () => { const m = await api('me'); header(m); await adminPage(m); };
     app.innerHTML = `${title('Admin', 'Admin')}
       ${h3('Requests')}
       ${A.requests.length ? table([['Old account'], ['Asked by'], ['', 'num']], A.requests.map((q) => [`${oldA(q.player_id, old.get(q.player_id))}<br>${clansOf(old.get(q.player_id))}`,
@@ -1029,18 +1052,13 @@
       ${A.invites.length ? `<div style="margin-top:10px">${table([['Open links'], ['Works until', 'hide-sm'], ['', 'num']], A.invites.map((i) => [`${oldA(i.player_id, old.get(i.player_id))}${i.nick !== old.get(i.player_id).nick ? ` <span class="dim">as ${esc(i.nick)}</span>` : ''}`,
         `<span class="dim">${when(i.expires)}</span>`, `<button class="btn-ghost btn-xs danger uninvite" data-id="${i.player_id}">Withdraw</button>`]))}</div>` : ''}
       ${A.disputes.length ? h3('Disputes') + warList(A.disputes, me.ladders, []) : ''}
-      ${A.mixes?.length ? h3('Mixes') + table([['Mix'], ['Status'], ['Updated', 'hide-sm'], ['', 'num']], A.mixes.map((x) => [
-        `<a href="${cbUrl.mix(x.code)}">${esc(x.name)}</a> <span class="dim">(${x.mode === 'realism' ? 'Realism' : 'Default'})</span>`,
-        x.status === 'done' && x.score_a != null ? `<b>${x.score_a}–${x.score_b}</b>` : `<span class="dim">${esc(x.status)}</span>`,
-        `<span class="dim">${day(x.updated)}</span>`,
-        `<button class="btn-ghost btn-xs danger mix-del" data-code="${esc(x.code)}" data-name="${esc(x.name)}" data-done="${x.status === 'done' ? '1' : ''}" data-war="${x.war_id ? '1' : ''}">${x.status === 'done' ? 'Void &amp; delete' : 'Delete'}</button>`,
-      ])) : ''}
+      ${A.mixes?.length ? h3('Mixes') + mixesTable(A.mixes) : ''}
       ${A.claims.length ? h3('Accounts given back') + table([['Old account'], ['Now'], ['', 'num']], A.claims.map((x) => [oldA(x.player_id, old.get(x.player_id)), `${esc(user.get(x.user_id)?.nick)} <span class="dim">(${esc(user.get(x.user_id)?.discord)})</span>`, `<button class="btn-ghost btn-xs danger unclaim" data-id="${x.player_id}">Take back</button>`])) : ''}
       ${A.clans.length ? h3('Clans') + table([['Clan'], ['Members', 'num'], ['', 'num']], A.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${k.removed ? `<span class="dim">${esc(k.name)}</span>` : clanA(k.id, k.name)}</span>`, `<span data-count="${k.id}">${k.id < NEW_CLAN ? '…' : k.members + k.added.length}</span>`,
         `<button class="btn-ghost btn-xs${k.removed ? '' : ' danger'} clan" data-id="${k.id}" data-do="${k.removed ? 'open' : 'close'}" data-name="${esc(k.name)}">${k.removed ? 'Open again' : 'Close'}</button>`])) : ''}
       ${h3('Players')}
-      ${table([['Player'], ['Discord'], ['Last seen'], ['', 'num']], A.users.map((u) => [u.ready ? `${flag(u.country)}${userA(u)}` : A.requests.some((q) => q.user_id === u.id) ? '<span class="now">Waiting for you</span>' : '<span class="dim">Hasn’t chosen a player</span>', `<span class="dim">${esc(u.discord)}</span>`, `<span class="dim">${day(u.seen)}</span>`,
-        u.id === me.user.id ? '' : `${u.ready ? `<button class="btn-ghost btn-xs nick" data-id="${u.id}" data-nick="${esc(u.nick)}">Change nick</button> ` : ''}<button class="btn-ghost btn-xs${u.banned ? '' : ' danger'} user" data-id="${u.id}" data-ban="${u.banned ? '' : 1}" data-name="${esc(u.discord)}">${u.banned ? 'Unblock' : 'Block'}</button>`]))}`;
+      ${table([['Player'], ['Discord'], ['Last seen'], ['', 'num']], A.users.map((u) => [u.ready ? `${flag(u.country)}${userA(u)}${u.war_admin ? ' <span class="now">War admin</span>' : ''}` : A.requests.some((q) => q.user_id === u.id) ? '<span class="now">Waiting for you</span>' : '<span class="dim">Hasn’t chosen a player</span>', `<span class="dim">${esc(u.discord)}</span>`, `<span class="dim">${day(u.seen)}</span>`,
+        u.id === me.user.id ? '' : `${u.ready ? `<button class="btn-ghost btn-xs nick" data-id="${u.id}" data-nick="${esc(u.nick)}">Change nick</button> ` : ''}${u.ready && !u.banned ? `<button class="btn-ghost btn-xs war-admin" data-id="${u.id}" data-on="${u.war_admin ? '' : 1}" data-name="${esc(u.nick)}">${u.war_admin ? 'Remove war admin' : 'War admin'}</button> ` : ''}<button class="btn-ghost btn-xs${u.banned ? '' : ' danger'} user" data-id="${u.id}" data-ban="${u.banned ? '' : 1}" data-name="${esc(u.discord)}">${u.banned ? 'Unblock' : 'Block'}</button>`]))}`;
 
     // All its members, as on its page (clanHome): with an account, ClanBase's own list, and those put in here
     A.clans.filter((k) => k.id < NEW_CLAN).forEach(async (k) => {
@@ -1064,14 +1082,14 @@
       const nick = prompt('New nick', b.dataset.nick);
       if (nick != null && nick.trim() !== b.dataset.nick) { await api('admin/user', { id: Number(b.dataset.id), nick }); await redraw(); }
     });
+    click('.war-admin', async (b) => {
+      const on = !!b.dataset.on;
+      const msg = on ? `Make ${b.dataset.name} a war admin? They can settle/cancel wars and void mixes, but cannot approve accounts or manage clans/players.` : `Remove war admin from ${b.dataset.name}?`;
+      if (confirm(msg)) { await api('admin/user', { id: Number(b.dataset.id), war_admin: on }); await redraw(); }
+    });
     click('.unclaim', async (b) => { if (confirm('Take this old account back?')) { await api('admin/unclaim', { player: b.dataset.id }); await redraw(); } });
     click('.clan', async (b) => { if (b.dataset.do === 'open' || confirm(`Close ${b.dataset.name}? Its members and open wars are removed.`)) { await api('admin/clan', { id: Number(b.dataset.id), do: b.dataset.do }); await redraw(); } });
-    click('.mix-del', async (b) => {
-      const msg = b.dataset.done
-        ? `Void & delete “${b.dataset.name}”? This removes the mix and recalculates Mix ELO${b.dataset.war ? ' (and cancels the linked clan war)' : ''}.`
-        : `Delete “${b.dataset.name}”?`;
-      if (confirm(msg)) { await api(`mixes/${b.dataset.code}/delete`, {}); await redraw(); }
-    });
+    wireMixDelete();
     click('.user', async (b) => { if (!b.dataset.ban || confirm(`Block ${b.dataset.name}? They leave their clans and can’t log in.`)) { await api('admin/user', { id: Number(b.dataset.id), banned: !!b.dataset.ban }); await redraw(); } });
   }
 

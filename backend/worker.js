@@ -111,7 +111,7 @@ const ROUTES = [
   ['POST', '/api/queue/accept', 'user', queue.accept],
   ['POST', '/api/queue/veto', 'user', queue.veto],
 
-  ['GET', '/api/admin', 'owner', admin.overview],
+  ['GET', '/api/admin', 'war_admin', admin.overview],
   ['POST', '/api/admin/request', 'owner', admin.request],
   ['POST', '/api/admin/invite', 'owner', admin.invite],
   ['POST', '/api/admin/uninvite', 'owner', admin.uninvite],
@@ -120,7 +120,7 @@ const ROUTES = [
   ['POST', '/api/admin/user', 'owner', admin.user],
   ['POST', '/api/admin/rename', 'owner', admin.rename],
   ['POST', '/api/admin/country', 'owner', admin.land],
-  ['POST', '/api/admin/war', 'owner', admin.war],
+  ['POST', '/api/admin/war', 'war_admin', admin.war],
 ].map(([method, path, who, run]) => ({
   method, who, run,
   num: [...path.matchAll(/:(id|code)/g)].map((m) => m[1] === 'id'),
@@ -201,12 +201,14 @@ export default {
           c.user = await c.db.one('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ? AND u.banned = 0', c.session, c.now);
         }
         c.owner = isOwner(env, c.user);
+        c.warAdmin = c.owner || Boolean(c.user?.war_admin && c.user?.ready);
       };
       const all = ['all', 'kept'].includes(route.who);
       if (!all) await c.login();
       if (!all && route.who !== 'any' && !c.user) fail('Log in first.', 401);
       if (route.who === 'user' && !c.user.ready) fail('Choose your player first.', 403);
       if (route.who === 'owner' && !c.owner) fail('Only the admin can do this.', 403);
+      if (route.who === 'war_admin' && !c.warAdmin) fail('Only a war admin can do this.', 403);
       c.body = req.method === 'POST' ? await readBody(req, url) : {};
 
       const run = () => route.run(c, ...route.path.exec(url.pathname).slice(1).map((x, i) => (route.num[i] ? Number(x) : x)));

@@ -1137,8 +1137,9 @@
       const slots = !open ? largest : M.size ? Math.max(M.size / 2, largest) : Math.min(10, Math.max(2, largest + 1));
       const myRow = M.members.find((m) => m.id === M.me);
       const leads = M.is_host || (M.my_side && M.captains[M.my_side] === M.me);
+      const isWarAdmin = !!(M.is_war_admin || M.is_owner);
       const canDelete = M.is_host && open;
-      const adminDelete = M.is_owner && !open;
+      const adminDelete = isWarAdmin && !open;
       const countText = !open ? `${a.length}v${b.length}` : M.size ? `${M.members.length}/${M.size}` : `${M.members.length} players`;
       const statusLabel = { started: 'Live', done: 'Final', cancelled: 'Cancelled' }[M.state] || '';
       const hasClan = !!(M.clan_a || M.clan_b);
@@ -1263,7 +1264,7 @@
         const pts = side === 'a' ? M.points_a : M.points_b;
         const curMap = side === 'a' ? M.map_a : M.map_b;
         const canPickMap = open && M.me && (M.is_host || M.captains[side] === M.me);
-        const canClearClan = open && clan && (M.is_host || M.is_owner || myLedClanIds.has(clan.id));
+        const canClearClan = open && clan && (M.is_host || isWarAdmin || myLedClanIds.has(clan.id));
         const claimIds = open && !clan ? (M.claimable?.[side] || []) : [];
         const claimClans = claimIds.map((id) => clanById.get(id)).filter(Boolean);
         const scVal = M.score ? (side === 'a' ? M.score.a : M.score.b) : null;
@@ -1310,7 +1311,7 @@
               <img class="gicon" src="/img/mohaa.svg" alt="">
               ${edits ? `<input class="mx-name-in" data-setting="name" value="${esc(M.name)}" maxlength="60" size="${Math.max(8, Math.min(36, M.name.length + 1))}" aria-label="Mix name" title="Click to rename">` : `<span>${esc(M.name)}</span>`}
               <button type="button" class="mx-icon-btn" id="mx-share" title="Copy link to share">${SHARE}</button>
-              ${canDelete || (M.is_owner && open) ? `<button type="button" class="mx-icon-btn is-danger" data-act="delete" title="Delete mix">${TRASH}</button>` : ''}
+              ${canDelete || (isWarAdmin && open) ? `<button type="button" class="mx-icon-btn is-danger" data-act="delete" title="Delete mix">${TRASH}</button>` : ''}
               <span class="mx-copied" id="mx-copied" role="status"${copiedUntil > Date.now() ? '' : ' hidden'}>Link copied!</span>
             </h1>
             <div class="mx-chips">

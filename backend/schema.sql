@@ -10,6 +10,7 @@ CREATE TABLE users (
   country TEXT,
   ready INTEGER NOT NULL DEFAULT 0,    -- 0: logged in, but not yet an old player or a new account
   banned INTEGER NOT NULL DEFAULT 0,
+  war_admin INTEGER NOT NULL DEFAULT 0, -- can settle/cancel wars and void mixes; cannot approve accounts
   created INTEGER NOT NULL             -- or when they last had to choose again; see tidy() in wars.js
 );
 CREATE INDEX users_tidy ON users(ready, banned, created);

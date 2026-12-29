@@ -268,7 +268,7 @@ async function serialize(c, mix) {
   const nickMap = new Map([...members.map((m) => [m.id, m.nick]), ...extraNicks.map((u) => [u.id, u.nick])]);
   const isHost = !!meId && mix.host_id === meId;
   const capA = captainOf(members, 'a'), capB = captainOf(members, 'b');
-  const canSeeServer = (!!mine || c.owner) && mix.status !== 'open';
+  const canSeeServer = (!!mine || c.warAdmin) && mix.status !== 'open';
   const exactLid = ladderFor(mix.mode, teamSize);
 
   return {
@@ -314,13 +314,14 @@ async function serialize(c, mix) {
     present: members.filter((m) => isHere(m.seen, c.now)).map((m) => m.id).sort((a, b) => a - b).join(','),
     my_clans: myClans,
     claimable,
-    bans: isHost || c.owner ? bans : [],
+    bans: isHost || c.warAdmin ? bans : [],
     banned,
     me: meId,
     my_side: mine?.side || null,
     is_member: !!mine,
     is_host: isHost,
     is_owner: c.owner,
+    is_war_admin: c.warAdmin,
     server: canSeeServer ? { addr: mix.server_addr || '', pass: mix.server_pass || '' } : null,
     score: mix.score_a != null ? {
       a: mix.score_a, b: mix.score_b, side: mix.score_side,
@@ -521,7 +522,7 @@ export async function setClan(c, rawCode) {
   // Clear clan claim (returns side to Mix)
   if (c.body.clan == null || c.body.clan === '') {
     if (!curClan) return serialize(c, mix);
-    if (mix.host_id !== c.user.id && !c.owner && !(await isClanLeader(c, curClan, c.user.id))) {
+    if (mix.host_id !== c.user.id && !c.warAdmin && !(await isClanLeader(c, curClan, c.user.id))) {
       fail('Only the host or the clan’s leader can clear this clan.', 403);
     }
     const name = await clanNameOf(c, curClan);
@@ -706,7 +707,7 @@ export async function recalcMixRatings(c, mode) {
 
 export async function remove(c, rawCode) {
   const mix = await find(c, rawCode);
-  if (!c.owner) {
+  if (!c.warAdmin) {
     mustHost(c, mix);
     mustOpen(mix);
   }
@@ -1038,7 +1039,7 @@ export async function reopen(c, rawCode) {
 export async function setServer(c, rawCode) {
   const mix = await find(c, rawCode);
   if (mix.source === 'queue') {
-    if (!c.owner && !(await c.db.one('SELECT 1 FROM mix_members WHERE mix_code = ? AND user_id = ?', mix.code, c.user.id))) {
+    if (!c.warAdmin && !(await c.db.one('SELECT 1 FROM mix_members WHERE mix_code = ? AND user_id = ?', mix.code, c.user.id))) {
       fail('Only players in this match can set the server.', 403);
     }
   } else {

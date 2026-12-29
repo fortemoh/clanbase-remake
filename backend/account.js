@@ -95,14 +95,16 @@ export async function me(c) {
     c.db.all('SELECT k.id, k.name, k.country, i.asked FROM invitations i JOIN clans k ON k.id = i.clan_id WHERE i.user_id = ? AND k.removed = 0 ORDER BY i.created', u.id),
     c.db.one('SELECT count(*) AS n FROM messages m JOIN users u ON u.id = m.sender WHERE m.receiver = ? AND m.seen = 0 AND u.ready = 1 AND u.banned = 0', u.id),
     c.db.one(`SELECT count(*) AS n ${UNREAD} WHERE x.user_id = ?`, u.id),
-    c.owner ? c.db.one("SELECT (SELECT count(*) FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 AND u.banned = 0) + (SELECT count(*) FROM wars WHERE state = 'disputed') AS n") : null,
+    c.owner
+      ? c.db.one("SELECT (SELECT count(*) FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 AND u.banned = 0) + (SELECT count(*) FROM wars WHERE state = 'disputed') AS n")
+      : c.warAdmin ? c.db.one("SELECT count(*) AS n FROM wars WHERE state = 'disputed'") : null,
     c.db.one("SELECT count(*) AS n FROM mixes WHERE status = 'open' AND updated >= ?", c.now - 4 * 3600),
     c.db.one(`SELECT count(*) AS n FROM queue_members m JOIN queue_parties p ON p.code = m.party_code JOIN users u ON u.id = m.user_id
       WHERE p.queued = 1 AND u.banned = 0 AND m.seen >= ?`, c.now - QUEUE_STALE),
     c.db.run('INSERT INTO visits (user_id, at) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET at = excluded.at WHERE at < excluded.at - 600', u.id, c.now), // every page asks for this one
   ]);
   return {
-    user: { id: u.id, ready: !!u.ready, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner, todo: todo?.n, mail: mail.n, answers: answers.n, mixes: mixes.n, queue: queued.n },
+    user: { id: u.id, ready: !!u.ready, nick: u.nick, country: u.country, discord: u.discord_name, owner: c.owner, war_admin: c.warAdmin, todo: todo?.n, mail: mail.n, answers: answers.n, mixes: mixes.n, queue: queued.n },
     requests, invitations, players: players.map((p) => p.player_id), clans: clans.map((k) => ({ ...k, lids: (k.lids || '').split(',').filter(Boolean).map(Number) })), wars: wars.map((w) => forViewer(w, true)), ladders: LADDERS,
   };
 }

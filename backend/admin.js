@@ -7,6 +7,13 @@ import { cleanupUser as cleanupQueue } from './queue.js';
 import { WAR, readResult, settle } from './wars.js';
 
 export async function overview(c) {
+  if (!c.owner) {
+    const [disputes, mixes] = await Promise.all([
+      c.db.all(`${WAR} WHERE w.state = 'disputed' ORDER BY w.at`),
+      c.db.all('SELECT code, name, mode, size, status, source, score_a, score_b, points_a, points_b, war_id, updated FROM mixes ORDER BY updated DESC LIMIT 30'),
+    ]);
+    return { disputes, mixes, war_admin: true };
+  }
   const [disputes, requests, joins, invites, claims, clans, users, mixes] = await Promise.all([
     c.db.all(`${WAR} WHERE w.state = 'disputed' ORDER BY w.at`),
     c.db.all('SELECT r.player_id, r.user_id, r.note, u.discord_name AS discord, u.nick, u.ready FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 AND u.banned = 0 ORDER BY r.created'),
@@ -21,7 +28,7 @@ export async function overview(c) {
       (SELECT json_group_array(player) FROM former WHERE clan_id = k.id) AS former, (SELECT json_group_array(player) FROM added WHERE clan_id = k.id) AS added,
       (SELECT json_group_object(player, section) FROM placed WHERE clan_id = k.id) AS placed, (SELECT json_group_array(player) FROM heirs WHERE clan_id = k.id) AS heirs
       FROM clans k WHERE k.removed <> 4 ORDER BY k.created DESC) WHERE members > 0 OR removed > 0 OR id >= ?`, FIRST_CLAN),
-    c.db.all('SELECT id, nick, country, discord_name AS discord, ready, banned, coalesce((SELECT at FROM visits WHERE user_id = users.id), created) AS seen FROM users ORDER BY created DESC'),
+    c.db.all('SELECT id, nick, country, discord_name AS discord, ready, banned, war_admin, coalesce((SELECT at FROM visits WHERE user_id = users.id), created) AS seen FROM users ORDER BY created DESC'),
     c.db.all('SELECT code, name, mode, size, status, source, score_a, score_b, points_a, points_b, war_id, updated FROM mixes ORDER BY updated DESC LIMIT 30'),
   ]);
   return { disputes, requests, joins, invites, claims, users, mixes,
@@ -139,17 +146,22 @@ export async function land(c) {
   else await c.db.run('INSERT OR REPLACE INTO flags (player, country) VALUES (?, ?)', P.id, to || '');
 }
 
-// Renames a player, blocks one or lets one back in
+// Renames a player, toggles war admin, blocks one or lets one back in
 export async function user(c) {
   const id = int(c.body.id, 'The player', 1, 1e12);
   if (c.body.nick != null || c.body.player) {
     if (!await c.db.run('UPDATE users SET nick = ? WHERE id = ? AND ready = 1', await freeNick(c, c.body.nick, id), id)) fail('Player not found.', 404);
     return;
   }
+  if (c.body.war_admin !== undefined) {
+    if (id === c.user.id) fail('You already have full admin access.');
+    if (!await c.db.run('UPDATE users SET war_admin = ? WHERE id = ? AND ready = 1 AND banned = 0', c.body.war_admin ? 1 : 0, id)) fail('Player not found.', 404);
+    return;
+  }
   if (id === c.user.id) fail('You can’t block yourself.');
   if (c.body.banned) {
     await c.db.batch([
-      ['UPDATE users SET banned = 1 WHERE id = ?', id],
+      ['UPDATE users SET banned = 1, war_admin = 0 WHERE id = ?', id],
       ['DELETE FROM sessions WHERE user_id = ?', id],
     ]);
     for (const m of await c.db.all('SELECT clan_id FROM members WHERE user_id = ?', id)) await drop(c, m.clan_id, id);
