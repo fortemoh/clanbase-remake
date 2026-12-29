@@ -358,7 +358,9 @@
     const handleQueueTransitions = (prev, next) => {
       if (!next) return;
       // Seamless redirect into the live Mix room the moment veto finishes (play MohArena started countdown on arrival)
-      if (!redirecting && prev?.match?.status === 'veto' && !next.match && next.live_mix && next.live_mix.code === prev.match.code) {
+      const finishedMatch = prev?.match && (prev.match.status === 'veto' || prev.match.status === 'ready') && !next.match && next.live_mix?.code === prev.match.code;
+      const wokeIntoLive = prev && !prev.live_mix && prev.party?.queued && !next.match && next.live_mix?.mix_code;
+      if (!redirecting && (finishedMatch || wokeIntoLive)) {
         redirecting = true;
         try { sessionStorage.setItem('cb-mix-sound', 'started'); } catch { /* ignore */ }
         location.href = cbUrl.mix(next.live_mix.mix_code);
@@ -645,12 +647,18 @@
       syncTabTitle();
     };
 
-    const applyQueue = (next) => {
+    let qGen = 0;
+    const applyQueue = (next, fromAction = false) => {
+      if (fromAction) qGen += 1;
       const prev = Q;
       Q = next;
       if (next?.now) clockOffset = next.now - Math.floor(Date.now() / 1000);
       handleQueueTransitions(prev, next);
+      if (redirecting) return;
       drawQueue();
+      if (prev && (prev.counts?.active_matches !== next?.counts?.active_matches || prev.live_mix?.mix_code !== next?.live_mix?.mix_code)) {
+        refresh();
+      }
       scheduleQueuePoll();
     };
 
@@ -659,16 +667,20 @@
     const pollQueue = async () => {
       if (qPolling || redirecting) return;
       qPolling = true;
-      try { applyQueue(await api('queue')); } catch { /* retry next tick */ }
+      const gen = qGen;
+      try {
+        const res = await api('queue');
+        if (gen === qGen && !redirecting) applyQueue(res, false);
+      } catch { /* retry next tick */ }
       finally { qPolling = false; scheduleQueuePoll(); }
     };
     const scheduleQueuePoll = () => {
       clearTimeout(qTimer);
       if (redirecting) return;
-      const inMatch = Q?.match && (Q.match.status === 'ready' || Q.match.status === 'veto');
-      const active = inMatch || Q?.party?.queued || Q?.party?.shared;
+      const hot = !!(Q?.grace || (Q?.match && (Q.match.status === 'ready' || Q.match.status === 'veto')));
+      const active = hot || Q?.party?.queued || Q?.party?.shared;
       if (document.hidden && !active) return;
-      const ms = inMatch ? 2000 : active ? 4000 : 15000;
+      const ms = hot ? (document.hidden ? 2500 : 1200) : active ? (document.hidden ? 4000 : 2500) : 8000;
       qTimer = setTimeout(pollQueue, ms);
     };
 
@@ -709,7 +721,8 @@
       prefs = { modes, sizes };
       savePrefs(prefs);
       if (Q?.party) {
-        try { applyQueue(await api('queue/party', { action: 'prefs', modes, sizes })); }
+        qGen += 1;
+        try { applyQueue(await api('queue/party', { action: 'prefs', modes, sizes }), true); }
         catch (err) { showQqNotice(err.message, true); }
       }
     });
@@ -747,32 +760,33 @@
         if (qb.disabled) return;
         qb.disabled = true;
         qqMsg = '';
+        qGen += 1;
         try {
           if (act === 'join') {
             const modes = [...app.querySelectorAll('[data-qq-mode]:checked')].map((i) => i.dataset.qqMode);
             const sizes = [...app.querySelectorAll('[data-qq-size]:checked')].map((i) => Number(i.dataset.qqSize));
             if (modes.length && sizes.length) { prefs = { modes, sizes }; savePrefs(prefs); }
-            applyQueue(await api('queue/join', { modes: prefs.modes, sizes: prefs.sizes }));
+            applyQueue(await api('queue/join', { modes: prefs.modes, sizes: prefs.sizes }), true);
           } else if (act === 'leave') {
-            applyQueue(await api('queue/leave', {}));
+            applyQueue(await api('queue/leave', {}), true);
           } else if (act === 'pop') {
-            applyQueue(await api('queue/pop', { vote: qb.dataset.vote === '1' }));
+            applyQueue(await api('queue/pop', { vote: qb.dataset.vote === '1' }), true);
           } else if (act === 'create-party') {
-            applyQueue(await api('queue/party', { action: 'create', modes: prefs.modes, sizes: prefs.sizes }));
+            applyQueue(await api('queue/party', { action: 'create', modes: prefs.modes, sizes: prefs.sizes }), true);
           } else if (act === 'join-party') {
-            applyQueue(await api('queue/party', { action: 'join', code: qb.dataset.code }));
+            applyQueue(await api('queue/party', { action: 'join', code: qb.dataset.code }), true);
           } else if (act === 'leave-party') {
-            applyQueue(await api('queue/party', { action: 'leave' }));
+            applyQueue(await api('queue/party', { action: 'leave' }), true);
           } else if (act === 'kick-party') {
-            applyQueue(await api('queue/party', { action: 'kick', user: Number(qb.dataset.u) }));
+            applyQueue(await api('queue/party', { action: 'kick', user: Number(qb.dataset.u) }), true);
           } else if (act === 'accept') {
-            applyQueue(await api('queue/accept', { match: qb.dataset.match, accept: true }));
+            applyQueue(await api('queue/accept', { match: qb.dataset.match, accept: true }), true);
           } else if (act === 'decline') {
-            applyQueue(await api('queue/accept', { match: qb.dataset.match, accept: false }));
+            applyQueue(await api('queue/accept', { match: qb.dataset.match, accept: false }), true);
           } else if (act === 'ban-map') {
-            applyQueue(await api('queue/veto', { match: qb.dataset.match, map: qb.dataset.map }));
+            applyQueue(await api('queue/veto', { match: qb.dataset.match, map: qb.dataset.map }), true);
           } else if (act === 'pick-side') {
-            applyQueue(await api('queue/veto', { match: qb.dataset.match, side: qb.dataset.side }));
+            applyQueue(await api('queue/veto', { match: qb.dataset.match, side: qb.dataset.side }), true);
           }
         } catch (err) {
           showQqNotice(err.message, true);
@@ -797,7 +811,7 @@
       finally { loading = false; }
     };
     await Promise.all([refresh(), pollQueue()]);
-    setInterval(() => { if (!document.hidden) refresh(); }, 20000);
+    setInterval(() => { if (!document.hidden) refresh(); }, 8000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) { refresh(); pollQueue(); }
     });
@@ -859,7 +873,7 @@
       fetch(`/api/mixes/${code}/away`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', keepalive: true }).catch(() => {});
     };
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { signalAway(); return; }
+      if (document.hidden) { signalAway(); schedule(); return; }
       if (titleAlert) { titleAlert = ''; updateTitle(); }
       poll();
     });
@@ -1098,6 +1112,7 @@
           f.dataset.busy = '1';
           try {
             ownActionAt = Date.now();
+            mGen += 1;
             const next = await api(`mixes/${code}/chat`, { text: txt });
             inp.value = '';
             applyState(next, true);
@@ -1330,17 +1345,20 @@
       updateTitle();
     };
 
+    let mGen = 0;
     const applyState = (next, force = false) => {
       if (!next || next.unchanged) return;
+      if (force) mGen += 1;
       if (next.deleted) {
         if (!isOwn()) { sounds.play('removed'); showNotice('The host deleted this mix.', true); }
         setTimeout(() => { location.href = '/mix'; }, isOwn() ? 0 : 1500);
         return;
       }
+      if (!force && M && next.rev < M.rev) return;
       const prev = M;
       M = next;
       announceChanges(prev, next);
-      if (!force && document.activeElement?.matches?.('[data-setting], [data-mix-map], [data-claim-clan], [data-score-in], #mx-server-form input')) {
+      if (!force && prev.state === next.state && document.activeElement?.matches?.('[data-setting], [data-mix-map], [data-claim-clan], [data-score-in], #mx-server-form input')) {
         pollStale = true;
         drawChat();
         return;
@@ -1353,6 +1371,7 @@
     const runAction = async (btn, fn) => {
       if (btn?.disabled) return;
       if (btn) btn.disabled = true;
+      mGen += 1;
       try {
         const res = await fn();
         if (res) applyState(res, true);
@@ -1451,11 +1470,13 @@
         const key = el.dataset.setting;
         if (el.matches('select')) el.blur();
         ownActionAt = Date.now();
+        mGen += 1;
         try { applyState(await api(`mixes/${code}/settings`, { [key]: key === 'size' ? Number(el.value) : el.value }), true); }
         catch (err) { showNotice(err.message, true); drawBoard(); }
       } else if (el.matches('[data-mix-map]')) {
         el.blur();
         ownActionAt = Date.now();
+        mGen += 1;
         try { applyState(await api(`mixes/${code}/map`, { side: el.dataset.mixMap, map: el.value }), true); }
         catch (err) { showNotice(err.message, true); drawBoard(); }
       } else if (el.matches('[data-claim-clan]')) {
@@ -1463,6 +1484,7 @@
         el.blur();
         if (!val) return;
         ownActionAt = Date.now();
+        mGen += 1;
         try { applyState(await api(`mixes/${code}/clan`, { side: el.dataset.claimClan, clan: Number(val) }), true); }
         catch (err) { showNotice(err.message, true); drawBoard(); }
       }
@@ -1507,19 +1529,24 @@
     drawBoard();
     drawChat();
 
-    // Smart low-cost polling: 4s in open lobby, 12s while live, stops once done/cancelled, pauses when hidden
+    // Fast low-cost ?v= polling: 2s in open lobby, 2.5s while live, background polling for members (bg=1 preserves away), stops when done/cancelled
     let timer = 0;
     const schedule = () => {
       clearTimeout(timer);
       if (M.state === 'done' || M.state === 'cancelled') return;
-      timer = setTimeout(poll, M.state === 'open' ? 4000 : 12000);
+      if (document.hidden && !M.is_member) return;
+      const ms = document.hidden ? (M.state === 'open' ? 5000 : 6000) : (M.state === 'open' ? 2000 : 2500);
+      timer = setTimeout(poll, ms);
     };
     const poll = async () => {
-      if (polling || document.hidden || M.state === 'done' || M.state === 'cancelled') { schedule(); return; }
+      if (polling || M.state === 'done' || M.state === 'cancelled') { schedule(); return; }
+      if (document.hidden && !M.is_member) return;
       polling = true;
+      const gen = mGen;
       try {
-        const res = await api(`mixes/${code}?v=${M.rev}&p=${encodeURIComponent(M.present || '')}`);
-        applyState(res);
+        const bg = document.hidden ? '&bg=1' : '';
+        const res = await api(`mixes/${code}?v=${M.rev}&p=${encodeURIComponent(M.present || '')}${bg}`);
+        if (gen === mGen) applyState(res);
       } catch (err) {
         if (err.status === 404) applyState({ deleted: true });
       } finally {

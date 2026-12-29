@@ -2507,9 +2507,12 @@ test('mix lobbies: create, slots, captains, maps, shuffle, kick/ban, nudge, star
   assert.match(prev.title, /Evening Mix/);
   assert.ok(!prev.html.includes('1.2.3.4') && !prev.html.includes('secret99'), 'OG preview never leaks server IP/pass');
 
-  // Chat: members can post, outsider cannot
+  // Chat: members can post, outsider cannot; bg=1 poll preserves away status without writing seen
   await b.ok(`mixes/${m.code}/chat`, { text: 'glhf' });
   await outsider.no(403, `mixes/${m.code}/chat`, { text: 'spam' });
+  await a.ok(`mixes/${m.code}/away`, {});
+  const bgPoll = await a.ok(`mixes/${m.code}?bg=1`);
+  assert.equal(bgPoll.members.find((x) => x.id === a.id).here, false, 'bg=1 poll preserves away status');
 
   // Mutual score confirmation
   await a.ok(`mixes/${m.code}/score`, { a: 14, b: 6 });

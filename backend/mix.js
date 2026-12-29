@@ -447,9 +447,10 @@ export async function show(c, rawCode) {
   const mix = await find(c, rawCode);
   const v = c.url.searchParams.get('v');
   const p = c.url.searchParams.get('p');
+  const bg = c.url.searchParams.get('bg') === '1';
   if (mix.status === 'open' || mix.status === 'started') {
     const seenRows = await c.db.all('SELECT m.user_id, m.seen FROM mix_members m JOIN users u ON u.id = m.user_id WHERE m.mix_code = ? AND u.banned = 0', mix.code);
-    if (c.user) {
+    if (c.user && !bg) {
       const mine = seenRows.find((r) => r.user_id === c.user.id);
       if (mine && (!mine.seen || c.now - mine.seen >= SEEN_STEP)) {
         await c.db.run('UPDATE mix_members SET seen = ? WHERE mix_code = ? AND user_id = ?', c.now, mix.code, c.user.id);
