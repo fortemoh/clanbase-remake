@@ -636,14 +636,96 @@ export async function leave(c, rawCode) {
   return serialize(c, await find(c, mix.code));
 }
 
+// Replays all remaining finished mixes in a mode chronologically to rebuild mix_ratings
+// (rating, W-L-D, streak) from scratch — used when an admin voids/deletes a finished mix.
+export async function recalcMixRatings(c, mode) {
+  const done = await c.db.all(`SELECT code, mode, size, score_a, score_b, clan_a, clan_b, war_id, points_a, points_b
+    FROM mixes WHERE status = 'done' AND mode = ? AND score_a IS NOT NULL AND score_b IS NOT NULL
+    ORDER BY updated ASC, created ASC, code ASC`, mode);
+  const codes = done.map((m) => m.code);
+  const memRows = codes.length ? await c.db.all(`SELECT mix_code, user_id AS id, side, party_size
+    FROM mix_members WHERE mix_code IN (${codes.map(() => '?')})`, ...codes) : [];
+  const byCode = new Map();
+  for (const r of memRows) {
+    if (!byCode.has(r.mix_code)) byCode.set(r.mix_code, []);
+    byCode.get(r.mix_code).push(r);
+  }
+
+  const ratings = new Map(); // user_id -> { rating, w, l, d, streak }
+  const pointUpdates = [];
+  for (const m of done) {
+    const roster = byCode.get(m.code) || [];
+    const aList = roster.filter((x) => x.side === 'a');
+    const bList = roster.filter((x) => x.side === 'b');
+    const teamSize = aList.length;
+    if (teamSize < 2 || aList.length !== bList.length || (m.clan_a && m.clan_b)) continue;
+
+    const result = m.score_a > m.score_b ? 1 : m.score_b > m.score_a ? 2 : 0;
+    const lid = ladderFor(mode, teamSize);
+    const baseA = avgMixRating(aList, ratings) ?? 1000;
+    const baseB = avgMixRating(bList, ratings) ?? 1000;
+    const [rA, rB] = await Promise.all([
+      m.clan_a && lid ? clanRating(c, m.clan_a, lid) : avgEffRating(aList, ratings) ?? 1000,
+      m.clan_b && lid ? clanRating(c, m.clan_b, lid) : avgEffRating(bList, ratings) ?? 1000,
+    ]);
+
+    const deltaA = m.clan_a ? eloDelta(rA, rB, result, K_CLAN_MIX) : eloDelta(rA, rB, result, K_MIX);
+    const deltaB = m.clan_b ? -eloDelta(rA, rB, result, K_CLAN_MIX) : m.clan_a ? -eloDelta(rA, rB, result, K_MIX) : -deltaA;
+    if (deltaA !== m.points_a || deltaB !== m.points_b) {
+      pointUpdates.push(['UPDATE mixes SET points_a = ?, points_b = ? WHERE code = ?', deltaA, deltaB, m.code]);
+    }
+
+    const applySide = (list, baseSelf, effOpp, sideResult) => {
+      const won = sideResult === 1 ? 1 : 0;
+      const lost = sideResult === 2 ? 1 : 0;
+      const drew = sideResult === 0 ? 1 : 0;
+      for (const p of list) {
+        const cur = ratings.get(p.id) || { rating: 1000, w: 0, l: 0, d: 0, streak: 0 };
+        const pSize = Math.max(1, p.party_size || 1);
+        const delta = eloDelta(baseSelf + (pSize - 1) * PARTY_ELO_STEP, effOpp, sideResult, K_MIX);
+        cur.rating = Math.max(0, cur.rating + delta);
+        cur.w += won;
+        cur.l += lost;
+        cur.d += drew;
+        cur.streak = won ? (cur.streak > 0 ? cur.streak + 1 : 1) : lost ? (cur.streak < 0 ? cur.streak - 1 : -1) : 0;
+        ratings.set(p.id, cur);
+      }
+    };
+    if (!m.clan_a) applySide(aList, baseA, rB, result);
+    if (!m.clan_b) applySide(bList, baseB, rA, result === 1 ? 2 : result === 2 ? 1 : 0);
+  }
+
+  const stmts = [['DELETE FROM mix_ratings WHERE mode = ?', mode]];
+  for (const [uid, r] of ratings) {
+    stmts.push(['INSERT INTO mix_ratings (user_id, mode, rating, w, l, d, streak) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      uid, mode, r.rating, r.w, r.l, r.d, r.streak]);
+  }
+  stmts.push(...pointUpdates);
+  await c.db.batch(stmts);
+}
+
 export async function remove(c, rawCode) {
   const mix = await find(c, rawCode);
   if (!c.owner) {
     mustHost(c, mix);
     mustOpen(mix);
   }
-  await c.db.run('DELETE FROM mixes WHERE code = ?', mix.code);
-  return { code: mix.code, deleted: true };
+  const stmts = [
+    ['DELETE FROM queue_match_players WHERE match_code IN (SELECT code FROM queue_matches WHERE mix_code = ?)', mix.code],
+    ['DELETE FROM queue_matches WHERE mix_code = ?', mix.code],
+    ['DELETE FROM mix_messages WHERE mix_code = ?', mix.code],
+    ['DELETE FROM mix_bans WHERE mix_code = ?', mix.code],
+    ['DELETE FROM mix_members WHERE mix_code = ?', mix.code],
+    ['DELETE FROM mixes WHERE code = ?', mix.code],
+  ];
+  if (mix.war_id) {
+    stmts.push(["UPDATE wars SET state = 'cancelled', points = NULL, settled = NULL WHERE id = ?", mix.war_id]);
+  }
+  await c.db.batch(stmts);
+  if (mix.status === 'done' && !(mix.clan_a && mix.clan_b)) {
+    await recalcMixRatings(c, mix.mode);
+  }
+  return { code: mix.code, deleted: true, voided: mix.status === 'done' };
 }
 
 export async function settings(c, rawCode) {

@@ -7,7 +7,7 @@ import { cleanupUser as cleanupQueue } from './queue.js';
 import { WAR, readResult, settle } from './wars.js';
 
 export async function overview(c) {
-  const [disputes, requests, joins, invites, claims, clans, users] = await Promise.all([
+  const [disputes, requests, joins, invites, claims, clans, users, mixes] = await Promise.all([
     c.db.all(`${WAR} WHERE w.state = 'disputed' ORDER BY w.at`),
     c.db.all('SELECT r.player_id, r.user_id, r.note, u.discord_name AS discord, u.nick, u.ready FROM requests r JOIN users u ON u.id = r.user_id WHERE r.refused = 0 AND u.banned = 0 ORDER BY r.created'),
     // Everyone who asked to join a clan and has no answer from its leaders yet
@@ -22,8 +22,9 @@ export async function overview(c) {
       (SELECT json_group_object(player, section) FROM placed WHERE clan_id = k.id) AS placed, (SELECT json_group_array(player) FROM heirs WHERE clan_id = k.id) AS heirs
       FROM clans k WHERE k.removed <> 4 ORDER BY k.created DESC) WHERE members > 0 OR removed > 0 OR id >= ?`, FIRST_CLAN),
     c.db.all('SELECT id, nick, country, discord_name AS discord, ready, banned, coalesce((SELECT at FROM visits WHERE user_id = users.id), created) AS seen FROM users ORDER BY created DESC'),
+    c.db.all('SELECT code, name, mode, size, status, source, score_a, score_b, points_a, points_b, war_id, updated FROM mixes ORDER BY updated DESC LIMIT 30'),
   ]);
-  return { disputes, requests, joins, invites, claims, users,
+  return { disputes, requests, joins, invites, claims, users, mixes,
     clans: clans.map(({ back, former, added, placed, heirs, ...k }) => ({ ...k, added: JSON.parse(added), placed: JSON.parse(placed), heirs: JSON.parse(heirs), gone: [...JSON.parse(former), ...JSON.parse(back)] })) }; // gone: not to be counted as one of ClanBase's list
 }
 

@@ -1137,7 +1137,8 @@
       const slots = !open ? largest : M.size ? Math.max(M.size / 2, largest) : Math.min(10, Math.max(2, largest + 1));
       const myRow = M.members.find((m) => m.id === M.me);
       const leads = M.is_host || (M.my_side && M.captains[M.my_side] === M.me);
-      const canDelete = (M.is_host && open) || M.is_owner;
+      const canDelete = M.is_host && open;
+      const adminDelete = M.is_owner && !open;
       const countText = !open ? `${a.length}v${b.length}` : M.size ? `${M.members.length}/${M.size}` : `${M.members.length} players`;
       const statusLabel = { started: 'Live', done: 'Final', cancelled: 'Cancelled' }[M.state] || '';
       const hasClan = !!(M.clan_a || M.clan_b);
@@ -1252,6 +1253,9 @@
       if (M.state === 'started' && leads && !M.cancel) {
         headActs.push('<button type="button" class="btn-ghost btn-xs danger" data-act="cancel" data-ans="ask">Cancel mix</button>');
       }
+      if (adminDelete) {
+        headActs.push(`<button type="button" class="btn-ghost btn-xs danger" data-act="delete">${M.state === 'done' ? 'Void &amp; delete' : 'Delete mix'}</button>`);
+      }
 
       const teamCard = (side, list) => {
         const clan = side === 'a' ? M.clan_a : M.clan_b;
@@ -1306,7 +1310,7 @@
               <img class="gicon" src="/img/mohaa.svg" alt="">
               ${edits ? `<input class="mx-name-in" data-setting="name" value="${esc(M.name)}" maxlength="60" size="${Math.max(8, Math.min(36, M.name.length + 1))}" aria-label="Mix name" title="Click to rename">` : `<span>${esc(M.name)}</span>`}
               <button type="button" class="mx-icon-btn" id="mx-share" title="Copy link to share">${SHARE}</button>
-              ${canDelete ? `<button type="button" class="mx-icon-btn is-danger" data-act="delete" title="Delete mix">${TRASH}</button>` : ''}
+              ${canDelete || (M.is_owner && open) ? `<button type="button" class="mx-icon-btn is-danger" data-act="delete" title="Delete mix">${TRASH}</button>` : ''}
               <span class="mx-copied" id="mx-copied" role="status"${copiedUntil > Date.now() ? '' : ' hidden'}>Link copied!</span>
             </h1>
             <div class="mx-chips">
@@ -1423,7 +1427,12 @@
       const act = btn.dataset.act;
       btn.closest('.mx-menu')?.removeAttribute('open');
       if (act === 'delete') {
-        if (!btn.dataset.asked) {
+        if (M.state !== 'open') {
+          const msg = M.state === 'done'
+            ? `Void & delete “${M.name}”?\n\nThis removes the mix and recalculates Mix ELO${M.war_id ? ' (and cancels the linked clan war)' : ''}.`
+            : `Delete “${M.name}”?`;
+          if (!confirm(msg)) return;
+        } else if (!btn.dataset.asked) {
           const prev = btn.innerHTML;
           btn.dataset.asked = '1'; btn.textContent = 'Delete?';
           setTimeout(() => { if (btn.isConnected && btn.dataset.asked) { delete btn.dataset.asked; btn.innerHTML = prev; } }, 4000);

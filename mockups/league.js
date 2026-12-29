@@ -1029,6 +1029,12 @@
       ${A.invites.length ? `<div style="margin-top:10px">${table([['Open links'], ['Works until', 'hide-sm'], ['', 'num']], A.invites.map((i) => [`${oldA(i.player_id, old.get(i.player_id))}${i.nick !== old.get(i.player_id).nick ? ` <span class="dim">as ${esc(i.nick)}</span>` : ''}`,
         `<span class="dim">${when(i.expires)}</span>`, `<button class="btn-ghost btn-xs danger uninvite" data-id="${i.player_id}">Withdraw</button>`]))}</div>` : ''}
       ${A.disputes.length ? h3('Disputes') + warList(A.disputes, me.ladders, []) : ''}
+      ${A.mixes?.length ? h3('Mixes') + table([['Mix'], ['Status'], ['Updated', 'hide-sm'], ['', 'num']], A.mixes.map((x) => [
+        `<a href="${cbUrl.mix(x.code)}">${esc(x.name)}</a> <span class="dim">(${x.mode === 'realism' ? 'Realism' : 'Default'})</span>`,
+        x.status === 'done' && x.score_a != null ? `<b>${x.score_a}–${x.score_b}</b>` : `<span class="dim">${esc(x.status)}</span>`,
+        `<span class="dim">${day(x.updated)}</span>`,
+        `<button class="btn-ghost btn-xs danger mix-del" data-code="${esc(x.code)}" data-name="${esc(x.name)}" data-done="${x.status === 'done' ? '1' : ''}" data-war="${x.war_id ? '1' : ''}">${x.status === 'done' ? 'Void &amp; delete' : 'Delete'}</button>`,
+      ])) : ''}
       ${A.claims.length ? h3('Accounts given back') + table([['Old account'], ['Now'], ['', 'num']], A.claims.map((x) => [oldA(x.player_id, old.get(x.player_id)), `${esc(user.get(x.user_id)?.nick)} <span class="dim">(${esc(user.get(x.user_id)?.discord)})</span>`, `<button class="btn-ghost btn-xs danger unclaim" data-id="${x.player_id}">Take back</button>`])) : ''}
       ${A.clans.length ? h3('Clans') + table([['Clan'], ['Members', 'num'], ['', 'num']], A.clans.map((k) => [`<span class="clan-cell">${flag(k.country)}${k.removed ? `<span class="dim">${esc(k.name)}</span>` : clanA(k.id, k.name)}</span>`, `<span data-count="${k.id}">${k.id < NEW_CLAN ? '…' : k.members + k.added.length}</span>`,
         `<button class="btn-ghost btn-xs${k.removed ? '' : ' danger'} clan" data-id="${k.id}" data-do="${k.removed ? 'open' : 'close'}" data-name="${esc(k.name)}">${k.removed ? 'Open again' : 'Close'}</button>`])) : ''}
@@ -1060,6 +1066,12 @@
     });
     click('.unclaim', async (b) => { if (confirm('Take this old account back?')) { await api('admin/unclaim', { player: b.dataset.id }); await redraw(); } });
     click('.clan', async (b) => { if (b.dataset.do === 'open' || confirm(`Close ${b.dataset.name}? Its members and open wars are removed.`)) { await api('admin/clan', { id: Number(b.dataset.id), do: b.dataset.do }); await redraw(); } });
+    click('.mix-del', async (b) => {
+      const msg = b.dataset.done
+        ? `Void & delete “${b.dataset.name}”? This removes the mix and recalculates Mix ELO${b.dataset.war ? ' (and cancels the linked clan war)' : ''}.`
+        : `Delete “${b.dataset.name}”?`;
+      if (confirm(msg)) { await api(`mixes/${b.dataset.code}/delete`, {}); await redraw(); }
+    });
     click('.user', async (b) => { if (!b.dataset.ban || confirm(`Block ${b.dataset.name}? They leave their clans and can’t log in.`)) { await api('admin/user', { id: Number(b.dataset.id), banned: !!b.dataset.ban }); await redraw(); } });
   }
 

@@ -3151,3 +3151,65 @@ test('quick queue party ELO risk: premade parties win less and lose more vs solo
   assert.equal(lad3.players.find((p) => p.id === soloAlly.id).rating, 1020, 'solo teammate matched with duo is not penalized (+20)');
   assert.equal(lad3.players.find((p) => p.id === oppSolo.id).rating, 982, 'opposing solos facing duo+solo lose less (-18)');
 });
+
+test('admin void & delete finished mix: recalculates Mix ELO/streaks and cancels linked clan war', async () => {
+  const [admin, a1, a2, m1, m2] = await Promise.all([
+    login('11111'), login('96001'), login('96002'), login('96003'), login('96004'),
+  ]);
+  const A = await clanOf(a1, 'VoidClan', 898);
+  await a2.ok('clans/join', { token: (await a1.ok(`clans/${A}`)).clan.join });
+
+  // 1) Two Default Mix vs Mix games: m1+m2 beat a1+a2 twice (ratings move twice, streak +2 / -2)
+  const playDef = async (name) => {
+    const mx = await m1.ok('mixes', { mode: 'default', size: 4, name });
+    await m2.ok(`mixes/${mx.code}/join`, { side: 'a' });
+    await a1.ok(`mixes/${mx.code}/join`, { side: 'b' });
+    await a2.ok(`mixes/${mx.code}/join`, { side: 'b' });
+    for (const u of [m2, a1, a2]) await u.ok(`mixes/${mx.code}/ready`, { ready: true });
+    await m1.ok(`mixes/${mx.code}/start`, {});
+    await m1.ok(`mixes/${mx.code}/score`, { a: 13, b: 5 });
+    return a1.ok(`mixes/${mx.code}/score`, { a: 13, b: 5 });
+  };
+  const g1 = await playDef('Fake Game 1');
+  const g2 = await playDef('Real Game 2');
+
+  // Non-admin host cannot delete a finished mix
+  await m1.no(409, `mixes/${g1.code}/delete`, {});
+  assert.ok((await admin.ok('admin')).mixes.some((x) => x.code === g1.code), '/api/admin lists recent mixes');
+
+  // Admin voids Fake Game 1 -> Real Game 2 is replayed cleanly from 1000 ELO (+20 / -20, streak 1 / -1)
+  const del1 = await admin.ok(`mixes/${g1.code}/delete`, {});
+  assert.deepEqual([del1.code, del1.deleted, del1.voided], [g1.code, true, true]);
+  assert.equal((await call(`mixes/${g1.code}`)).status, 404);
+  const ladAfter1 = await m1.ok('mix-ladders/default');
+  assert.equal(ladAfter1.totals.matches, 1);
+  assert.equal(ladAfter1.players.find((p) => p.id === m1.id).rating, 1020);
+  assert.equal(ladAfter1.players.find((p) => p.id === m1.id).w, 1);
+  assert.equal(ladAfter1.players.find((p) => p.id === m1.id).streak, 1);
+  assert.equal(ladAfter1.players.find((p) => p.id === a1.id).rating, 980);
+  assert.equal(ladAfter1.players.find((p) => p.id === a1.id).streak, -1);
+
+  // Admin voids Real Game 2 as well -> Default Mix ladder returns completely empty
+  await admin.ok(`mixes/${g2.code}/delete`, {});
+  const ladEmpty = await m1.ok('mix-ladders/default');
+  assert.equal(ladEmpty.totals.players, 0);
+  assert.equal(ladEmpty.totals.matches, 0);
+
+  // 2) Clan vs Mix on Realism (898): admin voiding deletes mix, cancels linked war, and reverts BOTH clan & player ELO!
+  const cm = await a1.ok('mixes', { mode: 'realism', size: 4, clan: A, name: 'Fake Clan vs Mix' });
+  await a2.ok(`mixes/${cm.code}/join`, {});
+  await m1.ok(`mixes/${cm.code}/join`, {});
+  await m2.ok(`mixes/${cm.code}/join`, {});
+  for (const u of [a2, m1, m2]) await u.ok(`mixes/${cm.code}/ready`, { ready: true });
+  await a1.ok(`mixes/${cm.code}/start`, {});
+  await a1.ok(`mixes/${cm.code}/score`, { a: 13, b: 2 });
+  const cmDone = await m1.ok(`mixes/${cm.code}/score`, { a: 13, b: 2 });
+  assert.equal((await a1.ok('ladders/898')).clans.find((k) => k.id === A).rating, 1025);
+  assert.equal((await m1.ok('mix-ladders/realism')).players.find((p) => p.id === m1.id).rating, 980);
+
+  await admin.ok(`mixes/${cm.code}/delete`, {});
+  assert.equal((await a1.ok('ladders/898')).clans.find((k) => k.id === A).rating, 1000, 'clan ladder rating reverted');
+  assert.equal((await a1.ok('ladders/898')).clans.find((k) => k.id === A).w, 0, 'clan ladder win reverted');
+  assert.equal((await admin.ok(`wars/${cmDone.war_id}`)).war.state, 'cancelled', 'linked war cancelled');
+  assert.equal((await m1.ok('mix-ladders/realism')).totals.players, 0, 'mix player rating reverted');
+});
