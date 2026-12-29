@@ -585,6 +585,7 @@ test('ScrimBase: its clans, players and matches are in the archive, and lead to 
   const read = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
   const files = new Map(), data = (f) => files.get(f) || files.set(f, read(`mockups/data/${f}.json`)).get(f);
   const clan = (id) => { const C = data(`c/${id % 500}`)[id]; return C?.merged_into ? clan(C.merged_into) : C; };
+  const canonId = (id) => { const C = id && data(`c/${id % 500}`)[id]; return C?.merged_into ? canonId(C.merged_into) : id; };
   const player = (id) => { const P = data(`p/${id.slice(4) % 200}`)[id]; return P?.moved ? player(P.moved) : P; };
   const S = read('tools/scrimbase.json'), ids = read('tools/scrimbase_ids.json');
   for (const kind of Object.values(ids)) assert.equal(new Set(Object.values(kind)).size, Object.keys(kind).length, 'one id each');
@@ -601,7 +602,7 @@ test('ScrimBase: its clans, players and matches are in the archive, and lead to 
     m.c.forEach((id, i) => { if (id) assert.ok(clan(id), m.n[i]); if (m.own[i] && m.lid) assert.ok(clan(id).matches.some((x) => x[0] === m.id), `${m.id} on ${m.n[i]}`); });
     if (!m.lid) continue;
     const M = data(`m/${m.id % 1000}`)[m.id];
-    assert.deepEqual([M.lid, M.s1, M.s2, M.c1, M.c2].map((x) => x ?? null), [m.lid, ...m.s, ...m.c].map((x) => x ?? null));
+    assert.deepEqual([M.lid, M.s1, M.s2, M.c1, M.c2].map((x) => x ?? null), [m.lid, ...m.s, ...m.c.map(canonId)].map((x) => x ?? null));
     for (const line of M.cup?.lineups || []) for (const [nick, who] of line.players) if (who) assert.ok(player(who), nick);
   }
   for (const lid of [560, 588, 595, 898]) {
