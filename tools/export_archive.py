@@ -171,7 +171,8 @@ MERGES = {492803: 503584, 655114: 503584, 984805: 503584,  # Sixth Sense^
           2145936: 238681,  # stRuKts (2012), The stRuKts 2012 OwN3R$, into the same
           1512488: 394772,  # Xcite (2008-2010) into Soul Reapers (2004-2006), once Xcite and called that again on the site, by request
           1438836: 394772,  # Xcite (2007), into the same
-          1184340: 394772}  # BANGED!!! (2006), once X Xciteuk, into the same
+          1184340: 394772,  # BANGED!!! (2006), once X Xciteuk, into the same
+          1521315: 631365}  # moveQuickly.nl - Reloaded (2008-2009) into -move Quickly!-, by request
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
@@ -1849,6 +1850,19 @@ def main():
     add_cup_facts(OUT, DATASET)  # every cup's first three and top scorers, every ladder's number ones
     add_scrimbase_cups(OUT)  # ScrimBase's own cups of 2020
     add_scrimbase_comments(OUT)  # and the comments on its matches
+    # Recompute search-clans.json match counts from final clan shards (after ladder merges, ScrimBase, and cups)
+    clan_totals = {}
+    for f in (OUT / 'c').glob('*.json'):
+        for cid_s, C in json.loads(f.read_text(encoding='utf-8')).items():
+            if isinstance(C, dict) and not C.get('merged_into'):
+                by_lad = Counter(str(m[2] if m[2] is not None else m[10]) for m in C.get('matches') or [])
+                clan_totals[int(cid_s)] = sum(max(by_lad.pop(str(l[0]), 0), (l[5] or 0) + (l[6] or 0) + (l[7] or 0) if l[5] is not None else 0) for l in C.get('ladders') or []) + sum(by_lad.values())
+    sc_rows = json.loads((OUT / 'search-clans.json').read_text(encoding='utf-8'))
+    for row in sc_rows:
+        if row[0] in clan_totals:
+            row[4] = clan_totals[row[0]]
+    sc_rows.sort(key=lambda r: -r[4])
+    dump(OUT / 'search-clans.json', sc_rows)
 
     # --- players' own logs (scraper/build_logs.py): every clan they joined and left. Last, when it is settled which pages are one
     logs_file = DATASET / 'player-logs.json'
