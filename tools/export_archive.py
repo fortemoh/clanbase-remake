@@ -172,7 +172,7 @@ MERGES = {492803: 503584, 655114: 503584, 984805: 503584,  # Sixth Sense^
           1512488: 394772,  # Xcite (2008-2010) into Soul Reapers (2004-2006), once Xcite and called that again on the site, by request
           1438836: 394772,  # Xcite (2007), into the same
           1184340: 394772,  # BANGED!!! (2006), once X Xciteuk, into the same
-          1521315: 631365}  # moveQuickly.nl - Reloaded (2008-2009) into -move Quickly!-, by request
+          1521315: 631365, 811962: 631365}  # moveQuickly.nl - Reloaded (2008-2009) and mQ! (2006) into -move Quickly!-, by request
 
 
 WA = re.compile(r'\s*\(wa\)', re.I)  # ClanBase's "(wa)" after a nick is left off
