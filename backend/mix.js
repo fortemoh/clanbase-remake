@@ -9,6 +9,7 @@ export const MIX_CLAN = 9999999; // virtual opponent in `wars` for Clan vs Mix m
 const K_MIX = 40;       // individual Mix ELO (+-20 equal, max +-40)
 const K_CLAN_MIX = 50;  // Clan vs Mix ladder weight (+-25 equal, half a formal clan war)
 const K_CLAN_WAR = 100; // Clan vs Clan ladder weight (+-50 equal, same as wars.js)
+export const PARTY_ELO_STEP = 50; // effective ELO handicap per extra premade party member (+50 duo, +100 trio, +150 4-stack, +200 5-stack)
 export const eloDelta = (r1, r2, result, k) => {
   const s = result === 1 ? 1 : result === 2 ? 0 : 0.5;
   return Math.round(k * (s - 1 / (1 + 10 ** ((r2 - r1) / 400)))) || 0;
@@ -83,7 +84,7 @@ const mustHost = (c, m) => {
   if (m.host_id !== c.user.id) fail('Only the host can do this.', 403);
 };
 
-const loadMembers = (c, code) => c.db.all(`SELECT m.user_id AS id, m.side, m.ready, m.joined, m.team_since, m.seen,
+const loadMembers = (c, code) => c.db.all(`SELECT m.user_id AS id, m.side, m.ready, m.joined, m.team_since, m.seen, m.party_size,
     u.nick, u.country, (SELECT player_id FROM claims WHERE user_id = u.id ORDER BY created, player_id LIMIT 1) AS player
   FROM mix_members m JOIN users u ON u.id = m.user_id
   WHERE m.mix_code = ? AND u.banned = 0 ORDER BY m.team_since, m.user_id`, code);
@@ -144,6 +145,9 @@ async function loadRatings(c, userIds, mode) {
 
 const avgMixRating = (list, ratings) => (list.length
   ? Math.round(list.reduce((sum, m) => sum + (ratings.get(m.id)?.rating ?? 1000), 0) / list.length)
+  : null);
+const avgEffRating = (list, ratings) => (list.length
+  ? Math.round(list.reduce((sum, m) => sum + (ratings.get(m.id)?.rating ?? 1000) + Math.max(0, (m.party_size || 1) - 1) * PARTY_ELO_STEP, 0) / list.length)
   : null);
 
 async function clearEmptyClanStmts(c, mix, side, remaining) {
@@ -304,6 +308,7 @@ async function serialize(c, mix) {
       id: m.id, nick: m.nick, country: m.country, player: m.player || `user:${m.id}`,
       side: m.side, ready: !!m.ready, joined: m.joined,
       here: isHere(m.seen, c.now),
+      party_size: m.party_size || 1,
       rating: ratings.get(m.id)?.rating ?? 1000,
     })),
     present: members.filter((m) => isHere(m.seen, c.now)).map((m) => m.id).sort((a, b) => a - b).join(','),
@@ -1003,9 +1008,11 @@ export async function score(c, rawCode) {
       if (ranked) {
         const mixIds = [...(!mix.clan_a ? aList : []), ...(!mix.clan_b ? bList : [])].map((m) => m.id);
         const ratings = await loadRatings(c, mixIds, mix.mode);
+        const baseA = avgMixRating(aList, ratings) ?? 1000;
+        const baseB = avgMixRating(bList, ratings) ?? 1000;
         const [rA, rB] = await Promise.all([
-          mix.clan_a && lid ? clanRating(c, mix.clan_a, lid) : avgMixRating(aList, ratings) ?? 1000,
-          mix.clan_b && lid ? clanRating(c, mix.clan_b, lid) : avgMixRating(bList, ratings) ?? 1000,
+          mix.clan_a && lid ? clanRating(c, mix.clan_a, lid) : avgEffRating(aList, ratings) ?? 1000,
+          mix.clan_b && lid ? clanRating(c, mix.clan_b, lid) : avgEffRating(bList, ratings) ?? 1000,
         ]);
 
         if (mix.clan_a && mix.clan_b) {
@@ -1035,20 +1042,28 @@ export async function score(c, rawCode) {
             map1, map2, a, b, result, warPoints, c.now, c.now, ...guard]);
         }
 
-        // Update individual Mix ELO & streak for every Mix side (never for a Clan side)
-        const applyMixSide = (list, delta, won, lost, drew) => {
+        // Update individual Mix ELO & streak for every Mix side (never for a Clan side).
+        // Premade party members carry a +50 effective ELO handicap per extra teammate so stacked
+        // friends win fewer points and risk losing more points against solo players (solo teammates
+        // matched alongside a party are not penalized).
+        const applyMixSide = (list, baseSelf, effOpp, sideResult) => {
+          const won = sideResult === 1 ? 1 : 0;
+          const lost = sideResult === 2 ? 1 : 0;
+          const drew = sideResult === 0 ? 1 : 0;
           const initStreak = won ? 1 : lost ? -1 : 0;
           const nextStreak = won ? 'CASE WHEN streak > 0 THEN streak + 1 ELSE 1 END'
             : lost ? 'CASE WHEN streak < 0 THEN streak - 1 ELSE -1 END' : '0';
           for (const m of list) {
+            const pSize = Math.max(1, m.party_size || 1);
+            const delta = eloDelta(baseSelf + (pSize - 1) * PARTY_ELO_STEP, effOpp, sideResult, K_MIX);
             stmts.push([`INSERT INTO mix_ratings (user_id, mode, rating, w, l, d, streak)
               SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${guardSql}
               ON CONFLICT (user_id, mode) DO UPDATE SET rating = max(0, rating + ?), w = w + ?, l = l + ?, d = d + ?, streak = ${nextStreak}`,
               m.id, mix.mode, Math.max(0, 1000 + delta), won, lost, drew, initStreak, ...guard, delta, won, lost, drew]);
           }
         };
-        if (!mix.clan_a) applyMixSide(aList, deltaA, result === 1 ? 1 : 0, result === 2 ? 1 : 0, result === 0 ? 1 : 0);
-        if (!mix.clan_b) applyMixSide(bList, deltaB, result === 2 ? 1 : 0, result === 1 ? 1 : 0, result === 0 ? 1 : 0);
+        if (!mix.clan_a) applyMixSide(aList, baseA, rB, result);
+        if (!mix.clan_b) applyMixSide(bList, baseB, rA, result === 1 ? 2 : result === 2 ? 1 : 0);
       }
 
       const eloNote = deltaA != null ? ` (${nameA} ${fmtDelta(deltaA)}, ${nameB} ${fmtDelta(deltaB)} ELO)` : '';

@@ -46,25 +46,26 @@
     } catch { return false; }
   };
 
-  // ---------- synthesized Web Audio sounds (zero audio downloads)
+  // ---------- synthesized Web Audio sounds (ported from MohArena match-sounds.js; zero downloads)
   const sounds = (() => {
     const bell = (hz, start, len, loud = 1) => [
       ['sine', hz, start, len, loud], ['sine', hz * 2, start, len * 0.55, loud * 0.28], ['sine', hz * 3.01, start, len * 0.3, loud * 0.12],
     ];
     const bar = (hz, start, loud = 1) => [
-      ['sine', hz, start, 0.34, loud], ['sine', hz * 3.93, start, 0.08, loud * 0.35], ['knock', 1200, start, 0.012, loud * 0.4],
+      ['sine', hz, start, 0.34, loud], ['sine', hz * 3.93, start, 0.08, loud * 0.35], ['sine', hz * 9.2, start, 0.03, loud * 0.1], ['knock', 1200, start, 0.012, loud * 0.4],
     ];
     const ping = (hz, start, len) => [['sine', hz, start, len, 1, 0.012]];
     const MAP = {
-      nudge: [0.26, [bell(784, 0, 0.5), bell(1047, 0.16, 0.6), bell(784, 0.5, 0.5), bell(1047, 0.66, 0.9)]],
-      started: [0.20, [ping(740, 0, 0.47), ping(740, 0.6, 0.47), ping(740, 1.2, 0.47), ping(1480, 1.8, 1.5)]],
-      allReady: [0.24, [bell(587, 0, 0.8, 0.8), bell(740, 0.05, 0.8, 0.7), bell(880, 0.1, 0.8, 0.7), bell(1175, 0.15, 0.9, 0.6)]],
-      removed: [0.34, [bar(392, 0), bar(330, 0.12), bar(262, 0.24), bar(196, 0.36, 1.2)]],
-      host: [0.24, [bell(1047, 0, 0.35, 0.8), bell(1319, 0.07, 0.35, 0.8), bell(1568, 0.14, 0.45, 0.8), bell(2093, 0.21, 0.8, 0.7)]],
-      joined: [0.16, [bar(659, 0), bar(988, 0.09)]],
-      left: [0.20, [bar(440, 0), bar(330, 0.1)]],
-      switched: [0.28, [[['sine', 587, 0, 0.06, 1], ['sine', 740, 0.07, 0.08, 1]]]],
-      chat: [0.24, [[['sine', 988, 0, 0.07, 1]]]],
+      nudge: [0.265, [bell(784, 0, 0.5), bell(1047, 0.16, 0.6), bell(784, 0.5, 0.5), bell(1047, 0.66, 0.9)]],
+      started: [0.204, [ping(740, 0, 0.47), ping(740, 0.6, 0.47), ping(740, 1.2, 0.47), ping(1480, 1.8, 1.7)]],
+      server: [0.414, [[['sine', 523, 0, 0.14, 1], ['sine', 784, 0.15, 0.14, 1], ['sine', 1047, 0.3, 0.36, 1]]]],
+      allReady: [0.264, [bell(587, 0, 0.9, 0.8), bell(740, 0.05, 0.9, 0.7), bell(880, 0.1, 0.9, 0.7), bell(1175, 0.15, 1, 0.6)]],
+      removed: [0.364, [bar(392, 0), bar(330, 0.12), bar(262, 0.24), bar(196, 0.36, 1.2)]],
+      host: [0.264, [bell(1047, 0, 0.4, 0.8), bell(1319, 0.07, 0.4, 0.8), bell(1568, 0.14, 0.5, 0.8), bell(2093, 0.21, 0.9, 0.7)]],
+      joined: [0.18, [bar(659, 0), bar(988, 0.09)]],
+      left: [0.222, [bar(440, 0), bar(330, 0.1)]],
+      switched: [0.353, [[['sine', 587, 0, 0.06, 1], ['sine', 740, 0.07, 0.08, 1]]]],
+      chat: [0.299, [[['sine', 988, 0, 0.07, 1]]]],
     };
     let ctx = null, noise = null;
     const unlock = () => {
@@ -75,6 +76,7 @@
     };
     ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, unlock, { passive: true }));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) unlock(); });
+    unlock();
     const fire = (name) => {
       const [level, parts] = MAP[name];
       const out = ctx.createGain();
@@ -106,7 +108,9 @@
     };
     return {
       play(name) {
-        if (!MAP[name] || !ctx) return;
+        if (!MAP[name]) return;
+        if (!ctx) unlock();
+        if (!ctx) return;
         if (ctx.state === 'running') { fire(name); return; }
         const t = Date.now();
         ctx.resume().then(() => { if (Date.now() - t < 1500) fire(name); }).catch(() => {});
@@ -143,8 +147,8 @@
         <fieldset>
           <legend>Mode</legend>
           <div class="pills">
-            <label><input type="radio" name="mode" value="default" checked><span>Objective Default</span></label>
-            <label><input type="radio" name="mode" value="realism"><span>Objective Realism</span></label>
+            <label><input type="radio" name="mode" value="default" checked><span>Default</span></label>
+            <label><input type="radio" name="mode" value="realism"><span>Realism</span></label>
           </div>
         </fieldset>
         <fieldset>
@@ -270,8 +274,8 @@
       return `<div class="mx-rank-head">
           <h3 class="sec-h">Mix player ladders</h3>
           <span class="seg">
-            <button type="button" class="${rankMode === 'default' ? 'on' : ''}" data-rank-mode="default">Objective Default</button>
-            <button type="button" class="${rankMode === 'realism' ? 'on' : ''}" data-rank-mode="realism">Objective Realism</button>
+            <button type="button" class="${rankMode === 'default' ? 'on' : ''}" data-rank-mode="default">Default</button>
+            <button type="button" class="${rankMode === 'realism' ? 'on' : ''}" data-rank-mode="realism">Realism</button>
           </span>
           <a class="mx-ladder-link" href="${cbUrl.ladder(`mix-${rankMode}`)}">Full ${esc(shortMode(rankMode))} ladder »</a>
         </div>
@@ -353,19 +357,21 @@
 
     const handleQueueTransitions = (prev, next) => {
       if (!next) return;
-      // Seamless redirect into the live Mix room the moment veto finishes
+      // Seamless redirect into the live Mix room the moment veto finishes (play MohArena started countdown on arrival)
       if (!redirecting && prev?.match?.status === 'veto' && !next.match && next.live_mix && next.live_mix.code === prev.match.code) {
         redirecting = true;
-        sounds.play('started');
+        try { sessionStorage.setItem('cb-mix-sound', 'started'); } catch { /* ignore */ }
         location.href = cbUrl.mix(next.live_mix.mix_code);
         return;
       }
       // Ready Check popped!
       if (prev?.match?.status !== 'ready' && next.match?.status === 'ready') {
-        sounds.play('allReady');
+        sounds.play(next.match.me_accepted ? 'allReady' : 'nudge');
         if (!next.match.me_accepted) {
           notifyDesktop('ClanBase Quick Mix — Match found!', `${next.match.team_size}v${next.match.team_size} ${next.match.mode_label} — Click Accept!`);
         }
+      } else if (prev?.match?.status === 'ready' && next.match?.status === 'ready' && next.match.accepted_count > prev.match.accepted_count) {
+        sounds.play('switched');
       }
       // Entered Map Veto!
       if (prev?.match?.status !== 'veto' && next.match?.status === 'veto') {
@@ -378,7 +384,14 @@
           sounds.play('nudge');
           const n = next.match.turn_bans_left || 1;
           notifyDesktop('ClanBase Map Veto', next.match.phase === 'side' ? `Pick starting side for ${next.match.final_map}.` : `Your turn — ban ${n} map${n > 1 ? 's' : ''}.`);
+        } else if ((next.match.bans?.length || 0) > (prev.match.bans?.length || 0)) {
+          sounds.play('switched');
         }
+      }
+      // Grace countdown ready to start!
+      if (prev && !prev.grace && next.grace && !next.match) {
+        sounds.play('allReady');
+        notifyDesktop('ClanBase Quick Mix', `${next.grace.team_size}v${next.grace.team_size} ${shortMode(next.grace.mode)} ready — click Start now!`);
       }
       // Someone missed/declined Ready Check
       if (!next.match && next.recent_abort && next.recent_abort.code !== lastAbortSeen && prev) {
@@ -392,6 +405,19 @@
         qqErr = !!next.recent_abort.you_missed;
         clearTimeout(qqMsgTimer);
         if (!qqErr) qqMsgTimer = setTimeout(() => { qqMsg = ''; drawQueue(); }, 10000);
+      } else if (prev && !next.match && !prev.match) {
+        // Party member join/leave & queue search join/leave sounds
+        if (prev.party?.code && prev.party.code === next.party?.code) {
+          const pn = prev.party.members?.length || 0, nn = next.party.members?.length || 0;
+          if (nn > pn) sounds.play('joined');
+          else if (nn < pn) sounds.play('left');
+          else if (!prev.party.queued && next.party.queued) sounds.play('joined');
+          else if (prev.party.queued && !next.party.queued) sounds.play('left');
+        } else if (!prev.party?.queued && next.party?.queued) {
+          sounds.play('joined');
+        } else if (prev.party?.queued && !next.party?.queued) {
+          sounds.play('left');
+        }
       }
       // If inviteParty matched our current party, clear ?party= from URL
       if (inviteParty && next.party?.code === inviteParty) {
@@ -546,6 +572,7 @@
         const partyBar = p && p.shared ? `<div class="qq-party">
           <div class="qq-party-hd">
             <strong>Party</strong> <small class="dim">${p.members.length}/5</small>
+            ${p.members.length > 1 ? `<span class="qq-party-risk" title="Premade parties carry a +${(p.members.length - 1) * 50} effective ELO handicap — win less and risk losing more ELO against solo players">+${(p.members.length - 1) * 50} eff. ELO risk</span>` : ''}
             <button type="button" class="btn-ghost btn-xs" data-qq="copy-party" data-code="${esc(p.code)}">${SHARE} Copy invite link</button>
             <span class="mx-copied" id="qq-copied"${partyCopiedUntil > Date.now() ? '' : ' hidden'}>Link copied!</span>
             <button type="button" class="btn-ghost btn-xs danger" data-qq="leave-party">Leave party</button>
@@ -596,7 +623,7 @@
             <fieldset>
               <legend>Modes</legend>
               <div class="pills">
-                ${[['default', 'Objective Default'], ['realism', 'Objective Realism']].map(([val, lbl]) =>
+                ${[['default', 'Default'], ['realism', 'Realism']].map(([val, lbl]) =>
                   `<label><input type="checkbox" data-qq-mode="${val}"${activeModes.includes(val) ? ' checked' : ''}${!canEdit ? ' disabled' : ''}><span>${lbl}</span></label>`).join('')}
               </div>
             </fieldset>
@@ -791,6 +818,14 @@
       return;
     }
 
+    try {
+      const pendingSfx = sessionStorage.getItem('cb-mix-sound');
+      if (pendingSfx) {
+        sessionStorage.removeItem('cb-mix-sound');
+        sounds.play(pendingSfx);
+      }
+    } catch { /* ignore */ }
+
     let ownActionAt = 0;
     let titleAlert = '';
     let noticeTimer = 0;
@@ -886,6 +921,15 @@
         alertTab('Match started!');
         return;
       }
+      if (isIn && next.state === 'started' && !prev.server?.addr && next.server?.addr) {
+        sounds.play('server');
+        alertTab('Server ready');
+        return;
+      }
+      if (!wasIn && isIn) {
+        sounds.play('joined');
+        return;
+      }
       if (prev.state === 'started' && next.state === 'open') {
         sounds.play('switched');
         if (!next.is_host) showNotice('The host took the mix back to the lobby.');
@@ -931,10 +975,11 @@
         showNotice(`You were moved to ${teamName(next, nextSide)}.`);
       }
       if (next.state === 'open') {
-        const prevIds = new Set(prev.members.map((x) => x.id));
-        const nextIds = new Set(next.members.map((x) => x.id));
-        if ([...nextIds].some((id) => id !== myId && !prevIds.has(id))) sounds.play('joined');
-        else if ([...prevIds].some((id) => id !== myId && !nextIds.has(id))) sounds.play('left');
+        const prevMap = new Map(prev.members.map((x) => [x.id, x]));
+        const nextMap = new Map(next.members.map((x) => [x.id, x]));
+        if ([...nextMap.keys()].some((id) => id !== myId && !prevMap.has(id))) sounds.play('joined');
+        else if ([...prevMap.keys()].some((id) => id !== myId && !nextMap.has(id))) sounds.play('left');
+        else if ([...nextMap].some(([id, x]) => id !== myId && prevMap.get(id)?.side !== x.side)) sounds.play('switched');
       }
       // Chat ping when unfocused
       const lastPrev = prev.messages.at(-1)?.id || 0;
@@ -982,6 +1027,7 @@
           <div class="mx-menu-list">${menuItems.join('')}</div>
         </details>
         ${isCap ? `<small class="mx-cap-tag" title="Picks ${esc(teamName(M, side))}’s map">Cap</small>` : ''}
+        ${p.party_size > 1 ? `<small class="mx-party-tag" title="Queued in a ${p.party_size}-player party (+${(p.party_size - 1) * 50} eff. ELO risk)">${p.party_size}P</small>` : ''}
         ${isAway ? '<small class="mx-away" title="Not on this page">away</small>' : ''}
         <span class="mx-row-end">
           ${showElo ? `<span class="mx-p-elo" title="Mix ELO (${esc(M.mode_label)})">${ratingFmt(p.rating)}</span>` : ''}
@@ -1256,8 +1302,8 @@
                   <option value="0"${M.size === 0 ? ' selected' : ''}>Any size</option>
                 </select></span>
                 <span><select class="mx-chip-sel" data-setting="mode" aria-label="Mode">
-                  <option value="default"${M.mode === 'default' ? ' selected' : ''}>Objective Default</option>
-                  <option value="realism"${M.mode === 'realism' ? ' selected' : ''}>Objective Realism</option>
+                  <option value="default"${M.mode === 'default' ? ' selected' : ''}>Default</option>
+                  <option value="realism"${M.mode === 'realism' ? ' selected' : ''}>Realism</option>
                 </select></span>`
               : `<span>${esc(countText)}</span><span>${esc(M.mode_label)}</span>`}
               ${isQueue ? `<span>BO1 · First to 13</span><span>Map: <strong>${esc(M.map_a)}</strong></span>` : ''}

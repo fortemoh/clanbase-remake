@@ -491,6 +491,7 @@ button.qq-map.is-pick:hover small { color: var(--loss); }
 .mx-menu-list a:hover, .mx-menu-list button:hover { background: #2c2c32; color: var(--gold-hi); }
 .mx-menu-list button.is-danger { color: var(--loss); }
 .mx-cap-tag { padding: 0 5px; border: 1px solid rgba(255, 160, 50, .4); border-radius: 999px; font-size: 9.5px; color: var(--orange); }
+.mx-party-tag, .qq-party-risk { padding: 1px 6px; border: 1px solid rgba(255, 204, 0, .35); border-radius: 999px; background: rgba(255, 204, 0, .08); font-size: 9.5px; font-weight: bold; color: var(--gold); white-space: nowrap; }
 .mx-row-end { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .mx-p-elo { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mx-ready { font-size: 12px; font-weight: bold; color: var(--dim); }

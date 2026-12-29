@@ -3073,3 +3073,78 @@ test('mix player ladders: Default & Realism pages, rankings, streaks, match log,
   const defAfterBan = await p2.ok('mix-ladders/default');
   assert.ok(!defAfterBan.players.some((x) => x.id === p1.id), 'banned player hidden from Mix ladder');
 });
+
+test('quick queue party ELO risk: premade parties win less and lose more vs solos, solo teammate unpenalized, duo vs duo balanced', async () => {
+  const [d1, d2, s1, s2, s3, s4, d3, d4] = await Promise.all([
+    login('95001'), login('95002'), login('95003'), login('95004'),
+    login('95005'), login('95006'), login('95007'), login('95008'),
+  ]);
+
+  // 1) 2v2: Duo (d1+d2) vs 2 Solos (s1, s2) — equal 1000 ELO each
+  const party1 = await d1.ok('queue/party', { action: 'create', modes: ['default'], sizes: [2] });
+  await d2.ok('queue/party', { action: 'join', code: party1.party.code });
+  await d1.ok('queue/join', { modes: ['default'], sizes: [2] });
+  await s1.ok('queue/join', { modes: ['default'], sizes: [2] });
+  const pop1 = await s2.ok('queue/join', { modes: ['default'], sizes: [2] });
+  await Promise.all([d1, d2, s1].map((u) => u.ok('queue/accept', { match: pop1.match.code, accept: true })));
+  clock += 600; // auto-finish veto into live Quick Mix
+  const mix1Code = (await d1.ok('queue')).live_mix.mix_code;
+  const room1 = await d1.ok(`mixes/${mix1Code}`);
+  const duoSide = room1.members.find((m) => m.id === d1.id).side;
+  assert.equal(room1.members.find((m) => m.id === d1.id).party_size, 2);
+  assert.equal(room1.members.find((m) => m.id === d2.id).party_size, 2);
+  assert.equal(room1.members.find((m) => m.id === s1.id).party_size, 1);
+
+  // Duo wins -> Duo gains LESS (+17 vs normal +20), Solos lose LESS (-17)
+  const winScore = duoSide === 'a' ? { a: 13, b: 8 } : { a: 8, b: 13 };
+  await d1.ok(`mixes/${mix1Code}/score`, winScore);
+  const done1 = await s1.ok(`mixes/${mix1Code}/score`, winScore);
+  const lad1 = await d1.ok('mix-ladders/default');
+  assert.equal(lad1.players.find((p) => p.id === d1.id).rating, 1017, 'winning duo gains +17 instead of +20');
+  assert.equal(lad1.players.find((p) => p.id === d2.id).rating, 1017);
+  assert.equal(lad1.players.find((p) => p.id === s1.id).rating, 983, 'losing solos lose -17 instead of -20');
+  assert.equal(done1.state, 'done');
+
+  // 2) 2v2: Fresh Duo (d3+d4) LOSES to 2 fresh Solos (s3, s4) -> Duo loses MORE (-23), Solos gain MORE (+23)
+  const party2 = await d3.ok('queue/party', { action: 'create', modes: ['realism'], sizes: [2] });
+  await d4.ok('queue/party', { action: 'join', code: party2.party.code });
+  await d3.ok('queue/join', { modes: ['realism'], sizes: [2] });
+  await s3.ok('queue/join', { modes: ['realism'], sizes: [2] });
+  const pop2 = await s4.ok('queue/join', { modes: ['realism'], sizes: [2] });
+  await Promise.all([d3, d4, s3].map((u) => u.ok('queue/accept', { match: pop2.match.code, accept: true })));
+  clock += 600;
+  const mix2Code = (await d3.ok('queue')).live_mix.mix_code;
+  const room2 = await d3.ok(`mixes/${mix2Code}`);
+  const duo2Side = room2.members.find((m) => m.id === d3.id).side;
+  const loseScore = duo2Side === 'a' ? { a: 7, b: 13 } : { a: 13, b: 7 };
+  await d3.ok(`mixes/${mix2Code}/score`, loseScore);
+  await s3.ok(`mixes/${mix2Code}/score`, loseScore);
+  const lad2 = await d3.ok('mix-ladders/realism');
+  assert.equal(lad2.players.find((p) => p.id === d3.id).rating, 977, 'losing duo loses -23 instead of -20');
+  assert.equal(lad2.players.find((p) => p.id === d4.id).rating, 977);
+  assert.equal(lad2.players.find((p) => p.id === s3.id).rating, 1023, 'upsetting solos gain +23 instead of +20');
+
+  // 3) 3v3: Duo + 1 Solo teammate vs 3 Solos -> solo teammate on Duo's side is NOT penalized (+20), Duo gets +17, opp solos get -18
+  const [x1, x2, x3, y1, y2, y3] = await Promise.all([
+    login('95101'), login('95102'), login('95103'), login('95104'), login('95105'), login('95106'),
+  ]);
+  const p3 = await x1.ok('queue/party', { action: 'create', modes: ['realism'], sizes: [3] });
+  await x2.ok('queue/party', { action: 'join', code: p3.party.code });
+  await x1.ok('queue/join', { modes: ['realism'], sizes: [3] });
+  for (const u of [x3, y1, y2]) await u.ok('queue/join', { modes: ['realism'], sizes: [3] });
+  const pop3 = await y3.ok('queue/join', { modes: ['realism'], sizes: [3] });
+  await Promise.all([x1, x2, x3, y1, y2].map((u) => u.ok('queue/accept', { match: pop3.match.code, accept: true })));
+  clock += 600;
+  const mix3Code = (await x1.ok('queue')).live_mix.mix_code;
+  const room3 = await x1.ok(`mixes/${mix3Code}`);
+  const xSide = room3.members.find((m) => m.id === x1.id).side;
+  const soloAlly = room3.members.find((m) => m.side === xSide && m.party_size === 1);
+  const oppSolo = room3.members.find((m) => m.side !== xSide);
+  const xWin = xSide === 'a' ? { a: 13, b: 9 } : { a: 9, b: 13 };
+  await x1.ok(`mixes/${mix3Code}/score`, xWin);
+  await (oppSolo.id === x3.id ? x3 : oppSolo.id === y1.id ? y1 : oppSolo.id === y2.id ? y2 : y3).ok(`mixes/${mix3Code}/score`, xWin);
+  const lad3 = await x1.ok('mix-ladders/realism');
+  assert.equal(lad3.players.find((p) => p.id === x1.id).rating, 1017, 'duo players gain +17');
+  assert.equal(lad3.players.find((p) => p.id === soloAlly.id).rating, 1020, 'solo teammate matched with duo is not penalized (+20)');
+  assert.equal(lad3.players.find((p) => p.id === oppSolo.id).rating, 982, 'opposing solos facing duo+solo lose less (-18)');
+});

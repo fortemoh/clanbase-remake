@@ -5,7 +5,7 @@
 // blind 7-map captain veto (A bans 2, B bans 3, A bans 1 decider, B picks starting side),
 // and atomic handoff into a live BO1 Mix room (/mix/<code>).
 import { DAY, fail, int } from './lib.js';
-import { MODES, STANDARD_MAPS, leaveOtherOpen } from './mix.js';
+import { MODES, PARTY_ELO_STEP, STANDARD_MAPS, leaveOtherOpen } from './mix.js';
 
 export const QUEUE_SIZES = [2, 3, 4, 5]; // team sizes: 2v2, 3v3, 4v4, 5v5
 export const VETO_BAN_ORDER = ['a', 'a', 'b', 'b', 'b', 'a']; // 7-map BO1: A bans 2, B bans 3, A bans 1 (decider), B picks side
@@ -180,10 +180,13 @@ function pickBestCandidate(groups) {
     for (const mode of Object.keys(MODES)) {
       const eligible = groups
         .filter((g) => g.modes.includes(mode) && g.sizes.includes(teamSize) && g.size <= teamSize)
-        .map((g) => ({
-          ...g,
-          eloSum: g.members.reduce((s, m) => s + (mode === 'realism' ? m.rating_realism : m.rating_default), 0),
-        }));
+        .map((g) => {
+          const partyBonus = Math.max(0, g.size - 1) * PARTY_ELO_STEP;
+          return {
+            ...g,
+            eloSum: g.members.reduce((s, m) => s + (mode === 'realism' ? m.rating_realism : m.rating_default) + partyBonus, 0),
+          };
+        });
       const found = findBalancedMatch(eligible, teamSize);
       if (!found) continue;
       const chosen = [...found.groupsA, ...found.groupsB];
@@ -304,13 +307,17 @@ async function finalizeVetoToMix(c, match, finalMap, sideA, bansJson) {
       mixCode, name, match.mode, match.team_size * 2, match.cap_a, finalMap, sideA, room, c.now, c.now, c.now, ...guard],
   ];
 
-  // Ensure captains have earliest team_since on their side so mix.js identifies them identically
+  // Ensure captains have earliest team_since on their side so mix.js identifies them identically;
+  // also record each player's premade party size so stacked parties carry higher ELO risk.
+  const partySizes = new Map();
+  for (const p of players) partySizes.set(p.party_code, (partySizes.get(p.party_code) || 0) + 1);
   players.forEach((p, idx) => {
     const isCap = (p.side === 'a' && p.user_id === match.cap_a) || (p.side === 'b' && p.user_id === match.cap_b);
     const ts = isCap ? c.now - 10 : c.now + idx;
-    stmts.push([`INSERT INTO mix_members (mix_code, user_id, side, ready, joined, team_since, seen)
-      SELECT ?, ?, ?, 1, ?, ?, ? WHERE ${guardSql}`,
-      mixCode, p.user_id, p.side, c.now, ts, c.now, ...guard]);
+    const pSize = partySizes.get(p.party_code) || 1;
+    stmts.push([`INSERT INTO mix_members (mix_code, user_id, side, ready, joined, team_since, seen, party_size)
+      SELECT ?, ?, ?, 1, ?, ?, ?, ? WHERE ${guardSql}`,
+      mixCode, p.user_id, p.side, c.now, ts, c.now, pSize, ...guard]);
   });
 
   stmts.push([`INSERT INTO mix_messages (mix_code, user_id, text, sent)

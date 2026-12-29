@@ -317,6 +317,7 @@ CREATE TABLE mix_members (
   joined INTEGER NOT NULL,
   team_since INTEGER NOT NULL,         -- earliest on a team is its captain
   seen INTEGER,                        -- last active presence timestamp (0/NULL = away)
+  party_size INTEGER NOT NULL DEFAULT 1, -- Quick Queue premade party size (1 = solo, 2..5 = premade stack)
   PRIMARY KEY (mix_code, user_id)
 );
 CREATE INDEX mix_members_user ON mix_members(user_id);

@@ -358,6 +358,7 @@
         ['Type', `Individual player ladder (${esc(L.mode_label)})`],
         ['Eligible matches', 'Finished 2v2–6v6 Mix vs Mix and Mix vs Clan matches (1v1 is unranked; Clan vs Clan counts on clan ladders only).'],
         ['Rating', 'Starts at 1.000 · ELO K = 40 (±20 for equal teams, up to ±40). Team strength is the average Mix ELO of its players.'],
+        ['Party queue risk', 'Premade Quick Queue parties carry a +50 effective ELO handicap per extra teammate (+50 duo, +100 trio, +150 4-stack, +200 5-stack), so stacked parties win less and risk losing more ELO against solo players.'],
         ['Quick Queue', 'Blind matchmaking (2v2–5v5), BO1 First to 13, 7-map veto (Team A bans 2, Team B bans 3, Team A makes the final ban, Team B picks starting side).'],
         ['Map pool', L.maps?.length && esc(L.maps.join(', '))],
       ])}<p style="margin-top:14px"><a class="btn" href="/mix">Join Quick Queue or create a mix »</a></p></section>`;
