@@ -849,6 +849,10 @@
     let scoreFormOpen = false;
     let pollStale = false;
     let polling = false;
+    let wantPoll = false;
+    let pendingMsgs = [];
+    let nextPendingId = 0;
+    let chatChain = Promise.resolve();
     const isOwn = () => Date.now() - ownActionAt < 3000;
 
     const baseTitle = (m) => {
@@ -1087,12 +1091,22 @@
       box.innerHTML = `<div class="mx-people-hd">On page <small>${here.length}</small></div><ul class="mx-people">${rows}</ul>${bans}`;
     };
 
-    const drawChat = () => {
+    const drawChat = (forceScroll = false) => {
       drawPeople();
       const log = $('#mx-chat');
-      const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
-      log.innerHTML = M.messages.length
-        ? M.messages.map((msg) => `<div class="mx-msg${msg.event ? ' is-event' : ''}"><time>[${hhmm(msg.sent)}]</time> ${msg.event ? '' : `<span class="mx-author">${esc(msg.nick || 'Player')}</span> `}<span class="mx-body">${esc(msg.text)}</span></div>`).join('')
+      const atEnd = forceScroll || log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+      const shownPending = [];
+      const matched = new Map();
+      for (const p of pendingMsgs) {
+        const key = `${p.user}\0${p.text}`;
+        const used = matched.get(key) || 0;
+        const confirmed = M.messages.filter((msg) => msg.id > p.afterId && !msg.event && msg.user === p.user && msg.text === p.text).length;
+        if (confirmed > used) matched.set(key, used + 1);
+        else shownPending.push(p);
+      }
+      const allMsgs = [...M.messages, ...shownPending];
+      log.innerHTML = allMsgs.length
+        ? allMsgs.map((msg) => `<div class="mx-msg${msg.event ? ' is-event' : ''}${msg.pending ? ' is-pending' : ''}"><time>[${hhmm(msg.sent)}]</time> ${msg.event ? '' : `<span class="mx-author">${esc(msg.nick || 'Player')}</span> `}<span class="mx-body">${esc(msg.text)}</span></div>`).join('')
         : '<div class="mx-chat-empty">No messages yet. Say hello!</div>';
       if (atEnd || !log.dataset.init) { log.scrollTop = log.scrollHeight; log.dataset.init = '1'; }
 
@@ -1104,20 +1118,47 @@
           <button class="btn" type="submit">Send</button>
         </form>`;
         const f = $('#mx-chat-form');
-        f.addEventListener('submit', async (e) => {
+        f.addEventListener('submit', (e) => {
           e.preventDefault();
           const inp = f.querySelector('input');
-          const txt = inp.value.trim();
-          if (!txt || f.dataset.busy) return;
-          f.dataset.busy = '1';
-          try {
-            ownActionAt = Date.now();
-            mGen += 1;
-            const next = await api(`mixes/${code}/chat`, { text: txt });
-            inp.value = '';
-            applyState(next, true);
-          } catch (err) { showNotice(err.message, true); }
-          finally { delete f.dataset.busy; }
+          const txt = inp.value.replace(/\s+/g, ' ').trim();
+          if (!txt) return;
+          inp.value = '';
+          inp.focus();
+          const cid = ++nextPendingId;
+          pendingMsgs.push({
+            cid,
+            afterId: M.messages.at(-1)?.id || 0,
+            user: M.me,
+            nick: me.user?.nick || 'You',
+            text: txt,
+            sent: Math.floor(Date.now() / 1000),
+            event: false,
+            pending: true,
+          });
+          drawChat(true);
+          ownActionAt = Date.now();
+          chatChain = chatChain.then(async () => {
+            try {
+              const res = await api(`mixes/${code}/chat`, { text: txt });
+              pendingMsgs = pendingMsgs.filter((p) => p.cid !== cid);
+              if (res?.message) {
+                if (!M.messages.some((x) => x.id === res.message.id)) {
+                  M.messages = [...M.messages, res.message].sort((a, b) => a.id - b.id).slice(-100);
+                }
+                if (res.rev === M.rev + 1) M.rev = res.rev;
+                else if (res.rev > M.rev + 1) setTimeout(poll, 0);
+                drawChat();
+              } else if (res) {
+                applyState(res, true);
+              }
+            } catch (err) {
+              pendingMsgs = pendingMsgs.filter((p) => p.cid !== cid);
+              if (inp.isConnected && !inp.value.trim()) { inp.value = txt; inp.focus(); }
+              drawChat();
+              showNotice(err.message, true);
+            }
+          });
         });
       } else if (!wantForm) {
         foot.innerHTML = `<p class="mx-chat-note">${M.me ? (M.state === 'open' ? 'Join the mix to chat.' : 'Only players in this mix can chat.') : `<a href="${esc(loginUrl())}">Log in</a> to join and chat.`}</p>`;
@@ -1539,19 +1580,20 @@
     drawBoard();
     drawChat();
 
-    // Fast low-cost ?v= polling: 2s in open lobby, 2.5s while live, background polling for members (bg=1 preserves away), stops when done/cancelled
+    // Fast low-cost ?v= polling: 1.5s in open lobby, 2s while live, background polling for members (bg=1 preserves away), stops when done/cancelled
     let timer = 0;
-    const schedule = () => {
+    const schedule = (fast = false) => {
       clearTimeout(timer);
       if (M.state === 'done' || M.state === 'cancelled') return;
       if (document.hidden && !M.is_member) return;
-      const ms = document.hidden ? (M.state === 'open' ? 5000 : 6000) : (M.state === 'open' ? 2000 : 2500);
+      const ms = fast ? 50 : document.hidden ? (M.state === 'open' ? 5000 : 6000) : (M.state === 'open' ? 1500 : 2000);
       timer = setTimeout(poll, ms);
     };
     const poll = async () => {
-      if (polling || M.state === 'done' || M.state === 'cancelled') { schedule(); return; }
+      if (polling || M.state === 'done' || M.state === 'cancelled') { if (polling) wantPoll = true; else schedule(); return; }
       if (document.hidden && !M.is_member) return;
       polling = true;
+      wantPoll = false;
       const gen = mGen;
       try {
         const bg = document.hidden ? '&bg=1' : '';
@@ -1561,7 +1603,9 @@
         if (err.status === 404) applyState({ deleted: true });
       } finally {
         polling = false;
-        schedule();
+        const again = wantPoll;
+        wantPoll = false;
+        schedule(again);
       }
     };
     schedule();

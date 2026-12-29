@@ -445,12 +445,16 @@ export async function ladder(c, rawMode) {
 }
 
 export async function show(c, rawCode) {
-  const mix = await find(c, rawCode);
+  const code = readCode(rawCode);
   const v = c.url.searchParams.get('v');
   const p = c.url.searchParams.get('p');
   const bg = c.url.searchParams.get('bg') === '1';
+  const [mix, seenRows] = await Promise.all([
+    c.db.one('SELECT * FROM mixes WHERE code = ?', code),
+    c.db.all('SELECT m.user_id, m.seen FROM mix_members m JOIN users u ON u.id = m.user_id WHERE m.mix_code = ? AND u.banned = 0', code),
+  ]);
+  if (!mix) fail('Mix not found.', 404);
   if (mix.status === 'open' || mix.status === 'started') {
-    const seenRows = await c.db.all('SELECT m.user_id, m.seen FROM mix_members m JOIN users u ON u.id = m.user_id WHERE m.mix_code = ? AND u.banned = 0', mix.code);
     if (c.user && !bg) {
       const mine = seenRows.find((r) => r.user_id === c.user.id);
       if (mine && (!mine.seen || c.now - mine.seen >= SEEN_STEP)) {
@@ -1214,20 +1218,24 @@ export async function cancel(c, rawCode) {
 
 // ---------- chat
 export async function chat(c, rawCode) {
-  const mix = await find(c, rawCode);
+  const code = readCode(rawCode);
   const body = lines(c.body.text, 'The message', 500);
-  const isMember = await c.db.one('SELECT 1 FROM mix_members WHERE mix_code = ? AND user_id = ?', mix.code, c.user.id);
-  if (!isMember) fail('Join the mix before writing in chat.', 403);
-  if (!c.owner) {
-    const n = await c.db.one('SELECT count(*) AS n FROM mix_messages WHERE user_id = ? AND sent > ?', c.user.id, c.now - 60);
-    if (n.n >= MAX_CHAT_MIN) fail('Slow down a bit.', 429);
-  }
-  await c.db.batch([
-    ['INSERT INTO mix_messages (mix_code, user_id, text, sent) VALUES (?, ?, ?, ?)', mix.code, c.user.id, body, c.now],
-    ['UPDATE mix_members SET seen = ? WHERE mix_code = ? AND user_id = ?', c.now, mix.code, c.user.id],
-    bumpStmt(mix.code, c.now),
+  const row = await c.db.one(`SELECT x.code,
+      EXISTS(SELECT 1 FROM mix_members WHERE mix_code = x.code AND user_id = ?) AS member,
+      (SELECT count(*) FROM mix_messages WHERE user_id = ? AND sent > ?) AS recent
+    FROM mixes x WHERE x.code = ?`, c.user.id, c.user.id, c.now - 60, code);
+  if (!row) fail('Mix not found.', 404);
+  if (!row.member) fail('Join the mix before writing in chat.', 403);
+  if (!c.owner && row.recent >= MAX_CHAT_MIN) fail('Slow down a bit.', 429);
+  const [ins, , bump] = await c.db.batch([
+    ['INSERT INTO mix_messages (mix_code, user_id, text, sent) VALUES (?, ?, ?, ?) RETURNING id', code, c.user.id, body, c.now],
+    ['UPDATE mix_members SET seen = ? WHERE mix_code = ? AND user_id = ?', c.now, code, c.user.id],
+    ['UPDATE mixes SET rev = rev + 1, updated = ? WHERE code = ? RETURNING rev', c.now, code],
   ]);
-  return serialize(c, await find(c, mix.code));
+  return {
+    rev: bump.results[0].rev,
+    message: { id: ins.results[0].id, user: c.user.id, nick: c.user.nick, text: body, sent: c.now, event: false },
+  };
 }
 
 // ---------- hourly cleanup (called from worker.scheduled)

@@ -1116,9 +1116,19 @@
       <div class="chat" tabindex="0" aria-label="Messages with ${esc(who.nick)}"></div>
       <form class="write"><textarea class="input" name="text" maxlength="1000" rows="2" required placeholder="Write a message…" aria-label="Message"></textarea><button class="btn">Send</button></form>`;
     const chat = $('.chat');
-    const draw = async () => {
-      const low = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40; // stays at the newest, unless you scrolled up
-      chat.innerHTML = T.messages.length ? T.messages.map((m) => `<div class="say${m.mine ? ' mine' : ''}"><p>${esc(m.text)}</p><time>${day(m.sent)}</time></div>`).join('') : '<p class="none">No messages yet.</p>';
+    let pending = [], nextCid = 0, sendChain = Promise.resolve();
+    const draw = async (forceScroll = false) => {
+      const low = forceScroll || chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40; // stays at the newest, unless you scrolled up
+      const shownPending = [];
+      const matched = new Map();
+      for (const p of pending) {
+        const used = matched.get(p.text) || 0;
+        const confirmed = T.messages.filter((m) => m.id > p.afterId && m.mine && m.text === p.text).length;
+        if (confirmed > used) matched.set(p.text, used + 1);
+        else shownPending.push(p);
+      }
+      const all = [...T.messages, ...shownPending];
+      chat.innerHTML = all.length ? all.map((m) => `<div class="say${m.mine ? ' mine' : ''}${m.pending ? ' is-pending' : ''}"><p>${esc(m.text)}</p><time>${day(m.sent)}</time></div>`).join('') : '<p class="none">No messages yet.</p>';
       if (low) chat.scrollTop = chat.scrollHeight;
       if (document.visibilityState !== 'visible' || !T.messages.some((m) => m.unread)) return;
       try {
@@ -1140,12 +1150,39 @@
     };
     await draw();
     chat.scrollTop = chat.scrollHeight;
-    if ($('.write').getBoundingClientRect().bottom > innerHeight) $('.write').scrollIntoView({ block: 'end' }); // on a phone it's below the menu
-    submit('.write', async (v, f) => { await api(`messages/${id}`, { text: v.text }); f.reset(); await look(); chat.scrollTop = chat.scrollHeight; });
+    const form = $('.write');
     const box = $('.write textarea');
+    if (form.getBoundingClientRect().bottom > innerHeight) form.scrollIntoView({ block: 'end' }); // on a phone it's below the menu
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const txt = box.value.trim();
+      if (!txt) return;
+      if (form.nextElementSibling?.matches('.msg')) form.nextElementSibling.remove();
+      box.value = '';
+      box.focus();
+      const cid = ++nextCid;
+      pending.push({ cid, afterId: T.messages.at(-1)?.id || 0, mine: true, text: txt, sent: Math.floor(Date.now() / 1000), pending: true });
+      draw(true);
+      sendChain = sendChain.then(async () => {
+        try {
+          const res = await api(`messages/${id}`, { text: txt });
+          pending = pending.filter((p) => p.cid !== cid);
+          if (res?.message && !T.messages.some((m) => m.id === res.message.id)) {
+            T.messages = [...T.messages, res.message].sort((a, b) => a.id - b.id).slice(-200);
+          }
+          await draw();
+        } catch (err) {
+          pending = pending.filter((p) => p.cid !== cid);
+          if (box.isConnected && !box.value.trim()) { box.value = txt; box.focus(); }
+          await draw();
+          if (form.nextElementSibling?.matches('.msg')) form.nextElementSibling.remove();
+          form.insertAdjacentHTML('afterend', `<p class="msg" role="alert">${esc(err.message)}</p>`);
+        }
+      });
+    });
     box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); box.form.requestSubmit(); } });
     // What comes in while you're looking
-    setInterval(() => { if (document.visibilityState === 'visible') look(); }, 20000);
+    setInterval(() => { if (document.visibilityState === 'visible') look(); }, 5000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(); });
   }
 

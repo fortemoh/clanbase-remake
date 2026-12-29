@@ -32,15 +32,19 @@ export async function show(c, id) {
 
 export async function send(c, id) {
   const words = lines(c.body.text, 'The message', 1000);
-  await other(c, id);
-  const n = c.owner ? { hour: 0, known: 1 } : await c.db.one(`SELECT
-    (SELECT count(*) FROM messages WHERE sender = ?1 AND sent > ?3 - 3600) AS hour,
-    (SELECT count(*) FROM messages WHERE (sender = ?1 AND receiver = ?2) OR (sender = ?2 AND receiver = ?1)) AS known,
-    (SELECT count(DISTINCT receiver) FROM messages m WHERE sender = ?1 AND sent > ?3 - ${DAY}
-      AND NOT EXISTS (SELECT 1 FROM messages x WHERE x.sender = m.receiver AND x.receiver = ?1)) AS fresh`, c.user.id, id, c.now);
+  if (id === c.user.id) fail('That is you.');
+  const [, n] = await Promise.all([
+    other(c, id),
+    c.owner ? { hour: 0, known: 1 } : c.db.one(`SELECT
+      (SELECT count(*) FROM messages WHERE sender = ?1 AND sent > ?3 - 3600) AS hour,
+      (SELECT count(*) FROM messages WHERE (sender = ?1 AND receiver = ?2) OR (sender = ?2 AND receiver = ?1)) AS known,
+      (SELECT count(DISTINCT receiver) FROM messages m WHERE sender = ?1 AND sent > ?3 - ${DAY}
+        AND NOT EXISTS (SELECT 1 FROM messages x WHERE x.sender = m.receiver AND x.receiver = ?1)) AS fresh`, c.user.id, id, c.now),
+  ]);
   if (n.hour >= MAX_HOUR) fail('That is a lot of messages. Try again later.', 429);
   if (!n.known && n.fresh >= MAX_NEW) fail(`You can write to at most ${MAX_NEW} new people a day.`, 429);
-  await c.db.run('INSERT INTO messages (sender, receiver, text, sent) VALUES (?, ?, ?, ?)', c.user.id, id, words, c.now);
+  const row = await c.db.one('INSERT INTO messages (sender, receiver, text, sent) VALUES (?, ?, ?, ?) RETURNING id', c.user.id, id, words, c.now);
+  return { message: { id: row.id, mine: true, text: words, sent: c.now, unread: false } };
 }
 
 // Read, up to the last one that was on the screen

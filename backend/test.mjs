@@ -1702,7 +1702,10 @@ test('two players write to each other, and nobody else reads it', async () => {
   await a.no(400, `messages/${a.id}`, { text: 'hi' });
   await a.no(400, `messages/${b.id}`, { text: ' \n ' });
   await a.no(400, `messages/${b.id}`, { text: 'x'.repeat(1001) });
-  await a.ok(`messages/${b.id}`, { text: '  Hello\u202e <b>you</b>\r\n\n\n\nsecond line ' });
+  const sentMsg = await a.ok(`messages/${b.id}`, { text: '  Hello\u202e <b>you</b>\r\n\n\n\nsecond line ' });
+  assert.equal(sentMsg.message.mine, true);
+  assert.equal(sentMsg.message.text, 'Hello <b>you</b>\n\nsecond line');
+  assert.ok(sentMsg.message.id > 0);
   clock += 5;
   await a.ok(`messages/${b.id}`, { text: 'Still there?' });
   assert.deepEqual([(await a.ok('me')).user.mail, (await b.ok('me')).user.mail, (await x.ok('me')).user.mail], [0, 2, 0]);
@@ -2507,8 +2510,12 @@ test('mix lobbies: create, slots, captains, maps, shuffle, kick/ban, nudge, star
   assert.match(prev.title, /Evening Mix/);
   assert.ok(!prev.html.includes('1.2.3.4') && !prev.html.includes('secret99'), 'OG preview never leaks server IP/pass');
 
-  // Chat: members can post, outsider cannot; bg=1 poll preserves away status without writing seen
-  await b.ok(`mixes/${m.code}/chat`, { text: 'glhf' });
+  // Chat: members can post (lightweight response with rev + message), outsider cannot; bg=1 poll preserves away status without writing seen
+  const chatRes = await b.ok(`mixes/${m.code}/chat`, { text: 'glhf' });
+  assert.equal(chatRes.message.text, 'glhf');
+  assert.equal(chatRes.message.user, b.id);
+  assert.equal(chatRes.message.event, false);
+  assert.ok(chatRes.rev > 0 && chatRes.message.id > 0);
   await outsider.no(403, `mixes/${m.code}/chat`, { text: 'spam' });
   await a.ok(`mixes/${m.code}/away`, {});
   const bgPoll = await a.ok(`mixes/${m.code}?bg=1`);

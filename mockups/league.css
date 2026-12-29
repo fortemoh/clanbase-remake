@@ -248,6 +248,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .chat { display: flex; flex-direction: column; gap: 8px; min-height: 160px; max-height: 58vh; padding: 14px 16px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .chat > :first-child { margin-top: auto; }
 .chat .say { align-self: flex-start; max-width: min(78%, 560px); }
+.chat .say.is-pending { opacity: 0.6; }
 .chat .say p { margin: 0; padding: 8px 12px; border-radius: 12px 12px 12px 3px; background: #333338; color: #ececf0; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat .mine { align-self: flex-end; text-align: right; }
 .chat .mine p { border-radius: 12px 12px 3px 12px; background: #4a3c08; text-align: left; }
@@ -522,6 +523,7 @@ button.qq-map.is-pick:hover small { color: var(--loss); }
 .mx-chat-main { display: flex; flex-direction: column; min-width: 0; }
 .mx-chat-log { height: 220px; padding: 10px 14px; overflow-y: auto; font-size: 12px; line-height: 1.5; }
 .mx-msg { margin: 2px 0; overflow-wrap: anywhere; }
+.mx-msg.is-pending { opacity: 0.6; }
 .mx-msg time { color: var(--dim); font-size: 10.5px; }
 .mx-msg .mx-author { color: var(--gold); font-weight: bold; }
 .mx-msg.is-event { color: var(--muted); font-style: italic; }
