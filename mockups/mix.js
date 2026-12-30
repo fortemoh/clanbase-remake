@@ -681,7 +681,8 @@
           </div>
           ${searchBar}
           ${actions}
-          ${(Q.maps || []).length ? `<div class="qq-pool"><span class="qq-pool-lbl">Competitive map pool</span>${Q.maps.map((mp) => `<span class="qq-pool-chip">${esc(mp)}</span>`).join('')}</div>` : ''}`;
+          ${(Q.maps || []).length ? `<div class="qq-pool"><span class="qq-pool-lbl">Competitive map pool</span>${Q.maps.map((mp) => `<span class="qq-pool-chip">${esc(mp)}</span>`).join('')}</div>` : ''}
+          <p class="qq-rules"><strong>1 map (FT13):</strong> ban to 1 + side pick · <strong>2 maps:</strong> ban 1 each, pick 1 each · <strong>BO3:</strong> ban 1 each, pick 1 each + Map 3 decider</p>`;
       }
 
       box.innerHTML = `${header}${banners.join('')}${body}`;
