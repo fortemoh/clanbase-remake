@@ -680,7 +680,8 @@
             </fieldset>
           </div>
           ${searchBar}
-          ${actions}`;
+          ${actions}
+          ${(Q.maps || []).length ? `<div class="qq-pool"><span class="qq-pool-lbl">Competitive map pool</span>${Q.maps.map((mp) => `<span class="qq-pool-chip">${esc(mp)}</span>`).join('')}</div>` : ''}`;
       }
 
       box.innerHTML = `${header}${banners.join('')}${body}`;
