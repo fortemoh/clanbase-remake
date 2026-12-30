@@ -2724,8 +2724,10 @@ test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready ch
   // Invalid preferences rejected
   await p1.no(400, 'queue/join', { modes: [], sizes: [2] });
   await p1.no(400, 'queue/join', { modes: ['default'], sizes: [9] });
+  await p1.no(400, 'queue/join', { modes: ['default'], sizes: [2], formats: [] });
+  await p1.no(400, 'queue/join', { modes: ['default'], sizes: [2], formats: [3] });
 
-  // p1..p3 queue for 2v2 Default only (no larger sizes -> 0s grace once 4th joins)
+  // p1..p3 queue for 2v2 Default with default formats [1, 2]; p4 selects 1-map only -> seamlessly matches into 1-map BO1!
   const stamp0 = env.DB.sql.prepare('SELECT n FROM stamp').get().n;
   await p1.ok('queue/join', { modes: ['default'], sizes: [2] });
   await p2.ok('queue/join', { modes: ['default', 'realism'], sizes: [2] });
@@ -2733,6 +2735,8 @@ test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready ch
   assert.equal(q3.counts.total, 3);
   assert.equal(q3.counts.by_mode.default, 3);
   assert.equal(q3.counts.by_mode.realism, 1);
+  assert.equal(q3.counts.by_format[1], 3);
+  assert.equal(q3.counts.by_format[2], 3);
   assert.equal(q3.match, null);
   assert.equal((await outsider.ok('me')).user.queue, 3, '/api/me exposes anonymous queue count');
   assert.equal(env.DB.sql.prepare('SELECT n FROM stamp').get().n, stamp0, 'queue joins do not bust global edge cache');
@@ -2744,10 +2748,11 @@ test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready ch
   assert.ok(!JSON.stringify(guestQ).includes('user9200'), 'guest never sees queued player identities');
   assert.ok(!JSON.stringify(q3).includes('user92001') && !JSON.stringify(q3).includes('user92002'), 'queued player never sees other queued players');
 
-  // 4th player joins -> 2v2 pops immediately into Ready Check with p4 already pre-accepted!
-  const popped = await p4.ok('queue/join', { modes: ['default'], sizes: [2] });
+  // 4th player joins with 1-map only -> 2v2 BO1 pops immediately into Ready Check with p4 already pre-accepted!
+  const popped = await p4.ok('queue/join', { modes: ['default'], sizes: [2], formats: [1] });
   assert.equal(popped.match.status, 'ready');
   assert.equal(popped.match.team_size, 2);
+  assert.equal(popped.match.map_count, 1);
   assert.equal(popped.match.total, 4);
   assert.equal(popped.match.accepted_count, 1, 'joining player who popped match is auto-accepted');
   assert.equal(popped.match.me_accepted, true);
@@ -3325,4 +3330,96 @@ test('war admin: can settle/cancel wars and void mixes, cannot approve accounts 
   await admin.ok('admin/user', { id: wa.id, banned: true });
   await admin.ok('admin/user', { id: wa.id, banned: false });
   assert.equal((await admin.ok('admin')).users.find((u) => u.id === wa.id).war_admin, 0, 'banning clears war_admin');
+});
+
+test('quick queue 2-map option: default [1,2] prefers 2 maps, incompatible formats wait, A ban -> B ban -> A pick -> B pick, and auto-timeout', async () => {
+  const [p1, p2, p3, p4, p5, p6, p7, p8] = await Promise.all([
+    login('98001'), login('98002'), login('98003'), login('98004'),
+    login('98005'), login('98006'), login('98007'), login('98008'),
+  ]);
+  env.MIX_VOICE_URLS = JSON.stringify([['https://discord.com/channels/1/201', 'https://discord.com/channels/1/202']]);
+
+  // Incompatible formats ([1]-only vs [2]-only) do NOT match each other
+  await p1.ok('queue/join', { modes: ['realism'], sizes: [2], formats: [1] });
+  await p2.ok('queue/join', { modes: ['realism'], sizes: [2], formats: [1] });
+  await p3.ok('queue/join', { modes: ['realism'], sizes: [2], formats: [2] });
+  const splitQ = await p4.ok('queue/join', { modes: ['realism'], sizes: [2], formats: [2] });
+  assert.equal(splitQ.match, null, '1-map-only and 2-map-only players do not match');
+  assert.equal(splitQ.counts.by_format[1], 2);
+  assert.equal(splitQ.counts.by_format[2], 2);
+
+  // Switch p1 & p2 via party prefs to [1, 2] -> tie-breaker prefers 2 maps when all 4 allow it!
+  await p1.ok('queue/party', { action: 'prefs', formats: [1, 2] });
+  const popped = await p2.ok('queue/party', { action: 'prefs', formats: [1, 2] });
+  assert.equal(popped.match.status, 'ready');
+  assert.equal(popped.match.map_count, 2, '2 maps preferred when all matched players allow 2 maps');
+  const mCode = popped.match.code;
+
+  await Promise.all([p1, p3, p4].map((u) => u.ok('queue/accept', { match: mCode, accept: true })));
+  const views = await Promise.all([p1, p2, p3, p4].map((u) => u.ok('queue')));
+  assert.equal(views[0].match.status, 'veto');
+  assert.equal(views[0].match.map_count, 2);
+  assert.equal(views[0].match.phase, 'ban');
+  assert.equal(views[0].match.turn_side, 'a');
+  assert.equal(views[0].match.turn_bans_left, 1);
+
+  const capA = [p1, p2, p3, p4].find((_, i) => views[i].match.is_captain && views[i].match.my_side === 'a');
+  const capB = [p1, p2, p3, p4].find((_, i) => views[i].match.is_captain && views[i].match.my_side === 'b');
+
+  // 2-map veto: A bans 1 -> B bans 1 -> A picks Map 1 -> B picks Map 2 (no side pick step)
+  let st = await capA.ok('queue/veto', { match: mCode, map: 'Harbor' });
+  assert.equal(st.match.phase, 'ban');
+  assert.equal(st.match.turn_side, 'b');
+  await capA.no(403, 'queue/veto', { match: mCode, map: 'VSUK Abbey' });
+
+  st = await capB.ok('queue/veto', { match: mCode, map: 'VSUK Abbey' });
+  assert.equal(st.match.phase, 'pick', 'transitions to pick phase after 1 ban each');
+  assert.equal(st.match.turn_side, 'a');
+  assert.deepEqual(st.match.maps_left, ['V2 Rocket Facility', 'The Bridge', 'The Hunt']);
+
+  // B cannot pick on A's turn; A cannot pick a banned map
+  await capB.no(403, 'queue/veto', { match: mCode, map: 'The Bridge' });
+  await capA.no(400, 'queue/veto', { match: mCode, map: 'Harbor' });
+
+  // A picks Map 1 -> B picks Map 2
+  st = await capA.ok('queue/veto', { match: mCode, map: 'V2 Rocket Facility' });
+  assert.equal(st.match.phase, 'pick');
+  assert.equal(st.match.turn_side, 'b');
+  assert.equal(st.match.final_map, 'V2 Rocket Facility');
+  assert.deepEqual(st.match.maps_left, ['The Bridge', 'The Hunt']);
+  await capB.no(400, 'queue/veto', { match: mCode, map: 'V2 Rocket Facility' });
+
+  const live = await capB.ok('queue/veto', { match: mCode, map: 'The Bridge' });
+  assert.equal(live.match, null);
+  assert.equal(live.live_mix.map_count, 2);
+  assert.equal(live.live_mix.map, 'V2 Rocket Facility');
+  assert.equal(live.live_mix.map_b, 'The Bridge');
+
+  // Resulting live Mix room has both maps, no side_a, and neutral voice room labels
+  const room = await p1.ok(`mixes/${live.live_mix.mix_code}`);
+  assert.equal(room.source, 'queue');
+  assert.equal(room.map_a, 'V2 Rocket Facility');
+  assert.equal(room.map_b, 'The Bridge');
+  assert.equal(room.side_a, null);
+  assert.equal(room.voice.a.label, 'Mix 1 — Team A');
+  assert.equal(room.voice.b.label, 'Mix 1 — Team B');
+
+  // Settle 2-map Quick Mix score -> updates Realism Mix ELO
+  await capA.ok(`mixes/${room.code}/score`, { a: 15, b: 13 });
+  const done = await capB.ok(`mixes/${room.code}/score`, { a: 15, b: 13 });
+  assert.equal(done.state, 'done');
+  assert.deepEqual([done.points_a, done.points_b], [20, -20]);
+
+  // Default formats ([1, 2] omitted) on 4 fresh players -> pops as 2 maps and auto-timeout completes both bans + both picks
+  await p5.ok('queue/join', { modes: ['default'], sizes: [2] });
+  await p6.ok('queue/join', { modes: ['default'], sizes: [2] });
+  await p7.ok('queue/join', { modes: ['default'], sizes: [2] });
+  const pop2 = await p8.ok('queue/join', { modes: ['default'], sizes: [2] });
+  assert.equal(pop2.match.map_count, 2);
+  await Promise.all([p5, p6, p7].map((u) => u.ok('queue/accept', { match: pop2.match.code, accept: true })));
+  clock += 600;
+  const autoLive = await p5.ok('queue');
+  assert.equal(autoLive.match, null);
+  assert.equal(autoLive.live_mix.map_count, 2);
+  assert.ok(autoLive.live_mix.map && autoLive.live_mix.map_b && autoLive.live_mix.map !== autoLive.live_mix.map_b, 'auto-timeout picks two distinct maps');
 });

@@ -239,7 +239,7 @@
         || (bLen < limit && (!r.clan_b || myClanIds.has(r.clan_b.id)));
       const matchup = r.clan_a || r.clan_b
         ? `<b class="mx-vs-tag">${r.clan_a ? `${esc(r.clan_a.name)}${cup(r.clan_a.id)}` : 'Mix'} vs ${r.clan_b ? `${esc(r.clan_b.name)}${cup(r.clan_b.id)}` : 'Mix'}</b> · `
-        : r.source === 'queue' ? '<b class="mx-vs-tag">Quick BO1</b> · ' : '';
+        : r.source === 'queue' ? (r.map_b ? '<b class="mx-vs-tag">Quick 2-map</b> · ' : '<b class="mx-vs-tag">Quick BO1</b> · ') : '';
       const sideLabel = (side, clan) => (clan
         ? `<span class="mx-host-txt">${flag(clan.country)}${esc(clan.name)}${cup(clan.id)}</span>`
         : r.members.filter((m) => m.side === side).map((m) => esc(m.nick)).join(', '));
@@ -315,8 +315,9 @@
         const p = JSON.parse(localStorage.getItem(QQ_KEY) || '{}');
         const modes = Array.isArray(p.modes) && p.modes.length ? p.modes.filter((x) => x === 'default' || x === 'realism') : ['default'];
         const sizes = Array.isArray(p.sizes) && p.sizes.length ? p.sizes.map(Number).filter((n) => [2, 3, 4, 5].includes(n)) : [2, 3, 4];
-        return { modes: modes.length ? modes : ['default'], sizes: sizes.length ? sizes : [2, 3, 4] };
-      } catch { return { modes: ['default'], sizes: [2, 3, 4] }; }
+        const formats = Array.isArray(p.formats) && p.formats.length ? p.formats.map(Number).filter((n) => n === 1 || n === 2) : [1, 2];
+        return { modes: modes.length ? modes : ['default'], sizes: sizes.length ? sizes : [2, 3, 4], formats: formats.length ? formats : [1, 2] };
+      } catch { return { modes: ['default'], sizes: [2, 3, 4], formats: [1, 2] }; }
     };
     const savePrefs = (p) => { try { localStorage.setItem(QQ_KEY, JSON.stringify(p)); } catch { /* ignore */ } };
 
@@ -385,8 +386,13 @@
         if ((!prev.match.my_turn && next.match.my_turn) || (prev.match.phase !== next.match.phase && next.match.my_turn)) {
           sounds.play('nudge');
           const n = next.match.turn_bans_left || 1;
-          notifyDesktop('ClanBase Map Veto', next.match.phase === 'side' ? `Pick starting side for ${next.match.final_map}.` : `Your turn — ban ${n} map${n > 1 ? 's' : ''}.`);
-        } else if ((next.match.bans?.length || 0) > (prev.match.bans?.length || 0)) {
+          const noteTxt = next.match.phase === 'side'
+            ? `Pick starting side for ${next.match.final_map}.`
+            : next.match.phase === 'pick'
+              ? `Your turn — pick ${next.match.final_map ? 'Map 2' : 'Map 1'}.`
+              : `Your turn — ban ${n} map${n > 1 ? 's' : ''}.`;
+          notifyDesktop('ClanBase Map Veto', noteTxt);
+        } else if ((next.match.bans?.length || 0) > (prev.match.bans?.length || 0) || (!prev.match.final_map && next.match.final_map)) {
           sounds.play('switched');
         }
       }
@@ -437,9 +443,11 @@
       const m = Q.match;
       const activeModes = p ? p.modes : prefs.modes;
       const activeSizes = p ? p.sizes : prefs.sizes;
+      const activeFormats = p?.formats?.length ? p.formats : prefs.formats;
       const partyLen = p ? p.members.length : 1;
       const canEdit = ready && (!p || p.is_leader);
       const canNotify = ready && typeof Notification !== 'undefined' && Notification.permission === 'default';
+      const fmtLabel = (list) => (list.length === 2 ? '1 / 2 maps' : list[0] === 2 ? '2 maps' : '1 map (FT13)');
 
       const breakdown = [];
       if (c.by_mode?.default) breakdown.push(`${c.by_mode.default} Default`);
@@ -448,7 +456,7 @@
 
       const header = `<div class="qq-head">
         <div>
-          <h2>Quick Queue <span class="qq-tag">BO1 · First to 13</span></h2>
+          <h2>Quick Queue <span class="qq-tag">1 map (FT13) · 2 maps</span></h2>
           <p class="qq-sub">Blind matchmaking — names hidden until map veto finishes. Auto-balanced by Mix ELO.</p>
         </div>
         <div class="qq-live">
@@ -459,8 +467,9 @@
 
       const banners = [];
       if (Q.live_mix && !m) {
+        const liveMaps = [Q.live_mix.map, Q.live_mix.map_b].filter(Boolean).join(' & ');
         banners.push(`<div class="mx-banner qq-live-banner">
-          <span><strong>Your Quick Mix is live!</strong> ${Q.live_mix.team_size}v${Q.live_mix.team_size} · ${esc(Q.live_mix.mode_label)} · ${esc(Q.live_mix.map || '')}</span>
+          <span><strong>Your Quick Mix is live!</strong> ${Q.live_mix.team_size}v${Q.live_mix.team_size} · ${esc(Q.live_mix.mode_label)}${liveMaps ? ` · ${esc(liveMaps)}` : ''}</span>
           <a class="btn btn-xs" href="${cbUrl.mix(Q.live_mix.mix_code)}">Open match room »</a>
         </div>`);
       }
@@ -494,7 +503,7 @@
           <div class="qq-ready-top">
             <div>
               <div class="qq-ready-kicker">Match found</div>
-              <h3>${m.team_size}v${m.team_size} · ${esc(m.mode_label)}</h3>
+              <h3>${m.team_size}v${m.team_size} · ${esc(m.mode_label)} · ${m.map_count === 2 ? '2 maps' : '1 map (FT13)'}</h3>
             </div>
             <div class="qq-timer" data-cd-until="${m.deadline}">${rem}s</div>
           </div>
@@ -509,15 +518,21 @@
         </div>`;
       } else if (m && m.status === 'veto') {
         const rem = Math.max(0, m.deadline - now);
+        const isTwoMaps = m.map_count === 2;
         const maxSec = m.phase === 'side' ? 20 : 25;
         const pct = Math.min(100, Math.max(0, (rem / maxSec) * 100));
         const banByMap = new Map((m.bans || []).map((b, i) => [b.map, { ...b, step: i + 1 }]));
         const leftN = m.turn_bans_left || 1;
-        const isFinalBan = m.phase === 'ban' && (m.maps_left || []).length === 2;
+        const isFinalBan = !isTwoMaps && m.phase === 'ban' && (m.maps_left || []).length === 2;
+        const pickNum = m.final_map ? 2 : 1;
         const turnText = m.phase === 'side'
           ? (m.my_turn ? `Map decided (${m.final_map}) — pick your team’s starting side!`
             : m.turn_side === m.my_side ? `Map decided (${m.final_map}) — your captain is picking starting side…`
             : `Map decided (${m.final_map}) — opponent captain is picking starting side…`)
+          : m.phase === 'pick'
+            ? (m.my_turn ? `Your turn — pick Map ${pickNum}`
+              : m.turn_side === m.my_side ? `Your captain is picking Map ${pickNum}…`
+              : `Opponent captain is picking Map ${pickNum}…`)
           : isFinalBan
             ? (m.my_turn ? 'Final ban — ban 1 map (the other will be played)'
               : m.turn_side === m.my_side ? 'Your captain is making the final ban…'
@@ -527,12 +542,19 @@
             : `Opponent captain is banning (${leftN} left)…`;
         const mapsGrid = (Q.maps || []).map((mp) => {
           const banned = banByMap.get(mp);
-          const isFinal = m.phase === 'side' && m.final_map === mp;
+          const isPickedA = isTwoMaps && m.final_map === mp;
+          const isFinal = !isTwoMaps && m.phase === 'side' && m.final_map === mp;
           if (banned) {
             return `<div class="qq-map is-banned"><span class="qq-map-name">${esc(mp)}</span><small>Banned · Team ${banned.side.toUpperCase()}${banned.auto ? ' (auto)' : ''}</small></div>`;
           }
+          if (isPickedA) {
+            return `<div class="qq-map is-final"><span class="qq-map-name">${esc(mp)}</span><small>Map 1 · Team A pick</small></div>`;
+          }
           if (isFinal) {
             return `<div class="qq-map is-final"><span class="qq-map-name">${esc(mp)}</span><small>Selected map</small></div>`;
+          }
+          if (m.phase === 'pick' && m.my_turn) {
+            return `<button type="button" class="qq-map is-choose" data-qq="pick-map" data-match="${esc(m.code)}" data-map="${esc(mp)}"><span class="qq-map-name">${esc(mp)}</span><small>Click to pick Map ${pickNum}</small></button>`;
           }
           if (m.phase === 'ban' && m.my_turn) {
             return `<button type="button" class="qq-map is-pick" data-qq="ban-map" data-match="${esc(m.code)}" data-map="${esc(mp)}"><span class="qq-map-name">${esc(mp)}</span><small>Click to ban</small></button>`;
@@ -541,10 +563,13 @@
         }).join('');
         const oppSlots = Array.from({ length: m.opponent_count }, (_, i) =>
           `<li class="qq-opp-row">${LOCK}<span>Opponent ${i + 1}</span></li>`).join('');
+        const vetoRule = isTwoMaps
+          ? '2 maps · A ban → B ban → A pick → B pick'
+          : '1 map (FT13) · A 1 ban → B 2 bans → A 1 ban → B side';
         body = `<div class="qq-veto">
           <div class="qq-veto-top">
             <div>
-              <div class="qq-ready-kicker">Map Veto · ${m.team_size}v${m.team_size} ${esc(m.mode_label)} · A 1 ban → B 2 bans → A 1 ban → B side</div>
+              <div class="qq-ready-kicker">Map Veto · ${m.team_size}v${m.team_size} ${esc(m.mode_label)} · ${vetoRule}</div>
               <h3 class="${m.my_turn ? 'is-turn' : ''}">${esc(turnText)}</h3>
             </div>
             <div class="qq-timer" data-cd-until="${m.deadline}">${rem}s</div>
@@ -595,11 +620,11 @@
             <div class="qq-search-row">
               <span class="qq-pulse" aria-hidden="true"></span>
               <span><strong>Searching for match…</strong> <span class="qq-elapsed" data-elapsed-since="${p.queued_at || now}">${fmtClock(elapsed)}</span></span>
-              <span class="dim">${esc(activeModes.map(shortMode).join(' / '))} · ${esc(activeSizes.map((s) => `${s}v${s}`).join(', '))}</span>
+              <span class="dim">${esc(activeModes.map(shortMode).join(' / '))} · ${esc(activeSizes.map((s) => `${s}v${s}`).join(', '))} · ${esc(fmtLabel(activeFormats))}</span>
               <button type="button" class="btn-ghost btn-xs danger" data-qq="leave">Leave queue</button>
             </div>
             ${g ? `<div class="qq-grace">
-              <span><strong>${g.team_size}v${g.team_size} ${esc(shortMode(g.mode))}</strong> ready — waiting <strong data-cd-until="${g.until}">${Math.max(0, g.until - now)}s</strong> for more players…</span>
+              <span><strong>${g.team_size}v${g.team_size} ${esc(shortMode(g.mode))} (${g.map_count === 2 ? '2 maps' : '1 map'})</strong> ready — waiting <strong data-cd-until="${g.until}">${Math.max(0, g.until - now)}s</strong> for more players…</span>
               <button type="button" class="${g.my_vote ? 'btn btn-xs' : 'btn-ghost btn-xs'}" data-qq="pop" data-vote="${g.my_vote ? '0' : '1'}">${g.my_vote ? `✓ Start ${g.team_size}v${g.team_size} now` : `Start ${g.team_size}v${g.team_size} now`} (${g.votes}/${g.needed})</button>
             </div>` : ''}
           </div>`;
@@ -636,6 +661,13 @@
                   const tooSmall = s < partyLen;
                   return `<label${tooSmall ? ' title="Smaller than your current party"' : ''}><input type="checkbox" data-qq-size="${s}"${activeSizes.includes(s) && !tooSmall ? ' checked' : ''}${!canEdit || tooSmall ? ' disabled' : ''}><span>${s}v${s}</span></label>`;
                 }).join('')}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Maps</legend>
+              <div class="pills">
+                <label title="1 map (BO1 · First to 13)"><input type="checkbox" data-qq-format="1"${activeFormats.includes(1) ? ' checked' : ''}${!canEdit ? ' disabled' : ''}><span>1 map <small class="qq-pill-sub">FT13</small></span></label>
+                <label title="2 maps (each captain bans 1, then picks 1)"><input type="checkbox" data-qq-format="2"${activeFormats.includes(2) ? ' checked' : ''}${!canEdit ? ' disabled' : ''}><span>2 maps</span></label>
               </div>
             </fieldset>
           </div>
@@ -711,18 +743,19 @@
 
     app.addEventListener('change', async (e) => {
       const el = e.target;
-      if (!el.matches('[data-qq-mode], [data-qq-size]')) return;
+      if (!el.matches('[data-qq-mode], [data-qq-size], [data-qq-format]')) return;
       const modes = [...app.querySelectorAll('[data-qq-mode]:checked')].map((i) => i.dataset.qqMode);
       const sizes = [...app.querySelectorAll('[data-qq-size]:checked')].map((i) => Number(i.dataset.qqSize));
-      if (!modes.length || !sizes.length) {
+      const formats = [...app.querySelectorAll('[data-qq-format]:checked')].map((i) => Number(i.dataset.qqFormat));
+      if (!modes.length || !sizes.length || !formats.length) {
         el.checked = true;
         return;
       }
-      prefs = { modes, sizes };
+      prefs = { modes, sizes, formats };
       savePrefs(prefs);
       if (Q?.party) {
         qGen += 1;
-        try { applyQueue(await api('queue/party', { action: 'prefs', modes, sizes }), true); }
+        try { applyQueue(await api('queue/party', { action: 'prefs', modes, sizes, formats }), true); }
         catch (err) { showQqNotice(err.message, true); }
       }
     });
@@ -765,14 +798,15 @@
           if (act === 'join') {
             const modes = [...app.querySelectorAll('[data-qq-mode]:checked')].map((i) => i.dataset.qqMode);
             const sizes = [...app.querySelectorAll('[data-qq-size]:checked')].map((i) => Number(i.dataset.qqSize));
-            if (modes.length && sizes.length) { prefs = { modes, sizes }; savePrefs(prefs); }
-            applyQueue(await api('queue/join', { modes: prefs.modes, sizes: prefs.sizes }), true);
+            const formats = [...app.querySelectorAll('[data-qq-format]:checked')].map((i) => Number(i.dataset.qqFormat));
+            if (modes.length && sizes.length && formats.length) { prefs = { modes, sizes, formats }; savePrefs(prefs); }
+            applyQueue(await api('queue/join', { modes: prefs.modes, sizes: prefs.sizes, formats: prefs.formats }), true);
           } else if (act === 'leave') {
             applyQueue(await api('queue/leave', {}), true);
           } else if (act === 'pop') {
             applyQueue(await api('queue/pop', { vote: qb.dataset.vote === '1' }), true);
           } else if (act === 'create-party') {
-            applyQueue(await api('queue/party', { action: 'create', modes: prefs.modes, sizes: prefs.sizes }), true);
+            applyQueue(await api('queue/party', { action: 'create', modes: prefs.modes, sizes: prefs.sizes, formats: prefs.formats }), true);
           } else if (act === 'join-party') {
             applyQueue(await api('queue/party', { action: 'join', code: qb.dataset.code }), true);
           } else if (act === 'leave-party') {
@@ -783,7 +817,7 @@
             applyQueue(await api('queue/accept', { match: qb.dataset.match, accept: true }), true);
           } else if (act === 'decline') {
             applyQueue(await api('queue/accept', { match: qb.dataset.match, accept: false }), true);
-          } else if (act === 'ban-map') {
+          } else if (act === 'ban-map' || act === 'pick-map') {
             applyQueue(await api('queue/veto', { match: qb.dataset.match, map: qb.dataset.map }), true);
           } else if (act === 'pick-side') {
             applyQueue(await api('queue/veto', { match: qb.dataset.match, side: qb.dataset.side }), true);
@@ -1328,9 +1362,11 @@
                 ${tRating != null && M.size !== 2 ? `<span class="mx-elo" title="${clan ? 'Clan ladder ELO' : 'Average Mix ELO'}">${ratingFmt(tRating)}</span>` : ''}
                 ${canClearClan ? `<button type="button" class="mx-clan-clear" data-act="clear-clan" data-side="${side}" title="Switch back to Mix team">✕</button>` : ''}
               </h2>
-              <div class="mx-map">${isQueue
+              <div class="mx-map">${isQueue && !M.map_b
                 ? `Starts: <span class="mx-side-tag is-${(side === 'a' ? (M.side_a === 'axis' ? 'axis' : 'allies') : (M.side_a === 'axis' ? 'allies' : 'axis'))}">${side === 'a' ? (M.side_a === 'axis' ? 'Axis' : 'Allies') : (M.side_a === 'axis' ? 'Allies' : 'Axis')}</span>`
-                : `Map: ${canPickMap ? mapSelectHtml(side, curMap) : `<span>${esc(curMap || 'No map')}</span>`}`}</div>
+                : isQueue
+                  ? `Pick: <span>${esc(curMap || 'No map')}</span>`
+                  : `Map: ${canPickMap ? mapSelectHtml(side, curMap) : `<span>${esc(curMap || 'No map')}</span>`}`}</div>
             </div>
             ${!open
               ? `<div class="mx-team-score">${scVal != null ? `<b>${scVal}</b>${outcome ? ` <em class="is-${outcome}">${outcome === 'win' ? 'Win' : outcome === 'loss' ? 'Loss' : 'Draw'}</em>` : ' <small class="dim">pending</small>'}${M.state === 'done' && pts != null ? ` ${fmtDelta(pts)}` : ''}` : '<span class="dim">TBD</span>'}</div>`
@@ -1367,7 +1403,9 @@
                   <option value="realism"${M.mode === 'realism' ? ' selected' : ''}>Realism</option>
                 </select></span>`
               : `<span>${esc(countText)}</span><span>${esc(M.mode_label)}</span>`}
-              ${isQueue ? `<span>BO1 · First to 13</span><span>Map: <strong>${esc(M.map_a)}</strong></span>` : ''}
+              ${isQueue ? (M.map_b
+                ? `<span>2 maps</span><span>Maps: <strong>${esc(M.map_a)}</strong> &amp; <strong>${esc(M.map_b)}</strong></span>`
+                : `<span>BO1 · First to 13</span><span>Map: <strong>${esc(M.map_a)}</strong></span>`) : ''}
               ${hasClan && M.ladder ? `<span>Ladder: <a href="${cbUrl.ladder(M.ladder.id)}">${esc(M.ladder.name)}</a></span>` : ''}
               ${hasMixSide && M.size !== 2 ? `<span>Mix ladder: <a href="${cbUrl.ladder(`mix-${M.mode}`)}">${esc(shortMode(M.mode))} Mix</a></span>` : ''}
               ${statusLabel ? `<span class="mx-status is-${M.state}">${statusLabel}</span>` : ''}

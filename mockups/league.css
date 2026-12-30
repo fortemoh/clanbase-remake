@@ -320,6 +320,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .qq-prefs fieldset { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .qq-prefs legend { padding: 0 0 4px; font-size: 11.5px; font-weight: bold; color: var(--orange); }
 .qq-prefs .pills input:disabled + span { opacity: .42; cursor: default; }
+.qq-pill-sub { margin-left: 2px; font-size: 10px; opacity: .72; font-weight: normal; }
 .qq-acts { margin-top: 2px; }
 .qq-notif { margin-left: auto; }
 
@@ -355,6 +356,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 button.qq-map.is-pick { cursor: pointer; border-color: rgba(255, 204, 0, .45); }
 button.qq-map.is-pick:hover { border-color: var(--loss); background: #2a191a; }
 button.qq-map.is-pick:hover small { color: var(--loss); }
+button.qq-map.is-choose { cursor: pointer; border-color: rgba(114, 214, 114, .45); }
+button.qq-map.is-choose:hover { border-color: var(--win); background: rgba(114, 214, 114, .14); }
+button.qq-map.is-choose:hover small { color: var(--win); }
 .qq-map.is-banned { opacity: .45; background: #141417; border-color: #26262b; }
 .qq-map.is-banned .qq-map-name { text-decoration: line-through; color: var(--muted); }
 .qq-map.is-final { border-color: var(--gold); background: rgba(255, 204, 0, .14); box-shadow: 0 0 0 1px rgba(255, 204, 0, .3); }

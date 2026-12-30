@@ -359,6 +359,7 @@ CREATE TABLE queue_parties (
   shared INTEGER NOT NULL DEFAULT 0,   -- 0: solo auto-entry, 1: shareable party lobby
   modes TEXT NOT NULL DEFAULT 'default', -- sorted csv: 'default', 'realism', 'default,realism'
   sizes TEXT NOT NULL DEFAULT '2,3,4', -- sorted csv of team sizes from 2,3,4,5
+  formats TEXT NOT NULL DEFAULT '1,2', -- sorted csv of map counts from 1,2 (1 = BO1 FT13, 2 = 2 maps)
   queued INTEGER NOT NULL DEFAULT 0,   -- 0: forming party, 1: actively searching in queue
   queued_at INTEGER,                   -- unix timestamp when search started (preserved on requeue)
   pop_now INTEGER NOT NULL DEFAULT 0,  -- 1: voted to start smaller size immediately during grace window
@@ -380,14 +381,16 @@ CREATE TABLE queue_matches (
   code TEXT PRIMARY KEY,
   mode TEXT NOT NULL,                  -- 'default' or 'realism'
   team_size INTEGER NOT NULL,          -- 2, 3, 4, or 5
+  map_count INTEGER NOT NULL DEFAULT 1, -- 1: BO1 FT13, 2: 2 maps (A ban, B ban, A pick, B pick)
   status TEXT NOT NULL,                -- 'ready', 'veto', 'live', 'aborted'
   cap_a INTEGER REFERENCES users(id) ON DELETE SET NULL,
   cap_b INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  turn_side TEXT NOT NULL DEFAULT 'a', -- 'a' or 'b' during veto/side pick
-  phase TEXT NOT NULL DEFAULT 'ban',   -- 'ban' or 'side'
+  turn_side TEXT NOT NULL DEFAULT 'a', -- 'a' or 'b' during veto/pick/side
+  phase TEXT NOT NULL DEFAULT 'ban',   -- 'ban', 'pick', or 'side'
   bans TEXT NOT NULL DEFAULT '[]',     -- JSON array of { map, side, auto }
   final_map TEXT,
-  side_a TEXT,                         -- 'allies' or 'axis'
+  final_map_b TEXT,                    -- Team B's picked map (2-map Quick Queue)
+  side_a TEXT,                         -- 'allies' or 'axis' (1-map Quick Queue)
   mix_code TEXT REFERENCES mixes(code) ON DELETE SET NULL,
   deadline INTEGER NOT NULL,           -- ready check or current veto turn deadline
   rev INTEGER NOT NULL DEFAULT 1,
