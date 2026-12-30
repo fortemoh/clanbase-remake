@@ -123,7 +123,7 @@ const PAGES = {
     const M = await mix.show(c, id);
     const a = M.members.filter((m) => m.side === 'a').map((m) => m.nick);
     const b = M.members.filter((m) => m.side === 'b').map((m) => m.nick);
-    const maps = [M.map_a, M.map_b].filter(Boolean).join(' / ');
+    const maps = [M.map_a, M.map_b, M.map_c].filter(Boolean).join(' / ');
     const state = M.state === 'open'
       ? (M.size ? `${M.members.length}/${M.size} players` : `${M.members.length} players`)
       : M.state === 'done' && M.score ? `${M.score.a}–${M.score.b}`

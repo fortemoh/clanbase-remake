@@ -284,6 +284,7 @@ CREATE TABLE mixes (
   host_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   map_a TEXT NOT NULL DEFAULT 'V2 Rocket Facility',
   map_b TEXT NOT NULL DEFAULT 'The Bridge',
+  map_c TEXT,                          -- 3rd decider map (Quick Queue BO3)
   clan_a INTEGER REFERENCES clans(id), -- NULL: mix team, else clan claiming Team A
   clan_b INTEGER REFERENCES clans(id), -- NULL: mix team, else clan claiming Team B
   war_id INTEGER REFERENCES wars(id) ON DELETE SET NULL, -- ladder war recorded when a clan played
@@ -359,7 +360,7 @@ CREATE TABLE queue_parties (
   shared INTEGER NOT NULL DEFAULT 0,   -- 0: solo auto-entry, 1: shareable party lobby
   modes TEXT NOT NULL DEFAULT 'default', -- sorted csv: 'default', 'realism', 'default,realism'
   sizes TEXT NOT NULL DEFAULT '2,3,4', -- sorted csv of team sizes from 2,3,4,5
-  formats TEXT NOT NULL DEFAULT '1,2', -- sorted csv of map counts from 1,2 (1 = BO1 FT13, 2 = 2 maps)
+  formats TEXT NOT NULL DEFAULT '1,2,3', -- sorted csv of map counts from 1,2,3 (1 = BO1 FT13, 2 = 2 maps, 3 = BO3)
   queued INTEGER NOT NULL DEFAULT 0,   -- 0: forming party, 1: actively searching in queue
   queued_at INTEGER,                   -- unix timestamp when search started (preserved on requeue)
   pop_now INTEGER NOT NULL DEFAULT 0,  -- 1: voted to start smaller size immediately during grace window
@@ -381,7 +382,7 @@ CREATE TABLE queue_matches (
   code TEXT PRIMARY KEY,
   mode TEXT NOT NULL,                  -- 'default' or 'realism'
   team_size INTEGER NOT NULL,          -- 2, 3, 4, or 5
-  map_count INTEGER NOT NULL DEFAULT 1, -- 1: BO1 FT13, 2: 2 maps (A ban, B ban, A pick, B pick)
+  map_count INTEGER NOT NULL DEFAULT 1, -- 1: BO1 FT13, 2: 2 maps, 3: BO3 (A ban, B ban, A pick, B pick, remaining = decider)
   status TEXT NOT NULL,                -- 'ready', 'veto', 'live', 'aborted'
   cap_a INTEGER REFERENCES users(id) ON DELETE SET NULL,
   cap_b INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -389,7 +390,8 @@ CREATE TABLE queue_matches (
   phase TEXT NOT NULL DEFAULT 'ban',   -- 'ban', 'pick', or 'side'
   bans TEXT NOT NULL DEFAULT '[]',     -- JSON array of { map, side, auto }
   final_map TEXT,
-  final_map_b TEXT,                    -- Team B's picked map (2-map Quick Queue)
+  final_map_b TEXT,                    -- Team B's picked map (2-map & BO3 Quick Queue)
+  final_map_c TEXT,                    -- Map 3 decider (BO3 Quick Queue)
   side_a TEXT,                         -- 'allies' or 'axis' (1-map Quick Queue)
   mix_code TEXT REFERENCES mixes(code) ON DELETE SET NULL,
   deadline INTEGER NOT NULL,           -- ready check or current veto turn deadline

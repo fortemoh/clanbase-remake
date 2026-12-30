@@ -226,7 +226,7 @@
 
     const rowHtml = (r, kind) => {
       const mine = me.user && r.members.some((m) => m.id === me.user.id);
-      const maps = [r.map_a, r.map_b].filter(Boolean).map(shortMap).join(' / ');
+      const maps = [r.map_a, r.map_b, r.map_c].filter(Boolean).map(shortMap).join(' / ');
       const count = kind === 'live'
         ? `${r.members.filter((m) => m.side === 'a').length}v${r.members.filter((m) => m.side === 'b').length}`
         : kind === 'recent' ? `${r.score_a}–${r.score_b}`
@@ -239,7 +239,7 @@
         || (bLen < limit && (!r.clan_b || myClanIds.has(r.clan_b.id)));
       const matchup = r.clan_a || r.clan_b
         ? `<b class="mx-vs-tag">${r.clan_a ? `${esc(r.clan_a.name)}${cup(r.clan_a.id)}` : 'Mix'} vs ${r.clan_b ? `${esc(r.clan_b.name)}${cup(r.clan_b.id)}` : 'Mix'}</b> · `
-        : r.source === 'queue' ? (r.map_b ? '<b class="mx-vs-tag">Quick 2-map</b> · ' : '<b class="mx-vs-tag">Quick BO1</b> · ') : '';
+        : r.source === 'queue' ? (r.map_c ? '<b class="mx-vs-tag">Quick BO3</b> · ' : r.map_b ? '<b class="mx-vs-tag">Quick 2-map</b> · ' : '<b class="mx-vs-tag">Quick BO1</b> · ') : '';
       const sideLabel = (side, clan) => (clan
         ? `<span class="mx-host-txt">${flag(clan.country)}${esc(clan.name)}${cup(clan.id)}</span>`
         : r.members.filter((m) => m.side === side).map((m) => esc(m.nick)).join(', '));
@@ -315,11 +315,13 @@
         const p = JSON.parse(localStorage.getItem(QQ_KEY) || '{}');
         const modes = Array.isArray(p.modes) && p.modes.length ? p.modes.filter((x) => x === 'default' || x === 'realism') : ['default'];
         const sizes = Array.isArray(p.sizes) && p.sizes.length ? p.sizes.map(Number).filter((n) => [2, 3, 4, 5].includes(n)) : [2, 3, 4];
-        const formats = Array.isArray(p.formats) && p.formats.length ? p.formats.map(Number).filter((n) => n === 1 || n === 2) : [1, 2];
-        return { modes: modes.length ? modes : ['default'], sizes: sizes.length ? sizes : [2, 3, 4], formats: formats.length ? formats : [1, 2] };
-      } catch { return { modes: ['default'], sizes: [2, 3, 4], formats: [1, 2] }; }
+        const rawFormats = p.v >= 2 && Array.isArray(p.formats) && p.formats.length
+          ? p.formats.map(Number).filter((n) => n === 1 || n === 2 || n === 3)
+          : [1, 2, 3];
+        return { v: 2, modes: modes.length ? modes : ['default'], sizes: sizes.length ? sizes : [2, 3, 4], formats: rawFormats.length ? rawFormats : [1, 2, 3] };
+      } catch { return { v: 2, modes: ['default'], sizes: [2, 3, 4], formats: [1, 2, 3] }; }
     };
-    const savePrefs = (p) => { try { localStorage.setItem(QQ_KEY, JSON.stringify(p)); } catch { /* ignore */ } };
+    const savePrefs = (p) => { try { localStorage.setItem(QQ_KEY, JSON.stringify({ ...p, v: 2 })); } catch { /* ignore */ } };
 
     let Q = null;
     let prefs = loadPrefs();
@@ -447,7 +449,9 @@
       const partyLen = p ? p.members.length : 1;
       const canEdit = ready && (!p || p.is_leader);
       const canNotify = ready && typeof Notification !== 'undefined' && Notification.permission === 'default';
-      const fmtLabel = (list) => (list.length === 2 ? '1 / 2 maps' : list[0] === 2 ? '2 maps' : '1 map (FT13)');
+      const fmtOne = (n) => (n === 3 ? 'BO3' : n === 2 ? '2 maps' : '1 map (FT13)');
+      const fmtShort = (n) => (n === 3 ? 'BO3' : n === 2 ? '2 maps' : '1 map');
+      const fmtLabel = (list) => (list.length === 1 ? fmtOne(list[0]) : list.map(fmtShort).join(' / '));
 
       const breakdown = [];
       if (c.by_mode?.default) breakdown.push(`${c.by_mode.default} Default`);
@@ -456,7 +460,7 @@
 
       const header = `<div class="qq-head">
         <div>
-          <h2>Quick Queue <span class="qq-tag">1 map (FT13) · 2 maps</span></h2>
+          <h2>Quick Queue <span class="qq-tag">1 map (FT13) · 2 maps · BO3</span></h2>
           <p class="qq-sub">Blind matchmaking — names hidden until map veto finishes. Auto-balanced by Mix ELO.</p>
         </div>
         <div class="qq-live">
@@ -467,7 +471,7 @@
 
       const banners = [];
       if (Q.live_mix && !m) {
-        const liveMaps = [Q.live_mix.map, Q.live_mix.map_b].filter(Boolean).join(' & ');
+        const liveMaps = [Q.live_mix.map, Q.live_mix.map_b, Q.live_mix.map_c].filter(Boolean).join(' / ');
         banners.push(`<div class="mx-banner qq-live-banner">
           <span><strong>Your Quick Mix is live!</strong> ${Q.live_mix.team_size}v${Q.live_mix.team_size} · ${esc(Q.live_mix.mode_label)}${liveMaps ? ` · ${esc(liveMaps)}` : ''}</span>
           <a class="btn btn-xs" href="${cbUrl.mix(Q.live_mix.mix_code)}">Open match room »</a>
@@ -503,7 +507,7 @@
           <div class="qq-ready-top">
             <div>
               <div class="qq-ready-kicker">Match found</div>
-              <h3>${m.team_size}v${m.team_size} · ${esc(m.mode_label)} · ${m.map_count === 2 ? '2 maps' : '1 map (FT13)'}</h3>
+              <h3>${m.team_size}v${m.team_size} · ${esc(m.mode_label)} · ${fmtOne(m.map_count)}</h3>
             </div>
             <div class="qq-timer" data-cd-until="${m.deadline}">${rem}s</div>
           </div>
@@ -518,19 +522,20 @@
         </div>`;
       } else if (m && m.status === 'veto') {
         const rem = Math.max(0, m.deadline - now);
-        const isTwoMaps = m.map_count === 2;
+        const isBo3 = m.map_count === 3;
+        const isMultiMap = m.map_count >= 2;
         const maxSec = m.phase === 'side' ? 20 : 25;
         const pct = Math.min(100, Math.max(0, (rem / maxSec) * 100));
         const banByMap = new Map((m.bans || []).map((b, i) => [b.map, { ...b, step: i + 1 }]));
         const leftN = m.turn_bans_left || 1;
-        const isFinalBan = !isTwoMaps && m.phase === 'ban' && (m.maps_left || []).length === 2;
+        const isFinalBan = !isMultiMap && m.phase === 'ban' && (m.maps_left || []).length === 2;
         const pickNum = m.final_map ? 2 : 1;
         const turnText = m.phase === 'side'
           ? (m.my_turn ? `Map decided (${m.final_map}) — pick your team’s starting side!`
             : m.turn_side === m.my_side ? `Map decided (${m.final_map}) — your captain is picking starting side…`
             : `Map decided (${m.final_map}) — opponent captain is picking starting side…`)
           : m.phase === 'pick'
-            ? (m.my_turn ? `Your turn — pick Map ${pickNum}`
+            ? (m.my_turn ? (isBo3 && pickNum === 2 ? 'Your turn — pick Map 2 (other becomes Map 3 decider)' : `Your turn — pick Map ${pickNum}`)
               : m.turn_side === m.my_side ? `Your captain is picking Map ${pickNum}…`
               : `Opponent captain is picking Map ${pickNum}…`)
           : isFinalBan
@@ -542,8 +547,8 @@
             : `Opponent captain is banning (${leftN} left)…`;
         const mapsGrid = (Q.maps || []).map((mp) => {
           const banned = banByMap.get(mp);
-          const isPickedA = isTwoMaps && m.final_map === mp;
-          const isFinal = !isTwoMaps && m.phase === 'side' && m.final_map === mp;
+          const isPickedA = isMultiMap && m.final_map === mp;
+          const isFinal = !isMultiMap && m.phase === 'side' && m.final_map === mp;
           if (banned) {
             return `<div class="qq-map is-banned"><span class="qq-map-name">${esc(mp)}</span><small>Banned · Team ${banned.side.toUpperCase()}${banned.auto ? ' (auto)' : ''}</small></div>`;
           }
@@ -563,9 +568,11 @@
         }).join('');
         const oppSlots = Array.from({ length: m.opponent_count }, (_, i) =>
           `<li class="qq-opp-row">${LOCK}<span>Opponent ${i + 1}</span></li>`).join('');
-        const vetoRule = isTwoMaps
-          ? '2 maps · A ban → B ban → A pick → B pick'
-          : '1 map (FT13) · A 1 ban → B 2 bans → A 1 ban → B side';
+        const vetoRule = isBo3
+          ? 'BO3 · A ban → B ban → A pick → B pick → Decider'
+          : isMultiMap
+            ? '2 maps · A ban → B ban → A pick → B pick'
+            : '1 map (FT13) · A 1 ban → B 2 bans → A 1 ban → B side';
         body = `<div class="qq-veto">
           <div class="qq-veto-top">
             <div>
@@ -624,7 +631,7 @@
               <button type="button" class="btn-ghost btn-xs danger" data-qq="leave">Leave queue</button>
             </div>
             ${g ? `<div class="qq-grace">
-              <span><strong>${g.team_size}v${g.team_size} ${esc(shortMode(g.mode))} (${g.map_count === 2 ? '2 maps' : '1 map'})</strong> ready — waiting <strong data-cd-until="${g.until}">${Math.max(0, g.until - now)}s</strong> for more players…</span>
+              <span><strong>${g.team_size}v${g.team_size} ${esc(shortMode(g.mode))} (${fmtShort(g.map_count)})</strong> ready — waiting <strong data-cd-until="${g.until}">${Math.max(0, g.until - now)}s</strong> for more players…</span>
               <button type="button" class="${g.my_vote ? 'btn btn-xs' : 'btn-ghost btn-xs'}" data-qq="pop" data-vote="${g.my_vote ? '0' : '1'}">${g.my_vote ? `✓ Start ${g.team_size}v${g.team_size} now` : `Start ${g.team_size}v${g.team_size} now`} (${g.votes}/${g.needed})</button>
             </div>` : ''}
           </div>`;
@@ -668,6 +675,7 @@
               <div class="pills">
                 <label title="1 map (BO1 · First to 13)"><input type="checkbox" data-qq-format="1"${activeFormats.includes(1) ? ' checked' : ''}${!canEdit ? ' disabled' : ''}><span>1 map <small class="qq-pill-sub">FT13</small></span></label>
                 <label title="2 maps (each captain bans 1, then picks 1)"><input type="checkbox" data-qq-format="2"${activeFormats.includes(2) ? ' checked' : ''}${!canEdit ? ' disabled' : ''}><span>2 maps</span></label>
+                <label title="Best of 3 maps (first to 2 map wins; remaining map is Map 3 decider)"><input type="checkbox" data-qq-format="3"${activeFormats.includes(3) ? ' checked' : ''}${!canEdit ? ' disabled' : ''}><span>BO3</span></label>
               </div>
             </fieldset>
           </div>
@@ -1283,22 +1291,24 @@
       let scoreHtml = '';
       if (M.state === 'started' && M.my_side) {
         const sc = M.score;
+        const isBo3 = !!M.map_c;
+        const maxSc = isBo3 ? 2 : 99;
         const otherAsk = sc && !sc.confirmed && sc.side !== M.my_side;
         const otherName = teamName(M, M.my_side === 'a' ? 'b' : 'a');
         const nameA = teamName(M, 'a'), nameB = teamName(M, 'b');
         scoreHtml = `<div class="mx-banner">
           <span>${sc && !sc.confirmed
-            ? `<strong>${esc(sc.by_nick)} entered ${esc(nameA)} ${sc.a} – ${sc.b} ${esc(nameB)}.</strong> ${otherAsk ? 'Is that right?' : `One player on ${esc(otherName)} has to confirm.`}`
-            : `<strong>Match over?</strong> Enter the score — one player on ${esc(otherName)} confirms it.`}</span>
+            ? `<strong>${esc(sc.by_nick)} entered ${esc(nameA)} ${sc.a} – ${sc.b} ${esc(nameB)}${isBo3 ? ' maps' : ''}.</strong> ${otherAsk ? 'Is that right?' : `One player on ${esc(otherName)} has to confirm.`}`
+            : `<strong>Match over?</strong> ${isBo3 ? 'Enter maps won (2–0 or 2–1)' : 'Enter the score'} — one player on ${esc(otherName)} confirms it.`}</span>
           <span class="acts">
             ${otherAsk ? `<button type="button" class="btn btn-xs" data-act="confirm-score" data-a="${sc.a}" data-b="${sc.b}">Confirm ${sc.a} – ${sc.b}</button>` : ''}
             <button type="button" class="btn-ghost btn-xs" data-toggle="score">${sc ? 'Change score' : 'Enter score'}</button>
           </span>
           ${scoreFormOpen ? `<form class="mx-score-form" id="mx-score-form">
             <b>${esc(nameA)}</b>
-            <input class="input" type="number" inputmode="numeric" min="0" max="99" name="a" data-score-in value="${sc ? sc.a : ''}" required aria-label="${esc(nameA)} rounds">
+            <input class="input" type="number" inputmode="numeric" min="0" max="${maxSc}" name="a" data-score-in value="${sc ? sc.a : ''}" required aria-label="${esc(nameA)} ${isBo3 ? 'maps won' : 'rounds'}">
             <span>–</span>
-            <input class="input" type="number" inputmode="numeric" min="0" max="99" name="b" data-score-in value="${sc ? sc.b : ''}" required aria-label="${esc(nameB)} rounds">
+            <input class="input" type="number" inputmode="numeric" min="0" max="${maxSc}" name="b" data-score-in value="${sc ? sc.b : ''}" required aria-label="${esc(nameB)} ${isBo3 ? 'maps won' : 'rounds'}">
             <b>${esc(nameB)}</b>
             <button class="btn btn-xs" type="submit">Submit</button>
           </form>` : ''}
@@ -1403,9 +1413,11 @@
                   <option value="realism"${M.mode === 'realism' ? ' selected' : ''}>Realism</option>
                 </select></span>`
               : `<span>${esc(countText)}</span><span>${esc(M.mode_label)}</span>`}
-              ${isQueue ? (M.map_b
-                ? `<span>2 maps</span><span>Maps: <strong>${esc(M.map_a)}</strong> &amp; <strong>${esc(M.map_b)}</strong></span>`
-                : `<span>BO1 · First to 13</span><span>Map: <strong>${esc(M.map_a)}</strong></span>`) : ''}
+              ${isQueue ? (M.map_c
+                ? `<span>BO3 · First to 2 maps</span><span>1: <strong>${esc(M.map_a)}</strong> · 2: <strong>${esc(M.map_b)}</strong> · Decider: <strong>${esc(M.map_c)}</strong></span>`
+                : M.map_b
+                  ? `<span>2 maps</span><span>Maps: <strong>${esc(M.map_a)}</strong> &amp; <strong>${esc(M.map_b)}</strong></span>`
+                  : `<span>BO1 · First to 13</span><span>Map: <strong>${esc(M.map_a)}</strong></span>`) : ''}
               ${hasClan && M.ladder ? `<span>Ladder: <a href="${cbUrl.ladder(M.ladder.id)}">${esc(M.ladder.name)}</a></span>` : ''}
               ${hasMixSide && M.size !== 2 ? `<span>Mix ladder: <a href="${cbUrl.ladder(`mix-${M.mode}`)}">${esc(shortMode(M.mode))} Mix</a></span>` : ''}
               ${statusLabel ? `<span class="mx-status is-${M.state}">${statusLabel}</span>` : ''}

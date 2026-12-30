@@ -411,12 +411,12 @@
       const mCols = [{ h: 'Date' }, { h: 'Teams', cls: 'name' }, { h: 'Score', cls: 'c' }, { h: 'Maps', hide: 'sm' }];
       const draw = () => {
         const shown = filterRows(list, input.value, (m) => [
-          m.name, m.map_a, m.map_b, m.clan_a?.name, m.clan_b?.name,
+          m.name, m.map_a, m.map_b, m.map_c, m.clan_a?.name, m.clan_b?.name,
           ...m.team_a.map((p) => p.nick), ...m.team_b.map((p) => p.nick),
         ]);
         mEl.querySelector('.count').textContent = plural(shown.length, 'match', 'matches');
         paged(mEl.querySelector('.list'), mCols, shown, { per: 30, cls: 'compact', empty: 'No match matches that.', render: (m) => {
-          const maps = [m.map_a, m.map_b].filter(Boolean).join(' / ');
+          const maps = [m.map_a, m.map_b, m.map_c].filter(Boolean).join(' / ');
           const sz = m.team_a.length && m.team_b.length ? `${m.team_a.length}v${m.team_b.length}` : m.size ? `${m.size / 2}v${m.size / 2}` : '';
           const tag = m.source === 'queue' ? `Quick ${sz}` : sz;
           const wonA = m.score_a > m.score_b, wonB = m.score_b > m.score_a;

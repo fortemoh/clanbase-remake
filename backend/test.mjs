@@ -2725,7 +2725,7 @@ test('quick queue: blind privacy, multi-select, ELO balance, concurrent ready ch
   await p1.no(400, 'queue/join', { modes: [], sizes: [2] });
   await p1.no(400, 'queue/join', { modes: ['default'], sizes: [9] });
   await p1.no(400, 'queue/join', { modes: ['default'], sizes: [2], formats: [] });
-  await p1.no(400, 'queue/join', { modes: ['default'], sizes: [2], formats: [3] });
+  await p1.no(400, 'queue/join', { modes: ['default'], sizes: [2], formats: [4] });
 
   // p1..p3 queue for 2v2 Default with default formats [1, 2]; p4 selects 1-map only -> seamlessly matches into 1-map BO1!
   const stamp0 = env.DB.sql.prepare('SELECT n FROM stamp').get().n;
@@ -3422,4 +3422,69 @@ test('quick queue 2-map option: default [1,2] prefers 2 maps, incompatible forma
   assert.equal(autoLive.match, null);
   assert.equal(autoLive.live_mix.map_count, 2);
   assert.ok(autoLive.live_mix.map && autoLive.live_mix.map_b && autoLive.live_mix.map !== autoLive.live_mix.map_b, 'auto-timeout picks two distinct maps');
+});
+
+test('quick queue BO3 option: 3 default players + 1 BO3 player pop BO3, A ban -> B ban -> A pick -> B pick -> automatic Map 3 decider, 2-0/2-1 scoring & auto-timeout', async () => {
+  const [p1, p2, p3, p4, p5, p6, p7, p8] = await Promise.all([
+    login('99001'), login('99002'), login('99003'), login('99004'),
+    login('99005'), login('99006'), login('99007'), login('99008'),
+  ]);
+
+  // 3 players with default formats [1, 2, 3] + 1 player wanting BO3 only [3] -> pops BO3 seamlessly!
+  await p1.ok('queue/join', { modes: ['default'], sizes: [2] });
+  await p2.ok('queue/join', { modes: ['default'], sizes: [2] });
+  const q3 = await p3.ok('queue/join', { modes: ['default'], sizes: [2] });
+  assert.deepEqual(q3.counts.by_format, { 1: 3, 2: 3, 3: 3 });
+  const popped = await p4.ok('queue/join', { modes: ['default'], sizes: [2], formats: [3] });
+  assert.equal(popped.match.status, 'ready');
+  assert.equal(popped.match.map_count, 3);
+  const mCode = popped.match.code;
+
+  await Promise.all([p1, p2, p3].map((u) => u.ok('queue/accept', { match: mCode, accept: true })));
+  const views = await Promise.all([p1, p2, p3, p4].map((u) => u.ok('queue')));
+  const capA = [p1, p2, p3, p4].find((_, i) => views[i].match.is_captain && views[i].match.my_side === 'a');
+  const capB = [p1, p2, p3, p4].find((_, i) => views[i].match.is_captain && views[i].match.my_side === 'b');
+
+  // 5-map BO3 veto: A bans Harbor, B bans VSUK Abbey, A picks V2, B picks Bridge -> The Hunt is automatically Map 3 decider!
+  await capA.ok('queue/veto', { match: mCode, map: 'Harbor' });
+  const afterBans = await capB.ok('queue/veto', { match: mCode, map: 'VSUK Abbey' });
+  assert.equal(afterBans.match.phase, 'pick');
+  assert.equal(afterBans.match.turn_side, 'a');
+  await capA.ok('queue/veto', { match: mCode, map: 'V2 Rocket Facility' });
+  const live = await capB.ok('queue/veto', { match: mCode, map: 'The Bridge' });
+  assert.equal(live.match, null);
+  assert.equal(live.live_mix.map_count, 3);
+  assert.equal(live.live_mix.map, 'V2 Rocket Facility');
+  assert.equal(live.live_mix.map_b, 'The Bridge');
+  assert.equal(live.live_mix.map_c, 'The Hunt', 'remaining 5th map automatically becomes Map 3 decider');
+
+  // Live BO3 room + OG preview show all 3 maps
+  const room = await p1.ok(`mixes/${live.live_mix.mix_code}`);
+  assert.equal(room.map_a, 'V2 Rocket Facility');
+  assert.equal(room.map_b, 'The Bridge');
+  assert.equal(room.map_c, 'The Hunt');
+  assert.equal(room.side_a, null);
+  const prev = await shared(`/mix/${room.code}`);
+  assert.match(prev.html, /V2 Rocket Facility \/ The Bridge \/ The Hunt/);
+
+  // BO3 score validation: only 2-0, 2-1, 0-2, 1-2 accepted (no draws or round totals)
+  await capA.no(400, `mixes/${room.code}/score`, { a: 13, b: 9 });
+  await capA.no(400, `mixes/${room.code}/score`, { a: 1, b: 1 });
+  await capA.no(400, `mixes/${room.code}/score`, { a: 2, b: 2 });
+  await capA.ok(`mixes/${room.code}/score`, { a: 2, b: 1 });
+  const done = await capB.ok(`mixes/${room.code}/score`, { a: 2, b: 1 });
+  assert.equal(done.state, 'done');
+  assert.deepEqual([done.points_a, done.points_b], [20, -20]);
+  const lad = await p1.ok('mix-ladders/default');
+  assert.equal(lad.matches[0].map_c, 'The Hunt', 'Mix ladder match log includes BO3 decider map');
+
+  // BO3 tie-breaker: [1, 3] prefers BO3 over 1 map, and auto-timeout picks 3 distinct maps
+  for (const u of [p5, p6, p7]) await u.ok('queue/join', { modes: ['realism'], sizes: [2], formats: [1, 3] });
+  const pop2 = await p8.ok('queue/join', { modes: ['realism'], sizes: [2], formats: [1, 3] });
+  assert.equal(pop2.match.map_count, 3, 'BO3 beats 1 map on tie');
+  await Promise.all([p5, p6, p7].map((u) => u.ok('queue/accept', { match: pop2.match.code, accept: true })));
+  clock += 600;
+  const autoBo3 = await p5.ok('queue');
+  assert.equal(autoBo3.live_mix.map_count, 3);
+  assert.equal(new Set([autoBo3.live_mix.map, autoBo3.live_mix.map_b, autoBo3.live_mix.map_c]).size, 3, 'BO3 auto-timeout produces 3 distinct maps');
 });

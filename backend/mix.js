@@ -283,6 +283,7 @@ async function serialize(c, mix) {
     host_nick: nickMap.get(mix.host_id) || 'Host',
     map_a: mix.map_a,
     map_b: mix.map_b,
+    map_c: mix.map_c || null,
     clan_a: clanA,
     clan_b: clanB,
     war_id: mix.war_id || null,
@@ -347,14 +348,14 @@ export async function list(c) {
     WHERE r.mode = ? AND u.banned = 0 AND (r.w + r.l + r.d) > 0
     ORDER BY r.rating DESC, r.w DESC, r.l ASC, u.nick COLLATE NOCASE LIMIT 50`;
   const [rows, recent, rankDef, rankReal] = await Promise.all([
-    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.status, x.host_id, x.map_a, x.map_b, x.source, x.side_a, x.started_at, x.updated, u.nick AS host_nick,
+    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.status, x.host_id, x.map_a, x.map_b, x.map_c, x.source, x.side_a, x.started_at, x.updated, u.nick AS host_nick,
         x.clan_a, ca.name AS clan_a_name, ca.country AS clan_a_country,
         x.clan_b, cb.name AS clan_b_name, cb.country AS clan_b_country
       FROM mixes x LEFT JOIN users u ON u.id = x.host_id
         LEFT JOIN clans ca ON ca.id = x.clan_a LEFT JOIN clans cb ON cb.id = x.clan_b
       WHERE (x.status = 'open' AND x.updated >= ?) OR (x.status = 'started' AND x.updated >= ?)
       ORDER BY x.status = 'open' DESC, x.updated DESC LIMIT 50`, c.now - OPEN_TTL, c.now - STARTED_TTL),
-    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.map_a, x.map_b, x.source, x.side_a, x.score_a, x.score_b, x.started_at, x.updated,
+    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.map_a, x.map_b, x.map_c, x.source, x.side_a, x.score_a, x.score_b, x.started_at, x.updated,
         x.war_id, x.points_a, x.points_b,
         x.clan_a, ca.name AS clan_a_name, ca.country AS clan_a_country,
         x.clan_b, cb.name AS clan_b_name, cb.country AS clan_b_country
@@ -405,7 +406,7 @@ export async function ladder(c, rawMode) {
       FROM mix_ratings r JOIN users u ON u.id = r.user_id
       WHERE r.mode = ? AND u.banned = 0 AND (r.w + r.l + r.d) > 0
       ORDER BY r.rating DESC, r.w DESC, r.l ASC, u.nick COLLATE NOCASE LIMIT 1000`, mode),
-    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.source, x.map_a, x.map_b, x.side_a, x.score_a, x.score_b,
+    c.db.all(`SELECT x.code, x.name, x.mode, x.size, x.source, x.map_a, x.map_b, x.map_c, x.side_a, x.score_a, x.score_b,
         x.points_a, x.points_b, x.war_id, x.started_at, x.updated,
         x.clan_a, ca.name AS clan_a_name, ca.country AS clan_a_country,
         x.clan_b, cb.name AS clan_b_name, cb.country AS clan_b_country
@@ -1064,13 +1065,19 @@ export async function score(c, rawCode) {
   const members = await loadMembers(c, mix.code);
   const mine = members.find((m) => m.id === c.user.id);
   if (!mine || !mine.side) fail('Only players in this mix can enter the score.', 403);
-  const a = int(c.body.a, 'Team A rounds', 0, 99);
-  const b = int(c.body.b, 'Team B rounds', 0, 99);
+  const a = int(c.body.a, 'Team A score', 0, 99);
+  const b = int(c.body.b, 'Team B score', 0, 99);
   if (mix.status === 'done' && mix.score_confirmed_by && mix.score_a === a && mix.score_b === b) {
     return serialize(c, mix);
   }
   if (mix.status !== 'started') fail('Only a live mix takes a score.', 409);
-  if (!(a + b)) fail('Enter the rounds both teams won.');
+  if (mix.map_c) {
+    if (!((a === 2 && (b === 0 || b === 1)) || (b === 2 && (a === 0 || a === 1)))) {
+      fail('For a BO3 match, enter maps won (2–0 or 2–1).');
+    }
+  } else if (!(a + b)) {
+    fail('Enter the rounds both teams won.');
+  }
 
   const [nameA, nameB] = await Promise.all([
     mix.clan_a ? clanNameOf(c, mix.clan_a) : 'Team A',

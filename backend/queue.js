@@ -1,14 +1,17 @@
 // CS-style blind Quick Queue matchmaking for Allied Assault mixes:
-// Multi-select modes (Default/Realism), team sizes (2v2..5v5), & map counts (1 map FT13 / 2 maps),
+// Multi-select modes (Default/Realism), team sizes (2v2..5v5), & formats (1 map FT13 / 2 maps / BO3),
 // solo or party queuing, anonymous live queue counts, low-pop grace countdown,
 // ELO-balanced team partitioning, Ready Check with dodge cooldown + honest-player requeue,
-// blind 5-map captain veto (1-map: A 1 ban -> B 2 bans -> A 1 ban -> B side; 2-map: A ban -> B ban -> A pick -> B pick),
+// blind 5-map captain veto (1-map: A 1 ban -> B 2 bans -> A 1 ban -> B side; 2-map/BO3: A ban -> B ban -> A pick -> B pick [+ decider]),
 // and atomic handoff into a live Mix room (/mix/<code>).
 import { DAY, fail, int } from './lib.js';
 import { MODES, PARTY_ELO_STEP, leaveOtherOpen } from './mix.js';
 
 export const QUEUE_SIZES = [2, 3, 4, 5]; // team sizes: 2v2, 3v3, 4v4, 5v5
-export const QUEUE_FORMATS = [1, 2];     // 1 = BO1 First to 13, 2 = 2 maps
+export const QUEUE_FORMATS = [1, 2, 3];  // 1 = BO1 First to 13, 2 = 2 maps, 3 = BO3 (first to 2 map wins)
+const DEFAULT_FORMATS = [1, 2, 3];
+const FORMAT_ORDER = [2, 3, 1];          // tie-breaker when all matched players allow multiple formats: 2 maps > BO3 > 1 map
+const formatRank = (n) => FORMAT_ORDER.indexOf(n);
 export const QUEUE_MAPS = ['V2 Rocket Facility', 'The Bridge', 'The Hunt', 'VSUK Abbey', 'Harbor'];
 export const VETO_BAN_ORDER = ['a', 'b', 'b', 'a']; // 5-map BO1: A bans 1, B bans 2, A bans 1 (decider), B picks side
 const vetoTurnAt = (banCount) => VETO_BAN_ORDER[banCount] ?? (banCount % 2 === 0 ? 'a' : 'b');
@@ -50,7 +53,7 @@ const parseSizes = (raw, minSize = 1) => {
 const parseFormats = (raw) => {
   const arr = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [];
   const list = [...new Set(arr.map((x) => Number(x)).filter((n) => QUEUE_FORMATS.includes(n)))].sort((a, b) => a - b);
-  if (!list.length) fail('Pick at least one map format (1 map or 2 maps).');
+  if (!list.length) fail('Pick at least one map format (1 map, 2 maps, or BO3).');
   return list;
 };
 
@@ -171,7 +174,7 @@ async function loadActiveQueuedGroups(c) {
     if (mems.some((m) => c.now - m.seen > QUEUE_STALE || busySet.has(m.id) || coolSet.has(m.id))) continue;
     const modes = p.modes.split(',').filter((x) => Object.hasOwn(MODES, x));
     const sizes = p.sizes.split(',').map(Number).filter((n) => QUEUE_SIZES.includes(n) && n >= mems.length);
-    const formats = String(p.formats || '1,2').split(',').map(Number).filter((n) => QUEUE_FORMATS.includes(n));
+    const formats = String(p.formats || '1,2,3').split(',').map(Number).filter((n) => QUEUE_FORMATS.includes(n));
     if (!modes.length || !sizes.length || !formats.length) continue;
     groups.push({
       code: p.code, leader_id: p.leader_id, shared: !!p.shared,
@@ -183,12 +186,12 @@ async function loadActiveQueuedGroups(c) {
   return groups;
 }
 
-// Finds the best matchable candidate across sizes (largest first: 5v5 -> 4v4 -> 3v3 -> 2v2), modes, and map counts (2 maps preferred on tie).
+// Finds the best matchable candidate across sizes (largest first: 5v5 -> 4v4 -> 3v3 -> 2v2), modes, and formats (2 maps > BO3 > 1 map on tie).
 function pickBestCandidate(groups) {
   for (const teamSize of [...QUEUE_SIZES].sort((a, b) => b - a)) {
     const hits = [];
     for (const mode of Object.keys(MODES)) {
-      for (const mapCount of [2, 1]) {
+      for (const mapCount of FORMAT_ORDER) {
         const eligible = groups
           .filter((g) => g.modes.includes(mode) && g.sizes.includes(teamSize) && g.formats.includes(mapCount) && g.size <= teamSize)
           .map((g) => {
@@ -206,7 +209,7 @@ function pickBestCandidate(groups) {
       }
     }
     if (hits.length) {
-      hits.sort((a, b) => a.oldest - b.oldest || b.mapCount - a.mapCount || b.poolPlayers - a.poolPlayers || a.mode.localeCompare(b.mode));
+      hits.sort((a, b) => a.oldest - b.oldest || formatRank(a.mapCount) - formatRank(b.mapCount) || b.poolPlayers - a.poolPlayers || a.mode.localeCompare(b.mode));
       return hits[0];
     }
   }
@@ -295,7 +298,7 @@ async function pickFreeVoiceRoom(c) {
   return 1 + randInt(VOICE_ROOMS);
 }
 
-async function finalizeVetoToMix(c, match, mapA, mapB, sideA, bansJson) {
+async function finalizeVetoToMix(c, match, mapA, mapB, mapC, sideA, bansJson) {
   const players = await c.db.all(`SELECT p.*, u.nick FROM queue_match_players p JOIN users u ON u.id = p.user_id
     WHERE p.match_code = ? ORDER BY p.side, p.rating DESC, p.user_id ASC`, match.code);
   const room = await pickFreeVoiceRoom(c);
@@ -309,15 +312,16 @@ async function finalizeVetoToMix(c, match, mapA, mapB, sideA, bansJson) {
   }
   if (!mixCode) fail('Could not create match room. Try again.', 500);
 
-  const isTwoMaps = Boolean(mapB);
+  const isBo3 = Boolean(mapC);
+  const isTwoMaps = Boolean(mapB) && !isBo3;
   const name = `Quick ${match.team_size}v${match.team_size} · ${shortMode(match.mode)}`;
   const aSideLbl = sideA === 'axis' ? 'Axis' : 'Allies';
   const bSideLbl = sideA === 'axis' ? 'Allies' : 'Axis';
 
   const stmts = [
-    [`INSERT INTO mixes (code, name, mode, size, status, host_id, map_a, map_b, source, side_a, voice_room, started_at, rev, created, updated)
-      SELECT ?, ?, ?, ?, 'started', ?, ?, ?, 'queue', ?, ?, ?, 1, ?, ? WHERE ${guardSql}`,
-      mixCode, name, match.mode, match.team_size * 2, match.cap_a, mapA, mapB || '', sideA || null, room, c.now, c.now, c.now, ...guard],
+    [`INSERT INTO mixes (code, name, mode, size, status, host_id, map_a, map_b, map_c, source, side_a, voice_room, started_at, rev, created, updated)
+      SELECT ?, ?, ?, ?, 'started', ?, ?, ?, ?, 'queue', ?, ?, ?, 1, ?, ? WHERE ${guardSql}`,
+      mixCode, name, match.mode, match.team_size * 2, match.cap_a, mapA, mapB || '', mapC || null, sideA || null, room, c.now, c.now, c.now, ...guard],
   ];
 
   // Ensure captains have earliest team_since on their side so mix.js identifies them identically;
@@ -333,15 +337,19 @@ async function finalizeVetoToMix(c, match, mapA, mapB, sideA, bansJson) {
       mixCode, p.user_id, p.side, c.now, ts, c.now, pSize, ...guard]);
   });
 
-  stmts.push([`INSERT INTO mix_messages (mix_code, user_id, text, sent)
-    SELECT ?, NULL, ?, ? WHERE ${guardSql}`,
-    mixCode, `Quick Match started (${match.team_size}v${match.team_size} · ${MODES[match.mode]} · ${isTwoMaps ? '2 maps' : 'BO1 First to 13'}).`, c.now, ...guard]);
-  stmts.push([`INSERT INTO mix_messages (mix_code, user_id, text, sent)
-    SELECT ?, NULL, ?, ? WHERE ${guardSql}`,
-    mixCode, isTwoMaps
+  const formatNote = isBo3 ? 'BO3 — first to 2 map wins' : isTwoMaps ? '2 maps' : 'BO1 First to 13';
+  const mapsNote = isBo3
+    ? `Maps: 1) ${mapA} (Team A pick), 2) ${mapB} (Team B pick), 3) ${mapC} (Decider). Voice: Mix ${room}.`
+    : isTwoMaps
       ? `Maps: ${mapA} (Team A pick) & ${mapB} (Team B pick). Voice: Mix ${room}.`
-      : `Map: ${mapA} (Team A starts ${aSideLbl}, Team B starts ${bSideLbl}). Voice: Mix ${room}.`,
-    c.now, ...guard]);
+      : `Map: ${mapA} (Team A starts ${aSideLbl}, Team B starts ${bSideLbl}). Voice: Mix ${room}.`;
+
+  stmts.push([`INSERT INTO mix_messages (mix_code, user_id, text, sent)
+    SELECT ?, NULL, ?, ? WHERE ${guardSql}`,
+    mixCode, `Quick Match started (${match.team_size}v${match.team_size} · ${MODES[match.mode]} · ${formatNote}).`, c.now, ...guard]);
+  stmts.push([`INSERT INTO mix_messages (mix_code, user_id, text, sent)
+    SELECT ?, NULL, ?, ? WHERE ${guardSql}`,
+    mixCode, mapsNote, c.now, ...guard]);
 
   // Clean up unshared solo entries for matched players; shared parties remain intact (queued = 0)
   const partyCodes = [...new Set(players.map((p) => p.party_code))];
@@ -350,9 +358,9 @@ async function finalizeVetoToMix(c, match, mapA, mapB, sideA, bansJson) {
   }
 
   stmts.push([`UPDATE queue_matches
-    SET status = 'live', phase = 'done', bans = ?, final_map = ?, final_map_b = ?, side_a = ?, mix_code = ?, rev = rev + 1, updated = ?
+    SET status = 'live', phase = 'done', bans = ?, final_map = ?, final_map_b = ?, final_map_c = ?, side_a = ?, mix_code = ?, rev = rev + 1, updated = ?
     WHERE code = ? AND status = 'veto' AND rev = ?`,
-    bansJson, mapA, mapB || null, sideA || null, mixCode, c.now, ...guard]);
+    bansJson, mapA, mapB || null, mapC || null, sideA || null, mixCode, c.now, ...guard]);
   stmts.push(['UPDATE stamp SET n = n + 1 WHERE EXISTS (SELECT 1 FROM mixes WHERE code = ?)', mixCode]);
 
   await c.db.batch(stmts);
@@ -376,10 +384,10 @@ async function advanceExpiredMatches(c) {
       if (!m || m.status !== 'veto' || c.now < m.deadline) break;
       const bans = JSON.parse(m.bans || '[]');
       const bannedSet = new Set(bans.map((b) => b.map));
-      const isTwoMaps = (m.map_count || 1) === 2;
+      const isMultiMap = (m.map_count || 1) >= 2;
       if (m.phase === 'ban') {
         const left = QUEUE_MAPS.filter((mp) => !bannedSet.has(mp));
-        if (isTwoMaps) {
+        if (isMultiMap) {
           if (bans.length >= 2 || left.length <= 3) {
             await c.db.run(`UPDATE queue_matches SET phase = 'pick', turn_side = 'a', deadline = ?, rev = rev + 1, updated = ?
               WHERE code = ? AND status = 'veto' AND rev = ?`, m.deadline + BAN_SEC, c.now, m.code, m.rev);
@@ -420,13 +428,14 @@ async function advanceExpiredMatches(c) {
             WHERE code = ? AND status = 'veto' AND rev = ?`, picked, m.deadline + BAN_SEC, c.now, m.code, m.rev);
           m = await c.db.one('SELECT * FROM queue_matches WHERE code = ?', m.code);
         } else {
-          await finalizeVetoToMix(c, m, m.final_map, picked, null, m.bans || '[]');
+          const decider = m.map_count === 3 ? (left.find((mp) => mp !== picked) || QUEUE_MAPS.find((mp) => mp !== m.final_map && mp !== picked) || '') : '';
+          await finalizeVetoToMix(c, m, m.final_map, picked, decider, null, m.bans || '[]');
           break;
         }
       } else {
         const autoSide = randInt(2) ? 'allies' : 'axis';
         const sideA = m.turn_side === 'a' ? autoSide : (autoSide === 'allies' ? 'axis' : 'allies');
-        await finalizeVetoToMix(c, m, m.final_map || QUEUE_MAPS[0], '', sideA, m.bans || '[]');
+        await finalizeVetoToMix(c, m, m.final_map || QUEUE_MAPS[0], '', '', sideA, m.bans || '[]');
         break;
       }
     }
@@ -442,7 +451,7 @@ async function maybePingDiscord(c, groups, qs) {
   let near = null;
   for (const teamSize of [...QUEUE_SIZES].sort((a, b) => b - a)) {
     for (const mode of Object.keys(MODES)) {
-      for (const mapCount of [2, 1]) {
+      for (const mapCount of FORMAT_ORDER) {
         const n = groups
           .filter((g) => g.modes.includes(mode) && g.sizes.includes(teamSize) && g.formats.includes(mapCount) && g.size <= teamSize)
           .reduce((s, g) => s + g.size, 0);
@@ -578,7 +587,7 @@ async function buildState(c, graceInfo = null) {
     meId ? c.db.one(`SELECT m.*, p.side AS my_side, p.accepted AS my_accepted
       FROM queue_match_players p JOIN queue_matches m ON m.code = p.match_code
       WHERE p.user_id = ? AND m.status IN ('ready', 'veto') ORDER BY m.created DESC LIMIT 1`, meId) : null,
-    meId ? c.db.one(`SELECT m.code, m.mode, m.team_size, m.map_count, m.final_map, m.final_map_b, m.mix_code, m.updated
+    meId ? c.db.one(`SELECT m.code, m.mode, m.team_size, m.map_count, m.final_map, m.final_map_b, m.final_map_c, m.mix_code, m.updated
       FROM queue_match_players p JOIN queue_matches m ON m.code = p.match_code
       JOIN mixes x ON x.code = m.mix_code
       WHERE p.user_id = ? AND m.status = 'live' AND x.status = 'started'
@@ -592,7 +601,7 @@ async function buildState(c, graceInfo = null) {
   // Anonymous aggregate counts ONLY (never expose queued player identities!)
   const byMode = { default: 0, realism: 0 };
   const bySize = { 2: 0, 3: 0, 4: 0, 5: 0 };
-  const byFormat = { 1: 0, 2: 0 };
+  const byFormat = { 1: 0, 2: 0, 3: 0 };
   let total = 0;
   for (const g of groups) {
     total += g.size;
@@ -621,7 +630,7 @@ async function buildState(c, graceInfo = null) {
           pop_now: !!myMember.pop_now,
           modes: p.modes.split(',').filter((x) => Object.hasOwn(MODES, x)),
           sizes: p.sizes.split(',').map(Number).filter((n) => QUEUE_SIZES.includes(n)),
-          formats: String(p.formats || '1,2').split(',').map(Number).filter((n) => QUEUE_FORMATS.includes(n)),
+          formats: String(p.formats || '1,2,3').split(',').map(Number).filter((n) => QUEUE_FORMATS.includes(n)),
           members: mems.map((m) => ({ id: m.id, nick: m.nick, country: m.country, player: m.player || `user:${m.id}` })),
         };
       }
@@ -657,9 +666,10 @@ async function buildState(c, graceInfo = null) {
       const bannedSet = new Set(bans.map((b) => b.map));
       const mySide = activeMatchRow.my_side;
       const myCap = mySide === 'a' ? activeMatchRow.cap_a : activeMatchRow.cap_b;
+      const isMultiMap = mapCount >= 2;
       let turnBansLeft = 0;
       if (activeMatchRow.phase === 'ban') {
-        if (mapCount === 2) {
+        if (isMultiMap) {
           turnBansLeft = 1;
         } else {
           for (let i = bans.length; i < VETO_BAN_ORDER.length && VETO_BAN_ORDER[i] === activeMatchRow.turn_side; i += 1) {
@@ -681,11 +691,12 @@ async function buildState(c, graceInfo = null) {
         turn_side: activeMatchRow.turn_side,
         my_turn: myCap === meId && activeMatchRow.turn_side === mySide,
         turn_bans_left: turnBansLeft,
-        ban_order: mapCount === 2 ? ['a', 'b'] : VETO_BAN_ORDER,
+        ban_order: isMultiMap ? ['a', 'b'] : VETO_BAN_ORDER,
         bans,
         maps_left: QUEUE_MAPS.filter((m) => !bannedSet.has(m) && (activeMatchRow.phase !== 'pick' || m !== activeMatchRow.final_map)),
         final_map: activeMatchRow.final_map,
         final_map_b: activeMatchRow.final_map_b || null,
+        final_map_c: activeMatchRow.final_map_c || null,
         teammates: mp.filter((x) => x.side === mySide).map((x) => ({
           id: x.id, nick: x.nick, country: x.country, rating: x.rating, captain: x.id === myCap,
         })),
@@ -724,7 +735,7 @@ async function buildState(c, graceInfo = null) {
       code: recentLive.code, mix_code: recentLive.mix_code, mode: recentLive.mode,
       mode_label: MODES[recentLive.mode] || recentLive.mode, team_size: recentLive.team_size,
       map_count: recentLive.map_count || 1,
-      map: recentLive.final_map, map_b: recentLive.final_map_b || null, updated: recentLive.updated,
+      map: recentLive.final_map, map_b: recentLive.final_map_b || null, map_c: recentLive.final_map_c || null, updated: recentLive.updated,
     } : null,
     recent_abort: recentAbort ? {
       code: recentAbort.code, you_missed: recentAbort.accepted !== 1, requeued: !!party?.queued, at: recentAbort.updated,
@@ -743,7 +754,7 @@ async function ensureNotInActiveMatch(c, userId) {
   if (m) fail('Finish or decline your current match first.', 409);
 }
 
-async function createPartyRow(c, userId, { shared = 0, modes = ['default'], sizes = [2, 3, 4], formats = [1, 2], queued = 0 } = {}) {
+async function createPartyRow(c, userId, { shared = 0, modes = ['default'], sizes = [2, 3, 4], formats = DEFAULT_FORMATS, queued = 0 } = {}) {
   for (let i = 0; i < 6; i += 1) {
     const code = newCode(6);
     const ok = await c.db.run(`INSERT OR IGNORE INTO queue_parties (code, leader_id, shared, modes, sizes, formats, queued, queued_at, pop_now, created, updated)
@@ -868,7 +879,7 @@ export async function join(c) {
     if (existing.leader_id !== c.user.id && mems.length > 1) fail('Only the party leader can start the queue.', 403);
     const modes = c.body.modes !== undefined ? parseModes(c.body.modes) : parseModes(existing.modes);
     const sizes = c.body.sizes !== undefined ? parseSizes(c.body.sizes, mems.length) : parseSizes(existing.sizes, mems.length);
-    const formats = c.body.formats !== undefined ? parseFormats(c.body.formats) : parseFormats(existing.formats || '1,2');
+    const formats = c.body.formats !== undefined ? parseFormats(c.body.formats) : parseFormats(existing.formats || '1,2,3');
     const ids = mems.map((m) => m.id);
     // Check cooldowns & active matches for all party members
     const [busy, cools] = await Promise.all([
@@ -897,7 +908,7 @@ export async function join(c) {
     if (cool) fail(`Queue cooldown: try again in ${Math.max(1, cool.until - c.now)}s.`, 429);
     const modes = parseModes(c.body.modes ?? ['default']);
     const sizes = parseSizes(c.body.sizes ?? [2, 3, 4], 1);
-    const formats = parseFormats(c.body.formats ?? [1, 2]);
+    const formats = parseFormats(c.body.formats ?? DEFAULT_FORMATS);
     await leaveOtherOpen(c, c.user.id);
     await createPartyRow(c, c.user.id, { shared: 0, modes, sizes, formats, queued: 1 });
     await c.db.run('UPDATE queue_state SET rev = rev + 1 WHERE id = 1');
@@ -944,7 +955,7 @@ export async function party(c) {
     } else {
       const modes = c.body.modes ? parseModes(c.body.modes) : ['default'];
       const sizes = c.body.sizes ? parseSizes(c.body.sizes, 1) : [2, 3, 4];
-      const formats = c.body.formats ? parseFormats(c.body.formats) : [1, 2];
+      const formats = c.body.formats ? parseFormats(c.body.formats) : DEFAULT_FORMATS;
       await createPartyRow(c, c.user.id, { shared: 1, modes, sizes, formats, queued: 0 });
     }
     return buildState(c, null);
@@ -1003,7 +1014,7 @@ export async function party(c) {
     const count = (await c.db.one('SELECT count(*) AS n FROM queue_members WHERE party_code = ?', p.code)).n;
     const modes = c.body.modes !== undefined ? parseModes(c.body.modes) : parseModes(p.modes);
     const sizes = c.body.sizes !== undefined ? parseSizes(c.body.sizes, count) : parseSizes(p.sizes, count);
-    const formats = c.body.formats !== undefined ? parseFormats(c.body.formats) : parseFormats(p.formats || '1,2');
+    const formats = c.body.formats !== undefined ? parseFormats(c.body.formats) : parseFormats(p.formats || '1,2,3');
     await c.db.batch([
       ['UPDATE queue_parties SET modes = ?, sizes = ?, formats = ?, pop_now = 0, updated = ? WHERE code = ?', modes.join(','), sizes.join(','), formats.join(','), c.now, p.code],
       ['UPDATE queue_members SET pop_now = 0 WHERE party_code = ?', p.code],
@@ -1060,12 +1071,12 @@ export async function veto(c) {
 
   const bans = JSON.parse(match.bans || '[]');
   const bannedSet = new Set(bans.map((b) => b.map));
-  const isTwoMaps = (match.map_count || 1) === 2;
+  const isMultiMap = (match.map_count || 1) >= 2;
   if (match.phase === 'ban') {
     const map = String(c.body.map || '').trim();
     if (!QUEUE_MAPS.includes(map) || bannedSet.has(map)) fail('Pick an available map to ban.');
     const nextBans = [...bans, { map, side: match.turn_side, auto: false }];
-    if (isTwoMaps) {
+    if (isMultiMap) {
       if (nextBans.length >= 2) {
         await c.db.run(`UPDATE queue_matches SET bans = ?, phase = 'pick', turn_side = 'a', deadline = ?, rev = rev + 1, updated = ?
           WHERE code = ? AND status = 'veto' AND rev = ?`,
@@ -1100,7 +1111,10 @@ export async function veto(c) {
         WHERE code = ? AND status = 'veto' AND rev = ?`,
         map, c.now + BAN_SEC, c.now, code, match.rev);
     } else {
-      await finalizeVetoToMix(c, match, match.final_map, map, null, match.bans || '[]');
+      const decider = match.map_count === 3
+        ? (QUEUE_MAPS.find((mp) => !bannedSet.has(mp) && mp !== match.final_map && mp !== map) || '')
+        : '';
+      await finalizeVetoToMix(c, match, match.final_map, map, decider, null, match.bans || '[]');
     }
     return buildState(c, null);
   }
@@ -1109,6 +1123,6 @@ export async function veto(c) {
   const pickedSide = String(c.body.side || '').toLowerCase();
   if (pickedSide !== 'allies' && pickedSide !== 'axis') fail('Pick Allies or Axis.');
   const sideA = match.turn_side === 'a' ? pickedSide : (pickedSide === 'allies' ? 'axis' : 'allies');
-  await finalizeVetoToMix(c, match, match.final_map || QUEUE_MAPS[0], '', sideA, match.bans || '[]');
+  await finalizeVetoToMix(c, match, match.final_map || QUEUE_MAPS[0], '', '', sideA, match.bans || '[]');
   return buildState(c, null);
 }
