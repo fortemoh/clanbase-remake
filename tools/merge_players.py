@@ -776,6 +776,7 @@ PLAYER_MERGES = {
     'pid:1598322': 'pid:1239613',  # {TDB}richie (United Kingdom): TDB, TDB Elite
     'pid:3858281': 'hid:2222652',  # ÜberLame (Belgium): Belgian Skilled Veterans, Conspiracy of Independent Assassins
     'pid:5062201': 'hid:2191584',  # Threshy (United Kingdom: Old Skool, MyGspot Gaming, Sixth Sense^, Havoc & Kaos) into Threshy^, by request
+    'pid:9000030': 'hid:2885474', 'pid:3197584': 'hid:2885474',  # Jonny / [M!] Jonny:: (United Kingdom: pers0wnages, The Legendary Murderers) into Reload (Jonny), by request
 }
 # The same for pages that come with ScrimBase's players (pid:9700001 and up, tools/scrimbase.py), so joined after those
 LATER_MERGES = {
