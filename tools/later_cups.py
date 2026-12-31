@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'mockups' / 'data'
-KNIGHTS, FORTE, QUINAS = 1771341, 9000001, 9001001
+KNIGHTS, FORTE, QUINAS, FOURKINGS = 1771341, 9000001, 9001001, 1750854
 # (cup, year, [first, second, third]). Use None for unrecorded higher places.
 CUPS = [
     ('MoHAA Spring Cup 2025 - Default', '2025', [KNIGHTS, FORTE]),  # Spring 2025, by iNc0 and bm; a league of seven, as the next one
@@ -26,11 +26,23 @@ CUPS = [
     ('MoHAA MGL Spring 2021 - Default', '2021', [None, FORTE]),
     ('MoHAA MGL Spring 2021 - Realism', '2021', [None, FORTE]),
     ('MoHAA Summer Cup 2020 - Default', '2020', [FORTE]),
+    ('EuroCup XVI - CS:Source', '2008', [FOURKINGS]),
 ]
 NEW = {  # clan -> name, country, games, year, members: [player's page, nick there, country]
     QUINAS: ('Quinas', 'Portugal', ['aa'], '2025', [
         ('hid:2705987', 'rage^', 'Portugal'), ('hid:2723185', 'nash', 'Portugal'),
         ('hid:2497318', 'striker', 'Portugal'), ('hid:2735754', 'snizzle', 'Portugal')]),
+}
+ROSTER_EXTRA = {  # clan -> [(nick, country, first, last)] for players without a MoHAA archive page
+    FOURKINGS: [
+        ('jeNuwiN', 'United Kingdom', '2007', '2008'),
+        ('madSpunK', 'United Kingdom', '2007', '2008'),
+        ('mh', 'United Kingdom', '2007', '2008'),
+        ('monkE', 'United Kingdom', '2007', '2008'),
+        ('ShaQ', 'United Kingdom', '2007', '2008'),
+        ('ZaG', 'United Kingdom', '2007', '2008'),
+        ('NicholaisoN', 'United Kingdom', '2007', '2008'),
+    ],
 }
 PLAYED = {KNIGHTS: ('2025', ['hid:2612606', 'hid:3047641'])}  # iNc0 and bm. Juwel and LKD (l1k1dE ') are in it on the live site
 PLACES = [('smallcup.gif', '1st'), ('smallcup_silver.gif', '2nd'), ('smallcup_bronze.gif', '3rd')]
@@ -105,6 +117,13 @@ def add(out=DATA):
             for m in P['clans']:
                 if m['cid'] == cid:
                     m['last'] = max(m['last'] or '', year)
+    for cid, extras in ROSTER_EXTRA.items():
+        cid, C = clan(cid)
+        have = {(r[0], (r[1] or '').lower()) for r in C['roster']}
+        for nick, land, first, last in extras:
+            if (None, nick.lower()) not in have:
+                C['roster'].append([None, nick, land, None, 0, 'member', first, last, None, None, 0, 1])
+                have.add((None, nick.lower()))
 
     # --- the clan's icon and its words, everywhere they are kept
     icons = load(out / 'cups.json')

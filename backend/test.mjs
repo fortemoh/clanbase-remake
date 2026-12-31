@@ -706,6 +706,10 @@ test('the cups of 2025 are with the clans that won them, and with who played in 
     assert.match(icons[id][1], /MoHAA (?:Spring )?Cup 2025/);
   }
   assert.deepEqual(clan(QUINAS).roster.map((r) => r[1]), ['rage^', 'nash', 'striker', 'snizzle']);
+  const fourKings = clan(1750854);
+  assert.deepEqual(icons[1750854], ['smallcup.gif', 'Winner EuroCup XVI - CS:Source']);
+  assert.ok(fourKings.awards.some((a) => a[0] === 'smallcup.gif' && a[2] === 'EuroCup XVI - CS:Source' && a[4] === '2008'));
+  assert.deepEqual(fourKings.roster.map((r) => r[1]), ['jeNuwiN', 'madSpunK', 'mh', 'monkE', 'ShaQ', 'ZaG', 'NicholaisoN']);
   for (const [id] of clan(QUINAS).roster) assert.ok(player(id).clans.some((c) => c.cid === QUINAS), `${id} has Quinas on their page`);
   // Who was in The Knights on ClanBase only gets a cup of 2025 when they played in it (playerBoxes in archive.js goes by the last year)
   const lately = clan(KNIGHTS).roster.filter((r) => player(r[0]).clans.find((c) => c.cid === KNIGHTS).last > '2014').map((r) => r[0]);
