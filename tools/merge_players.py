@@ -775,6 +775,7 @@ PLAYER_MERGES = {
     'pid:1603171': 'pid:1232148',  # {TDB}Killer (Netherlands): TDB, TDB Elite
     'pid:1598322': 'pid:1239613',  # {TDB}richie (United Kingdom): TDB, TDB Elite
     'pid:3858281': 'hid:2222652',  # ÜberLame (Belgium): Belgian Skilled Veterans, Conspiracy of Independent Assassins
+    'pid:5062201': 'hid:2191584',  # Threshy (United Kingdom: Old Skool, MyGspot Gaming, Sixth Sense^, Havoc & Kaos) into Threshy^, by request
 }
 # The same for pages that come with ScrimBase's players (pid:9700001 and up, tools/scrimbase.py), so joined after those
 LATER_MERGES = {
