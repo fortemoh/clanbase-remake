@@ -632,6 +632,44 @@ test('ScrimBase\'s cups of 2020 have a page, their matches are with both clans, 
   assert.ok(!clan(9000001).matches.some((m) => m[2] >= 9100001));
 });
 
+test('match list report flags only light up when a written report or comments exist', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`../mockups/data/${f}.json`, import.meta.url), 'utf8'));
+  // Ladder 2166 has warinfo boilerplate only (no written reports or comments): all Report flags must be 0
+  const cup2166 = read('lm/2166-2005');
+  assert.ok(cup2166.length > 0 && cup2166.every((r) => r[10] === 0), '2166 generic warinfo rows should not be flagged as reports');
+  // Ladder 560 (2005): check bitmask against actual match shard contents (report=1, comments=2, lineups=4 only when 1|2)
+  const lad560 = read('lm/560-2005');
+  let sawFlagged = 0, sawLineupsOnly = 0;
+  for (const r of lad560) {
+    const M = read(`m/${r[0] % 1000}`)[r[0]];
+    const c = M?.cup || {};
+    const hasReport = Boolean(c.report || c.reports?.length);
+    const hasComments = Boolean(c.comments?.length || c.talk);
+    const hasLineups = Boolean(c.lineups?.some((s) => s.players?.length));
+    const expected = hasReport || hasComments ? ((hasReport ? 1 : 0) | (hasComments ? 2 : 0) | (hasLineups ? 4 : 0)) : 0;
+    assert.equal(r[10], expected, `match ${r[0]} report flag`);
+    if (expected) sawFlagged += 1;
+    if (hasLineups && !hasReport && !hasComments) sawLineupsOnly += 1;
+  }
+  assert.ok(sawFlagged > 0, '560-2005 should still have real reports/comments flagged');
+  // Check ScrimBase ladder matches (lineups-only stay 0; matches with ScrimBase comments get flag 2 or 6)
+  const scrim2017 = read('lm/560-2017');
+  let sawScrimLineupsOnly = 0, sawScrimComments = 0;
+  for (const r of scrim2017) {
+    const M = read(`m/${r[0] % 1000}`)[r[0]];
+    const c = M?.cup || {};
+    const hasReport = Boolean(c.report || c.reports?.length);
+    const hasComments = Boolean(c.comments?.length || c.talk);
+    const hasLineups = Boolean(c.lineups?.some((s) => s.players?.length));
+    const expected = hasReport || hasComments ? ((hasReport ? 1 : 0) | (hasComments ? 2 : 0) | (hasLineups ? 4 : 0)) : 0;
+    assert.equal(r[10], expected, `scrimbase match ${r[0]} report flag`);
+    if (hasLineups && !hasReport && !hasComments) sawScrimLineupsOnly += 1;
+    if (hasComments) sawScrimComments += 1;
+  }
+  assert.ok(sawLineupsOnly + sawScrimLineupsOnly > 0, 'lineups-only matches remain unflagged in Report column');
+  assert.ok(sawScrimComments > 0, 'ScrimBase matches with comments are flagged');
+});
+
 test('the cups of 2025 are with the clans that won them, and with who played in them', () => {
   const read = (f) => JSON.parse(readFileSync(new URL(`../mockups/${f}.json`, import.meta.url), 'utf8'));
   const clan = (id) => read(`data/c/${id % 500}`)[id], player = (id) => read(`data/p/${id.slice(4) % 200}`)[id];

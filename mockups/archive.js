@@ -207,7 +207,14 @@
   };
   const debounce = (fn, ms = 120) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
-  // Ladder match lists: [wid, date, c1, n1, c2, n2, s1, s2, result, maps, hasPage]
+  // Ladder match lists: [wid, date, c1, n1, c2, n2, s1, s2, result, maps, reportFlags]
+  // reportFlags bitmask (non-zero only when a written report or comments exist): 1 = report, 2 = comments, 4 = lineups
+  const reportTitle = (flags) => {
+    const parts = [flags & 1 && 'match report', flags & 2 && 'comments', flags & 4 && 'lineups'].filter(Boolean);
+    if (!parts.length) return '';
+    const s = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} & ${parts.at(-1)}` : parts[0];
+    return s[0].toUpperCase() + s.slice(1);
+  };
   const matchCols = [
     { h: 'Date' }, { h: 'Home', cls: 'num' }, { h: 'Score', cls: 'c' }, { h: 'Away' },
     { h: 'Maps', hide: 'sm' }, { h: 'Report', cls: 'c', hide: 'sm' },
@@ -217,13 +224,14 @@
     const r1 = won(m[8], 'clan1');
     const cls = (r) => (r === 'w' ? 'winner' : r === 'l' ? 'loser' : '');
     const r2 = r1 === 'w' ? 'l' : r1 === 'l' ? 'w' : r1;
+    const tip = reportTitle(m[10]);
     return [
       `<span class="dim">${day(m[1])}</span>`,
       clanA(m[2], m[3], cls(r1)),
       `<a class="score" href="${matchUrl(m[0])}">${m[6] == null && m[0] >= NEW_WAR ? 'vs' : `${esc(m[6])}–${esc(m[7])}`}</a>${/noshow/.test(m[8]) ? ' <span class="dim">(no-show)</span>' : ''}`,
       clanA(m[4], m[5], cls(r2)),
       `<span class="maps">${sizeOf(m)}${esc(m[9])}</span>`,
-      m[10] ? `<a href="${matchUrl(m[0])}" title="${m[0] >= NEW_WAR ? 'War page' : 'Match page archived'}">✓</a>` : '<span class="dim">—</span>',
+      m[10] ? `<a href="${matchUrl(m[0])}" title="${esc(tip)}" aria-label="${esc(tip)}">✓</a>` : '<span class="dim">—</span>',
     ];
   };
 
@@ -538,7 +546,7 @@
     L.live = R.wars.map((w) => {
       const done = w.state === 'final';
       const [s1, s2] = done ? warScore(w) : [null, null];
-      return [w.id, warDate(w), w.c1, w.n1, w.c2, w.n2, s1, s2, done ? `${['draw', 'clan1', 'clan2'][w.result]}${w.noshow ? ' (noshow)' : ''}` : '', [w.map1, w.map2].filter(Boolean).join(' / '), 1, L.snaps.some((s) => s.size) ? `${w.size}on${w.size}` : null];
+      return [w.id, warDate(w), w.c1, w.n1, w.c2, w.n2, s1, s2, done ? `${['draw', 'clan1', 'clan2'][w.result]}${w.noshow ? ' (noshow)' : ''}` : '', [w.map1, w.map2].filter(Boolean).join(' / '), 0, L.snaps.some((s) => s.size) ? `${w.size}on${w.size}` : null];
     });
     L.match_total += L.live.length;
   }

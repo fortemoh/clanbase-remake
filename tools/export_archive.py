@@ -1851,6 +1851,7 @@ def main():
     add_cup_facts(OUT, DATASET)  # every cup's first three and top scorers, every ladder's number ones
     add_scrimbase_cups(OUT)  # ScrimBase's own cups of 2020
     add_scrimbase_comments(OUT)  # and the comments on its matches
+    sync_match_report_flags(OUT)  # Report column: only when a written report or comments exist
     # Recompute search-clans.json match counts from final clan shards (after ladder merges, ScrimBase, and cups)
     clan_totals = {}
     for f in (OUT / 'c').glob('*.json'):
@@ -1890,6 +1891,53 @@ def main():
     print(f'wrote {len(files)} files, {size / 1e6:.1f} MB, to {OUT.relative_to(ROOT)}')
     print('Now run: node backend/extract.mjs')  # its data version is what makes browsers fetch the new files
 
+
+
+def sync_match_report_flags(out):
+    """Set row[10] in lm/*.json and l/*.json['recent'] from final m/*.json shards.
+
+    Bitmask (non-zero ONLY when an actual written report or comments exist):
+      1 = written match report, 2 = comments, 4 = lineups (only combined with 1 or 2).
+    Matches with only generic warinfo boilerplate or lineups-only get 0 so the Report column
+    stays '—' while clicking the score still opens the match page with details and lineups.
+    """
+    flags = {}
+    for f in (out / 'm').glob('*.json'):
+        for wid_s, M in json.loads(f.read_text(encoding='utf-8')).items():
+            cup = M.get('cup') if isinstance(M, dict) else None
+            if not cup:
+                continue
+            has_report = bool(cup.get('report') or cup.get('reports'))
+            has_comments = bool(cup.get('comments') or cup.get('talk'))
+            if not (has_report or has_comments):
+                continue
+            has_lineups = any(side.get('players') for side in cup.get('lineups') or [])
+            flags[int(wid_s)] = (1 if has_report else 0) | (2 if has_comments else 0) | (4 if has_lineups else 0)
+    lm_updated = 0
+    for f in (out / 'lm').glob('*.json'):
+        rows = json.loads(f.read_text(encoding='utf-8'))
+        changed = False
+        for r in rows:
+            if len(r) > 10:
+                val = flags.get(r[0], 0)
+                if r[10] != val:
+                    r[10] = val
+                    changed = True
+        if changed:
+            f.write_text(json.dumps(rows, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+            lm_updated += 1
+    for f in (out / 'l').glob('*.json'):
+        L = json.loads(f.read_text(encoding='utf-8'))
+        changed = False
+        for r in L.get('recent') or []:
+            if len(r) > 10:
+                val = flags.get(r[0], 0)
+                if r[10] != val:
+                    r[10] = val
+                    changed = True
+        if changed:
+            f.write_text(json.dumps(L, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    print(f'Match report flags: {len(flags)} matches with report/comments ({lm_updated} lm files updated)')
 
 
 def flags_from_pages(out):
