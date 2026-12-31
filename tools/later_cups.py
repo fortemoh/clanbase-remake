@@ -18,10 +18,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'mockups' / 'data'
 KNIGHTS, FORTE, QUINAS = 1771341, 9000001, 9001001
-# (cup, year, [first, second, third]). Not "Cup Spring 2025": archive.js would list it as an OpenCup
+# (cup, year, [first, second, third]). Use None for unrecorded higher places.
 CUPS = [
-    ('MoHAA Cup 2025 - Objective Default', '2025', [KNIGHTS, FORTE]),  # Spring 2025, by iNc0 and bm; a league of seven, as the next one
+    ('MoHAA Spring Cup 2025 - Default', '2025', [KNIGHTS, FORTE]),  # Spring 2025, by iNc0 and bm; a league of seven, as the next one
     ('MoHAA Cup 2025 - Objective Realism', '2025', [KNIGHTS, QUINAS]),
+    ('MoHAA MGL Fall 2021 - Default', '2021', [FORTE]),
+    ('MoHAA MGL Spring 2021 - Default', '2021', [None, FORTE]),
+    ('MoHAA MGL Spring 2021 - Realism', '2021', [None, FORTE]),
+    ('MoHAA Summer Cup 2020 - Default', '2020', [FORTE]),
 ]
 NEW = {  # clan -> name, country, games, year, members: [player's page, nick there, country]
     QUINAS: ('Quinas', 'Portugal', ['aa'], '2025', [
@@ -85,6 +89,8 @@ def add(out=DATA):
     won = {}
     for name, year, places in CUPS:
         for cid, (gif, place) in zip(places, PLACES):
+            if not cid:
+                continue
             cid, C = clan(cid)
             if not any(a[2] == name for a in C['awards']):
                 C['awards'].append([gif, 'Premier', name, None, year, place])

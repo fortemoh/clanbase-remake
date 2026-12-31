@@ -637,12 +637,20 @@ test('the cups of 2025 are with the clans that won them, and with who played in 
   const clan = (id) => read(`data/c/${id % 500}`)[id], player = (id) => read(`data/p/${id.slice(4) % 200}`)[id];
   const facts = read('clan-facts'), icons = read('data/cups'), [KNIGHTS, FORTE, QUINAS] = [1771341, 9000001, 9001001];
   const won = (id) => clan(id).awards.filter((a) => a[4] === '2025').map((a) => [a[2], a[5]]);
-  assert.deepEqual(won(KNIGHTS), [['MoHAA Cup 2025 - Objective Default', '1st'], ['MoHAA Cup 2025 - Objective Realism', '1st']]);
-  assert.deepEqual(won(FORTE), [['MoHAA Cup 2025 - Objective Default', '2nd']]);
+  assert.deepEqual(won(KNIGHTS), [['MoHAA Spring Cup 2025 - Default', '1st'], ['MoHAA Cup 2025 - Objective Realism', '1st']]);
+  assert.deepEqual(won(FORTE), [['MoHAA Spring Cup 2025 - Default', '2nd']]);
   assert.deepEqual(won(QUINAS), [['MoHAA Cup 2025 - Objective Realism', '2nd']]);
+  const forteCups = clan(FORTE).awards.filter((a) => a[0]?.startsWith('smallcup')).map((a) => [a[2], a[5]]);
+  assert.deepEqual(forteCups, [
+    ['MoHAA Spring Cup 2025 - Default', '2nd'],
+    ['MoHAA MGL Fall 2021 - Default', '1st'],
+    ['MoHAA MGL Spring 2021 - Default', '2nd'],
+    ['MoHAA MGL Spring 2021 - Realism', '2nd'],
+    ['MoHAA Summer Cup 2020 - Default', '1st'],
+  ]);
   for (const id of [KNIGHTS, FORTE, QUINAS]) {
     assert.equal(facts.awards[id].filter((a) => a[4] === '2025').length, won(id).length, 'on the players\' pages too');
-    assert.match(icons[id][1], /MoHAA Cup 2025/);
+    assert.match(icons[id][1], /MoHAA (?:Spring )?Cup 2025/);
   }
   assert.deepEqual(clan(QUINAS).roster.map((r) => r[1]), ['rage^', 'nash', 'striker', 'snizzle']);
   for (const [id] of clan(QUINAS).roster) assert.ok(player(id).clans.some((c) => c.cid === QUINAS), `${id} has Quinas on their page`);
@@ -1959,8 +1967,8 @@ test('a shared link shows what the page is about', async () => {
     assert.equal(['width', 'height'].map((k) => html.match(new RegExp(`og:image:${k}" content="(\\d+)"`))[1]).join('x'), size);
   }
   assert.equal((await shared('/player/3014732')).title, 'SnideR', 'a page that moved');
-  assert.match((await shared('/clan/9000001')).about, /🥇 MoHAA Cup 2021/);
-  assert.match((await shared('/clan/9000001')).html, /<meta name="description" content="[^"]*Winner MoHAA Cup 2021/, 'in words for search engines');
+  assert.match((await shared('/clan/9000001')).about, /🥇 MoHAA MGL Fall 2021 - Default/);
+  assert.match((await shared('/clan/9000001')).html, /<meta name="description" content="[^"]*Winner MoHAA MGL Fall 2021 - Default/, 'in words for search engines');
   assert.match((await shared('/clan/1001236')).about, /Winner second league/, "a lower league's says so");
   assert.match((await shared('/clan/283902')).about, /1,720 matches/, 'clan preview counts full archived ladder matches played');
   assert.match((await shared('/clan/283902/matches')).about, /1,720 matches/, 'clan matches subview preview counts full archived matches played');
