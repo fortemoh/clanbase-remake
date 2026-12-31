@@ -668,6 +668,12 @@ test('match list report flags only light up when a written report or comments ex
   }
   assert.ok(sawLineupsOnly + sawScrimLineupsOnly > 0, 'lineups-only matches remain unflagged in Report column');
   assert.ok(sawScrimComments > 0, 'ScrimBase matches with comments are flagged');
+  // report_years metadata on ladder/cup JSON drives the "With reports" toggle
+  assert.equal(read('l/2166').report_years, undefined, '2166 has no report_years');
+  const ry560 = read('l/560').report_years;
+  assert.equal(ry560['2005'], sawFlagged, '560-2005 report_years matches flagged count');
+  assert.equal(ry560['2017'], sawScrimComments, '560-2017 report_years matches ScrimBase comment count');
+  assert.equal(Object.values(read('l/595').report_years).reduce((a, b) => a + b, 0), 3900);
 });
 
 test('the cups of 2025 are with the clans that won them, and with who played in them', () => {

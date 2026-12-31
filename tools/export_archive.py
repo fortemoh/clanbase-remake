@@ -1914,18 +1914,25 @@ def sync_match_report_flags(out):
             has_lineups = any(side.get('players') for side in cup.get('lineups') or [])
             flags[int(wid_s)] = (1 if has_report else 0) | (2 if has_comments else 0) | (4 if has_lineups else 0)
     lm_updated = 0
+    report_years = defaultdict(dict)
     for f in (out / 'lm').glob('*.json'):
+        lid_s, yr = f.stem.split('-', 1)
         rows = json.loads(f.read_text(encoding='utf-8'))
-        changed = False
+        changed, rep_n = False, 0
         for r in rows:
             if len(r) > 10:
                 val = flags.get(r[0], 0)
                 if r[10] != val:
                     r[10] = val
                     changed = True
+                if val:
+                    rep_n += 1
+        if rep_n:
+            report_years[lid_s][yr] = rep_n
         if changed:
             f.write_text(json.dumps(rows, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
             lm_updated += 1
+    l_updated = 0
     for f in (out / 'l').glob('*.json'):
         L = json.loads(f.read_text(encoding='utf-8'))
         changed = False
@@ -1935,9 +1942,18 @@ def sync_match_report_flags(out):
                 if r[10] != val:
                     r[10] = val
                     changed = True
+        ry = dict(sorted(report_years.get(f.stem, {}).items()))
+        if ry:
+            if L.get('report_years') != ry:
+                L['report_years'] = ry
+                changed = True
+        elif 'report_years' in L:
+            del L['report_years']
+            changed = True
         if changed:
             f.write_text(json.dumps(L, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    print(f'Match report flags: {len(flags)} matches with report/comments ({lm_updated} lm files updated)')
+            l_updated += 1
+    print(f'Match report flags: {len(flags)} matches with report/comments ({lm_updated} lm, {l_updated} l files updated)')
 
 
 def flags_from_pages(out):

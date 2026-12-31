@@ -683,26 +683,55 @@
     const years = [...new Set([...now.map((m) => m[1].slice(0, 4)), ...Object.keys(L.match_years).reverse()])];
     if (!L.match_total) { el.innerHTML = note('No matches from this one turned up in the saved clan pages.'); return; }
     if (L.match_total - now.length > Object.values(L.match_years).reduce((a, b) => a + b, 0)) years.push('undated');
+    const ry = { ...(L.report_years || {}) };
+    now.forEach((m) => { if (m[10]) { const y = m[1].slice(0, 4); ry[y] = (ry[y] || 0) + 1; } });
+    const reportTotal = Object.values(ry).reduce((a, b) => a + b, 0);
     el.innerHTML = `
       <div class="toolbar">
-        <span class="seg years">${years.map((y, i) => `<a href="#matches" data-y="${y}"${i === 0 ? ' class="on"' : ''}>${y === 'undated' ? 'No date' : y}</a>`).join('')}</span>
+        <span class="seg years"></span>
+        ${reportTotal ? `<span class="seg"><a href="#matches" data-rep="" class="on" aria-current="true">All</a><a href="#matches" data-rep="1" title="Only matches with a written report or comments">With reports <small>${num(reportTotal)}</small></a></span>` : ''}
         <input class="input" type="search" placeholder="Find a clan…" aria-label="Find a clan">
         <span class="r dim count"></span>
       </div><div class="list"><p class="dim">Loading…</p></div>`;
-    const input = el.querySelector('.input');
-    let rows = [];
+    const input = el.querySelector('.input'), yearsEl = el.querySelector('.seg.years');
+    let rows = [], curYear = years[0], onlyReports = false, seq = 0;
+    const drawYears = () => {
+      const list = onlyReports ? years.filter((y) => ry[y]) : years;
+      yearsEl.innerHTML = list.map((y) => `<a href="#matches" data-y="${y}"${y === curYear ? ' class="on"' : ''}>${y === 'undated' ? 'No date' : y}${onlyReports ? ` <small>${num(ry[y])}</small>` : ''}</a>`).join('');
+      yearsEl.querySelectorAll('[data-y]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); load(a.dataset.y); }));
+    };
     const draw = () => {
-      const shown = filterRows(rows, input.value, (m) => [m[3], m[5], nameNow(m[2]), nameNow(m[4])]);
+      const base = onlyReports ? rows.filter((m) => m[10]) : rows;
+      const shown = filterRows(base, input.value, (m) => [m[3], m[5], nameNow(m[2]), nameNow(m[4])]);
       el.querySelector('.count').textContent = plural(shown.length, 'match', 'matches');
-      paged(el.querySelector('.list'), matchCols, shown, { render: matchCells });
+      paged(el.querySelector('.list'), matchCols, shown, { render: matchCells, empty: onlyReports ? 'No matches with reports or comments match that.' : undefined });
     };
     const load = async (y) => {
-      el.querySelectorAll('[data-y]').forEach((a) => a.classList.toggle('on', a.dataset.y === y));
-      rows = now.filter((m) => m[1].startsWith(y)).concat(y === 'undated' || L.match_years[y] ? await get(`lm/${L.id}-${y}.json`) : [])
+      const my = ++seq;
+      curYear = y;
+      drawYears();
+      const loaded = now.filter((m) => m[1].startsWith(y)).concat(y === 'undated' || L.match_years[y] ? await get(`lm/${L.id}-${y}.json`) : [])
         .filter((m) => !goneClan(m[2]) && !goneClan(m[4]));
+      if (my !== seq) return;
+      rows = loaded;
       draw();
     };
-    el.querySelectorAll('[data-y]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); load(a.dataset.y); }));
+    el.querySelectorAll('[data-rep]').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault();
+      const next = !!a.dataset.rep;
+      if (next === onlyReports) return;
+      onlyReports = next;
+      el.querySelectorAll('[data-rep]').forEach((x) => {
+        x.classList.toggle('on', !!x.dataset.rep === onlyReports);
+        x.setAttribute('aria-current', !!x.dataset.rep === onlyReports);
+      });
+      if (onlyReports && !ry[curYear]) {
+        const first = years.find((y) => ry[y]);
+        if (first) return load(first);
+      }
+      drawYears();
+      draw();
+    }));
     input.addEventListener('input', debounce(draw));
     load(years[0]);
   }

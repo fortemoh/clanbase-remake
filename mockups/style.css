@@ -400,11 +400,13 @@ tr.r3 .rank-n { background: linear-gradient(#f2b57d, #a05f2a); color: #1a0d00; }
 .record .holder { display: flex; align-items: center; font-size: 12px; }
 .record .holder a { font-weight: bold; }
 .toolbar { display: flex; align-items: center; gap: 10px; margin: 18px 0 10px; font-size: 11.5px; color: var(--muted); }
+[data-pane="matches"] .toolbar { flex-wrap: wrap; }
 .toolbar .input { width: 200px; border-radius: 999px; padding: 5px 12px; }
 .toolbar label { display: flex; align-items: center; gap: 6px; }
 .toolbar .r { margin-left: auto; }
 .seg { display: inline-flex; border: 1px solid #3a3a40; border-radius: 7px; overflow: hidden; }
-.seg a { padding: 4px 10px; font-size: 11px; color: var(--muted); background: #18181b; }
+.seg a { padding: 4px 10px; font-size: 11px; color: var(--muted); background: #18181b; white-space: nowrap; }
+.seg a small { opacity: .72; font-size: .9em; }
 .seg a + a { border-left: 1px solid #3a3a40; }
 .seg.years { flex-wrap: wrap; }
 .seg a.on { color: #1d1400; background: var(--gold); font-weight: bold; }
