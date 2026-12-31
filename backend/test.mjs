@@ -674,6 +674,15 @@ test('match list report flags only light up when a written report or comments ex
   assert.equal(ry560['2005'], sawFlagged, '560-2005 report_years matches flagged count');
   assert.equal(ry560['2017'], sawScrimComments, '560-2017 report_years matches ScrimBase comment count');
   assert.equal(Object.values(read('l/595').report_years).reduce((a, b) => a + b, 0), 3900);
+  // Clan shards carry sparse C.reports maps for clan /matches views
+  assert.equal(read(`c/${404889 % 500}`)[404889].reports, undefined, '404889 has no reports');
+  const repMatch = lad560.find((r) => r[10] > 0);
+  for (const cid of [repMatch[2], repMatch[4]]) {
+    const C = read(`c/${cid % 500}`)[cid];
+    if (C && !C.merged_into && C.matches.some((m) => m[0] === repMatch[0])) {
+      assert.equal(C.reports?.[repMatch[0]], repMatch[10], `clan ${cid} carries report flag for match ${repMatch[0]}`);
+    }
+  }
 });
 
 test('the cups of 2025 are with the clans that won them, and with who played in them', () => {

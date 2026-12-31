@@ -1953,7 +1953,25 @@ def sync_match_report_flags(out):
         if changed:
             f.write_text(json.dumps(L, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
             l_updated += 1
-    print(f'Match report flags: {len(flags)} matches with report/comments ({lm_updated} lm, {l_updated} l files updated)')
+    c_updated = 0
+    for f in (out / 'c').glob('*.json'):
+        shard = json.loads(f.read_text(encoding='utf-8'))
+        changed = False
+        for C in shard.values():
+            if not isinstance(C, dict) or C.get('merged_into'):
+                continue
+            reps = {str(m[0]): flags[m[0]] for m in C.get('matches') or [] if m[0] in flags}
+            if reps:
+                if C.get('reports') != reps:
+                    C['reports'] = reps
+                    changed = True
+            elif 'reports' in C:
+                del C['reports']
+                changed = True
+        if changed:
+            f.write_text(json.dumps(shard, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+            c_updated += 1
+    print(f'Match report flags: {len(flags)} matches with report/comments ({lm_updated} lm, {l_updated} l, {c_updated} c files updated)')
 
 
 def flags_from_pages(out):

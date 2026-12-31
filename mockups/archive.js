@@ -814,7 +814,7 @@
     const asked = live(`clans/${id}`, fresh || clansNow.has(id) ? undefined : 'null'); // hardly any other clan is known there
     const [A, all] = await Promise.all([fresh ? null : clanShard(id), get('ladders.json')]); // all: lid -> [name, kind, game]
     if (A?.merged_into) { // an account merged into another clan: open that clan
-      location.replace(`${cbUrl.clan(A.merged_into, view)}${params.get('ladder') ? `?ladder=${encodeURIComponent(params.get('ladder'))}` : ''}`);
+      location.replace(`${cbUrl.clan(A.merged_into, view)}${params.get('ladder') ? `?ladder=${encodeURIComponent(params.get('ladder'))}${params.get('reports') === '1' ? '&reports=1' : ''}` : ''}`);
       return;
     }
     if (goneClan(id)) return fail('Clan'); // the admin killed it (an account merged into another clan still opens that one)
@@ -904,13 +904,21 @@
       // [wid, date, lid, opp, oppName, myScore, oppScore, res, maps, points, ladderName]: ScrimBase
       // matches (forte) have no match page or ClanBase ladder, so m[10] names the ladder
       const pts = (n) => (n == null ? '<span class="dim">—</span>' : `<span class="delta ${n >= 0 ? 'up' : 'dn'}">${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n)}</span>`);
-      const matchRow = (m) => [
-        `<span class="dim">${day(m[1])}</span>`, clanA(m[3], m[4]),
-        `<span class="maps">${sizeOf(m)}${esc(m[8])}</span>`,
-        m[0] ? `<a class="score" href="${matchUrl(m[0])}">${esc(m[5])}–${esc(m[6])}</a>` : `<span class="score">${esc(m[5])}–${esc(m[6])}</span>`, resLabel[m[7]],
-        pts(m[9]),
+      const repOf = (m) => (m[0] && C.reports?.[m[0]]) || 0;
+      const matchRow = (m) => {
+        const rep = repOf(m), tip = reportTitle(rep);
+        return [
+          `<span class="dim">${day(m[1])}</span>`, clanA(m[3], m[4]),
+          `<span class="maps">${sizeOf(m)}${esc(m[8])}</span>`,
+          m[0] ? `<a class="score" href="${matchUrl(m[0])}">${esc(m[5])}–${esc(m[6])}</a>` : `<span class="score">${esc(m[5])}–${esc(m[6])}</span>`, resLabel[m[7]],
+          pts(m[9]),
+          rep ? `<a href="${matchUrl(m[0])}" title="${esc(tip)}" aria-label="${esc(tip)}">✓</a>` : '<span class="dim">—</span>',
+        ];
+      };
+      const mCols = [
+        { h: 'Date' }, { h: 'Opponent' }, { h: 'Maps', hide: 'sm' }, { h: 'Score', cls: 'c' },
+        { h: 'Result', cls: 'c' }, { h: 'Points', cls: 'num', hide: 'xs' }, { h: 'Report', cls: 'c', hide: 'sm' },
       ];
-      const mCols = [{ h: 'Date' }, { h: 'Opponent' }, { h: 'Maps', hide: 'sm' }, { h: 'Score', cls: 'c' }, { h: 'Result', cls: 'c' }, { h: 'Points', cls: 'num', hide: 'xs' }];
       // Like ClanBase's own Matches tab: first the ladders and cups the clan played in, then a
       // ladder's matches. One entry per ladder or cup, from its matches and its saved standings.
       const kind = new Map(Object.entries(all).map(([lid, l]) => [lid, l[1]]));
@@ -920,24 +928,39 @@
       if (picked) {
         const st = standing.get(picked.key);
         const total = stTotal(st);
+        const reportCount = picked.list.filter((m) => repOf(m)).length;
+        let onlyReports = !!reportCount && params.get('reports') === '1';
         app.innerHTML = `${head}
           <p class="back"><a href="${pageUrl()}">‹ All ladders &amp; cups</a></p>
           <h3 class="sec-h">${picked.lid ? ladderA(picked.lid, picked.name) : esc(picked.name)}</h3>
           ${st ? kv([['Best rank', st[2] && place(st[2], kind.get(picked.key) === 'cup')], ['Last rank', st[3] && num(st[3])],
             ['Rating', st[4] && `<span class="rating">${rating(st[4])}</span>`], ['Record', st[5] != null && `<span class="rec">${wld(st[5], st[6], st[7])}</span>`]]) : ''}
           <div class="toolbar">
+            ${reportCount ? `<span class="seg"><a href="${esc(pageUrl(picked.key))}" data-rep=""${onlyReports ? '' : ' class="on" aria-current="true"'}>All</a><a href="${esc(pageUrl(picked.key))}&amp;reports=1" data-rep="1"${onlyReports ? ' class="on" aria-current="true"' : ''} title="Only matches with a written report or comments">With reports <small>${num(reportCount)}</small></a></span>` : ''}
             <input class="input" type="search" placeholder="Find an opponent…" aria-label="Find an opponent">
             <span class="r dim count"></span>
           </div><div class="list"></div>`;
         const input = app.querySelector('.toolbar .input');
         const draw = () => {
-          const rows = filterRows(picked.list, input.value, (m) => [m[4], nameNow(m[3])]);
-          app.querySelector('.count').textContent = !input.value.trim() && total != null && total > rows.length
+          const base = onlyReports ? picked.list.filter((m) => repOf(m)) : picked.list;
+          const rows = filterRows(base, input.value, (m) => [m[4], nameNow(m[3])]);
+          app.querySelector('.count').textContent = !onlyReports && !input.value.trim() && total != null && total > rows.length
             ? `${num(rows.length)} saved of ${num(total)} matches`
             : plural(rows.length, 'match', 'matches');
           paged(app.querySelector('.list'), mCols, rows,
-            { empty: 'No matches of this clan in this one were saved.', render: matchRow });
+            { empty: onlyReports ? 'No matches with reports or comments match that.' : 'No matches of this clan in this one were saved.', render: matchRow });
         };
+        app.querySelectorAll('[data-rep]').forEach((a) => a.addEventListener('click', (e) => {
+          e.preventDefault();
+          const next = !!a.dataset.rep;
+          if (next === onlyReports) return;
+          onlyReports = next;
+          app.querySelectorAll('[data-rep]').forEach((x) => {
+            x.classList.toggle('on', !!x.dataset.rep === onlyReports);
+            x.setAttribute('aria-current', !!x.dataset.rep === onlyReports);
+          });
+          draw();
+        }));
         input.addEventListener('input', debounce(draw));
         draw();
         wayBack();
@@ -947,7 +970,7 @@
       const weight = (g) => Math.max(g.list.length, stTotal(standing.get(g.key)) || 0);
       const order = [...groups.values()].sort((a, b) => weight(b) - weight(a) || a.name.localeCompare(b.name));
       const list = (title, gs) => (gs.length ? `<h3 class="sec-h">${title}</h3>
-        ${table([{ h: title === 'Cups' ? 'Cup' : 'Ladder' }, { h: 'Matches', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Best rank', cls: 'c', hide: 'xs' }, { h: 'Rating', cls: 'num', hide: 'sm' }],
+        ${table([{ h: title === 'Cups' ? 'Cup' : 'Ladder' }, { h: 'Matches', cls: 'num' }, { h: WLD, cls: 'c', hide: 'xs' }, { h: 'Best rank', cls: 'c', hide: 'xs' }, { h: 'Rating', cls: 'num', hide: 'sm' }, { h: 'Reports', cls: 'num', hide: 'sm' }],
           gs.map((g) => {
             const st = standing.get(g.key), total = stTotal(st), saved = g.list.length;
             const useSt = total != null && total >= saved;
@@ -955,10 +978,12 @@
               ? `<span title="${saved} saved matches of ${total} played">${num(saved)} <span class="dim">/ ${num(total)}</span></span>`
               : (useSt ? total : saved) ? num(useSt ? total : saved) : '<span class="dim">—</span>';
             const rec = useSt ? wld(st[5], st[6], st[7]) : (saved ? tally(g.list) : wld());
+            const reps = g.list.filter((m) => repOf(m)).length;
             return { cls: st && st[2] === 1 ? 'r1' : '', cells: [
               `${gi(lgame(g.lid))}<a href="${pageUrl(g.key)}">${esc(g.name)}</a>`,
               matches, `<span class="rec">${rec}</span>`,
               st && st[2] ? place(st[2], isCup(g)) : '<span class="dim">—</span>', `<span class="rating">${rating(st && st[4])}</span>`,
+              reps ? `<a href="${pageUrl(g.key)}&amp;reports=1" title="${plural(reps, 'match', 'matches')} with a written report or comments">${num(reps)}</a>` : '<span class="dim">—</span>',
             ] };
           }), 'compact')}` : '');
       app.innerHTML = `${head}
